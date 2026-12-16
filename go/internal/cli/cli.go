@@ -20,6 +20,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/osint"
 	"github.com/Coff0xc/catchclaw/go/internal/report"
 	"github.com/Coff0xc/catchclaw/go/internal/scan"
+	"github.com/Coff0xc/catchclaw/go/internal/skillscan"
 )
 
 const Version = "6.0.1"
@@ -66,6 +67,8 @@ func Run() {
 		runDiscover(os.Args[2:])
 	case "nuclei":
 		runNuclei(os.Args[2:])
+	case "skillscan":
+		runSkillScan(os.Args[2:])
 	case "osint":
 		runOsint(os.Args[2:])
 	case "version", "-v", "--version":
@@ -92,6 +95,7 @@ Commands:
   chain      Run multi-stage attack chains only (state-passing)
   discover   Port scan and platform fingerprinting
   nuclei     Run Nuclei templates
+  skillscan  Scan a local skill/plugin package for supply-chain threats
   osint      Search Shodan / FOFA / Hunter for exposed AI platforms
   list       List all registered exploit modules
   config     Show current configuration
@@ -115,6 +119,7 @@ Scan Flags:
       --dry-run                Preview execution plan
       --config <FILE>          Config file path
       --platform <PLATFORM>    Target platform
+      --skill-path <PATH>      Local skill/plugin package to analyze with scan modules
 
 Exploit Flags:
   -t, --target <HOST:PORT>     Target address
@@ -166,6 +171,7 @@ type scanFlags struct {
 	dryRun         bool
 	configFile     string
 	platform       string
+	skillPath      string
 }
 
 func parseScanFlags(args []string) *scanFlags {
@@ -194,6 +200,7 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Dry run")
 	fs.StringVar(&f.configFile, "config", "", "Config file")
 	fs.StringVar(&f.platform, "platform", "", "Target platform")
+	fs.StringVar(&f.skillPath, "skill-path", "", "Local skill/plugin package path")
 	fs.Parse(args)
 	return f
 }
@@ -229,6 +236,9 @@ func runScan(args []string) {
 	}
 	if f.tlsVerify {
 		cfg.TLSSkipVerify = false
+	}
+	if f.skillPath != "" {
+		cfg.Payload.File = f.skillPath
 	}
 
 	var allTargets []core.Target
@@ -791,6 +801,81 @@ func resolveNucleiTemplatesDir(explicit string) string {
 	return filepath.Join("..", "nuclei-templates")
 }
 
+func runSkillScan(args []string) {
+	fs := flag.NewFlagSet("skillscan", flag.ExitOnError)
+	jsonOutput := fs.Bool("json", false, "Emit JSON report")
+	minSeverity := fs.String("min-severity", "info", "Minimum severity: info|low|medium|high|critical")
+	fs.Parse(args)
+
+	path := fs.Arg(0)
+	if path == "" {
+		fmt.Println("\033[31m[!]\033[0m Path required: catchclaw skillscan <directory|file>")
+		os.Exit(1)
+	}
+	report, err := skillscan.Scan(path, skillscan.DefaultOptions())
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m Skill scan failed: %v\n", err)
+		os.Exit(1)
+	}
+	threshold, ok := parseSeverity(*minSeverity)
+	if !ok {
+		fmt.Printf("\033[31m[!]\033[0m Invalid severity %q (use info|low|medium|high|critical)\n", *minSeverity)
+		os.Exit(1)
+	}
+	filtered := report.Findings[:0]
+	summary := make(map[string]int)
+	for _, finding := range report.Findings {
+		if finding.Severity >= threshold {
+			filtered = append(filtered, finding)
+			summary[strings.ToLower(finding.Severity.String())]++
+		}
+	}
+	report.Findings = filtered
+	report.Summary = summary
+
+	if *jsonOutput {
+		encoder := json.NewEncoder(os.Stdout)
+		encoder.SetIndent("", "  ")
+		_ = encoder.Encode(report)
+		return
+	}
+	fmt.Printf("\033[36m[*]\033[0m Scanned %d files under %s\n", report.Files, report.Root)
+	if len(report.Findings) == 0 {
+		fmt.Println("\033[32m[✓]\033[0m No skill supply-chain findings")
+		return
+	}
+	fmt.Printf("\033[31m[!]\033[0m %d findings:\n\n", len(report.Findings))
+	for _, finding := range report.Findings {
+		location := finding.File
+		if finding.Line > 0 {
+			location = fmt.Sprintf("%s:%d", finding.File, finding.Line)
+		}
+		fmt.Printf("  [%s] %s\n", finding.Severity.String(), finding.Title)
+		fmt.Printf("    Rule: %s\n    Location: %s\n", finding.Rule, location)
+		if finding.Evidence != "" {
+			fmt.Printf("    Evidence: %s\n", finding.Evidence)
+		}
+		fmt.Printf("    Fix: %s\n\n", finding.Remediation)
+	}
+}
+
+func parseSeverity(value string) (core.Severity, bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "critical":
+		return core.Critical, true
+	case "high":
+		return core.High, true
+	case "medium":
+		return core.Medium, true
+	case "low":
+		return core.Low, true
+	case "info":
+		return core.Info, true
+	default:
+		return core.Info, false
+	}
+}
+
 func runOsint(args []string) {
 	fs := flag.NewFlagSet("osint", flag.ExitOnError)
 	engine := fs.String("engine", "", "shodan | fofa | hunter")
@@ -859,6 +944,13 @@ func runMCPWithOutput(args []string, protoOut *os.File) {
 	allow := fs.String("allow", "", "Comma-separated extra allowed targets (CIDR/host)")
 	allowFile := fs.String("allow-file", "", "File with one allowed target per line")
 	nucleiDir := fs.String("nuclei-templates", "../nuclei-templates", "Nuclei templates directory")
+	var skillRoots []string
+	fs.Func("skill-root", "Allowed local root for skillscan (repeatable; default current directory)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			skillRoots = append(skillRoots, strings.TrimSpace(value))
+		}
+		return nil
+	})
 	fs.Parse(args)
 
 	var allowed []string
@@ -884,9 +976,10 @@ func runMCPWithOutput(args []string, protoOut *os.File) {
 	fmt.Fprintf(os.Stderr, "[catchclaw-mcp] v%s starting on stdio (allowlist: private ranges + %d extra)\n", Version, len(allowed))
 
 	srv := mcpserver.New(mcpserver.Options{
-		AllowedTargets: allowed,
-		NucleiDir:      *nucleiDir,
-		AuditLog:       os.Stderr,
+		AllowedTargets:    allowed,
+		AllowedSkillRoots: skillRoots,
+		NucleiDir:         *nucleiDir,
+		AuditLog:          os.Stderr,
 	})
 	if err := srv.Serve(os.Stdin, protoOut); !errors.Is(err, io.EOF) {
 		fmt.Fprintf(os.Stderr, "[catchclaw-mcp] exited: %v\n", err)
