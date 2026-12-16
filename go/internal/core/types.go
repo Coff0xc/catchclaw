@@ -45,6 +45,7 @@ type Target struct {
 	UseTLS   bool     `json:"use_tls"`
 	Token    string   `json:"-"`
 	Platform Platform `json:"platform,omitempty"`
+	DialIP   string   `json:"-"`
 }
 
 type Platform string

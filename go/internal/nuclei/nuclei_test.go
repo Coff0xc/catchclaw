@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -27,6 +29,33 @@ func TestMatchMatcher(t *testing.T) {
 	}
 	if matchMatcher(Matcher{Type: "status", Status: []int{200}}, "x", 404) {
 		t.Fatal("status miss")
+	}
+}
+
+func TestSetPinnedTargetKeepsHostButDialsPinnedIP(t *testing.T) {
+	seenHost := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenHost <- r.Host
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := NewRunner("")
+	runner.client.Timeout = time.Second
+	runner.SetPinnedTarget("rebind.invalid", "127.0.0.1")
+	if _, err := runner.doHTTP(http.MethodGet, "http://rebind.invalid:"+port+"/", nil, ""); err != nil {
+		t.Fatalf("pinned request failed: %v", err)
+	}
+	select {
+	case host := <-seenHost:
+		if host != "rebind.invalid:"+port {
+			t.Fatalf("Host header = %q", host)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("server did not receive request")
 	}
 }
 

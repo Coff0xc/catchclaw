@@ -9,6 +9,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/exploit"
 	"github.com/Coff0xc/catchclaw/go/internal/payload"
+	"github.com/Coff0xc/catchclaw/go/internal/report"
 )
 
 type Scanner struct {
@@ -37,19 +38,47 @@ func (s *Scanner) Scan(target core.Target) *core.ScanResult {
 	result := core.NewScanResult(target)
 	exploit.ResetTracesFor(target.String())
 
-	fmt.Printf("\n\033[36m[*]\033[0m Starting full scan on %s ...\n", target)
-	fmt.Printf("\033[32m[+]\033[0m Modules loaded: %d\n", s.registry.Len())
+	if !s.cfg.Quiet {
+		fmt.Printf("\n\033[36m[*]\033[0m Starting full scan on %s ...\n", target)
+		fmt.Printf("\033[32m[+]\033[0m Modules loaded: %d\n", s.registry.Len())
+	}
 
 	dag := s.buildDAG()
-	fmt.Printf("\033[32m[+]\033[0m DAG built: %d nodes\n", dag.Len())
+	if !s.cfg.Quiet {
+		fmt.Printf("\033[32m[+]\033[0m DAG built: %d nodes\n", dag.Len())
+	}
 
-	findings, _ := dag.Execute(target, s.cfg, nil)
+	findings, graph := dag.Execute(target, s.cfg, nil)
 	for _, f := range findings {
 		result.Add(f)
 	}
+	if graph != nil && (s.cfg.Graph.ExportMermaid || s.cfg.Graph.ExportJSON) {
+		nodeInfo := make(map[int][2]string, dag.Len())
+		for _, node := range dag.Nodes() {
+			nodeInfo[node.ID] = [2]string{node.Name, node.Phase}
+		}
+		paths, err := report.ExportGraph(graph, nodeInfo, report.GraphExportOptions{
+			OutputDir:  s.cfg.Graph.OutputDir,
+			TargetHost: target.Host,
+			TargetPort: target.Port,
+			Mermaid:    s.cfg.Graph.ExportMermaid,
+			JSON:       s.cfg.Graph.ExportJSON,
+		})
+		if err != nil {
+			if !s.cfg.Quiet {
+				fmt.Printf("\033[31m[!]\033[0m Failed to export attack graph: %v\n", err)
+			}
+		} else if !s.cfg.Quiet {
+			for _, path := range paths {
+				fmt.Printf("\033[32m[+]\033[0m Attack graph exported to %s\n", path)
+			}
+		}
+	}
 	result.Done()
 
-	s.printSummary(result)
+	if !s.cfg.Quiet {
+		s.printSummary(result)
+	}
 	return result
 }
 
@@ -207,15 +236,16 @@ func (s *Scanner) buildDAG() *core.DAG {
 
 func (s *Scanner) ScanMulti(targets []core.Target) []*core.ScanResult {
 	total := len(targets)
-	maxParallel := s.cfg.Concurrency
-	if maxParallel > total {
-		maxParallel = total
+	if total == 0 {
+		return []*core.ScanResult{}
+	}
+	maxParallel := effectiveParallelism(total, s.cfg.Concurrency)
+
+	if !s.cfg.Quiet {
+		fmt.Printf("\n\033[36m[*]\033[0m Scanning %d targets (max %d parallel) ...\n", total, maxParallel)
 	}
 
-	fmt.Printf("\n\033[36m[*]\033[0m Scanning %d targets (max %d parallel) ...\n", total, maxParallel)
-
-	var results []*core.ScanResult
-	var mu sync.Mutex
+	results := make([]*core.ScanResult, total)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, maxParallel)
 
@@ -226,11 +256,11 @@ func (s *Scanner) ScanMulti(targets []core.Target) []*core.ScanResult {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			fmt.Printf("\033[36m[*]\033[0m Scanning target %d/%d: %s\n", idx+1, total, t)
+			if !s.cfg.Quiet {
+				fmt.Printf("\033[36m[*]\033[0m Scanning target %d/%d: %s\n", idx+1, total, t)
+			}
 			r := s.Scan(t)
-			mu.Lock()
-			results = append(results, r)
-			mu.Unlock()
+			results[idx] = r
 		}(i, target)
 	}
 	wg.Wait()
@@ -239,8 +269,23 @@ func (s *Scanner) ScanMulti(targets []core.Target) []*core.ScanResult {
 	for _, r := range results {
 		totalFindings += len(r.Findings)
 	}
-	fmt.Printf("\n\033[32m[✓]\033[0m Multi-scan complete: %d targets, %d total findings\n", len(results), totalFindings)
+	if !s.cfg.Quiet {
+		fmt.Printf("\n\033[32m[✓]\033[0m Multi-scan complete: %d targets, %d total findings\n", len(results), totalFindings)
+	}
 	return results
+}
+
+func effectiveParallelism(total, configured int) int {
+	if total < 1 {
+		return 0
+	}
+	if configured < 1 {
+		configured = 1
+	}
+	if configured > total {
+		return total
+	}
+	return configured
 }
 
 func (s *Scanner) printSummary(result *core.ScanResult) {

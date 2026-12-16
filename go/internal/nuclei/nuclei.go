@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/utils"
 	"gopkg.in/yaml.v3"
 )
 
@@ -118,6 +119,17 @@ func (r *Runner) SetVariable(name, value string) {
 		r.Variables = make(map[string]string)
 	}
 	r.Variables[name] = value
+}
+
+func (r *Runner) SetPinnedTarget(host, ip string) {
+	if strings.TrimSpace(host) == "" || strings.TrimSpace(ip) == "" {
+		return
+	}
+	timeout := 10 * time.Second
+	if r.client != nil && r.client.Timeout > 0 {
+		timeout = r.client.Timeout
+	}
+	r.client = utils.BuildPinnedClient(timeout, nil, r.InsecureSkipVerify, host, ip)
 }
 
 func (r *Runner) LoadTemplates() error {
