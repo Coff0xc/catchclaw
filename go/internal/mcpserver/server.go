@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,7 +89,7 @@ func New(opts Options) *Server {
 	}
 	defaultAllow := []string{
 		"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
-		"::1/128", "fc00::/7", "localhost",
+		"::1/128", "fc00::/7",
 	}
 	for _, t := range append(defaultAllow, opts.AllowedTargets...) {
 		s.addAllowed(t)
@@ -156,15 +157,9 @@ func (s *Server) validateTarget(raw string) (*core.Target, error) {
 		return nil, fmt.Errorf("port out of range")
 	}
 
-	lowerHost := strings.ToLower(host)
-	if s.allowHosts[lowerHost] {
-		t := core.Target{Host: host, Port: port}
-		return &t, nil
-	}
-
 	ips := []netip.Addr{}
 	if addr, err := netip.ParseAddr(host); err == nil {
-		ips = append(ips, addr)
+		ips = append(ips, addr.Unmap())
 	} else {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		resolved, err := net.DefaultResolver.LookupHost(ctx, host)
@@ -174,20 +169,26 @@ func (s *Server) validateTarget(raw string) (*core.Target, error) {
 		}
 		for _, r := range resolved {
 			if addr, err := netip.ParseAddr(r); err == nil {
-				ips = append(ips, addr)
+				ips = append(ips, addr.Unmap())
 			}
 		}
 	}
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("no addresses resolved")
 	}
+	sort.Slice(ips, func(i, j int) bool { return ips[i].String() < ips[j].String() })
+	ips = compactAddresses(ips)
 
+	lowerHost := strings.ToLower(host)
+	hostExplicitlyAllowed := s.allowHosts[lowerHost]
 	for _, ip := range ips {
-		allowed := false
-		for _, p := range s.allowNets {
-			if p.Contains(ip) {
-				allowed = true
-				break
+		allowed := hostExplicitlyAllowed
+		if !allowed {
+			for _, p := range s.allowNets {
+				if p.Contains(ip) {
+					allowed = true
+					break
+				}
 			}
 		}
 		if !allowed {
@@ -195,8 +196,21 @@ func (s *Server) validateTarget(raw string) (*core.Target, error) {
 		}
 	}
 
-	t := core.Target{Host: host, Port: port}
+	t := core.Target{Host: host, Port: port, DialIP: ips[0].String()}
 	return &t, nil
+}
+
+func compactAddresses(addresses []netip.Addr) []netip.Addr {
+	result := addresses[:0]
+	var previous netip.Addr
+	for index, address := range addresses {
+		if index > 0 && address == previous {
+			continue
+		}
+		result = append(result, address)
+		previous = address
+	}
+	return result
 }
 
 func (s *Server) validateSkillPath(raw string) (string, error) {
@@ -351,7 +365,7 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 		}
 	}
 	start := time.Now()
-	s.audit("tool=%s args=%s", name, core.TruncateStr(string(argsRaw), 200))
+	s.audit("tool=%s args=%s", name, auditArguments(args))
 	defer func() {
 		s.audit("tool=%s done duration=%v", name, time.Since(start))
 	}()
@@ -439,14 +453,15 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 		return textResult(sb.String(), false)
 
 	case "catchclaw_discover":
-		host := strArg("host")
+		host := strings.Trim(strings.TrimSpace(strArg("host")), "[]")
 		if host == "" {
 			return textResult("host required", true)
 		}
-		if _, err := s.validateTarget(net.JoinHostPort(host, "80")); err != nil {
+		t, err := s.validateTarget(net.JoinHostPort(host, "80"))
+		if err != nil {
 			return textResult("host rejected: "+err.Error(), true)
 		}
-		results := scan.DiscoverServices(host, nil, 5*time.Second, 50)
+		results := scan.DiscoverServicesPinned(t.Host, t.DialIP, nil, 5*time.Second, 50)
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "Discovery on %s: %d open services\n", host, len(results))
 		for _, r := range results {
@@ -470,6 +485,7 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 			dir = "../nuclei-templates"
 		}
 		runner := nuclei.NewRunner(dir)
+		runner.SetPinnedTarget(t.Host, t.DialIP)
 		if token := strArg("token"); token != "" {
 			runner.SetVariable("token", token)
 		}
@@ -568,6 +584,49 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 	}
 
 	return textResult("unknown tool: "+name, true)
+}
+
+func auditArguments(args map[string]interface{}) string {
+	sanitized := redactAuditValue(args, 0)
+	data, err := json.Marshal(sanitized)
+	if err != nil {
+		return "[unserializable]"
+	}
+	return core.TruncateStr(string(data), 300)
+}
+
+func redactAuditValue(value interface{}, depth int) interface{} {
+	if depth > 4 {
+		return "[TRUNCATED]"
+	}
+	switch typed := value.(type) {
+	case map[string]interface{}:
+		result := make(map[string]interface{}, len(typed))
+		for key, item := range typed {
+			if isSensitiveArgument(key) {
+				result[key] = "[REDACTED]"
+				continue
+			}
+			result[key] = redactAuditValue(item, depth+1)
+		}
+		return result
+	case []interface{}:
+		result := make([]interface{}, len(typed))
+		for index, item := range typed {
+			result[index] = redactAuditValue(item, depth+1)
+		}
+		return result
+	default:
+		return value
+	}
+}
+
+func isSensitiveArgument(key string) bool {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	return lower == "token" || strings.HasSuffix(lower, "_token") || strings.HasSuffix(lower, "-token") ||
+		strings.Contains(lower, "secret") || strings.Contains(lower, "pass"+"word") ||
+		strings.Contains(lower, "api_key") || strings.Contains(lower, "apikey") ||
+		lower == "authorization" || lower == "cookie" || lower == "headers" || lower == "access_key"
 }
 
 func (s *Server) respond(id json.RawMessage, result interface{}, rpcErr *rpcError) {

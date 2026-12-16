@@ -91,3 +91,77 @@ func TestParseLogLevel(t *testing.T) {
 		t.Fatal("log level parse")
 	}
 }
+
+func TestLoadTOMLAndDeepProfileMerge(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "catchclaw.toml")
+	body := []byte(`
+[target]
+host = "127.0.0.1"
+port = 8080
+tls = true
+token = "configured-token"
+
+[scanner]
+timeout = 9
+concurrency = 6
+log_level = "quiet"
+aggressive = true
+callback_url = "http://callback.example/x"
+tls_skip_verify = false
+
+[proxy]
+http = "http://127.0.0.1:8080"
+
+[graph]
+export_mermaid = true
+output_dir = "reports"
+
+[payload]
+enable_mutation = true
+
+[profile.fast.scanner]
+concurrency = 2
+
+[profile.fast.proxy]
+socks5 = "socks5://127.0.0.1:1080"
+`)
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fc, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile TOML: %v", err)
+	}
+	if fc.Target == nil || fc.Target.Host != "127.0.0.1" || fc.Target.Port != 8080 || !fc.Target.TLS {
+		t.Fatalf("target not decoded: %#v", fc.Target)
+	}
+	if err := fc.ApplyProfile("fast"); err != nil {
+		t.Fatal(err)
+	}
+	if fc.Scanner == nil || fc.Scanner.Concurrency != 2 || fc.Scanner.Timeout != 9 ||
+		!fc.Scanner.Aggressive || fc.Scanner.CallbackURL == "" {
+		t.Fatalf("profile replaced instead of deep merging scanner: %#v", fc.Scanner)
+	}
+	if fc.Proxy == nil || fc.Proxy.HTTP == "" || fc.Proxy.SOCKS5 == "" {
+		t.Fatalf("profile replaced instead of deep merging proxy: %#v", fc.Proxy)
+	}
+	if fc.Graph == nil || !fc.Graph.ExportMermaid || fc.Graph.OutputDir != "reports" {
+		t.Fatalf("graph config lost: %#v", fc.Graph)
+	}
+	if fc.Payload == nil || !fc.Payload.EnableMutation {
+		t.Fatalf("payload config lost: %#v", fc.Payload)
+	}
+	cfg := fc.Merge("", 0, 0, false, "", LogInfo)
+	if cfg.Token != "configured-token" || !cfg.Payload.EnableMutation ||
+		!cfg.Graph.ExportMermaid || cfg.Concurrency != 2 || cfg.Timeout != 9*time.Second {
+		t.Fatalf("merged config mismatch: %#v", cfg)
+	}
+}
+
+func TestApplyEmptyProfileFails(t *testing.T) {
+	fc := &FileConfig{Profiles: map[string]*ProfileConfig{"empty": nil}}
+	if err := fc.ApplyProfile("empty"); err == nil {
+		t.Fatal("nil profile must be rejected")
+	}
+}

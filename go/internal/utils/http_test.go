@@ -1,7 +1,11 @@
 package utils
 
 import (
+	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -64,5 +68,38 @@ func TestTruncateValidUTF8(t *testing.T) {
 	got := core.TruncateStr("ééé", 3)
 	if !utf8.ValidString(got) {
 		t.Fatalf("invalid utf8 %q", got)
+	}
+}
+
+func TestBuildPinnedClientOverridesDialOnly(t *testing.T) {
+	seenHost := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenHost <- r.Host
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer server.Close()
+
+	address := strings.TrimPrefix(server.URL, "http://")
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := BuildPinnedClient(time.Second, nil, true, "rebind.invalid", "127.0.0.1")
+	req, err := http.NewRequest(http.MethodGet, "http://rebind.invalid:"+port+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("pinned request failed: %v", err)
+	}
+	defer resp.Body.Close()
+	select {
+	case host := <-seenHost:
+		if host != "rebind.invalid:"+port {
+			t.Fatalf("Host header = %q", host)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("server did not receive request")
 	}
 }

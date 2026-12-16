@@ -210,10 +210,13 @@ func runScan(args []string) {
 
 	fileCfg := config.LoadDefault()
 	if f.configFile != "" {
-		if cfg, err := config.LoadFile(f.configFile); err == nil {
-			fileCfg = cfg
-			fmt.Printf("\033[32m[+]\033[0m Loaded config from %s\n", f.configFile)
+		cfg, err := config.LoadFile(f.configFile)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to load config %s: %v\n", f.configFile, err)
+			os.Exit(1)
 		}
+		fileCfg = cfg
+		fmt.Printf("\033[32m[+]\033[0m Loaded config from %s\n", f.configFile)
 	}
 
 	if f.profile != "" {
@@ -224,11 +227,11 @@ func runScan(args []string) {
 		fmt.Printf("\033[32m[+]\033[0m Using profile: %s\n", f.profile)
 	}
 
+	useTLS := f.tls || (fileCfg.Target != nil && fileCfg.Target.TLS)
 	level := config.LogInfo
-	cfg := fileCfg.Merge(f.token, 0, 0, f.tls, f.callback, level)
+	cfg := fileCfg.Merge(f.token, 0, 0, useTLS, f.callback, level)
 	applyNamedTokens(cfg, f.tokenNamed)
 	if f.timeout > 0 {
-		cfg.Timeout = 0
 		cfg.Timeout = time.Duration(f.timeout) * time.Second
 	}
 	if f.concurrency > 0 {
@@ -243,15 +246,35 @@ func runScan(args []string) {
 
 	var allTargets []core.Target
 	if f.target != "" {
-		allTargets = append(allTargets, core.ParseTargets(f.target, f.tls)...)
+		allTargets = append(allTargets, core.ParseTargets(f.target, useTLS)...)
 	}
 	if f.targets != "" {
-		allTargets = append(allTargets, core.ParseTargets(f.targets, f.tls)...)
+		allTargets = append(allTargets, core.ParseTargets(f.targets, useTLS)...)
 	}
 	if f.targetsFile != "" {
-		if targets, err := core.ParseTargetsFile(f.targetsFile, f.tls); err == nil {
-			allTargets = append(allTargets, targets...)
+		targets, err := core.ParseTargetsFile(f.targetsFile, useTLS)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to read targets file %s: %v\n", f.targetsFile, err)
+			os.Exit(1)
 		}
+		allTargets = append(allTargets, targets...)
+	}
+	explicitTargetFlags := f.target != "" || f.targets != "" || f.targetsFile != ""
+	if !explicitTargetFlags && fileCfg.Target != nil && strings.TrimSpace(fileCfg.Target.Host) != "" {
+		port := fileCfg.Target.Port
+		if port == 0 {
+			port = 80
+			if useTLS {
+				port = 443
+			}
+		}
+		if port < 1 || port > 65535 {
+			fmt.Printf("\033[31m[!]\033[0m Invalid target.port in config: %d\n", port)
+			os.Exit(1)
+		}
+		allTargets = append(allTargets, core.Target{
+			Host: strings.TrimSpace(fileCfg.Target.Host), Port: port, UseTLS: useTLS,
+		})
 	}
 
 	if len(allTargets) == 0 {
@@ -259,10 +282,12 @@ func runScan(args []string) {
 		os.Exit(1)
 	}
 
-	if f.token != "" {
-		for i := range allTargets {
-			allTargets[i].Token = f.token
-		}
+	targetToken := f.token
+	if targetToken == "" {
+		targetToken = cfg.Token
+	}
+	for i := range allTargets {
+		allTargets[i].Token = targetToken
 	}
 
 	if f.platform != "" {
@@ -272,32 +297,39 @@ func runScan(args []string) {
 		}
 	}
 
+	reportFormat, formatOK := normalizeReportFormat(f.format)
+	if !formatOK {
+		fmt.Printf("\033[31m[!]\033[0m Unsupported report format %q (use json|html|markdown)\n", f.format)
+		os.Exit(1)
+	}
+	if _, err := severitySet(f.severityFilter); err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+
 	printScanConfig(cfg, allTargets)
 
 	if f.dryRun {
-		printDryRun()
+		printDryRun(cfg)
 		return
 	}
 
+	var results []*core.ScanResult
 	if len(allTargets) == 1 {
-		t := allTargets[0]
-		result := scan.RunFullScan(t, cfg)
-
+		results = append(results, scan.RunFullScan(allTargets[0], cfg))
+	} else {
+		results = scan.RunMultiScan(allTargets, cfg)
+	}
+	for _, result := range results {
 		if f.severityFilter != "" {
 			filterFindings(result, f.severityFilter)
 		}
-
-		if f.output != "" {
-			writeReport(result, f.output, f.format)
-		}
-	} else {
-		results := scan.RunMultiScan(allTargets, cfg)
-		if f.output != "" {
-			if err := report.WriteJSONMulti(results, f.output); err != nil {
-				fmt.Printf("\033[31m[!]\033[0m Failed to write report: %v\n", err)
-			} else {
-				fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s\n", f.output)
-			}
+	}
+	if f.output != "" {
+		if err := writeReports(results, f.output, reportFormat); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to write report: %v\n", err)
+		} else {
+			fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s (%s)\n", f.output, reportFormat)
 		}
 	}
 }
@@ -372,9 +404,9 @@ func printScanConfig(cfg *config.Config, targets []core.Target) {
 	fmt.Printf("\033[36m%s\033[0m\n", "└─────────────────────────────────────────────┘")
 }
 
-func printDryRun() {
+func printDryRun(cfg *config.Config) {
 	fmt.Printf("\n\033[36m[*]\033[0m Dry-run: DAG execution plan\n\n")
-	scanner := scan.NewScanner(config.Default())
+	scanner := scan.NewScanner(cfg)
 	dag := scanner.BuildDAGForDryRun()
 	levels := dag.TopologicalLevels()
 	nodes := dag.Nodes()
@@ -396,21 +428,7 @@ func printDryRun() {
 }
 
 func filterFindings(result *core.ScanResult, filter string) {
-	allowed := make(map[core.Severity]bool)
-	for _, s := range strings.Split(filter, ",") {
-		switch strings.ToLower(strings.TrimSpace(s)) {
-		case "critical":
-			allowed[core.Critical] = true
-		case "high":
-			allowed[core.High] = true
-		case "medium":
-			allowed[core.Medium] = true
-		case "low":
-			allowed[core.Low] = true
-		case "info":
-			allowed[core.Info] = true
-		}
-	}
+	allowed, _ := severitySet(filter)
 	var filtered []core.Finding
 	for _, f := range result.Findings {
 		if allowed[f.Severity] {
@@ -420,21 +438,71 @@ func filterFindings(result *core.ScanResult, filter string) {
 	result.Findings = filtered
 }
 
-func writeReport(result *core.ScanResult, path, format string) {
-	var err error
-	switch format {
-	case "html":
-		err = report.WriteHTML(result, path)
-	case "markdown", "md":
-		err = report.WriteMarkdown(result, path)
-	default:
-		err = report.WriteJSON(result, path)
+func severitySet(filter string) (map[core.Severity]bool, error) {
+	allowed := make(map[core.Severity]bool)
+	if strings.TrimSpace(filter) == "" {
+		return allowed, nil
 	}
-	if err != nil {
+	for _, item := range strings.Split(filter, ",") {
+		severity, ok := parseSeverity(item)
+		if !ok {
+			return nil, fmt.Errorf("invalid severity %q in filter", strings.TrimSpace(item))
+		}
+		allowed[severity] = true
+	}
+	return allowed, nil
+}
+
+func normalizeReportFormat(format string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "json":
+		return "json", true
+	case "html":
+		return "html", true
+	case "md", "markdown":
+		return "markdown", true
+	default:
+		return "", false
+	}
+}
+
+func writeReport(result *core.ScanResult, path, format string) {
+	if err := writeReports([]*core.ScanResult{result}, path, format); err != nil {
 		fmt.Printf("\033[31m[!]\033[0m Failed to write report: %v\n", err)
 	} else {
 		fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s (%s)\n", path, format)
 	}
+}
+
+func writeReports(results []*core.ScanResult, path, format string) error {
+	normalized, ok := normalizeReportFormat(format)
+	if !ok {
+		return fmt.Errorf("unsupported report format %q", format)
+	}
+	var err error
+	if len(results) > 1 {
+		switch normalized {
+		case "html":
+			err = report.WriteHTMLMulti(results, path)
+		case "markdown":
+			err = report.WriteMarkdownMulti(results, path)
+		default:
+			err = report.WriteJSONMulti(results, path)
+		}
+		return err
+	}
+	if len(results) == 0 {
+		return fmt.Errorf("no scan results to write")
+	}
+	switch normalized {
+	case "html":
+		err = report.WriteHTML(results[0], path)
+	case "markdown":
+		err = report.WriteMarkdown(results[0], path)
+	default:
+		err = report.WriteJSON(results[0], path)
+	}
+	return err
 }
 
 type exploitFlags struct {

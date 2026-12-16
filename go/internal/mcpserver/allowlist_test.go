@@ -1,7 +1,11 @@
 package mcpserver
 
 import (
+	"bytes"
+	"encoding/json"
 	"io"
+	"net/netip"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +59,41 @@ func TestClampTimeout(t *testing.T) {
 	}
 	if s.clampTimeout(15) != 15 {
 		t.Fatal("passthrough")
+	}
+}
+
+func TestValidateTargetPinsResolvedAddress(t *testing.T) {
+	s := New(Options{AuditLog: io.Discard})
+	target, err := s.validateTarget("localhost:8080")
+	if err != nil {
+		t.Fatalf("localhost: %v", err)
+	}
+	address, err := netip.ParseAddr(target.DialIP)
+	if err != nil || !address.IsLoopback() {
+		t.Fatalf("DialIP = %q, want a loopback address", target.DialIP)
+	}
+}
+
+func TestAuditRedactsSensitiveArguments(t *testing.T) {
+	var audit bytes.Buffer
+	s := New(Options{AuditLog: &audit})
+	secret := "very" + "secret" + "token"
+	args, err := json.Marshal(map[string]interface{}{
+		"target": "not-a-target",
+		"token":  secret,
+		"headers": map[string]string{
+			"Authorization": "Bearer " + secret,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.callTool("catchclaw_scan", args)
+	logged := audit.String()
+	if strings.Contains(logged, secret) {
+		t.Fatalf("audit log leaked token: %s", logged)
+	}
+	if !strings.Contains(logged, "[REDACTED]") {
+		t.Fatalf("audit log did not mark redacted values: %s", logged)
 	}
 }

@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -87,7 +88,13 @@ func (g *AttackGraph) RecordSkip(id int) {
 func (g *AttackGraph) ToMermaid(nodes map[int][2]string) string {
 	var sb strings.Builder
 	sb.WriteString("graph TD\n")
-	for id, status := range g.NodeStatus {
+	ids := make([]int, 0, len(g.NodeStatus))
+	for id := range g.NodeStatus {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		status := g.NodeStatus[id]
 		namePhase := nodes[id]
 		name := namePhase[0]
 		phase := namePhase[1]
@@ -106,7 +113,17 @@ func (g *AttackGraph) ToMermaid(nodes map[int][2]string) string {
 		}
 		fmt.Fprintf(&sb, "    N%d[\"%s\"]:::%s\n", id, label, class)
 	}
-	for _, e := range g.Edges {
+	edges := append([]AttackEdge(nil), g.Edges...)
+	sort.SliceStable(edges, func(i, j int) bool {
+		if edges[i].FromID != edges[j].FromID {
+			return edges[i].FromID < edges[j].FromID
+		}
+		if edges[i].ToID != edges[j].ToID {
+			return edges[i].ToID < edges[j].ToID
+		}
+		return edges[i].ToName < edges[j].ToName
+	})
+	for _, e := range edges {
 		fmt.Fprintf(&sb, "    N%d --> N%d\n", e.FromID, e.ToID)
 	}
 	sb.WriteString("    classDef hit fill:#ff6b6b,stroke:#c92a2a,color:#fff\n")
@@ -206,9 +223,15 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 	if len(d.nodes) == 0 {
 		return nil, NewAttackGraph()
 	}
+	quiet := quietMode(cfg)
+	logf := func(format string, args ...interface{}) {
+		if !quiet {
+			fmt.Printf(format, args...)
+		}
+	}
 
-	fmt.Printf("\n\033[36m[*]\033[0m DAG Attack Chain (%d nodes, concurrency=%d) %s\n", len(d.nodes), d.concurrency, strings.Repeat("═", 30))
-	fmt.Printf("\033[36m[*]\033[0m Target: %s\n", target)
+	logf("\n\033[36m[*]\033[0m DAG Attack Chain (%d nodes, concurrency=%d) %s\n", len(d.nodes), d.concurrency, strings.Repeat("═", 30))
+	logf("\033[36m[*]\033[0m Target: %s\n", target)
 
 	start := time.Now()
 	levels := d.TopologicalLevels()
@@ -225,7 +248,7 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 		if len(level) == 0 {
 			continue
 		}
-		fmt.Printf("\n\033[36m[*]\033[0m --- Level %d: %d nodes ---\n", levelIdx, len(level))
+		logf("\n\033[36m[*]\033[0m --- Level %d: %d nodes ---\n", levelIdx, len(level))
 
 		var wg sync.WaitGroup
 		for _, idx := range level {
@@ -279,7 +302,7 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 				switch outcome {
 				case OutcomeBlocked:
 					if !chainState.WAFDetected {
-						fmt.Printf("  \033[33m[!]\033[0m [Insight] WAF detected! Enabling adaptive evasion.\n")
+						logf("  \033[33m[!]\033[0m [Insight] WAF detected! Enabling adaptive evasion.\n")
 						chainState.WAFDetected = true
 					}
 				case OutcomeRefused:
@@ -295,7 +318,7 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 				mu.Unlock()
 
 				if count > 0 {
-					fmt.Printf("  \033[32m[+]\033[0m %s: %d findings\n", n.Name, count)
+					logf("  \033[32m[+]\033[0m %s: %d findings\n", n.Name, count)
 				}
 
 				status := StatusDone
@@ -325,22 +348,34 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 		score = 100
 	}
 
-	fmt.Printf("\n\033[36m[*]\033[0m DAG chain complete: %d findings, risk score %d/100, %v %s\n",
+	logf("\n\033[36m[*]\033[0m DAG chain complete: %d findings, risk score %d/100, %v %s\n",
 		len(allFindings), score, elapsed, strings.Repeat("═", 20))
 
 	return allFindings, graph
 }
 
 func (d *DAG) ExecuteSingle(id int, target Target, cfg interface{}) []Finding {
+	quiet := quietMode(cfg)
 	for _, n := range d.nodes {
 		if n.ID == id {
-			fmt.Printf("\033[36m[*]\033[0m Running single chain: %s (#%d)\n", n.Name, n.ID)
+			if !quiet {
+				fmt.Printf("\033[36m[*]\033[0m Running single chain: %s (#%d)\n", n.Name, n.ID)
+			}
 			findings, _ := n.Run(target, cfg)
 			return findings
 		}
 	}
-	fmt.Printf("  \033[31m[-]\033[0m Chain #%d not found\n", id)
+	if !quiet {
+		fmt.Printf("  \033[31m[-]\033[0m Chain #%d not found\n", id)
+	}
 	return nil
+}
+
+func quietMode(cfg interface{}) bool {
+	if value, ok := cfg.(interface{ QuietMode() bool }); ok {
+		return value.QuietMode()
+	}
+	return false
 }
 
 func (d *DAG) ExecutePhase(target Target, cfg interface{}, phases []string, onProgress func(int, string, NodeStatus)) ([]Finding, *AttackGraph) {

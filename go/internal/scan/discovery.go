@@ -1,9 +1,10 @@
 package scan
 
 import (
-	"fmt"
 	"io"
 	"net"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,11 +51,18 @@ var platformFingerprints = map[core.Platform][]string{
 }
 
 func PortScan(host string, ports []int, timeout time.Duration, concurrency int) []int {
+	return PortScanPinned(host, host, ports, timeout, concurrency)
+}
+
+func PortScanPinned(host, dialHost string, ports []int, timeout time.Duration, concurrency int) []int {
 	if ports == nil {
 		ports = commonPorts
 	}
 	if concurrency < 1 {
 		concurrency = 50
+	}
+	if strings.TrimSpace(dialHost) == "" {
+		dialHost = host
 	}
 
 	var openPorts []int
@@ -69,7 +77,7 @@ func PortScan(host string, ports []int, timeout time.Duration, concurrency int) 
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			conn, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", host, p), timeout)
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort(dialHost, strconv.Itoa(p)), timeout)
 			if err != nil {
 				return
 			}
@@ -80,16 +88,22 @@ func PortScan(host string, ports []int, timeout time.Duration, concurrency int) 
 		}(port)
 	}
 	wg.Wait()
+	sort.Ints(openPorts)
 	return openPorts
 }
 
 func DetectPlatform(host string, port int, tls bool, timeout time.Duration) (core.Platform, string) {
-	baseURL := fmt.Sprintf("http://%s:%d", host, port)
-	if tls {
-		baseURL = fmt.Sprintf("https://%s:%d", host, port)
-	}
+	return DetectPlatformPinned(host, host, port, tls, timeout)
+}
 
-	client := utils.BuildClient(timeout, nil, true)
+func DetectPlatformPinned(host, dialHost string, port int, tls bool, timeout time.Duration) (core.Platform, string) {
+	scheme := "http"
+	if tls {
+		scheme = "https"
+	}
+	baseURL := scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port))
+
+	client := utils.BuildPinnedClient(timeout, nil, true, host, dialHost)
 
 	for platform, paths := range platformFingerprints {
 		for _, path := range paths {
@@ -213,14 +227,18 @@ func DetectPlatform(host string, port int, tls bool, timeout time.Duration) (cor
 }
 
 func DiscoverServices(host string, ports []int, timeout time.Duration, concurrency int) []DiscoveryResult {
-	openPorts := PortScan(host, ports, timeout, concurrency)
+	return DiscoverServicesPinned(host, host, ports, timeout, concurrency)
+}
+
+func DiscoverServicesPinned(host, dialHost string, ports []int, timeout time.Duration, concurrency int) []DiscoveryResult {
+	openPorts := PortScanPinned(host, dialHost, ports, timeout, concurrency)
 	var results []DiscoveryResult
 
-	client := utils.BuildClient(timeout, nil, true)
+	client := utils.BuildPinnedClient(timeout, nil, true, host, dialHost)
 	for _, port := range openPorts {
-		platform, banner := DetectPlatform(host, port, false, timeout)
+		platform, banner := DetectPlatformPinned(host, dialHost, port, false, timeout)
 		if platform == core.PlatformUnknown {
-			baseURL := fmt.Sprintf("http://%s:%d", host, port)
+			baseURL := "http://" + net.JoinHostPort(host, strconv.Itoa(port))
 			resp, err := client.Get(baseURL)
 			if err == nil {
 				bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))

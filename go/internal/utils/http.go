@@ -30,13 +30,13 @@ func sharedTransport(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTL
 	if proxyCfg != nil {
 		p = *proxyCfg
 	}
-	key := fmt.Sprintf("%s|%s|%s|%v", p.HTTP, p.HTTPS, p.SOCKS5, skipTLSVerify)
-	if cached, ok := transportCache.Load(key); ok {
-		return cached.(*http.Transport)
-	}
 	dialTimeout := timeout
 	if dialTimeout <= 0 {
 		dialTimeout = 30 * time.Second
+	}
+	key := fmt.Sprintf("%s|%s|%s|%v|%s", p.HTTP, p.HTTPS, p.SOCKS5, skipTLSVerify, dialTimeout)
+	if cached, ok := transportCache.Load(key); ok {
+		return cached.(*http.Transport)
 	}
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skipTLSVerify},
@@ -66,7 +66,30 @@ func sharedTransport(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTL
 }
 
 func BuildClient(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVerify bool) *http.Client {
+	return BuildPinnedClient(timeout, proxyCfg, skipTLSVerify, "", "")
+}
+
+func BuildPinnedClient(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVerify bool, pinnedHost, pinnedIP string) *http.Client {
 	transport := sharedTransport(timeout, proxyCfg, skipTLSVerify)
+	pinnedHost = strings.Trim(strings.TrimSpace(pinnedHost), "[]")
+	pinnedIP = strings.TrimSpace(pinnedIP)
+	if pinnedHost != "" && pinnedIP != "" {
+		cloned := transport.Clone()
+		dialTimeout := timeout
+		if dialTimeout <= 0 {
+			dialTimeout = 30 * time.Second
+		}
+		dialer := &net.Dialer{Timeout: dialTimeout}
+		cloned.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+			dialAddress := address
+			host, port, err := net.SplitHostPort(address)
+			if err == nil && strings.EqualFold(strings.Trim(host, "[]"), pinnedHost) {
+				dialAddress = net.JoinHostPort(pinnedIP, port)
+			}
+			return dialer.DialContext(ctx, network, dialAddress)
+		}
+		transport = cloned
+	}
 
 	return &http.Client{
 		Transport: transport,
