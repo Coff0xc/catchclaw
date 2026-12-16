@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 )
 
@@ -44,53 +45,53 @@ func ParseLogLevel(s string) LogLevel {
 }
 
 type ProxyConfig struct {
-	HTTP   string `json:"http,omitempty" yaml:"http"`
-	HTTPS  string `json:"https,omitempty" yaml:"https"`
-	SOCKS5 string `json:"socks5,omitempty" yaml:"socks5"`
+	HTTP   string `json:"http,omitempty" yaml:"http" toml:"http"`
+	HTTPS  string `json:"https,omitempty" yaml:"https" toml:"https"`
+	SOCKS5 string `json:"socks5,omitempty" yaml:"socks5" toml:"socks5"`
 }
 
 type GraphConfig struct {
-	ExportMermaid bool   `json:"export_mermaid" yaml:"export_mermaid"`
-	ExportJSON    bool   `json:"export_json" yaml:"export_json"`
-	OutputDir     string `json:"output_dir,omitempty" yaml:"output_dir"`
+	ExportMermaid bool   `json:"export_mermaid" yaml:"export_mermaid" toml:"export_mermaid"`
+	ExportJSON    bool   `json:"export_json" yaml:"export_json" toml:"export_json"`
+	OutputDir     string `json:"output_dir,omitempty" yaml:"output_dir" toml:"output_dir"`
 }
 
 type PayloadConfig struct {
-	File           string `json:"file,omitempty" yaml:"file"`
-	EnableMutation bool   `json:"enable_mutation" yaml:"enable_mutation"`
+	File           string `json:"file,omitempty" yaml:"file" toml:"file"`
+	EnableMutation bool   `json:"enable_mutation" yaml:"enable_mutation" toml:"enable_mutation"`
 }
 
 type TargetConfig struct {
-	Host  string `json:"host,omitempty" yaml:"host"`
-	Port  int    `json:"port,omitempty" yaml:"port"`
-	TLS   bool   `json:"tls,omitempty" yaml:"tls"`
-	Token string `json:"token,omitempty" yaml:"token"`
+	Host  string `json:"host,omitempty" yaml:"host" toml:"host"`
+	Port  int    `json:"port,omitempty" yaml:"port" toml:"port"`
+	TLS   bool   `json:"tls,omitempty" yaml:"tls" toml:"tls"`
+	Token string `json:"token,omitempty" yaml:"token" toml:"token"`
 }
 
 type ScannerConfig struct {
-	Timeout       int    `json:"timeout,omitempty" yaml:"timeout"`
-	Concurrency   int    `json:"concurrency,omitempty" yaml:"concurrency"`
-	LogLevel      string `json:"log_level,omitempty" yaml:"log_level"`
-	Aggressive    bool   `json:"aggressive,omitempty" yaml:"aggressive"`
-	CallbackURL   string `json:"callback_url,omitempty" yaml:"callback_url"`
-	TLSSkipVerify *bool  `json:"tls_skip_verify,omitempty" yaml:"tls_skip_verify"`
+	Timeout       int    `json:"timeout,omitempty" yaml:"timeout" toml:"timeout"`
+	Concurrency   int    `json:"concurrency,omitempty" yaml:"concurrency" toml:"concurrency"`
+	LogLevel      string `json:"log_level,omitempty" yaml:"log_level" toml:"log_level"`
+	Aggressive    bool   `json:"aggressive,omitempty" yaml:"aggressive" toml:"aggressive"`
+	CallbackURL   string `json:"callback_url,omitempty" yaml:"callback_url" toml:"callback_url"`
+	TLSSkipVerify *bool  `json:"tls_skip_verify,omitempty" yaml:"tls_skip_verify" toml:"tls_skip_verify"`
 }
 
 type ProfileConfig struct {
-	Scanner *ScannerConfig `json:"scanner,omitempty" yaml:"scanner"`
-	Proxy   *ProxyConfig   `json:"proxy,omitempty" yaml:"proxy"`
-	Graph   *GraphConfig   `json:"graph,omitempty" yaml:"graph"`
-	Payload *PayloadConfig `json:"payload,omitempty" yaml:"payload"`
+	Scanner *ScannerConfig `json:"scanner,omitempty" yaml:"scanner" toml:"scanner"`
+	Proxy   *ProxyConfig   `json:"proxy,omitempty" yaml:"proxy" toml:"proxy"`
+	Graph   *GraphConfig   `json:"graph,omitempty" yaml:"graph" toml:"graph"`
+	Payload *PayloadConfig `json:"payload,omitempty" yaml:"payload" toml:"payload"`
 }
 
 type FileConfig struct {
-	Target   *TargetConfig             `json:"target,omitempty" yaml:"target"`
-	Tokens   map[string]string         `json:"tokens,omitempty" yaml:"tokens"`
-	Scanner  *ScannerConfig            `json:"scanner,omitempty" yaml:"scanner"`
-	Proxy    *ProxyConfig              `json:"proxy,omitempty" yaml:"proxy"`
-	Graph    *GraphConfig              `json:"graph,omitempty" yaml:"graph"`
-	Payload  *PayloadConfig            `json:"payload,omitempty" yaml:"payload"`
-	Profiles map[string]*ProfileConfig `json:"profile,omitempty" yaml:"profile"`
+	Target   *TargetConfig             `json:"target,omitempty" yaml:"target" toml:"target"`
+	Tokens   map[string]string         `json:"tokens,omitempty" yaml:"tokens" toml:"tokens"`
+	Scanner  *ScannerConfig            `json:"scanner,omitempty" yaml:"scanner" toml:"scanner"`
+	Proxy    *ProxyConfig              `json:"proxy,omitempty" yaml:"proxy" toml:"proxy"`
+	Graph    *GraphConfig              `json:"graph,omitempty" yaml:"graph" toml:"graph"`
+	Payload  *PayloadConfig            `json:"payload,omitempty" yaml:"payload" toml:"payload"`
+	Profiles map[string]*ProfileConfig `json:"profile,omitempty" yaml:"profile" toml:"profile"`
 }
 
 type Config struct {
@@ -130,6 +131,8 @@ func LoadFile(path string) (*FileConfig, error) {
 		err = json.Unmarshal(data, &cfg)
 	case ".yaml", ".yml":
 		err = yaml.Unmarshal(data, &cfg)
+	case ".toml":
+		_, err = toml.Decode(string(data), &cfg)
 	default:
 		if err = yaml.Unmarshal(data, &cfg); err != nil {
 			err = json.Unmarshal(data, &cfg)
@@ -142,7 +145,7 @@ func LoadFile(path string) (*FileConfig, error) {
 }
 
 func LoadDefault() *FileConfig {
-	candidates := []string{"catchclaw.toml", "catchclaw.yaml", "catchclaw.yml", ".catchclaw.toml", ".catchclaw.yaml"}
+	candidates := []string{"catchclaw.toml", "catchclaw.yaml", "catchclaw.yml", ".catchclaw.toml", ".catchclaw.yaml", ".catchclaw.yml"}
 	for _, c := range candidates {
 		if cfg, err := LoadFile(c); err == nil {
 			return cfg
@@ -160,19 +163,109 @@ func (fc *FileConfig) ApplyProfile(name string) error {
 		}
 		return fmt.Errorf("profile %q not found. Available: %v", name, names)
 	}
-	if profile.Scanner != nil {
-		fc.Scanner = profile.Scanner
+	if profile == nil {
+		return fmt.Errorf("profile %q is empty", name)
 	}
-	if profile.Proxy != nil {
-		fc.Proxy = profile.Proxy
-	}
-	if profile.Graph != nil {
-		fc.Graph = profile.Graph
-	}
-	if profile.Payload != nil {
-		fc.Payload = profile.Payload
-	}
+	mergeScannerConfig(&fc.Scanner, profile.Scanner)
+	mergeProxyConfig(&fc.Proxy, profile.Proxy)
+	mergeGraphConfig(&fc.Graph, profile.Graph)
+	mergePayloadConfig(&fc.Payload, profile.Payload)
 	return nil
+}
+
+func mergeScannerConfig(dst **ScannerConfig, src *ScannerConfig) {
+	if src == nil {
+		return
+	}
+	if *dst == nil {
+		copy := *src
+		if src.TLSSkipVerify != nil {
+			value := *src.TLSSkipVerify
+			copy.TLSSkipVerify = &value
+		}
+		*dst = &copy
+		return
+	}
+	target := *dst
+	if src.Timeout != 0 {
+		target.Timeout = src.Timeout
+	}
+	if src.Concurrency != 0 {
+		target.Concurrency = src.Concurrency
+	}
+	if src.LogLevel != "" {
+		target.LogLevel = src.LogLevel
+	}
+	if src.Aggressive {
+		target.Aggressive = true
+	}
+	if src.CallbackURL != "" {
+		target.CallbackURL = src.CallbackURL
+	}
+	if src.TLSSkipVerify != nil {
+		value := *src.TLSSkipVerify
+		target.TLSSkipVerify = &value
+	}
+}
+
+func mergeProxyConfig(dst **ProxyConfig, src *ProxyConfig) {
+	if src == nil {
+		return
+	}
+	if *dst == nil {
+		copy := *src
+		*dst = &copy
+		return
+	}
+	target := *dst
+	if src.HTTP != "" {
+		target.HTTP = src.HTTP
+	}
+	if src.HTTPS != "" {
+		target.HTTPS = src.HTTPS
+	}
+	if src.SOCKS5 != "" {
+		target.SOCKS5 = src.SOCKS5
+	}
+}
+
+func mergeGraphConfig(dst **GraphConfig, src *GraphConfig) {
+	if src == nil {
+		return
+	}
+	if *dst == nil {
+		copy := *src
+		*dst = &copy
+		return
+	}
+	target := *dst
+	if src.ExportMermaid {
+		target.ExportMermaid = true
+	}
+	if src.ExportJSON {
+		target.ExportJSON = true
+	}
+	if src.OutputDir != "" {
+		target.OutputDir = src.OutputDir
+	}
+}
+
+func mergePayloadConfig(dst **PayloadConfig, src *PayloadConfig) {
+	if src == nil {
+		return
+	}
+	if *dst == nil {
+		copy := *src
+		*dst = &copy
+		return
+	}
+	target := *dst
+	if src.File != "" {
+		target.File = src.File
+	}
+	if src.EnableMutation {
+		target.EnableMutation = true
+	}
 }
 
 func (fc *FileConfig) Merge(token string, timeout time.Duration, concurrency int, tls bool, callback string, level LogLevel) *Config {
@@ -244,6 +337,10 @@ func (fc *FileConfig) Merge(token string, timeout time.Duration, concurrency int
 
 func (c *Config) HasProxy() bool {
 	return c.Proxy.HTTP != "" || c.Proxy.HTTPS != "" || c.Proxy.SOCKS5 != ""
+}
+
+func (c *Config) QuietMode() bool {
+	return c != nil && c.Quiet
 }
 
 func (c *Config) PrimaryProxy() string {
