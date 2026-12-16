@@ -348,9 +348,22 @@ func (d *DAG) ExecutePhase(target Target, cfg interface{}, phases []string, onPr
 	for _, p := range phases {
 		phaseSet[p] = true
 	}
+	inFiltered := make(map[int]bool)
+	for _, n := range d.nodes {
+		if phaseSet[n.Phase] {
+			inFiltered[n.ID] = true
+		}
+	}
 	filtered := NewDAG(d.concurrency)
 	for _, n := range d.nodes {
 		if phaseSet[n.Phase] {
+			var deps []int
+			for _, dep := range n.DependsOn {
+				if inFiltered[dep] {
+					deps = append(deps, dep)
+				}
+			}
+			n.DependsOn = deps
 			filtered.AddNode(n)
 		}
 	}
