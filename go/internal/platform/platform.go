@@ -172,6 +172,7 @@ var global = NewRegistry()
 
 func init() {
 	global.Register(NewOpenClawProfile())
+	global.Register(NewOpenWebUIProfile())
 	global.Register(NewDifyProfile())
 	global.Register(NewFastGPTProfile())
 	global.Register(NewLobeChatProfile())

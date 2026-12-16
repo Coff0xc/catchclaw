@@ -8,7 +8,8 @@ import (
 func TestParsePlatform(t *testing.T) {
 	cases := map[string]core.Platform{
 		"dify":           core.PlatformDify,
-		"Open-WebUI":     core.PlatformOpenClaw,
+		"Open-WebUI":     core.PlatformOpenWebUI,
+		"openclaw":       core.PlatformOpenClaw,
 		"ollama":         core.PlatformOllama,
 		"jupyter":        core.PlatformJupyter,
 		"not-a-platform": core.PlatformUnknown,
