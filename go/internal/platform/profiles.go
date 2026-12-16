@@ -97,11 +97,52 @@ func NewOpenClawProfile() Profile {
 			EPCredentialStore:  EP("/api/credentials/store", MethodPOST),
 		},
 		fingerprint: FingerprintSpec{
-			BodyKeywords:  []string{"openclaw", "open-webui", "open webui", "ollama", "chat completions"},
+			BodyKeywords:  []string{"openclaw"},
 			HeaderMarkers: map[string]string{"X-OpenClaw-Version": ""},
 			ProbeEndpoints: []ProbeEndpoint{
 				{Path: "/api/version", Method: "GET", AcceptStatus: []int{200}},
 				{Path: "/api/config", Method: "GET", AcceptStatus: []int{200}},
+			},
+		},
+	}
+}
+
+func NewOpenWebUIProfile() Profile {
+	return &baseProfile{
+		platform: core.PlatformOpenWebUI,
+		name:     "Open WebUI",
+		caps: Capabilities{
+			ChatCompletion: true, FileUpload: true, AdminPanel: true,
+			PluginSystem: true, WorkflowEngine: true, RAGPipeline: true,
+			Webhook: true, Audio: true, MultiTenant: true, SkillSystem: true,
+		},
+		defaultPorts: []int{3000, 8080},
+		endpoints: map[EndpointKind]*Endpoint{
+			EPAuthLogin:          EP("/api/v1/auths/signin", MethodPOST, "/api/v1/auths/signup", MethodPOST),
+			EPChatCompletion:     EP("/api/chat/completions", MethodPOST, "/openai/chat/completions", MethodPOST),
+			EPSystemConfig:       EP("/api/config", MethodGET),
+			EPSystemVersion:      EP("/api/version", MethodGET),
+			EPSystemHealth:       EP("/health", MethodGET),
+			EPModelList:          EP("/api/models", MethodGET),
+			EPFileUpload:         EP("/api/v1/files/", MethodPOST),
+			EPFileList:           EP("/api/v1/files/", MethodGET),
+			EPUserList:           EP("/api/v1/users/", MethodGET),
+			EPUserProfile:        EP("/api/v1/users/user/info", MethodGET),
+			EPConversationList:   EP("/api/v1/chats/", MethodGET),
+			EPToolList:           EP("/api/v1/tools/", MethodGET),
+			EPToolInvoke:         EP("/api/v1/tools/id/{id}/valves", MethodPOST),
+			EPWorkflowRun:        EP("/api/v1/functions/create", MethodPOST),
+			EPKnowledgeBase:      EP("/api/v1/knowledge/", MethodGET),
+			EPDocumentUpload:     EP("/api/v1/retrieval/process/file", MethodPOST),
+			EPSearchQuery:        EP("/api/v1/retrieval/process/web", MethodPOST),
+			EPAudioTranscription: EP("/api/v1/audio/transcriptions", MethodPOST),
+		},
+		fingerprint: FingerprintSpec{
+			BodyKeywords: []string{"open-webui", "open webui", "openwebui", "enable_signup"},
+			ProbeEndpoints: []ProbeEndpoint{
+				{Path: "/api/config", Method: "GET", AcceptStatus: []int{200}, BodyContains: "enable_signup"},
+				{Path: "/api/version", Method: "GET", AcceptStatus: []int{200}},
+				{Path: "/api/models", Method: "GET", AcceptStatus: []int{200}},
 			},
 		},
 	}

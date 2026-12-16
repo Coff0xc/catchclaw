@@ -3,6 +3,7 @@ package scan
 import (
 	"io"
 	"net"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,37 +18,44 @@ type DiscoveryResult struct {
 	Host     string
 	Port     int
 	Open     bool
+	TLS      bool
 	Platform core.Platform
 	Banner   string
 }
 
 var commonPorts = []int{80, 443, 3000, 3001, 3010, 3080, 4000, 5000, 5001, 5670, 6333, 7860, 7861, 8000, 8001, 8080, 8081, 8188, 8265, 8888, 9380, 9997, 9999, 11434, 19530}
 
-var platformFingerprints = map[core.Platform][]string{
-	core.PlatformOpenClaw:    {"/api/version", "/api/config", "/api/health"},
-	core.PlatformDify:        {"/api/v1/version", "/health"},
-	core.PlatformFastGPT:     {"/api/version", "/healthz"},
-	core.PlatformLobeChat:    {"/api/version", "/api/health"},
-	core.PlatformNextChat:    {"/api/config"},
-	core.PlatformAnythingLLM: {"/api/version", "/api/health"},
-	core.PlatformFlowise:     {"/api/v1/version", "/healthz"},
-	core.PlatformRagFlow:     {"/api/v1/version", "/health"},
-	core.PlatformLibreChat:   {"/api/config", "/health"},
-	core.PlatformLangflow:    {"/api/v1/version", "/health"},
-	core.PlatformLiteLLM:     {"/health", "/models"},
-	core.PlatformOllama:      {"/api/tags"},
-	core.PlatformVLLM:        {"/v1/models", "/health"},
-	core.PlatformRay:         {"/api/version"},
-	core.PlatformMLflow:      {"/health", "/version"},
-	core.PlatformGradio:      {"/config", "/info"},
-	core.PlatformComfyUI:     {"/system_stats"},
-	core.PlatformDBGPT:       {"/api/v1/version"},
-	core.PlatformChromaDB:    {"/api/v1/version", "/api/v1/heartbeat"},
-	core.PlatformQdrant:      {"/collections"},
-	core.PlatformWeaviate:    {"/v1/meta"},
-	core.PlatformLocalAI:     {"/v1/models"},
-	core.PlatformXinference:  {"/v1/version"},
-	core.PlatformJupyter:     {"/api", "/api/status"},
+type platformFingerprint struct {
+	platform core.Platform
+	paths    []string
+}
+
+var platformFingerprints = []platformFingerprint{
+	{core.PlatformOpenClaw, []string{"/api/version", "/api/config", "/api/health"}},
+	{core.PlatformOpenWebUI, []string{"/api/config", "/api/version", "/api/models"}},
+	{core.PlatformDify, []string{"/api/v1/version", "/health"}},
+	{core.PlatformFastGPT, []string{"/api/version", "/healthz"}},
+	{core.PlatformLobeChat, []string{"/api/version", "/api/health"}},
+	{core.PlatformNextChat, []string{"/api/config"}},
+	{core.PlatformAnythingLLM, []string{"/api/version", "/api/health"}},
+	{core.PlatformFlowise, []string{"/api/v1/version", "/healthz"}},
+	{core.PlatformRagFlow, []string{"/api/v1/version", "/health"}},
+	{core.PlatformLibreChat, []string{"/api/config", "/health"}},
+	{core.PlatformLangflow, []string{"/api/v1/version", "/health"}},
+	{core.PlatformLiteLLM, []string{"/health", "/models"}},
+	{core.PlatformOllama, []string{"/api/tags"}},
+	{core.PlatformVLLM, []string{"/metrics", "/v1/models", "/health"}},
+	{core.PlatformRay, []string{"/api/version"}},
+	{core.PlatformMLflow, []string{"/version", "/health", "/api/2.0/mlflow/registered-models/list"}},
+	{core.PlatformGradio, []string{"/config", "/info"}},
+	{core.PlatformComfyUI, []string{"/system_stats"}},
+	{core.PlatformDBGPT, []string{"/api/v1/version"}},
+	{core.PlatformChromaDB, []string{"/api/v1/version", "/api/v1/heartbeat"}},
+	{core.PlatformQdrant, []string{"/collections", "/"}},
+	{core.PlatformWeaviate, []string{"/v1/meta"}},
+	{core.PlatformLocalAI, []string{"/v1/models", "/api/version"}},
+	{core.PlatformXinference, []string{"/v1/version"}},
+	{core.PlatformJupyter, []string{"/api", "/api/status"}},
 }
 
 func PortScan(host string, ports []int, timeout time.Duration, concurrency int) []int {
@@ -105,8 +113,8 @@ func DetectPlatformPinned(host, dialHost string, port int, tls bool, timeout tim
 
 	client := utils.BuildPinnedClient(timeout, nil, true, host, dialHost)
 
-	for platform, paths := range platformFingerprints {
-		for _, path := range paths {
+	for _, fingerprint := range platformFingerprints {
+		for _, path := range fingerprint.paths {
 			url := baseURL + path
 			resp, err := client.Get(url)
 			if err != nil {
@@ -120,110 +128,83 @@ func DetectPlatformPinned(host, dialHost string, port int, tls bool, timeout tim
 			body := string(bodyBytes)
 
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				lowerBody := strings.ToLower(body)
-				switch platform {
-				case core.PlatformOpenClaw:
-					if strings.Contains(lowerBody, "openclaw") || strings.Contains(lowerBody, "open-webui") || strings.Contains(lowerBody, "ollama") {
-						return platform, body
-					}
-				case core.PlatformDify:
-					if strings.Contains(lowerBody, "dify") {
-						return platform, body
-					}
-				case core.PlatformFastGPT:
-					if strings.Contains(lowerBody, "fastgpt") || strings.Contains(lowerBody, "fast-gpt") {
-						return platform, body
-					}
-				case core.PlatformLobeChat:
-					if strings.Contains(lowerBody, "lobechat") || strings.Contains(lowerBody, "lobe-chat") {
-						return platform, body
-					}
-				case core.PlatformNextChat:
-					if strings.Contains(lowerBody, "nextchat") || strings.Contains(lowerBody, "__next_data__") || strings.Contains(lowerBody, "chatgpt-next-web") {
-						return platform, body
-					}
-				case core.PlatformAnythingLLM:
-					if strings.Contains(lowerBody, "anythingllm") || strings.Contains(lowerBody, "anything-llm") {
-						return platform, body
-					}
-				case core.PlatformFlowise:
-					if strings.Contains(lowerBody, "flowise") || strings.Contains(lowerBody, "flowiseai") {
-						return platform, body
-					}
-				case core.PlatformRagFlow:
-					if strings.Contains(lowerBody, "ragflow") || strings.Contains(lowerBody, "rag-flow") {
-						return platform, body
-					}
-				case core.PlatformLibreChat:
-					if strings.Contains(lowerBody, "librechat") || strings.Contains(lowerBody, "libre-chat") {
-						return platform, body
-					}
-				case core.PlatformLangflow:
-					if strings.Contains(lowerBody, "langflow") || strings.Contains(lowerBody, "lang-flow") {
-						return platform, body
-					}
-				case core.PlatformLiteLLM:
-					if strings.Contains(lowerBody, "litellm") || strings.Contains(lowerBody, "lite-llm") {
-						return platform, body
-					}
-				case core.PlatformOllama:
-					if strings.Contains(lowerBody, "models") || strings.Contains(lowerBody, "ollama") {
-						return platform, body
-					}
-				case core.PlatformVLLM:
-					if strings.Contains(lowerBody, "data") || strings.Contains(lowerBody, "vllm") {
-						return platform, body
-					}
-				case core.PlatformRay:
-					if strings.Contains(lowerBody, "ray") {
-						return platform, body
-					}
-				case core.PlatformMLflow:
-					if strings.Contains(lowerBody, "mlflow") || strings.Contains(lowerBody, "ok") {
-						return platform, body
-					}
-				case core.PlatformGradio:
-					if strings.Contains(lowerBody, "gradio") {
-						return platform, body
-					}
-				case core.PlatformComfyUI:
-					if strings.Contains(lowerBody, "comfyui") || strings.Contains(lowerBody, "comfy") {
-						return platform, body
-					}
-				case core.PlatformDBGPT:
-					if strings.Contains(lowerBody, "dbgpt") || strings.Contains(lowerBody, "db-gpt") {
-						return platform, body
-					}
-				case core.PlatformChromaDB:
-					if strings.Contains(lowerBody, "chroma") {
-						return platform, body
-					}
-				case core.PlatformQdrant:
-					if strings.Contains(lowerBody, "qdrant") || strings.Contains(lowerBody, "collections") {
-						return platform, body
-					}
-				case core.PlatformWeaviate:
-					if strings.Contains(lowerBody, "weaviate") {
-						return platform, body
-					}
-				case core.PlatformLocalAI:
-					if strings.Contains(lowerBody, "localai") || strings.Contains(lowerBody, "local-ai") {
-						return platform, body
-					}
-				case core.PlatformXinference:
-					if strings.Contains(lowerBody, "xinference") {
-						return platform, body
-					}
-				case core.PlatformJupyter:
-					if strings.Contains(lowerBody, "jupyter") || strings.Contains(lowerBody, "notebook") {
-						return platform, body
-					}
+				if platformMatches(fingerprint.platform, path, body, resp.Header) {
+					return fingerprint.platform, body
 				}
 			}
 		}
 	}
 
 	return core.PlatformUnknown, ""
+}
+
+func platformMatches(platform core.Platform, path, body string, header http.Header) bool {
+	lower := strings.ToLower(body)
+	containsAny := func(values ...string) bool {
+		for _, value := range values {
+			if strings.Contains(lower, value) {
+				return true
+			}
+		}
+		return false
+	}
+	switch platform {
+	case core.PlatformOpenClaw:
+		return strings.TrimSpace(header.Get("X-OpenClaw-Version")) != "" || containsAny("openclaw")
+	case core.PlatformOpenWebUI:
+		return containsAny("open-webui", "open webui", "openwebui", "enable_signup")
+	case core.PlatformDify:
+		return containsAny("dify")
+	case core.PlatformFastGPT:
+		return containsAny("fastgpt", "fast-gpt")
+	case core.PlatformLobeChat:
+		return containsAny("lobechat", "lobe-chat")
+	case core.PlatformNextChat:
+		return containsAny("nextchat", "chatgpt-next-web")
+	case core.PlatformAnythingLLM:
+		return containsAny("anythingllm", "anything-llm")
+	case core.PlatformFlowise:
+		return containsAny("flowise", "flowiseai")
+	case core.PlatformRagFlow:
+		return containsAny("ragflow", "rag-flow")
+	case core.PlatformLibreChat:
+		return containsAny("librechat", "libre-chat")
+	case core.PlatformLangflow:
+		return containsAny("langflow", "lang-flow")
+	case core.PlatformLiteLLM:
+		return containsAny("litellm", "lite-llm")
+	case core.PlatformOllama:
+		return containsAny("ollama") || (containsAny(`"models"`) && containsAny(`"name"`, `"model"`))
+	case core.PlatformVLLM:
+		return containsAny("vllm:")
+	case core.PlatformRay:
+		return containsAny("ray_version", "ray dashboard", "raylet", "ray_commit")
+	case core.PlatformMLflow:
+		return containsAny("mlflow")
+	case core.PlatformGradio:
+		return containsAny("gradio", "gradio-app")
+	case core.PlatformComfyUI:
+		return containsAny("comfyui", "comfyui_version")
+	case core.PlatformDBGPT:
+		return containsAny("dbgpt", "db-gpt")
+	case core.PlatformChromaDB:
+		return containsAny("chroma", "nanosecond heartbeat") ||
+			(path == "/api/v1/heartbeat" && containsAny("heartbeat"))
+	case core.PlatformQdrant:
+		return containsAny("qdrant") ||
+			(path == "/collections" && containsAny(`"collections"`) && containsAny(`"result"`, `"status"`))
+	case core.PlatformWeaviate:
+		return containsAny("weaviate")
+	case core.PlatformLocalAI:
+		return containsAny("localai", "local-ai")
+	case core.PlatformXinference:
+		return containsAny("xinference")
+	case core.PlatformJupyter:
+		return containsAny("jupyter", "notebook") ||
+			(path == "/api" && containsAny(`"kernel"`) && containsAny(`"version"`))
+	default:
+		return false
+	}
 }
 
 func DiscoverServices(host string, ports []int, timeout time.Duration, concurrency int) []DiscoveryResult {
@@ -236,20 +217,44 @@ func DiscoverServicesPinned(host, dialHost string, ports []int, timeout time.Dur
 
 	client := utils.BuildPinnedClient(timeout, nil, true, host, dialHost)
 	for _, port := range openPorts {
-		platform, banner := DetectPlatformPinned(host, dialHost, port, false, timeout)
+		schemes := []bool{false, true}
+		if port == 443 || port == 8443 || port == 9443 {
+			schemes = []bool{true, false}
+		}
+		var platform core.Platform
+		var banner string
+		useTLS := false
+		for _, tls := range schemes {
+			platform, banner = DetectPlatformPinned(host, dialHost, port, tls, timeout)
+			if platform != core.PlatformUnknown {
+				useTLS = tls
+				break
+			}
+		}
 		if platform == core.PlatformUnknown {
-			baseURL := "http://" + net.JoinHostPort(host, strconv.Itoa(port))
-			resp, err := client.Get(baseURL)
-			if err == nil {
-				bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-				resp.Body.Close()
-				banner = string(bodyBytes)
+			for _, tls := range schemes {
+				scheme := "http"
+				if tls {
+					scheme = "https"
+				}
+				baseURL := scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port))
+				resp, err := client.Get(baseURL)
+				if err == nil {
+					bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+					resp.Body.Close()
+					if len(bodyBytes) > 0 {
+						banner = string(bodyBytes)
+						useTLS = tls
+						break
+					}
+				}
 			}
 		}
 		results = append(results, DiscoveryResult{
 			Host:     host,
 			Port:     port,
 			Open:     true,
+			TLS:      useTLS,
 			Platform: platform,
 			Banner:   core.TruncateStr(banner, 200),
 		})
