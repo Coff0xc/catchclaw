@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -26,12 +27,14 @@ func WSConnect(wsURL, token string, timeout time.Duration, skipTLSVerify bool) (
 		if strings.Contains(wsURL, "?") {
 			sep = "&"
 		}
-		wsURL = wsURL + sep + "token=" + token
+		wsURL = wsURL + sep + "token=" + url.QueryEscape(token)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout*2)
+	ctx, cancel := context.WithCancel(context.Background())
 
-	conn, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
+	dialCtx, dialCancel := context.WithTimeout(ctx, timeout*2)
+	defer dialCancel()
+	conn, _, err := websocket.Dial(dialCtx, wsURL, &websocket.DialOptions{
 		HTTPClient: &http.Client{
 			Transport: &http.Transport{
 				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skipTLSVerify},
@@ -66,13 +69,13 @@ func (c *WSClient) Call(method string, params map[string]interface{}) (map[strin
 	}
 
 	data, _ := json.Marshal(msg)
-	writeCtx, writeCancel := context.WithTimeout(c.ctx, c.timeout)
+	writeCtx, writeCancel := context.WithTimeout(context.Background(), c.timeout)
 	defer writeCancel()
 	if err := c.conn.Write(writeCtx, websocket.MessageText, data); err != nil {
 		return nil, fmt.Errorf("ws send: %w", err)
 	}
 
-	readCtx, readCancel := context.WithTimeout(c.ctx, c.timeout)
+	readCtx, readCancel := context.WithTimeout(context.Background(), c.timeout)
 	defer readCancel()
 
 	for {
@@ -94,13 +97,13 @@ func (c *WSClient) Call(method string, params map[string]interface{}) (map[strin
 }
 
 func (c *WSClient) SendRaw(text string) error {
-	ctx, cancel := context.WithTimeout(c.ctx, c.timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
 	return c.conn.Write(ctx, websocket.MessageText, []byte(text))
 }
 
 func (c *WSClient) ReadNext() (string, error) {
-	ctx, cancel := context.WithTimeout(c.ctx, c.timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
 	_, raw, err := c.conn.Read(ctx)
 	if err != nil {
@@ -110,7 +113,7 @@ func (c *WSClient) ReadNext() (string, error) {
 }
 
 func (c *WSClient) HasChallengeGate() bool {
-	ctx, cancel := context.WithTimeout(c.ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	_, raw, err := c.conn.Read(ctx)
 	if err != nil {
@@ -118,6 +121,17 @@ func (c *WSClient) HasChallengeGate() bool {
 	}
 	text := string(raw)
 	return strings.Contains(text, "challenge") || strings.Contains(text, "connect.challenge")
+}
+
+func (c *WSClient) Notify(method string, params interface{}) error {
+	msg := map[string]interface{}{"method": method}
+	if params != nil {
+		msg["params"] = params
+	}
+	data, _ := json.Marshal(msg)
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	return c.conn.Write(ctx, websocket.MessageText, data)
 }
 
 func WSGatewayURL(baseURL, token string) string {

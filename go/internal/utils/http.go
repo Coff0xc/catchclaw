@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/config"
@@ -22,11 +23,25 @@ var userAgents = []string{
 	"Mozilla/5.0 (Apple) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2.1 Safari/605.1.15",
 }
 
-func BuildClient(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVerify bool) *http.Client {
+var transportCache sync.Map
+
+func sharedTransport(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVerify bool) *http.Transport {
+	var p config.ProxyConfig
+	if proxyCfg != nil {
+		p = *proxyCfg
+	}
+	key := fmt.Sprintf("%s|%s|%s|%v", p.HTTP, p.HTTPS, p.SOCKS5, skipTLSVerify)
+	if cached, ok := transportCache.Load(key); ok {
+		return cached.(*http.Transport)
+	}
+	dialTimeout := timeout
+	if dialTimeout <= 0 {
+		dialTimeout = 30 * time.Second
+	}
 	transport := &http.Transport{
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skipTLSVerify},
 		DialContext: (&netDialer{
-			timeout: timeout,
+			timeout: dialTimeout,
 		}).DialContext,
 	}
 
@@ -46,6 +61,12 @@ func BuildClient(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVer
 			}
 		}
 	}
+	actual, _ := transportCache.LoadOrStore(key, transport)
+	return actual.(*http.Transport)
+}
+
+func BuildClient(timeout time.Duration, proxyCfg *config.ProxyConfig, skipTLSVerify bool) *http.Client {
+	transport := sharedTransport(timeout, proxyCfg, skipTLSVerify)
 
 	return &http.Client{
 		Transport: transport,

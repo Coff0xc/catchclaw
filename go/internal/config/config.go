@@ -85,6 +85,7 @@ type ProfileConfig struct {
 
 type FileConfig struct {
 	Target   *TargetConfig             `json:"target,omitempty" yaml:"target"`
+	Tokens   map[string]string         `json:"tokens,omitempty" yaml:"tokens"`
 	Scanner  *ScannerConfig            `json:"scanner,omitempty" yaml:"scanner"`
 	Proxy    *ProxyConfig              `json:"proxy,omitempty" yaml:"proxy"`
 	Graph    *GraphConfig              `json:"graph,omitempty" yaml:"graph"`
@@ -94,6 +95,7 @@ type FileConfig struct {
 
 type Config struct {
 	Token         string
+	Tokens        map[string]string
 	Timeout       time.Duration
 	CallbackURL   string
 	Concurrency   int
@@ -112,6 +114,7 @@ func Default() *Config {
 		Concurrency:   10,
 		LogLevel:      LogInfo,
 		TLSSkipVerify: true,
+		Tokens:        make(map[string]string),
 	}
 }
 
@@ -178,6 +181,14 @@ func (fc *FileConfig) Merge(token string, timeout time.Duration, concurrency int
 		cfg.Token = fc.Target.Token
 	} else {
 		cfg.Token = token
+	}
+	for name, value := range fc.Tokens {
+		if name != "" && value != "" {
+			cfg.Tokens[name] = value
+		}
+	}
+	if cfg.Token != "" {
+		cfg.Tokens["token"] = cfg.Token
 	}
 	if fc.Scanner != nil {
 		if timeout == 0 {

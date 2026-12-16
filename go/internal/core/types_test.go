@@ -1,6 +1,8 @@
 package core
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +37,10 @@ func TestTargetURLs(t *testing.T) {
 	if t1.BaseURL() != "https://127.0.0.1:443" || t1.WSURL() != "wss://127.0.0.1:443" {
 		t.Fatalf("tls urls %s %s", t1.BaseURL(), t1.WSURL())
 	}
+	ipv6 := Target{Host: "::1", Port: 8080}
+	if ipv6.BaseURL() != "http://[::1]:8080" || ipv6.String() != "[::1]:8080" {
+		t.Fatalf("ipv6 urls %s %s", ipv6.BaseURL(), ipv6.String())
+	}
 }
 
 func TestSeverityScoreAndChainCap(t *testing.T) {
@@ -57,5 +63,34 @@ func TestTruncateUTF8(t *testing.T) {
 	got := TruncateStr("ééé", 3)
 	if len(got) > 3 {
 		t.Fatalf("too long %q", got)
+	}
+}
+
+func TestTargetTokenIsNotSerialized(t *testing.T) {
+	data, err := json.Marshal(Target{Host: "example.com", Port: 443, UseTLS: true, Token: "top-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "top-secret") || strings.Contains(string(data), `"token"`) {
+		t.Fatalf("token leaked in JSON: %s", data)
+	}
+}
+
+func TestParseIPv6Targets(t *testing.T) {
+	for _, spec := range []string{"::1", "[::1]", "[2001:db8::1]:9443"} {
+		targets := ParseTargets(spec, false)
+		if len(targets) != 1 {
+			t.Fatalf("%q parsed to %#v", spec, targets)
+		}
+	}
+	targets := ParseTargets("[2001:db8::1]:9443", false)
+	if targets[0].Host != "2001:db8::1" || targets[0].Port != 9443 {
+		t.Fatalf("ipv6 target = %#v", targets[0])
+	}
+}
+
+func TestFullIPv4RangeIsRejectedWithoutAllocation(t *testing.T) {
+	if targets := ParseTargets("0.0.0.0-255.255.255.255", false); len(targets) != 0 {
+		t.Fatalf("range generated %d targets", len(targets))
 	}
 }
