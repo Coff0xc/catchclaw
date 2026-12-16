@@ -1,12 +1,14 @@
 package nuclei
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -14,10 +16,12 @@ import (
 )
 
 type Template struct {
-	ID       string        `yaml:"id"`
-	Info     TemplateInfo  `yaml:"info"`
-	HTTP     []HTTPRequest `yaml:"http"`
-	Requests []HTTPRequest `yaml:"requests"`
+	ID        string                 `yaml:"id"`
+	Info      TemplateInfo           `yaml:"info"`
+	HTTP      []HTTPRequest          `yaml:"http"`
+	Requests  []HTTPRequest          `yaml:"requests"`
+	Websocket []WebSocketRequest     `yaml:"websocket"`
+	Variables map[string]interface{} `yaml:"variables"`
 }
 
 type TemplateInfo struct {
@@ -29,31 +33,79 @@ type TemplateInfo struct {
 }
 
 type HTTPRequest struct {
-	Method   string            `yaml:"method"`
-	Path     []string          `yaml:"path"`
-	Body     string            `yaml:"body"`
-	Headers  map[string]string `yaml:"headers"`
-	Matchers []Matcher         `yaml:"matchers"`
+	Method            string              `yaml:"method"`
+	Path              []string            `yaml:"path"`
+	Body              string              `yaml:"body"`
+	Headers           map[string]string   `yaml:"headers"`
+	Raw               []string            `yaml:"raw"`
+	Matchers          []Matcher           `yaml:"matchers"`
+	MatchersCondition string              `yaml:"matchers-condition"`
+	Extractors        []Extractor         `yaml:"extractors"`
+	Payloads          map[string][]string `yaml:"payloads"`
+	Attack            string              `yaml:"attack"`
+	StopAtFirstMatch  bool                `yaml:"stop-at-first-match"`
+	Race              bool                `yaml:"race"`
+	RaceCount         int                 `yaml:"race_count"`
+}
+
+type WebSocketRequest struct {
+	Address           string            `yaml:"address"`
+	Headers           map[string]string `yaml:"headers"`
+	Inputs            []WebSocketInput  `yaml:"inputs"`
+	Matchers          []Matcher         `yaml:"matchers"`
+	MatchersCondition string            `yaml:"matchers-condition"`
+	Extractors        []Extractor       `yaml:"extractors"`
+}
+
+type WebSocketInput struct {
+	Data string `yaml:"data"`
 }
 
 type Matcher struct {
-	Type      string   `yaml:"type"`
-	Words     []string `yaml:"words"`
-	Status    []int    `yaml:"status"`
-	Condition string   `yaml:"condition"`
+	Type            string   `yaml:"type"`
+	Part            string   `yaml:"part"`
+	Name            string   `yaml:"name"`
+	Words           []string `yaml:"words"`
+	Regex           []string `yaml:"regex"`
+	Status          []int    `yaml:"status"`
+	Size            []int    `yaml:"size"`
+	Condition       string   `yaml:"condition"`
+	Negative        bool     `yaml:"negative"`
+	CaseInsensitive bool     `yaml:"case-insensitive"`
+}
+
+type Extractor struct {
+	Type  string   `yaml:"type"`
+	Name  string   `yaml:"name"`
+	Part  string   `yaml:"part"`
+	Regex []string `yaml:"regex"`
+	JSON  []string `yaml:"json"`
+	Group int      `yaml:"group"`
 }
 
 type Runner struct {
-	TemplatesDir string
-	Templates    []*Template
-	client       *http.Client
+	TemplatesDir       string
+	Templates          []*Template
+	Variables          map[string]string
+	InsecureSkipVerify bool
+	Concurrency        int
+	client             *http.Client
 }
 
 func NewRunner(templatesDir string) *Runner {
 	return &Runner{
-		TemplatesDir: templatesDir,
+		TemplatesDir:       templatesDir,
+		Variables:          make(map[string]string),
+		InsecureSkipVerify: true,
+		Concurrency:        8,
 		client: &http.Client{
 			Timeout: 10 * time.Second,
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					MinVersion:         tls.VersionTLS12,
+					InsecureSkipVerify: true,
+				},
+			},
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -61,28 +113,68 @@ func NewRunner(templatesDir string) *Runner {
 	}
 }
 
-func (r *Runner) LoadTemplates() error {
-	patterns := []string{"*.yaml", "*.yml"}
-	var files []string
-	for _, pattern := range patterns {
-		matches, _ := filepath.Glob(filepath.Join(r.TemplatesDir, pattern))
-		files = append(files, matches...)
+func (r *Runner) SetVariable(name, value string) {
+	if r.Variables == nil {
+		r.Variables = make(map[string]string)
 	}
+	r.Variables[name] = value
+}
 
+func (r *Runner) LoadTemplates() error {
+	info, err := os.Stat(r.TemplatesDir)
+	if err != nil {
+		return fmt.Errorf("templates directory: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("templates path is not a directory: %s", r.TemplatesDir)
+	}
+	var files []string
+	err = filepath.WalkDir(r.TemplatesDir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return nil
+		}
+		if entry.IsDir() {
+			if path != r.TemplatesDir && strings.HasPrefix(entry.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(entry.Name()))
+		if ext == ".yaml" || ext == ".yml" {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("walk templates: %w", err)
+	}
+	sort.Strings(files)
+
+	r.Templates = nil
 	for _, file := range files {
-		data, err := os.ReadFile(file)
+		handle, err := os.Open(file)
 		if err != nil {
 			continue
 		}
-		var tpl Template
-		if err := yaml.Unmarshal(data, &tpl); err != nil {
-			continue
+		decoder := yaml.NewDecoder(handle)
+		for {
+			var tpl Template
+			err := decoder.Decode(&tpl)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				break
+			}
+			if tpl.ID != "" {
+				r.Templates = append(r.Templates, &tpl)
+			}
 		}
-		if tpl.ID == "" {
-			continue
-		}
-		r.Templates = append(r.Templates, &tpl)
+		handle.Close()
 	}
+	sort.Slice(r.Templates, func(i, j int) bool {
+		return r.Templates[i].ID < r.Templates[j].ID
+	})
 	return nil
 }
 
@@ -100,133 +192,26 @@ func (r *Runner) ListTemplates() {
 }
 
 func (r *Runner) RunTemplate(tpl *Template, targetURL string) (*Finding, error) {
-	requests := tpl.HTTP
-	if len(requests) == 0 {
-		requests = tpl.Requests
-	}
-
-	targetHost := ""
-	if u, err := url.Parse(targetURL); err == nil {
-		targetHost = u.Host
-	}
-
-	for _, req := range requests {
-		method := strings.ToUpper(req.Method)
-		if method == "" {
-			method = "GET"
-		}
-		if method != "GET" && method != "POST" && method != "PUT" && method != "DELETE" && method != "HEAD" {
-			continue
-		}
-
-		for _, path := range req.Path {
-			fullURL := strings.ReplaceAll(path, "{{BaseURL}}", targetURL)
-			if !strings.HasPrefix(fullURL, "http://") && !strings.HasPrefix(fullURL, "https://") {
-				continue
-			}
-			if u, err := url.Parse(fullURL); err != nil || u.Host != targetHost {
-				continue
-			}
-
-			body := strings.ReplaceAll(req.Body, "{{BaseURL}}", targetURL)
-			var reader io.Reader
-			if body != "" {
-				reader = strings.NewReader(body)
-			}
-			httpReq, err := http.NewRequest(method, fullURL, reader)
-			if err != nil {
-				continue
-			}
-			for k, v := range req.Headers {
-				httpReq.Header.Set(k, v)
-			}
-			if body != "" && httpReq.Header.Get("Content-Type") == "" {
-				httpReq.Header.Set("Content-Type", "application/json")
-			}
-
-			resp, err := r.client.Do(httpReq)
-			if err != nil {
-				continue
-			}
-			respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-			resp.Body.Close()
-			bodyStr := string(respBody)
-
-			for _, matcher := range req.Matchers {
-				if matchMatcher(matcher, bodyStr, resp.StatusCode) {
-					return &Finding{
-						TemplateID: tpl.ID,
-						Name:       tpl.Info.Name,
-						Severity:   tpl.Info.Severity,
-						URL:        fullURL,
-						Evidence:   truncateStr(bodyStr, 200),
-					}, nil
-				}
-			}
-		}
-	}
-	return nil, nil
+	return r.runTemplate(tpl, targetURL)
 }
 
 func matchMatcher(m Matcher, body string, status int) bool {
-	condition := m.Condition
-	if condition == "" {
-		condition = "or"
-	}
-	checkWords := len(m.Words) > 0 && (m.Type == "" || m.Type == "word")
-	checkStatus := len(m.Status) > 0 && (m.Type == "" || m.Type == "status")
-
-	matched := false
-	if checkWords {
-		for _, word := range m.Words {
-			if strings.Contains(body, word) {
-				matched = true
-				if condition == "or" {
-					return true
-				}
-			} else if condition == "and" {
-				return false
-			}
-		}
-	}
-
-	if checkStatus {
-		for _, s := range m.Status {
-			if status == s {
-				matched = true
-				if condition == "or" {
-					return true
-				}
-			} else if condition == "and" {
-				return false
-			}
-		}
-	}
-
-	return matched
+	return matchMatcherView(m, responseView{Body: body, Headers: "", All: body, Status: status})
 }
 
 func truncateStr(s string, maxLen int) string {
-	if len(s) <= maxLen {
-		return s
-	}
-	return s[:maxLen] + "..."
+	return truncateUTF8(s, maxLen)
 }
 
 type Finding struct {
-	TemplateID string
-	Name       string
-	Severity   string
-	URL        string
-	Evidence   string
+	TemplateID string            `json:"template_id"`
+	Name       string            `json:"name"`
+	Severity   string            `json:"severity"`
+	URL        string            `json:"url"`
+	Evidence   string            `json:"evidence,omitempty"`
+	Extracted  map[string]string `json:"extracted,omitempty"`
 }
 
 func (r *Runner) RunAll(targetURL string) []*Finding {
-	var findings []*Finding
-	for _, tpl := range r.Templates {
-		if f, err := r.RunTemplate(tpl, targetURL); err == nil && f != nil {
-			findings = append(findings, f)
-		}
-	}
-	return findings
+	return r.runAll(targetURL)
 }

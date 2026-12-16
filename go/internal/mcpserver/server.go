@@ -414,6 +414,9 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 			dir = "../nuclei-templates"
 		}
 		runner := nuclei.NewRunner(dir)
+		if token := strArg("token"); token != "" {
+			runner.SetVariable("token", token)
+		}
 		if err := runner.LoadTemplates(); err != nil {
 			return textResult("template load failed: "+err.Error(), true)
 		}
