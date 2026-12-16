@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -129,6 +130,10 @@ Discover Flags:
 Nuclei Flags:
   -t, --target <URL>           Target URL
       --templates <DIR>        Templates directory (default: ./nuclei-templates)
+      --token <TOKEN>          Value for {{token}} template variables
+      --var <NAME=VALUE>       Additional template variable (repeatable)
+      --severity <LIST>        Filter: critical,high,medium,low,info
+      --concurrency <N>        Template workers (default 8)
       --list                   List loaded templates
 
 OSINT Flags:
@@ -642,9 +647,13 @@ func runConfig(args []string) {
 }
 
 type nucleiFlags struct {
-	target    string
-	templates string
-	list      bool
+	target      string
+	templates   string
+	token       string
+	severity    string
+	concurrency int
+	vars        []string
+	list        bool
 }
 
 func runNuclei(args []string) {
@@ -652,14 +661,46 @@ func runNuclei(args []string) {
 	fs := flag.NewFlagSet("nuclei", flag.ExitOnError)
 	fs.StringVar(&f.target, "t", "", "Target URL")
 	fs.StringVar(&f.target, "target", "", "Target URL")
-	fs.StringVar(&f.templates, "templates", "../nuclei-templates", "Templates directory")
+	fs.StringVar(&f.templates, "templates", "", "Templates directory")
+	fs.StringVar(&f.token, "token", "", "Template token variable")
+	fs.StringVar(&f.severity, "severity", "", "Severity filter")
+	fs.IntVar(&f.concurrency, "concurrency", 8, "Template workers")
+	fs.Func("var", "Template variable NAME=VALUE (repeatable)", func(value string) error {
+		f.vars = append(f.vars, value)
+		return nil
+	})
 	fs.BoolVar(&f.list, "list", false, "List templates")
 	fs.Parse(args)
 
-	runner := nuclei.NewRunner(f.templates)
+	runner := nuclei.NewRunner(resolveNucleiTemplatesDir(f.templates))
+	runner.Concurrency = f.concurrency
+	if f.token != "" {
+		runner.SetVariable("token", f.token)
+	}
+	for _, assignment := range f.vars {
+		parts := strings.SplitN(assignment, "=", 2)
+		if len(parts) == 2 && strings.TrimSpace(parts[0]) != "" {
+			runner.SetVariable(strings.TrimSpace(parts[0]), parts[1])
+		}
+	}
 	if err := runner.LoadTemplates(); err != nil {
 		fmt.Printf("\033[31m[!]\033[0m Failed to load templates: %v\n", err)
 		os.Exit(1)
+	}
+	if f.severity != "" {
+		allowed := make(map[string]bool)
+		for _, item := range strings.Split(strings.ToLower(f.severity), ",") {
+			if item = strings.TrimSpace(item); item != "" {
+				allowed[item] = true
+			}
+		}
+		filtered := runner.Templates[:0]
+		for _, tpl := range runner.Templates {
+			if allowed[strings.ToLower(tpl.Info.Severity)] {
+				filtered = append(filtered, tpl)
+			}
+		}
+		runner.Templates = filtered
 	}
 
 	if f.list {
@@ -690,6 +731,30 @@ func runNuclei(args []string) {
 		}
 		fmt.Println()
 	}
+}
+
+func resolveNucleiTemplatesDir(explicit string) string {
+	if explicit != "" {
+		return explicit
+	}
+	var candidates []string
+	if executable, err := os.Executable(); err == nil {
+		base := filepath.Dir(executable)
+		candidates = append(candidates,
+			filepath.Join(base, "nuclei-templates"),
+			filepath.Join(base, "..", "nuclei-templates"),
+		)
+	}
+	candidates = append(candidates, "nuclei-templates", filepath.Join("..", "nuclei-templates"))
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+			if absolute, err := filepath.Abs(candidate); err == nil {
+				return absolute
+			}
+			return candidate
+		}
+	}
+	return filepath.Join("..", "nuclei-templates")
 }
 
 func runOsint(args []string) {
