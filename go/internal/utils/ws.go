@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"time"
 
@@ -15,10 +16,12 @@ import (
 )
 
 type WSClient struct {
-	conn    *websocket.Conn
-	ctx     context.Context
-	cancel  context.CancelFunc
-	timeout time.Duration
+	conn     *websocket.Conn
+	ctx      context.Context
+	cancel   context.CancelFunc
+	timeout  time.Duration
+	token    string
+	openclaw bool
 }
 
 func WSConnect(wsURL, token string, timeout time.Duration, skipTLSVerify bool) (*WSClient, error) {
@@ -52,6 +55,7 @@ func WSConnect(wsURL, token string, timeout time.Duration, skipTLSVerify bool) (
 		ctx:     ctx,
 		cancel:  cancel,
 		timeout: timeout,
+		token:   token,
 	}, nil
 }
 
@@ -61,11 +65,15 @@ func (c *WSClient) Close() {
 }
 
 func (c *WSClient) Call(method string, params map[string]interface{}) (map[string]interface{}, error) {
+	if c.openclaw {
+		return c.callOpenClaw(method, params)
+	}
 	id := fmt.Sprintf("%d-%s", time.Now().UnixNano(), method)
 	msg := map[string]interface{}{
-		"id":     id,
-		"method": method,
-		"params": params,
+		"jsonrpc": "2.0",
+		"id":      id,
+		"method":  method,
+		"params":  params,
 	}
 
 	data, _ := json.Marshal(msg)
@@ -93,6 +101,96 @@ func (c *WSClient) Call(method string, params map[string]interface{}) (map[strin
 		if val["id"] == id {
 			return val, nil
 		}
+	}
+}
+
+func (c *WSClient) OpenClawHandshake(token string) (map[string]interface{}, error) {
+	readCtx, readCancel := context.WithTimeout(context.Background(), c.timeout)
+	_, raw, err := c.conn.Read(readCtx)
+	readCancel()
+	if err != nil {
+		return nil, fmt.Errorf("ws challenge read: %w", err)
+	}
+	var event map[string]interface{}
+	if err := json.Unmarshal(raw, &event); err != nil {
+		return nil, fmt.Errorf("ws challenge decode: %w", err)
+	}
+	challenge, _ := event["payload"].(map[string]interface{})
+	if event["event"] != "connect.challenge" {
+		return nil, fmt.Errorf("ws expected connect.challenge, got %v", event["event"])
+	}
+	if token == "" {
+		token = c.token
+	}
+	auth := map[string]interface{}{}
+	if token != "" {
+		auth["token"] = token
+	}
+	params := map[string]interface{}{
+		"minProtocol": 3,
+		"maxProtocol": 4,
+		"client": map[string]interface{}{
+			"id":       "cli",
+			"version":  "6.1",
+			"platform": runtime.GOOS,
+			"mode":     "operator",
+		},
+		"role":        "operator",
+		"scopes":      []string{"operator.read", "operator.write"},
+		"caps":        []string{},
+		"commands":    []string{},
+		"permissions": map[string]interface{}{},
+		"auth":        auth,
+		"locale":      "en-US",
+		"userAgent":   "catchclaw/6.1",
+	}
+	if nonce, ok := challenge["nonce"].(string); ok && nonce != "" {
+		params["challenge"] = map[string]interface{}{"nonce": nonce, "ts": challenge["ts"]}
+	}
+	payload, err := c.callOpenClaw("connect", params)
+	if err != nil {
+		return nil, err
+	}
+	c.openclaw = true
+	return payload, nil
+}
+
+func (c *WSClient) callOpenClaw(method string, params map[string]interface{}) (map[string]interface{}, error) {
+	id := fmt.Sprintf("%d-%s", time.Now().UnixNano(), method)
+	msg := map[string]interface{}{
+		"type":   "req",
+		"id":     id,
+		"method": method,
+		"params": params,
+	}
+	data, _ := json.Marshal(msg)
+	writeCtx, writeCancel := context.WithTimeout(context.Background(), c.timeout)
+	defer writeCancel()
+	if err := c.conn.Write(writeCtx, websocket.MessageText, data); err != nil {
+		return nil, fmt.Errorf("ws send: %w", err)
+	}
+	readCtx, readCancel := context.WithTimeout(context.Background(), c.timeout)
+	defer readCancel()
+	for {
+		_, raw, err := c.conn.Read(readCtx)
+		if err != nil {
+			return nil, fmt.Errorf("ws read: %w", err)
+		}
+		var response map[string]interface{}
+		if err := json.Unmarshal(raw, &response); err != nil {
+			continue
+		}
+		if response["type"] != "res" || fmt.Sprint(response["id"]) != id {
+			continue
+		}
+		ok, _ := response["ok"].(bool)
+		if !ok {
+			return nil, fmt.Errorf("ws %s failed: %v", method, response["error"])
+		}
+		if payload, ok := response["payload"].(map[string]interface{}); ok {
+			return payload, nil
+		}
+		return response, nil
 	}
 }
 
@@ -124,6 +222,11 @@ func (c *WSClient) HasChallengeGate() bool {
 }
 
 func (c *WSClient) Notify(method string, params interface{}) error {
+	if c.openclaw {
+		values, _ := params.(map[string]interface{})
+		_, err := c.callOpenClaw(method, values)
+		return err
+	}
 	msg := map[string]interface{}{"method": method}
 	if params != nil {
 		msg["params"] = params
@@ -135,9 +238,7 @@ func (c *WSClient) Notify(method string, params interface{}) error {
 }
 
 func WSGatewayURL(baseURL, token string) string {
-	wsURL := strings.Replace(baseURL, "http://", "ws://", 1)
-	wsURL = strings.Replace(wsURL, "https://", "wss://", 1)
-	return wsURL + "/ws/gateway"
+	return BuildWSURL(baseURL, "/gateway")
 }
 
 func BuildWSURL(baseURL, path string) string {
