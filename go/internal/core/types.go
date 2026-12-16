@@ -53,6 +53,7 @@ type Platform string
 const (
 	PlatformUnknown     Platform = ""
 	PlatformOpenClaw    Platform = "openclaw"
+	PlatformOpenWebUI   Platform = "openwebui"
 	PlatformDify        Platform = "dify"
 	PlatformFastGPT     Platform = "fastgpt"
 	PlatformLobeChat    Platform = "lobechat"

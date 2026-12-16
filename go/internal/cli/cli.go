@@ -336,8 +336,10 @@ func runScan(args []string) {
 
 func parsePlatform(s string) core.Platform {
 	switch strings.ToLower(s) {
-	case "openclaw", "open-webui", "openwebui":
+	case "openclaw":
 		return core.PlatformOpenClaw
+	case "open-webui", "openwebui", "open webui":
+		return core.PlatformOpenWebUI
 	case "dify":
 		return core.PlatformDify
 	case "fastgpt":
@@ -713,7 +715,11 @@ func runDiscover(args []string) {
 		if r.Platform == core.PlatformUnknown {
 			platformStr = "unknown"
 		}
-		fmt.Printf("  %s:%d [%s]\n", r.Host, r.Port, platformStr)
+		scheme := "http"
+		if r.TLS {
+			scheme = "https"
+		}
+		fmt.Printf("  %s://%s:%d [%s]\n", scheme, r.Host, r.Port, platformStr)
 	}
 }
 

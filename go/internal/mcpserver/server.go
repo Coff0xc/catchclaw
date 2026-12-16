@@ -465,7 +465,11 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "Discovery on %s: %d open services\n", host, len(results))
 		for _, r := range results {
-			fmt.Fprintf(&sb, "  %s:%d [%s]\n", r.Host, r.Port, r.Platform)
+			scheme := "http"
+			if r.TLS {
+				scheme = "https"
+			}
+			fmt.Fprintf(&sb, "  %s://%s:%d [%s]\n", scheme, r.Host, r.Port, r.Platform)
 		}
 		return textResult(sb.String(), false)
 
