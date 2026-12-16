@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/nuclei"
 	"github.com/Coff0xc/catchclaw/go/internal/osint"
 	"github.com/Coff0xc/catchclaw/go/internal/scan"
+	"github.com/Coff0xc/catchclaw/go/internal/skillscan"
 )
 
 const (
@@ -34,15 +36,17 @@ const (
 )
 
 type Options struct {
-	AllowedTargets []string
-	NucleiDir      string
-	AuditLog       io.Writer
+	AllowedTargets    []string
+	AllowedSkillRoots []string
+	NucleiDir         string
+	AuditLog          io.Writer
 }
 
 type Server struct {
 	opts       Options
 	allowNets  []netip.Prefix
 	allowHosts map[string]bool
+	skillRoots []string
 	scanMu     sync.Mutex
 	lastScan   time.Time
 	out        *json.Encoder
@@ -88,6 +92,20 @@ func New(opts Options) *Server {
 	}
 	for _, t := range append(defaultAllow, opts.AllowedTargets...) {
 		s.addAllowed(t)
+	}
+	roots := opts.AllowedSkillRoots
+	if len(roots) == 0 {
+		if cwd, err := os.Getwd(); err == nil {
+			roots = []string{cwd}
+		}
+	}
+	for _, root := range roots {
+		if absolute, err := filepath.Abs(root); err == nil {
+			if resolved, err := filepath.EvalSymlinks(absolute); err == nil {
+				absolute = resolved
+			}
+			s.skillRoots = append(s.skillRoots, absolute)
+		}
 	}
 	return s
 }
@@ -181,6 +199,40 @@ func (s *Server) validateTarget(raw string) (*core.Target, error) {
 	return &t, nil
 }
 
+func (s *Server) validateSkillPath(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > 1024 || strings.ContainsRune(raw, '\x00') {
+		return "", fmt.Errorf("invalid skill path")
+	}
+	absolute, err := filepath.Abs(raw)
+	if err != nil {
+		return "", err
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return "", err
+	}
+	allowed := false
+	for _, root := range s.skillRoots {
+		relative, err := filepath.Rel(root, resolved)
+		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative) {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return "", fmt.Errorf("skill path is outside allowed roots")
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() && !info.IsDir() {
+		return "", fmt.Errorf("unsupported skill path type")
+	}
+	return resolved, nil
+}
+
 func (s *Server) clampTimeout(v float64) int {
 	if v <= 0 {
 		return 10
@@ -247,6 +299,10 @@ func (s *Server) tools() []toolDef {
 			schema(map[string]interface{}{
 				"target": strProp("http(s)://host:port, host must be in allowlist"),
 			}, []string{"target"})},
+		{"catchclaw_skillscan", "Statically scan a local skill/plugin package under an allowed root for hidden instructions, Unicode obfuscation, credential access, malicious install hooks, and memory persistence.",
+			schema(map[string]interface{}{
+				"path": strProp("local file or directory under an allowed skill root"),
+			}, []string{"path"})},
 		{"catchclaw_list_modules", "List registered exploit modules.",
 			schema(map[string]interface{}{
 				"prefix": strProp("optional ID prefix filter, e.g. chain_ or ollama"),
@@ -430,6 +486,21 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 			fmt.Fprintf(&sb, "  [%s] %s (%s)\n    %s\n", f.Severity, f.Name, f.TemplateID, f.URL)
 		}
 		return textResult(sb.String(), false)
+
+	case "catchclaw_skillscan":
+		path, err := s.validateSkillPath(strArg("path"))
+		if err != nil {
+			return textResult("path rejected: "+err.Error(), true)
+		}
+		report, err := skillscan.Scan(path, skillscan.DefaultOptions())
+		if err != nil {
+			return textResult("skill scan failed: "+err.Error(), true)
+		}
+		if len(report.Findings) > maxFindingsOut {
+			report.Findings = report.Findings[:maxFindingsOut]
+		}
+		data, _ := json.MarshalIndent(report, "", "  ")
+		return textResult(string(data), false)
 
 	case "catchclaw_osint":
 		engine := strArg("engine")
