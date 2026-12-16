@@ -97,6 +97,29 @@ func TestHasCriticalOrHigh(t *testing.T) {
 	}
 }
 
+func TestExecutePhaseDropsOutOfPhaseDependencies(t *testing.T) {
+	ran := false
+	d := NewDAG(1)
+	d.AddNode(Node{
+		ID: 1, Name: "recon", Phase: "Recon",
+		Run: func(Target, interface{}) ([]Finding, Outcome) { return nil, OutcomeClean },
+	})
+	d.AddNode(Node{
+		ID: 2, Name: "exec", Phase: "Execution", DependsOn: []int{1},
+		Run: func(Target, interface{}) ([]Finding, Outcome) {
+			ran = true
+			return nil, OutcomeClean
+		},
+	})
+	_, graph := d.ExecutePhase(Target{Host: "127.0.0.1", Port: 9}, nil, []string{"Execution"}, nil)
+	if !ran {
+		t.Fatal("execution node was skipped because its out-of-phase dependency was removed")
+	}
+	if graph.NodeStatus[2] != "executed" {
+		t.Fatalf("status = %#v", graph.NodeStatus)
+	}
+}
+
 func keys(m map[int]bool) []int {
 	var out []int
 	for k := range m {

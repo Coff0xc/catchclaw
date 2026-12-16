@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,11 +20,19 @@ const (
 )
 
 func (s Severity) String() string {
-	return []string{"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}[s]
+	names := []string{"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
+	if int(s) < 0 || int(s) >= len(names) {
+		return "INFO"
+	}
+	return names[s]
 }
 
 func (s Severity) Score() int {
-	return []int{1, 3, 8, 15, 25}[s]
+	scores := []int{1, 3, 8, 15, 25}
+	if int(s) < 0 || int(s) >= len(scores) {
+		return 1
+	}
+	return scores[s]
 }
 
 func (s Severity) MarshalJSON() ([]byte, error) {
@@ -34,7 +43,7 @@ type Target struct {
 	Host     string   `json:"host"`
 	Port     int      `json:"port"`
 	UseTLS   bool     `json:"use_tls"`
-	Token    string   `json:"token,omitempty"`
+	Token    string   `json:"-"`
 	Platform Platform `json:"platform,omitempty"`
 }
 
@@ -76,7 +85,7 @@ func (t *Target) BaseURL() string {
 	if t.UseTLS {
 		scheme = "https"
 	}
-	return fmt.Sprintf("%s://%s:%d", scheme, t.Host, t.Port)
+	return fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(t.Host, strconv.Itoa(t.Port)))
 }
 
 func (t *Target) WSURL() string {
@@ -84,12 +93,17 @@ func (t *Target) WSURL() string {
 	if t.UseTLS {
 		scheme = "wss"
 	}
-	return fmt.Sprintf("%s://%s:%d", scheme, t.Host, t.Port)
+	return fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(t.Host, strconv.Itoa(t.Port)))
 }
 
 func (t Target) String() string {
-	return fmt.Sprintf("%s:%d", t.Host, t.Port)
+	return net.JoinHostPort(t.Host, strconv.Itoa(t.Port))
 }
+
+const (
+	ConfidenceSignal    = "signal"
+	ConfidenceConfirmed = "confirmed"
+)
 
 type Finding struct {
 	Target      string   `json:"target"`
@@ -99,6 +113,7 @@ type Finding struct {
 	Description string   `json:"description"`
 	Evidence    string   `json:"evidence,omitempty"`
 	Remediation string   `json:"remediation,omitempty"`
+	Confidence  string   `json:"confidence,omitempty"`
 	Timestamp   string   `json:"timestamp"`
 }
 
@@ -109,6 +124,7 @@ func NewFinding(target, module, title string, sev Severity, desc string) Finding
 		Title:       title,
 		Severity:    sev,
 		Description: desc,
+		Confidence:  ConfidenceSignal,
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
 	}
 }
@@ -120,6 +136,16 @@ func (f Finding) WithEvidence(e string) Finding {
 
 func (f Finding) WithRemediation(r string) Finding {
 	f.Remediation = r
+	return f
+}
+
+func (f Finding) WithConfidence(c string) Finding {
+	f.Confidence = c
+	return f
+}
+
+func (f Finding) WithConfirmed() Finding {
+	f.Confidence = ConfidenceConfirmed
 	return f
 }
 
@@ -227,6 +253,9 @@ func ParseTargets(spec string, tls bool) []Target {
 	if targets := tryParseRange(spec, tls); targets != nil {
 		return targets
 	}
+	if looksLikeIPv4Range(spec) {
+		return nil
+	}
 	return []Target{parseSingleTarget(spec, tls)}
 }
 
@@ -236,8 +265,17 @@ func parseSingleTarget(spec string, tls bool) Target {
 	if tls {
 		port = 443
 	}
+	if ip := net.ParseIP(spec); ip != nil {
+		return Target{Host: spec, Port: port, UseTLS: tls}
+	}
+	if strings.HasPrefix(spec, "[") && strings.HasSuffix(spec, "]") {
+		return Target{Host: strings.Trim(spec, "[]"), Port: port, UseTLS: tls}
+	}
 	if idx := strings.LastIndex(spec, ":"); idx > 0 && !strings.Contains(spec[idx+1:], ":") {
 		host = spec[:idx]
+		if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+			host = host[1 : len(host)-1]
+		}
 		if p, err := parsePort(spec[idx+1:]); err == nil {
 			port = p
 		}
@@ -342,7 +380,7 @@ func tryParseRange(spec string, tls bool) []Target {
 	if endU32 < startU32 {
 		return nil
 	}
-	count := endU32 - startU32 + 1
+	count := uint64(endU32) - uint64(startU32) + 1
 	if count > MaxGeneratedIPs {
 		return nil
 	}
@@ -356,7 +394,7 @@ func tryParseRange(spec string, tls bool) []Target {
 	}
 
 	var targets []Target
-	for i := startU32; i <= endU32; i++ {
+	for i := uint64(startU32); i <= uint64(endU32); i++ {
 		targets = append(targets, Target{
 			Host:   fmt.Sprintf("%d.%d.%d.%d", byte(i>>24), byte(i>>16), byte(i>>8), byte(i)),
 			Port:   port,
@@ -364,6 +402,21 @@ func tryParseRange(spec string, tls bool) []Target {
 		})
 	}
 	return targets
+}
+
+func looksLikeIPv4Range(spec string) bool {
+	dashIdx := strings.Index(spec, "-")
+	if dashIdx < 0 || net.ParseIP(spec[:dashIdx]).To4() == nil {
+		return false
+	}
+	afterDash := spec[dashIdx+1:]
+	if colonIdx := strings.LastIndex(afterDash, ":"); colonIdx >= 0 {
+		candidate := afterDash[:colonIdx]
+		if net.ParseIP(candidate).To4() != nil {
+			afterDash = candidate
+		}
+	}
+	return net.ParseIP(afterDash).To4() != nil
 }
 
 func ParseTargetsFile(path string, tls bool) ([]Target, error) {
