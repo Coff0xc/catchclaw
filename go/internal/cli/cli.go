@@ -102,6 +102,7 @@ Scan Flags:
       --targets <SPEC>         Multi-target: comma,CIDR,IP range
   -f, --targets-file <FILE>    Target file (one per line)
       --token <TOKEN>          Auth token
+      --token-named <N=V>      Named token for multi-identity modules (repeatable)
       --timeout <SECS>         Request timeout (default 10)
   -o, --output <FILE>          Report output path
       --format <FMT>           Output: json | html | markdown (default json)
@@ -152,6 +153,7 @@ type scanFlags struct {
 	targets        string
 	targetsFile    string
 	token          string
+	tokenNamed     []string
 	timeout        int
 	output         string
 	format         string
@@ -175,6 +177,10 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.StringVar(&f.targetsFile, "f", "", "Target file")
 	fs.StringVar(&f.targetsFile, "targets-file", "", "Target file")
 	fs.StringVar(&f.token, "token", "", "Auth token")
+	fs.Func("token-named", "Named token NAME=VALUE (repeatable)", func(value string) error {
+		f.tokenNamed = append(f.tokenNamed, value)
+		return nil
+	})
 	fs.IntVar(&f.timeout, "timeout", 0, "Timeout seconds")
 	fs.StringVar(&f.output, "o", "", "Output file")
 	fs.StringVar(&f.output, "output", "", "Output file")
@@ -213,6 +219,7 @@ func runScan(args []string) {
 
 	level := config.LogInfo
 	cfg := fileCfg.Merge(f.token, 0, 0, f.tls, f.callback, level)
+	applyNamedTokens(cfg, f.tokenNamed)
 	if f.timeout > 0 {
 		cfg.Timeout = 0
 		cfg.Timeout = time.Duration(f.timeout) * time.Second
@@ -423,6 +430,7 @@ func writeReport(result *core.ScanResult, path, format string) {
 type exploitFlags struct {
 	target      string
 	token       string
+	tokenNamed  []string
 	chainID     int
 	timeout     int
 	tls         bool
@@ -435,7 +443,11 @@ func runExploit(args []string) {
 	fs.StringVar(&f.target, "t", "", "Target host:port")
 	fs.StringVar(&f.target, "target", "", "Target host:port")
 	fs.StringVar(&f.token, "token", "", "Auth token")
-	fs.IntVar(&f.chainID, "chain-id", 0, "Chain node ID")
+	fs.Func("token-named", "Named token NAME=VALUE (repeatable)", func(value string) error {
+		f.tokenNamed = append(f.tokenNamed, value)
+		return nil
+	})
+	fs.IntVar(&f.chainID, "chain-id", -1, "Chain node ID")
 	fs.IntVar(&f.timeout, "timeout", 0, "Timeout seconds")
 	fs.BoolVar(&f.tls, "tls", false, "Use TLS")
 	fs.IntVar(&f.concurrency, "concurrency", 10, "Concurrency")
@@ -447,7 +459,9 @@ func runExploit(args []string) {
 	}
 
 	fileCfg := config.LoadDefault()
-	cfg := fileCfg.Merge(f.token, 0, f.concurrency, f.tls, "", config.LogInfo)
+	timeout := time.Duration(f.timeout) * time.Second
+	cfg := fileCfg.Merge(f.token, timeout, f.concurrency, f.tls, "", config.LogInfo)
+	applyNamedTokens(cfg, f.tokenNamed)
 
 	targets := core.ParseTargets(f.target, f.tls)
 	if len(targets) == 0 {
@@ -460,7 +474,7 @@ func runExploit(args []string) {
 	dag := scanner.BuildDAGForDryRun()
 
 	var findings []core.Finding
-	if f.chainID > 0 {
+	if f.chainID >= 0 {
 		fmt.Printf("\033[36m[*]\033[0m Running single chain node #%d\n", f.chainID)
 		findings = dag.ExecuteSingle(f.chainID, t, cfg)
 	} else {
@@ -480,6 +494,10 @@ func runChain(args []string) {
 	fs.StringVar(&f.target, "t", "", "Target host:port")
 	fs.StringVar(&f.target, "target", "", "Target host:port")
 	fs.StringVar(&f.token, "token", "", "Auth token")
+	fs.Func("token-named", "Named token NAME=VALUE (repeatable)", func(value string) error {
+		f.tokenNamed = append(f.tokenNamed, value)
+		return nil
+	})
 	fs.IntVar(&f.timeout, "timeout", 0, "Timeout seconds")
 	fs.BoolVar(&f.tls, "tls", false, "Use TLS")
 	var chainFilter string
@@ -496,7 +514,9 @@ func runChain(args []string) {
 	}
 
 	fileCfg := config.LoadDefault()
-	cfg := fileCfg.Merge(f.token, 0, 10, f.tls, "", config.LogInfo)
+	timeout := time.Duration(f.timeout) * time.Second
+	cfg := fileCfg.Merge(f.token, timeout, 10, f.tls, "", config.LogInfo)
+	applyNamedTokens(cfg, f.tokenNamed)
 	targets := core.ParseTargets(f.target, f.tls)
 	if len(targets) == 0 {
 		fmt.Println("\033[31m[!]\033[0m Invalid target")
@@ -553,6 +573,20 @@ func runChain(args []string) {
 
 	if output != "" {
 		writeReport(result, output, format)
+	}
+}
+
+func applyNamedTokens(cfg *config.Config, assignments []string) {
+	if cfg.Tokens == nil {
+		cfg.Tokens = make(map[string]string)
+	}
+	for _, assignment := range assignments {
+		name, value, found := strings.Cut(assignment, "=")
+		name = strings.TrimSpace(name)
+		if !found || name == "" {
+			continue
+		}
+		cfg.Tokens[name] = value
 	}
 }
 
