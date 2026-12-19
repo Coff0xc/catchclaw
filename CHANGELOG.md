@@ -22,6 +22,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI gate: `--fail-on` accepts severity thresholds, `confirmed`, `new`, `escalated`, or `any` and exits with code 2 after reports are written.
 - SARIF 2.1.0 report output (`--format sarif`) with deduplicated rules, error/warning/note levels, target locations, and partial fingerprints for code scanning.
 - MCP `initialize` now negotiates protocol versions (`2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`) instead of always returning `2024-11-05`, and returns server instructions.
+- Runtime declarative plugins (`internal/exploit/modules/plugins.go`, `--plugins`, `CATCHCLAW_PLUGINS`): YAML/JSON bundles with HTTP checks (`status`/`all`/`any`/`not`/`confirm`, headers, body, remediation) and state-passing chains (extract/json_extract, retries, delays, WebSocket stages); whole-bundle validation, duplicate-ID rejection against built-ins, atomic registration, and `catchclaw.plugin.example.yaml`.
 
 ### Changed
 - Module inventory: 408 registered modules (101 handwritten + 264 HTTP checks + 43 state-passing chains).
