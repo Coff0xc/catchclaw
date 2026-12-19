@@ -1,11 +1,11 @@
-> **Этот перевод отстаёт от v6.0.0.** Эталон: [README.md](README.md) · юридические риски: [LEGAL.md](LEGAL.md) · лицензия: [LICENSE](LICENSE). Сборка из `go/`. Только уполномоченное тестирование.
+> **Этот перевод отстаёт от v6.1.0.** Эталон: [README.md](README.md) · юридические риски: [LEGAL.md](LEGAL.md) · лицензия: [LICENSE](LICENSE). Сборка из `go/`. Только уполномоченное тестирование.
 
-<h1 align="center">🦞 CatchClaw v6.0.0</h1>
+<h1 align="center">🦞 CatchClaw v6.1.0</h1>
 
 <p align="center">
   <b>Мультиплатформенный инструмент оценки безопасности AI-агентов</b><br>
   <sub>OpenClaw · Open-WebUI · LibreChat · LobeChat · Dify · FastGPT · NextChat · AnythingLLM · Flowise · RAGFlow</sub><br>
-  <sub>87 DAG-цепочек атак | 87 Exploit-модулей | ATT&CK-маппинг фаз | Goroutine-движок | Визуализация графа атак</sub>
+  <sub>408 модулей | 43 цепочки | 26 платформ | оценка достоверности | локальная OOB-проверка | MCP-сервер</sub>
 </p>
 
 <p align="center">
@@ -25,13 +25,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-5.3.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/Go-Edition_2024-DEA584?style=flat-square&logo=rust&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/DAG_Nodes-412-FF6B6B?style=flat-square" alt="Chains">
+  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
-  <img src="https://img.shields.io/badge/Modules-412-orange?style=flat-square" alt="Exploits">
-  <img src="https://img.shields.io/badge/Platforms-9-purple?style=flat-square" alt="Platforms">
-  <img src="https://img.shields.io/badge/License-Non--Commercial--v2.0-green?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/Modules-408-orange?style=flat-square" alt="Exploits">
+  <img src="https://img.shields.io/badge/Platforms-26-purple?style=flat-square" alt="Platforms">
+  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
 </p>
 
 ---

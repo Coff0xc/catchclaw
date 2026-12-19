@@ -6,6 +6,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-19
+
+### Added
+- Confidence-aware findings: `RiskScore()` weights `confirmed` findings at full value and `signal` findings at 60% with per-module dedup and a 100-point cap; reports and MCP output expose `confirmed` / `signals` counts.
+- Local out-of-band verifier (`internal/oob`): loopback-only listener, 128-bit random tokens, redacted evidence (method/path/query keys/remote addr/UA/time only), optional public base URL with `{port}` expansion.
+- CLI: `catchclaw oob`, `scan --oob/--oob-listen/--oob-public/--oob-wait` (single-target attribution, mutually exclusive with `--callback`); callbacks add an `oob_callback` confirmed finding and upgrade `c2_exfil` to confirmed.
+- MCP: `catchclaw_oob_start`, `catchclaw_oob_poll`, `catchclaw_oob_stop` (loopback-only, 30s poll cap, cleanup on exit).
+- Offline skill supply-chain scanner (`internal/skillscan`, `catchclaw skillscan`, MCP `catchclaw_skillscan`): hidden Unicode, instruction poisoning, credential paths, install hooks, persistence, typosquatting, evidence redaction.
+- Nuclei engine: raw HTTP requests, WebSocket templates, multi-document YAML, richer matchers.
+- 2026 protocol probes: MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification.
+- Separate `PlatformOpenWebUI` profile; 26 platform profiles and 29 platform identifiers.
+- Shared `internal/buildinfo` version constant; `catchclaw_scan` MCP description uses the live module count.
+
+### Changed
+- Module inventory: 408 registered modules (101 handwritten + 264 HTTP checks + 43 state-passing chains).
+- Reports (JSON/HTML/Markdown) show confidence counts and confidence-weighted risk score; MCP findings include confidence.
+- Config supports TOML and deep-merges profile overlays; `--concurrency 0` auto-sizes workers.
+- MCP audit log redacts secrets; hostnames are resolved once and pinned to the chosen IP for the whole scan (anti-rebinding).
+- `--tls-verify` enforces certificate checks; check engine adds strong-evidence gates, file IDOR baseline diff, read-only Ollama inventory, and MLflow canary verification.
+- Skill modules (`skill_supply_chain`, `skill_scanner_bypass`, `skill_poison`) now use local static scanning instead of remote guessing.
+
+### Fixed
+- Token serialization leak; IPv6 URL handling; full-IPv4 OOM; DAG phase dependency bugs; WS/HTTP transport lifecycle leaks.
+- Chain engine phase/state handling; multi-target severity filter and HTML/Markdown/JSON output; quiet mode; payload mutation now applied.
+- Broad fingerprint false positives removed (OpenClaw/NextChat/vLLM); discovery falls back between HTTP and HTTPS.
+
 ## [6.0.1] - 2026-11-26
 
 ### Added

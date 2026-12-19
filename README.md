@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Authorized security assessment for self-hosted AI / LLM platforms</b><br>
-  <sub>Go v6.0.1 · 412 modules · 25 platform profiles · ATT&amp;CK-mapped DAG · Nuclei · OSINT · MCP</sub>
+  <sub>Go v6.1.0 · 408 modules · 26 platform profiles · ATT&amp;CK-mapped DAG · Nuclei · OSINT · MCP · OOB</sub>
 </p>
 
 <p align="center">
@@ -22,11 +22,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-6.0.1-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-6.1.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/go-1.22+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/modules-412-FF6B6B?style=flat-square" alt="Modules">
-  <img src="https://img.shields.io/badge/profiles-25-9B59B6?style=flat-square" alt="Profiles">
-  <img src="https://img.shields.io/badge/chains-42-orange?style=flat-square" alt="Chains">
+  <img src="https://img.shields.io/badge/modules-408-FF6B6B?style=flat-square" alt="Modules">
+  <img src="https://img.shields.io/badge/profiles-26-9B59B6?style=flat-square" alt="Profiles">
+  <img src="https://img.shields.io/badge/chains-43-orange?style=flat-square" alt="Chains">
 </p>
 
 ---
@@ -35,7 +35,7 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-Source lives in [`go/`](go/) (v6.0.1). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`).
+Source lives in [`go/`](go/) (v6.1.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`).
 
 ---
 
@@ -45,13 +45,13 @@ CatchClaw is a **single-binary assessment toolkit** for self-hosted AI infrastru
 
 On an authorized target it can:
 
-1. **Find** the service (port scan + keyword fingerprint across 25 profiles).
+1. **Find** the service (port scan + keyword fingerprint across 26 profiles).
 2. **Probe** known-bad paths, default credentials, unauthenticated APIs, and CVE-shaped HTTP checks.
 3. **Chain** multi-stage attacks that pass stolen tokens and IDs between steps.
 4. **Report** JSON / HTML / Markdown plus an optional Mermaid attack graph.
 5. **Hand off** the same engine to Nuclei templates, Shodan/FOFA/Hunter, or an MCP-connected assistant.
 
-Hits are **unverified signals** (status codes and body keywords). Reproduce before you treat them as confirmed vulnerabilities.
+Findings are **confidence-tiered**: `confirmed` findings carry reproducible evidence (differential responses, verified canaries, OOB callbacks), while `signal` findings are heuristic hits that still need manual reproduction. Risk scoring counts confirmed findings at full value and signals at 60%, capped at 100. Supply-chain inspection of local skill/plugin packages is available offline through `skillscan`.
 
 ---
 
@@ -62,7 +62,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 <p align="center">
   <img src="docs/figures/fig1-architecture.svg" alt="Figure 1. CatchClaw system architecture" width="100%">
 </p>
-<p align="center"><sub><b>Figure 1.</b> Layered architecture of the v6.0 Go binary.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> Layered architecture of the v6.1 Go binary.</sub></p>
 
 <p align="center">
   <img src="docs/figures/fig2-methodology.svg" alt="Figure 2. Assessment methodology" width="100%">
@@ -84,24 +84,26 @@ A module registry is compiled into a DAG, executed by topological level under a 
 
 ### Assessment engine
 
-- **412 registered modules** — 101 handwritten exploits, 269 HTTP checks, 42 chains (`catchclaw list`)
+- **408 registered modules** — 101 handwritten exploits, 264 HTTP checks, 43 chains (`catchclaw list`)
 - **ATT&CK-style phases** — Recon → Initial Access → Credential Access → Execution → Persistence → PrivEsc → Lateral → Exfil
 - **DAG orchestration** — Kahn topological levels, goroutine workers, concurrency semaphore
-- **82 wired dependencies** — remaining modules run as independent nodes
+- **63 wired dependency edges** across 82 defined nodes — remaining modules run as independent nodes
 - **Dry-run** — print the plan without firing the full probe set
 - **Profiles** — `quick` / `stealth` / `full` from YAML/TOML/JSON config
+- **Confidence-aware scoring** — `confirmed` vs `signal`, module-level dedup, 100-point cap
 
 </td>
 <td width="50%" valign="top">
 
 ### Coverage
 
-- **25 platform profiles** — endpoints, capabilities, fingerprint markers
+- **26 platform profiles** — endpoints, capabilities, fingerprint markers
 - **Chat / agents** — Open-WebUI, Dify, FastGPT, LobeChat, LibreChat, NextChat, AnythingLLM, Flowise, RagFlow, Langflow
 - **Inference** — Ollama, vLLM, LocalAI, Xinference, LiteLLM
 - **MLOps / UI** — Ray, MLflow, Gradio, ComfyUI, DB-GPT, Jupyter
 - **Vector DBs** — ChromaDB, Qdrant, Weaviate, Milvus
 - **CVE-shaped checks** — 2023–2026 IDs in probes, HTTP checks, and chains
+- **2026 protocol probes** — MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification
 
 </td>
 </tr>
@@ -111,11 +113,13 @@ A module registry is compiled into a DAG, executed by topological level under a 
 ### Protocol and payloads
 
 - HTTP client with **redirects disabled** (cuts OAuth 302 false positives)
-- WebSocket JSON-RPC helpers
+- WebSocket JSON-RPC helpers; Nuclei raw HTTP and WebSocket templates
 - Challenge-page / SPA / LLM-refusal filters
 - External YAML libraries: SSRF, injection, prompt, auth bypass, XSS, CVE-specific
 - Optional payload mutation
-- `--tls` for HTTPS/WSS (current client skips certificate verify — assessment-oriented)
+- `--tls` for HTTPS/WSS; `--tls-verify` enforces certificate verification
+- **Local OOB verifier** — loopback listener, 128-bit tokens, redacted evidence (no query values or bodies stored)
+- **Skill supply-chain scanner** — hidden Unicode, prompt poisoning, credential paths, install hooks, persistence, typosquatting
 
 </td>
 <td width="50%" valign="top">
@@ -123,12 +127,14 @@ A module registry is compiled into a DAG, executed by topological level under a 
 ### Operator surface
 
 - **`scan`** — full DAG against one host, CIDR, range, or file
-- **`exploit` / `chain`** — single node or all 42 state-passing chains
+- **`exploit` / `chain`** — single node or all 43 state-passing chains
 - **`discover`** — TCP connect scan + platform fingerprint
-- **`nuclei`** — bundled templates (45 IDs) without a Nuclei binary
+- **`nuclei`** — bundled templates (45 IDs) without a Nuclei binary; raw HTTP + WebSocket
+- **`skillscan`** — offline local skill/plugin supply-chain scan
+- **`oob`** — loopback out-of-band callback listener for SSRF/RCE confirmation
 - **`osint`** — Shodan / FOFA / Hunter dorks (keys from env only)
-- **`mcp`** — stdio MCP server, private-range default allowlist, audit log
-- Reports: JSON, dark HTML, Markdown, Mermaid
+- **`mcp`** — stdio MCP server, private-range default allowlist, audit redaction, OOB tools
+- Reports: JSON, dark HTML, Markdown, Mermaid, confidence + risk score
 
 </td>
 </tr>
@@ -142,14 +148,16 @@ A module registry is compiled into a DAG, executed by topological level under a 
 |---------|----------------|
 | `scan` | Build the DAG, run modules level-by-level, score findings |
 | `exploit` | Run the DAG or a single `--chain-id` node |
-| `chain` | Only the 42 multi-stage chains; a chain is “complete” when every stage hits |
+| `chain` | Only the 43 multi-stage chains; a chain is “complete” when every stage hits |
 | `discover` | Port scan (default AI-common ports) then fingerprint |
-| `nuclei` | Execute YAML templates from `nuclei-templates/` |
+| `nuclei` | Execute YAML templates from `nuclei-templates/` (raw HTTP + WebSocket) |
+| `skillscan` | Offline static supply-chain scan of a local skill/plugin package |
+| `oob` | Start a loopback-only out-of-band callback listener |
 | `osint` | Query cyberspace engines; never pass API keys on the CLI |
-| `mcp` | Expose scan/chain/discover/nuclei/osint to an AI assistant |
-| `list` | Print the 412-module catalog |
+| `mcp` | Expose scan/chain/discover/nuclei/skillscan/oob/osint to an AI assistant |
+| `list` | Print the 408-module catalog |
 | `config` | Show merged configuration |
-| `version` | Print `6.0.1` |
+| `version` | Print `6.1.0` |
 
 **Only against systems you own or are written-authorized to test.** CIDR expansion, target files, OSINT hosts, and MCP `--allow` must stay inside that writing.
 
@@ -170,6 +178,13 @@ catchclaw scan -t 192.168.1.10:8080 --platform dify --profile stealth
 catchclaw scan -t 192.168.1.10:8080 -o report.json
 catchclaw scan -t 192.168.1.10:8080 -o report.html --format html
 catchclaw scan -t 192.168.1.10:8080 -o report.md --format markdown --severity-filter critical,high
+
+# OOB verification for SSRF/RCE (single target only)
+catchclaw scan -t 192.168.1.10:8080 --oob --oob-wait 10
+catchclaw oob --listen 127.0.0.1:0 --timeout 60
+
+# Offline skill/plugin supply-chain scan
+catchclaw skillscan ./some-skill --min-severity medium
 
 # Batch (authorization required for every expanded address)
 catchclaw scan --targets "192.168.1.0/24:8080" -o results.json
@@ -203,6 +218,10 @@ catchclaw mcp --allow 10.0.0.0/8
 | `--tls` | HTTPS / WSS |
 | `--tls-verify` | Verify TLS certificates (default: skip, for lab certs) |
 | `--callback` | Out-of-band SSRF callback URL |
+| `--oob` | Start a local OOB listener and embed its unique callback URL (single target) |
+| `--oob-listen` | OOB bind address (default `127.0.0.1:0`) |
+| `--oob-public` | Public callback base URL; `{port}` expands to the bound port |
+| `--oob-wait` | Seconds to wait for a callback after the scan (default 3) |
 | `--profile` | `quick` · `stealth` · `full` |
 | `--severity-filter` | `critical,high,medium,low,info` |
 | `--dry-run` | Plan only |
@@ -229,7 +248,7 @@ catchclaw scan -t 192.168.1.10:8080 --config catchclaw.yaml --profile stealth
 | `scanner.log_level` | `info` `debug` `trace` `warn` `error` `quiet` |
 | `scanner.aggressive` | Noisier / obfuscated payloads |
 | `scanner.tls_skip_verify` | Default `true`. Set `false` or pass `--tls-verify` |
-| `scanner.callback_url` | Out-of-band SSRF callback |
+| `scanner.callback_url` | Out-of-band SSRF callback (CLI `--oob` is mutually exclusive with `--callback`) |
 | `proxy.http` / `https` | HTTP(S) forward proxy. `socks5` is accepted as a URL but the client is `net/http` (HTTP proxy only) |
 | `payload.file` | Extra YAML payload library |
 | `payload.enable_mutation` | Mutate payloads |
@@ -246,7 +265,7 @@ Each profile carries default ports, fingerprint markers, and an endpoint map. Cr
 
 | Group | Platforms | Typical probes |
 |-------|-----------|----------------|
-| Chat / agents | Open-WebUI / OpenClaw, Dify, FastGPT, LobeChat, LibreChat, NextChat, AnythingLLM, Flowise, RagFlow, Langflow | Auth, SSRF, tenant isolation, default creds, workflow RCE |
+| Chat / agents | Open-WebUI, OpenClaw, Dify, FastGPT, LobeChat, LibreChat, NextChat, AnythingLLM, Flowise, RagFlow, Langflow | Auth, SSRF, tenant isolation, default creds, workflow RCE |
 | Gateways | LiteLLM | Default master key, spend logs, callback SSRF |
 | Inference | Ollama, vLLM, LocalAI, Xinference | Unauth generate/tags, path disclosure, gallery RCE |
 | MLOps / notebooks | Ray Dashboard, MLflow, Gradio, ComfyUI, DB-GPT, Jupyter | Job RCE, artifact traversal, kernel exec |
@@ -258,27 +277,27 @@ Fingerprint is keyword-based. Treat `discover` output as a hint and pass `--plat
 
 ## Modules and DAG
 
-`catchclaw list` loads **412** entries (counted from source in v6.0.1):
+`catchclaw list` loads **408** entries (counted from source in v6.1.0):
 
 | Kind | Count | Role |
 |------|------:|------|
 | Handwritten exploits | 101 | Custom logic (SSRF, RCE, WS, OAuth, skill poison, CVE probes, …) |
-| HTTP checks | 269 | Data-driven `path` + status + keyword (`checks.go`) |
-| State-passing chains | 42 | Stage N output (`{token}`, `{role}`, …) feeds stage N+1 |
-| **Registered total** | **412** | |
+| HTTP checks | 264 | Data-driven `path` + status + keyword (`checks.go`) |
+| State-passing chains | 43 | Stage N output (`{token}`, `{role}`, …) feeds stage N+1 |
+| **Registered total** | **408** | |
 
 | Related | Count |
 |---------|------:|
-| Platform profiles | 25 |
-| Platform identifiers | 27 |
-| DAG nodes with `DependsOn` | 82 |
+| Platform profiles | 26 |
+| Platform identifiers | 29 |
+| DAG nodes with `DependsOn` | 63 |
 | Nuclei template IDs | 45 |
 
 Handwritten catalog and chain table: **[go/README.md](go/README.md)**.
 
 How `scan` builds the graph:
 
-- 82 handwritten modules get explicit ATT&CK-stage edges in `go/internal/scan/scan.go`.
+- 82 handwritten modules are declared in `chainDefs`; 63 of them carry explicit ATT&CK-stage edges in `go/internal/scan/scan.go`.
 - HTTP checks and chains are appended as **independent** nodes (parallel with other unconstrained work).
 - Execution is level-parallel under a semaphore.
 - `FallbackFor` / `Condition` exist on `Node` and are not filled by the current builder.
@@ -290,13 +309,13 @@ A **chain** is different: it is one module with several HTTP stages and in-memor
 
 ## Reports, MCP, OSINT
 
-**Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; severity filter applied before write.
+**Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; severity filter applied before write. Summary includes `confirmed` / `signals` counts and confidence-aware risk score.
 
-**MCP** — `catchclaw mcp` speaks JSON-RPC on stdio. Tools: `catchclaw_scan`, `catchclaw_chain`, `catchclaw_discover`, `catchclaw_nuclei`, `catchclaw_list_modules`, `catchclaw_list_chains`, `catchclaw_osint`. Default allowlist is private address space; public targets need `--allow` / `--allow-file`. Every resolved IP must stay in the allowlist. Scan mutex + 2s cooldown. Keys never accepted as tool arguments.
+**MCP** — `catchclaw mcp` speaks JSON-RPC on stdio. Tools: `catchclaw_scan`, `catchclaw_chain`, `catchclaw_discover`, `catchclaw_nuclei`, `catchclaw_skillscan`, `catchclaw_oob_start`, `catchclaw_oob_poll`, `catchclaw_oob_stop`, `catchclaw_list_modules`, `catchclaw_list_chains`, `catchclaw_osint`. Default allowlist is private address space; public targets need `--allow` / `--allow-file`. Every resolved IP is pinned and must stay in the allowlist (anti-rebinding). Scan mutex + 2s cooldown. Audit logs redact secrets. Keys never accepted as tool arguments. OOB sessions are loopback-only and capped at 30s poll waits.
 
 **OSINT** — 20 built-in platform dorks. Output is host/port intelligence, not a scan. You still need authorization before you point `scan` at anything it returns.
 
-**Nuclei** — 45 template IDs under `nuclei-templates/` (OpenClaw + `v3/` + `v4/`). The built-in runner understands HTTP word/status matchers. The Nuclei CLI can use the same directory.
+**Nuclei** — 45 template IDs under `nuclei-templates/` (OpenClaw + `v3/` + `v4/`). The built-in runner understands HTTP word/status matchers, raw HTTP requests, WebSocket interactions, and multi-document YAML. The Nuclei CLI can use the same directory.
 
 ---
 
@@ -326,19 +345,22 @@ Root `make build` / `make ci` delegate to `go/`. Release tags `vX.Y.Z` publish a
 
 ```
 catchclaw/
-├── go/                      # v6.0.1 (supported)
+├── go/                      # v6.1.0 (supported)
 │   ├── main.go
 │   ├── catchclaw.example.yaml
 │   └── internal/
-│       ├── cli/             # scan exploit chain discover nuclei osint mcp list
+│       ├── cli/             # scan exploit chain discover nuclei skillscan oob osint mcp list
 │       ├── core/            # Target, Finding, DAG
+│       ├── buildinfo/       # Shared version constant
 │       ├── exploit/         # registry + modules + chains
-│       ├── platform/        # 25 profiles
+│       ├── platform/        # 26 profiles
 │       ├── scan/            # DAG build, CIDR, discovery
 │       ├── payload/         # YAML + mutation
 │       ├── nuclei/          # template runner
+│       ├── oob/             # Loopback out-of-band callback verifier
+│       ├── skillscan/       # Offline skill/plugin supply-chain scanner
 │       ├── osint/           # Shodan / FOFA / Hunter
-│       ├── mcpserver/       # allowlist + audit
+│       ├── mcpserver/       # allowlist + audit redaction + OOB tools
 │       ├── report/          # JSON / HTML / Markdown / Mermaid
 │       └── utils/           # HTTP (no redirect), WebSocket
 ├── payloads/                # SSRF, injection, prompt, auth, XSS, CVE
@@ -357,7 +379,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). PRs must keep **CI** green.
 
 | Workflow | When | Checks |
 |----------|------|--------|
-| [CI](.github/workflows/ci.yml) | push / PR | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `-race` tests, coverage, host build + `list` smoke (412), cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
+| [CI](.github/workflows/ci.yml) | push / PR | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `-race` tests, coverage, host build + `list` smoke (408), cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
 | [CodeQL](.github/workflows/codeql.yml) | Go changes + weekly | CodeQL on `go/` |
 | [Release](.github/workflows/release.yml) | tag `vX.Y.Z` | Cross-build, LICENSE+LEGAL.md, SPDX SBOM, SHA-256, provenance attestation |
 

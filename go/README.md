@@ -1,15 +1,15 @@
-<h1 align="center">🦞 CatchClaw v6.0.1 (Go)</h1>
+<h1 align="center">🦞 CatchClaw v6.1.0 (Go)</h1>
 
 <p align="center">
   <b>Implementation notes for the supported Go tree</b><br>
-  <sub>412 modules (101 exploits + 269 HTTP checks + 42 chains) · 25 platform profiles · product overview in the <a href="../README.md">root README</a></sub>
+  <sub>408 modules (101 exploits + 264 HTTP checks + 43 chains) · 26 platform profiles · product overview in the <a href="../README.md">root README</a></sub>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.0.1-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/Modules-412-FF6B6B?style=flat-square" alt="Modules">
-  <img src="https://img.shields.io/badge/Profiles-25-purple?style=flat-square" alt="Platforms">
+  <img src="https://img.shields.io/badge/Modules-408-FF6B6B?style=flat-square" alt="Modules">
+  <img src="https://img.shields.io/badge/Profiles-26-purple?style=flat-square" alt="Platforms">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
 </p>
 
@@ -21,17 +21,17 @@
 
 ## What is CatchClaw?
 
-**CatchClaw** is an authorized AI Agent and LLM platform security assessment tool. It probes self-hosted AI infrastructure — from exposed Ollama instances to multi-tenant Dify deployments — using 412 registered modules (101 handwritten exploits, 269 HTTP checks, 42 state-passing chains) orchestrated on an ATT&CK-mapped DAG.
+**CatchClaw** is an authorized AI Agent and LLM platform security assessment tool. It probes self-hosted AI infrastructure — from exposed Ollama instances to multi-tenant Dify deployments — using 408 registered modules (101 handwritten exploits, 264 HTTP checks, 43 state-passing chains) orchestrated on an ATT&CK-mapped DAG.
 
 **Unauthorized use is illegal.** You need prior written authorization for every target. You bear all legal risk. See [LEGAL.md](../LEGAL.md), [LICENSE](../LICENSE), and [SECURITY.md](../SECURITY.md).
 
-### v6.0.0 Go Rewrite Highlights
+### v6.1.0 Highlights
 
 | Improvement | Details |
 |---|---|
 | **Language** | Complete rewrite from Rust to Go — single static binary, no runtime dependencies |
 | **Performance** | Goroutine-based concurrency, connection pooling, optimized HTTP client |
-| **Platforms** | 25 profiles (Langflow, LiteLLM, Ollama, vLLM, Ray, MLflow, vector DBs, and others) |
+| **Platforms** | 26 profiles (OpenClaw, Open-WebUI, Langflow, LiteLLM, Ollama, vLLM, Ray, MLflow, vector DBs, and others) |
 | **New CVEs** | DifyTap (CVE-2026-41947-50), Langflow RCEs, LiteLLM MCP injection, LobeChat RAG |
 | **2026 CVEs** | LangChain deserialization RCE (CVE-2025-68664), CrewAI flaws (CVE-2026-2275/2285/2286/2287), LangGraph pickle RCE (CVE-2026-27794), Spring AI SSRF (CVE-2026-45609), WordPress AI Engine RCE (CVE-2026-8719) |
 | **YAML Payloads** | Integrated with root `payloads/*.yaml` files for dynamic payload loading |
@@ -39,6 +39,11 @@
 | **DAG Engine** | Kahn's topological sort, level-parallel goroutine execution, semaphore control |
 | **Extensibility** | Add new modules by implementing one interface — auto-registered |
 | **Nuclei Support** | Run Nuclei templates directly via `catchclaw nuclei` command |
+| **Confidence model** | `confirmed` vs `signal` findings, module-level dedup, risk score capped at 100 |
+| **Local OOB** | Loopback callback verifier with 128-bit tokens and redacted evidence (`oob`, `scan --oob*`, MCP OOB tools) |
+| **Skill supply chain** | Offline static scanner for local skill/plugin packages (`catchclaw skillscan`) |
+| **2026 protocol probes** | MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification |
+| **Hardening** | TOML + deep-merged profiles, DNS-pinned targets, MCP audit redaction, configurable TLS verify |
 
 ---
 
@@ -80,7 +85,7 @@ GOOS=windows GOARCH=amd64 go build -o catchclaw.exe .
 ## Quick Start
 
 ```bash
-# List all 412 registered modules (101 exploits + 269 HTTP checks + 42 chains)
+# List all 408 registered modules (101 exploits + 264 HTTP checks + 43 chains)
 catchclaw list
 
 # Scan a target (auto-detect platform)
@@ -112,6 +117,13 @@ catchclaw nuclei --list
 
 # Run Nuclei templates
 catchclaw nuclei -t http://192.168.1.100:8080
+
+# Start a local OOB listener and use it in a scan
+catchclaw scan -t 192.168.1.100:8080 --oob --oob-wait 10
+catchclaw oob --listen 127.0.0.1:0 --timeout 60
+
+# Offline skill/plugin supply-chain scan
+catchclaw skillscan ./some-skill --min-severity medium
 ```
 
 ---
@@ -120,7 +132,8 @@ catchclaw nuclei -t http://192.168.1.100:8080
 
 | Platform | Fingerprinting | CVE Coverage | Probe Module |
 |------|------|---------|---------|
-| **OpenClaw / Open-WebUI** | Auto | 72 dedicated modules | Built-in |
+| **OpenClaw** | Auto | Gateway WebSocket, pairing, approvals, tool injection | Built-in |
+| **Open-WebUI** | Auto | Function/file RCE and auth bypass checks (CVE-2024-6707/7807) | Built-in |
 | **Dify** | Auto | CVE-2025-56157, CVE-2025-56520, CVE-2026-105761/62, DifyTap | `dify_probe`, `dify_tap_probe` |
 | **FastGPT** | Auto | CVE-2025-27600, CVE-2025-52552 | `fastgpt_probe` |
 | **LobeChat** | Auto | CVE-2026-23733, CVE-2026-53489 | `lobechat_probe` |
@@ -150,7 +163,7 @@ catchclaw nuclei -t http://192.168.1.100:8080
 
 ## Handwritten exploit modules
 
-The tables below are the **handwritten** implementations (plus platform probes). They are not the full registry. HTTP checks live in `checks.go` (269). State-passing chains are listed in the next section (42). Run `catchclaw list` for every ID.
+The tables below are the **handwritten** implementations (plus platform probes). They are not the full registry. HTTP checks live in `checks.go` (264). State-passing chains are listed in the next section (43). Run `catchclaw list` for every ID.
 
 ### Recon (19 modules)
 
@@ -283,12 +296,12 @@ The tables below are the **handwritten** implementations (plus platform probes).
 
 ---
 
-## 42 Multi-Stage Attack Chains
+## 43 Multi-Stage Attack Chains
 
 State-passing chains where each stage's output (tokens, IDs, credentials) feeds the next stage via `{key}` placeholders and regex extraction. A chain only reports **FULL COMPROMISE** when every stage succeeds end-to-end.
 
 ```bash
-# Run all 42 chains with live stage visualization
+# Run all 43 chains with live stage visualization
 catchclaw chain -t 192.168.1.100:8080
 
 # Run a single chain
@@ -403,7 +416,7 @@ catchclaw chain -t target:8080 -o chains.html --format html
 **Execution:**
 - Kahn topological sort → level-by-level parallel goroutine execution
 - Semaphore (buffered channel) caps concurrency
-- `DependsOn` — 82 handwritten modules in `scan.go` `chainDefs` have explicit predecessor IDs; other registered modules are appended as independent nodes
+- `DependsOn` — 82 handwritten modules are declared in `scan.go` `chainDefs`; 63 carry explicit predecessor IDs and the rest are appended as independent nodes
 - `FallbackFor` / `Condition` exist on `core.Node` and are not populated by the current DAG builder
 - Attack graph records executed/skipped status and can export Mermaid
 
@@ -451,6 +464,8 @@ profile:
 ```
 
 Use with: `catchclaw scan -t target:port --config catchclaw.yaml --profile stealth`
+
+`--config` accepts YAML, TOML, or JSON. Profile overlays are deep-merged onto the base config (nested maps merge instead of replacing the whole section). Target hostnames are resolved once and pinned to the chosen IP for the whole scan to prevent DNS rebinding between modules.
 
 ---
 
@@ -537,10 +552,14 @@ catchclaw mcp --allow-file scope.txt
 
 | Tool | Description |
 |------|-------------|
-| `catchclaw_scan` | Full 412-module DAG scan, returns structured findings |
+| `catchclaw_scan` | Full 408-module DAG scan, returns structured findings with confidence |
 | `catchclaw_chain` | Multi-stage attack chains with per-stage results |
 | `catchclaw_discover` | Port scan + platform fingerprinting |
 | `catchclaw_nuclei` | Nuclei template execution |
+| `catchclaw_skillscan` | Offline static scan of a local skill/plugin package under allowed roots |
+| `catchclaw_oob_start` | Start a loopback-only OOB callback listener, returns URL + session ID |
+| `catchclaw_oob_poll` | Wait (max 30s) for and return the first callback of a session |
+| `catchclaw_oob_stop` | Close an OOB session and release its listener |
 | `catchclaw_list_modules` | Module catalog with prefix filter |
 | `catchclaw_list_chains` | Chain catalog |
 | `catchclaw_osint` | Shodan / FOFA / Hunter cyberspace search (keys from server env only) |
@@ -550,13 +569,14 @@ catchclaw mcp --allow-file scope.txt
 | Control | Implementation |
 |---------|----------------|
 | **Target allowlist** | Default: private ranges only (127/8, 10/8, 172.16/12, 192.168/16, ::1, fc00::/7, localhost). Public targets require explicit `--allow` |
-| **DNS resolution check** | Hostnames are resolved and **every** resolved IP must be in the allowlist (anti-rebinding) |
+| **DNS resolution check** | Hostnames are resolved once, the chosen IP must be in the allowlist, and that IP is pinned for the whole scan (anti-rebinding) |
 | **Input validation** | Character whitelist on targets, port range 1-65535, request size cap 1MB |
 | **No shell execution** | All tools take structured params; nuclei runner uses net/http (no exec) |
 | **Scan serialization** | Single-scan mutex + 2s cooldown between scans |
 | **Timeout cap** | All timeouts clamped to ≤300s |
 | **Output truncation** | Max 100 findings/response, evidence capped at 300 chars |
-| **Audit log** | Every tool call + duration logged to stderr (`[mcp-audit ...]`) |
+| **Audit log** | Every tool call + duration logged to stderr (`[mcp-audit ...]`) with secret redaction |
+| **OOB isolation** | OOB listeners bind loopback only; poll waits are capped at 30s; no query values or bodies are stored |
 | **Protocol hygiene** | stdout carries JSON-RPC only; all diagnostics on stderr |
 | **OSINT key isolation** | Shodan/FOFA/Hunter API keys read from server environment only — never accepted as tool arguments, so keys can't leak into audit logs or LLM context |
 
@@ -603,6 +623,10 @@ catchclaw scan -t TARGET [FLAGS]
       --concurrency <N>        Max concurrency
       --tls                    HTTPS/WSS
       --callback <URL>         SSRF callback
+      --oob                    Start a local OOB callback listener (single target)
+      --oob-listen <ADDR>      OOB bind address (default 127.0.0.1:0)
+      --oob-public <URL>       Public callback base; {port} is expanded
+      --oob-wait <SECS>        Seconds to wait for a callback (default 3)
       --profile <NAME>         Config profile
       --severity-filter <SEV>  Filter results
       --dry-run                Preview only
@@ -610,8 +634,11 @@ catchclaw scan -t TARGET [FLAGS]
       --platform <PLATFORM>    Target platform
 
 catchclaw exploit -t TARGET [--chain-id N]
+catchclaw chain -t TARGET [--id CHAIN_ID] [-o FILE --format json|html|markdown]
 catchclaw discover -t HOST [--ports P1,P2] [--timeout N]
 catchclaw nuclei -t URL [--templates DIR] [--list]
+catchclaw skillscan <directory|file> [--json] [--min-severity info|low|medium|high|critical]
+catchclaw oob [--listen ADDR] [--public URL] [--timeout N] [--label NAME] [--json]
 catchclaw osint --engine E [--query Q | --platform P] [--size N] [--json]
 catchclaw list
 catchclaw config
@@ -628,6 +655,7 @@ go/
 ├── go.mod
 └── internal/
     ├── cli/cli.go                   # CLI commands and flags
+    ├── buildinfo/buildinfo.go       # Shared version constant
     ├── config/config.go             # Config loading (YAML/TOML/JSON)
     ├── core/
     │   ├── types.go                 # Target, Finding, Severity, ScanResult
@@ -635,7 +663,7 @@ go/
     ├── exploit/
     │   ├── registry.go              # Module registry
     │   ├── context.go               # Exploit execution context
-    │   └── modules/                 # handwritten + checks.go (269) + chains.go (42)
+    │   └── modules/                 # handwritten + checks.go (264) + chains.go (43)
     │       ├── core.go              # SSRF, RCE, eval, prompt injection, etc.
     │       ├── auth.go              # CORS, WS hijack, OAuth, pairing, etc.
     │       ├── dataleak.go          # API key, secrets, sessions, etc.
@@ -645,16 +673,20 @@ go/
     │       └── register.go          # Auto-registration
     ├── platform/
     │   ├── platform.go              # Platform types, registry, endpoint kinds
-    │   └── profiles.go              # 25 platform profile implementations
+    │   └── profiles.go              # 26 platform profile implementations
     ├── payload/
     │   ├── payload.go               # YAML payload registry
     │   └── mutate.go                # Payload mutation/obfuscation engine
     ├── nuclei/
     │   └── nuclei.go                # Nuclei template runner (pure net/http)
+    ├── oob/
+    │   └── oob.go                   # Loopback OOB listener, 128-bit tokens, redacted hits
+    ├── skillscan/
+    │   └── skillscan.go             # Offline skill/plugin supply-chain scanner
     ├── osint/
     │   └── osint.go                 # Shodan / FOFA / Hunter clients + 20 platform dorks
     ├── mcpserver/
-    │   └── server.go                # MCP stdio server, allowlist, audit log
+    │   └── server.go                # MCP stdio server, allowlist, audit redaction, OOB tools
     ├── scan/
     │   ├── scan.go                  # Scan orchestration, DAG builder
     │   └── discovery.go             # Port scan, service fingerprinting
@@ -669,14 +701,14 @@ go/
 
 ## Performance
 
-| Metric | Rust v5.3.0 | Go v6.0.0 |
+| Metric | Rust v5.3.0 | Go v6.1.0 |
 |--------|-------------|-----------|
 | Binary size | ~8 MB | ~6 MB |
 | Memory (idle) | ~15 MB | ~8 MB |
 | Concurrent connections | Tokio semaphore | Go channels |
 | Startup time | ~50ms | ~10ms |
-| Registered modules | 78 | 412 (101 + 269 + 42) |
-| Platform profiles | 9 | 25 |
+| Registered modules | 78 | 408 (101 + 264 + 43) |
+| Platform profiles | 9 | 26 |
 | CVE coverage | 2025-2026 | 2025-2026 (expanded) |
 
 ---
