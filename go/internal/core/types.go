@@ -209,6 +209,45 @@ func (r *ScanResult) CountBySeverity(s Severity) int {
 	return c
 }
 
+func (r *ScanResult) CountConfirmed() int {
+	count := 0
+	for _, finding := range r.Findings {
+		if finding.Confidence == ConfidenceConfirmed {
+			count++
+		}
+	}
+	return count
+}
+
+func (r *ScanResult) CountSignals() int {
+	return len(r.Findings) - r.CountConfirmed()
+}
+
+func (r *ScanResult) RiskScore() int {
+	moduleWeights := make(map[string]float64)
+	for _, finding := range r.Findings {
+		weight := float64(finding.Severity.Score())
+		if finding.Confidence != ConfidenceConfirmed {
+			weight *= 0.6
+		}
+		key := finding.Module
+		if key == "" {
+			key = finding.Title
+		}
+		if weight > moduleWeights[key] {
+			moduleWeights[key] = weight
+		}
+	}
+	score := 0
+	for _, weight := range moduleWeights {
+		score += int(weight + 0.5)
+	}
+	if score > 100 {
+		return 100
+	}
+	return score
+}
+
 func (r *ScanResult) ChainScore() int {
 	score := 0
 	for _, f := range r.Findings {

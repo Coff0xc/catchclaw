@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Coff0xc/catchclaw/go/internal/core"
+	"github.com/Coff0xc/catchclaw/go/internal/oob"
 )
 
 func TestSeveritySetValidation(t *testing.T) {
@@ -50,5 +51,20 @@ func TestNormalizeReportFormat(t *testing.T) {
 	}
 	if _, ok := normalizeReportFormat("xml"); ok {
 		t.Fatal("unsupported format accepted")
+	}
+}
+
+func TestOOBFindingIsConfirmedAndKeepsOnlyQueryKeys(t *testing.T) {
+	finding := oobFinding(core.Target{Host: "127.0.0.1", Port: 8080}, oob.Hit{
+		Method:     "GET",
+		Path:       "/o/token/scan",
+		QueryKeys:  []string{"api_key", "probe"},
+		RemoteAddr: "127.0.0.1:50000",
+	})
+	if finding.Confidence != core.ConfidenceConfirmed || finding.Module != "oob_callback" {
+		t.Fatalf("finding = %#v", finding)
+	}
+	if !strings.Contains(finding.Evidence, "query_keys=api_key,probe") {
+		t.Fatalf("evidence = %q", finding.Evidence)
 	}
 }

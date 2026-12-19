@@ -16,10 +16,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/config"
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/exploit"
 	"github.com/Coff0xc/catchclaw/go/internal/nuclei"
+	"github.com/Coff0xc/catchclaw/go/internal/oob"
 	"github.com/Coff0xc/catchclaw/go/internal/osint"
 	"github.com/Coff0xc/catchclaw/go/internal/scan"
 	"github.com/Coff0xc/catchclaw/go/internal/skillscan"
@@ -28,7 +30,7 @@ import (
 const (
 	protocolVersion = "2024-11-05"
 	serverName      = "catchclaw"
-	serverVersion   = "6.0.1"
+	serverVersion   = buildinfo.Version
 	maxRequestBytes = 1 << 20
 	maxFindingsOut  = 100
 	maxEvidenceLen  = 300
@@ -50,6 +52,9 @@ type Server struct {
 	skillRoots []string
 	scanMu     sync.Mutex
 	lastScan   time.Time
+	oobMu      sync.Mutex
+	oobServers map[string]*oob.Server
+	oobSeq     int
 	out        *json.Encoder
 	encMu      sync.Mutex
 }
@@ -86,6 +91,7 @@ func New(opts Options) *Server {
 	s := &Server{
 		opts:       opts,
 		allowHosts: make(map[string]bool),
+		oobServers: make(map[string]*oob.Server),
 	}
 	defaultAllow := []string{
 		"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
@@ -292,7 +298,7 @@ func numProp(desc string) map[string]interface{} {
 
 func (s *Server) tools() []toolDef {
 	return []toolDef{
-		{"catchclaw_scan", "Run full CatchClaw security scan (412 modules, DAG orchestrated) against an allowlisted target. Returns findings summary.",
+		{"catchclaw_scan", fmt.Sprintf("Run full CatchClaw security scan (%d modules, DAG orchestrated) against an allowlisted target. Returns findings summary.", exploit.GlobalRegistry().Len()),
 			schema(map[string]interface{}{
 				"target":  strProp("host:port, must be in allowlist"),
 				"timeout": numProp("per-request timeout seconds, max 300"),
@@ -317,6 +323,19 @@ func (s *Server) tools() []toolDef {
 			schema(map[string]interface{}{
 				"path": strProp("local file or directory under an allowed skill root"),
 			}, []string{"path"})},
+		{"catchclaw_oob_start", "Start a loopback-only out-of-band callback listener and return a unique callback URL plus a session ID.",
+			schema(map[string]interface{}{
+				"label": strProp("optional callback path label"),
+			}, nil)},
+		{"catchclaw_oob_poll", "Wait for and return the first callback observed by an OOB session.",
+			schema(map[string]interface{}{
+				"id":   strProp("OOB session ID returned by catchclaw_oob_start"),
+				"wait": numProp("seconds to wait, max 30"),
+			}, []string{"id"})},
+		{"catchclaw_oob_stop", "Close an OOB session and release its loopback listener.",
+			schema(map[string]interface{}{
+				"id": strProp("OOB session ID"),
+			}, []string{"id"})},
 		{"catchclaw_list_modules", "List registered exploit modules.",
 			schema(map[string]interface{}{
 				"prefix": strProp("optional ID prefix filter, e.g. chain_ or ollama"),
@@ -344,14 +363,16 @@ func findingsJSON(findings []core.Finding) string {
 		findings = findings[:maxFindingsOut]
 	}
 	type slim struct {
-		Module   string `json:"module"`
-		Title    string `json:"title"`
-		Severity string `json:"severity"`
-		Evidence string `json:"evidence,omitempty"`
+		Module     string `json:"module"`
+		Title      string `json:"title"`
+		Severity   string `json:"severity"`
+		Confidence string `json:"confidence"`
+		Evidence   string `json:"evidence,omitempty"`
 	}
 	out := make([]slim, 0, len(findings))
 	for _, f := range findings {
-		out = append(out, slim{f.Module, f.Title, f.Severity.String(), core.TruncateStr(f.Evidence, maxEvidenceLen)})
+		out = append(out, slim{f.Module, f.Title, f.Severity.String(), f.Confidence,
+			core.TruncateStr(f.Evidence, maxEvidenceLen)})
 	}
 	data, _ := json.MarshalIndent(out, "", "  ")
 	return string(data)
@@ -403,7 +424,7 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 		}
 		result := scan.NewScanner(cfg).Scan(*t)
 		return textResult(fmt.Sprintf("Scan of %s complete: %d findings (risk %d/100)\n\n%s",
-			t, len(result.Findings), result.ChainScore(), findingsJSON(result.Findings)), false)
+			t, len(result.Findings), result.RiskScore(), findingsJSON(result.Findings)), false)
 
 	case "catchclaw_chain":
 		t, err := s.validateTarget(strArg("target"))
@@ -521,6 +542,59 @@ func (s *Server) callTool(name string, argsRaw json.RawMessage) map[string]inter
 		}
 		data, _ := json.MarshalIndent(report, "", "  ")
 		return textResult(string(data), false)
+
+	case "catchclaw_oob_start":
+		server, err := oob.Start("127.0.0.1:0", "")
+		if err != nil {
+			return textResult("OOB start failed: "+err.Error(), true)
+		}
+		callbackURL := server.URL(strArg("label"))
+		s.oobMu.Lock()
+		s.oobSeq++
+		id := fmt.Sprintf("oob-%d", s.oobSeq)
+		s.oobServers[id] = server
+		s.oobMu.Unlock()
+		data, _ := json.Marshal(map[string]string{"id": id, "callback_url": callbackURL})
+		return textResult(string(data), false)
+
+	case "catchclaw_oob_poll":
+		id := strArg("id")
+		s.oobMu.Lock()
+		server := s.oobServers[id]
+		s.oobMu.Unlock()
+		if server == nil {
+			return textResult("OOB session not found", true)
+		}
+		wait := int(numArg("wait"))
+		if wait < 0 {
+			wait = 0
+		}
+		if wait > 30 {
+			wait = 30
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(wait)*time.Second)
+		hit, observed := server.Wait(ctx)
+		cancel()
+		result := map[string]interface{}{"id": id, "observed": observed}
+		if observed {
+			result["hit"] = hit
+		}
+		data, _ := json.Marshal(result)
+		return textResult(string(data), false)
+
+	case "catchclaw_oob_stop":
+		id := strArg("id")
+		s.oobMu.Lock()
+		server := s.oobServers[id]
+		delete(s.oobServers, id)
+		s.oobMu.Unlock()
+		if server == nil {
+			return textResult("OOB session not found", true)
+		}
+		if err := server.Close(); err != nil {
+			return textResult("OOB stop failed: "+err.Error(), true)
+		}
+		return textResult("OOB session stopped: "+id, false)
 
 	case "catchclaw_osint":
 		engine := strArg("engine")
@@ -660,6 +734,7 @@ func readLine(r *bufio.Reader) ([]byte, bool, error) {
 }
 
 func (s *Server) Serve(in io.Reader, out io.Writer) error {
+	defer s.closeOOBServers()
 	s.out = json.NewEncoder(out)
 	reader := bufio.NewReaderSize(in, 64*1024)
 
@@ -679,6 +754,19 @@ func (s *Server) Serve(in io.Reader, out io.Writer) error {
 		if err != nil {
 			return err
 		}
+	}
+}
+
+func (s *Server) closeOOBServers() {
+	s.oobMu.Lock()
+	servers := make([]*oob.Server, 0, len(s.oobServers))
+	for _, server := range s.oobServers {
+		servers = append(servers, server)
+	}
+	s.oobServers = make(map[string]*oob.Server)
+	s.oobMu.Unlock()
+	for _, server := range servers {
+		_ = server.Close()
 	}
 }
 
