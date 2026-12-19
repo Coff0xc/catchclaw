@@ -18,6 +18,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/config"
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/exploit"
+	"github.com/Coff0xc/catchclaw/go/internal/exploit/modules"
 	"github.com/Coff0xc/catchclaw/go/internal/mcpserver"
 	"github.com/Coff0xc/catchclaw/go/internal/nuclei"
 	"github.com/Coff0xc/catchclaw/go/internal/oob"
@@ -50,11 +51,13 @@ func Run() {
 	if os.Args[1] == "mcp" {
 		protoOut := os.Stdout
 		os.Stdout = os.Stderr
+		loadPluginsFromEnv()
 		runMCPWithOutput(os.Args[2:], protoOut)
 		return
 	}
 
 	Banner()
+	loadPluginsFromEnv()
 
 	switch os.Args[1] {
 	case "scan":
@@ -64,7 +67,7 @@ func Run() {
 	case "chain":
 		runChain(os.Args[2:])
 	case "list":
-		exploit.PrintModules()
+		runList(os.Args[2:])
 	case "config":
 		runConfig(os.Args[2:])
 	case "discover":
@@ -134,6 +137,7 @@ Scan Flags:
       --config <FILE>          Config file path
       --platform <PLATFORM>    Target platform
       --skill-path <PATH>      Local skill/plugin package to analyze with scan modules
+      --plugins <PATH>         Declarative plugin YAML/JSON file or directory (repeatable)
 
 Exploit Flags:
   -t, --target <HOST:PORT>     Target address
@@ -171,7 +175,59 @@ OOB Flags:
       --timeout <SECS>         Wait timeout (default 60)
       --label <NAME>           Callback path label
       --json                   Emit one JSON result after the wait
+
+Plugins:
+      --plugins <PATH>         Declarative YAML/JSON checks and chains (repeatable)
+  Env: CATCHCLAW_PLUGINS=<path1><path-separator><path2>
 `)
+}
+
+func loadPluginsFromEnv() {
+	raw := strings.TrimSpace(os.Getenv("CATCHCLAW_PLUGINS"))
+	if raw == "" {
+		return
+	}
+	var paths []string
+	for _, part := range strings.Split(raw, string(os.PathListSeparator)) {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			paths = append(paths, trimmed)
+		}
+	}
+	if err := loadPlugins(paths); err != nil {
+		fmt.Fprintf(os.Stderr, "\033[31m[!]\033[0m Failed to load plugins: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func loadPlugins(paths []string) error {
+	for _, path := range paths {
+		result, err := modules.LoadPluginPath(path)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\033[32m[+]\033[0m Loaded plugins from %s: %d check(s), %d chain(s) (%d file(s))\n",
+			path, result.Checks, result.Chains, result.Files)
+	}
+	return nil
+}
+
+func runList(args []string) {
+	fs := flag.NewFlagSet("list", flag.ExitOnError)
+	var plugins []string
+	fs.Func("plugins", "Plugin YAML/JSON file or directory (repeatable)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			plugins = append(plugins, strings.TrimSpace(value))
+		}
+		return nil
+	})
+	fs.Parse(args)
+	if len(plugins) > 0 {
+		if err := loadPlugins(plugins); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+	}
+	exploit.PrintModules()
 }
 
 type scanFlags struct {
@@ -200,6 +256,7 @@ type scanFlags struct {
 	configFile     string
 	platform       string
 	skillPath      string
+	plugins        []string
 }
 
 func parseScanFlags(args []string) *scanFlags {
@@ -236,6 +293,12 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.StringVar(&f.configFile, "config", "", "Config file")
 	fs.StringVar(&f.platform, "platform", "", "Target platform")
 	fs.StringVar(&f.skillPath, "skill-path", "", "Local skill/plugin package path")
+	fs.Func("plugins", "Plugin YAML/JSON file or directory (repeatable)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			f.plugins = append(f.plugins, strings.TrimSpace(value))
+		}
+		return nil
+	})
 	fs.Parse(args)
 	return f
 }
@@ -345,6 +408,12 @@ func runScan(args []string) {
 	if err != nil {
 		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
 		os.Exit(1)
+	}
+	if len(f.plugins) > 0 {
+		if err := loadPlugins(f.plugins); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
 	}
 	if f.oob && f.callback != "" {
 		fmt.Println("\033[31m[!]\033[0m Use either --callback or --oob, not both")
@@ -762,6 +831,7 @@ type exploitFlags struct {
 	timeout     int
 	tls         bool
 	concurrency int
+	plugins     []string
 }
 
 func runExploit(args []string) {
@@ -778,7 +848,19 @@ func runExploit(args []string) {
 	fs.IntVar(&f.timeout, "timeout", 0, "Timeout seconds")
 	fs.BoolVar(&f.tls, "tls", false, "Use TLS")
 	fs.IntVar(&f.concurrency, "concurrency", 10, "Concurrency")
+	fs.Func("plugins", "Plugin YAML/JSON file or directory (repeatable)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			f.plugins = append(f.plugins, strings.TrimSpace(value))
+		}
+		return nil
+	})
 	fs.Parse(args)
+	if len(f.plugins) > 0 {
+		if err := loadPlugins(f.plugins); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+	}
 
 	if f.target == "" {
 		fmt.Println("\033[31m[!]\033[0m Target required: -t HOST:PORT")
@@ -833,7 +915,19 @@ func runChain(args []string) {
 	fs.StringVar(&output, "o", "", "Output file")
 	fs.StringVar(&output, "output", "", "Output file")
 	fs.StringVar(&format, "format", "html", "Output format: html|markdown|json|sarif")
+	fs.Func("plugins", "Plugin YAML/JSON file or directory (repeatable)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			f.plugins = append(f.plugins, strings.TrimSpace(value))
+		}
+		return nil
+	})
 	fs.Parse(args)
+	if len(f.plugins) > 0 {
+		if err := loadPlugins(f.plugins); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+	}
 
 	if f.target == "" {
 		fmt.Println("\033[31m[!]\033[0m Target required: -t HOST:PORT")
@@ -1330,7 +1424,20 @@ func runMCPWithOutput(args []string, protoOut *os.File) {
 		}
 		return nil
 	})
+	var plugins []string
+	fs.Func("plugins", "Plugin YAML/JSON file or directory (repeatable)", func(value string) error {
+		if strings.TrimSpace(value) != "" {
+			plugins = append(plugins, strings.TrimSpace(value))
+		}
+		return nil
+	})
 	fs.Parse(args)
+	if len(plugins) > 0 {
+		if err := loadPlugins(plugins); err != nil {
+			fmt.Fprintf(os.Stderr, "\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+	}
 
 	var allowed []string
 	if *allow != "" {
