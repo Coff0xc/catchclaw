@@ -46,6 +46,7 @@
 | **Hardening** | TOML + deep-merged profiles, DNS-pinned targets, MCP audit redaction, configurable TLS verify |
 | **Baseline diff** | Stable finding fingerprints, `new` / `resolved` / `unchanged` / `escalated`, `first_seen` preservation |
 | **CI integration** | SARIF 2.1.0 output and `--fail-on` exit-code gate (code 2 when matched) |
+| **Runtime plugins** | Declarative YAML/JSON checks and chains via `--plugins` / `CATCHCLAW_PLUGINS`, validated atomically before registration |
 
 ---
 
@@ -126,6 +127,10 @@ catchclaw oob --listen 127.0.0.1:0 --timeout 60
 
 # Offline skill/plugin supply-chain scan
 catchclaw skillscan ./some-skill --min-severity medium
+
+# Load declarative plugin checks/chains
+catchclaw scan -t 192.168.1.100:8080 --plugins catchclaw.plugin.example.yaml
+catchclaw list --plugins ./plugins/
 ```
 
 ---
@@ -522,6 +527,62 @@ Register in `register.go`. The module is listed by `catchclaw list` and appended
 
 ---
 
+## Runtime Plugins (YAML / JSON)
+
+Add checks and chains without recompiling. A bundle is a YAML or JSON file (or a directory of them, loaded recursively in sorted order) validated as a whole before anything is registered:
+
+```yaml
+version: 1
+checks:
+  - id: example_debug_endpoint
+    name: Example Debug Endpoint
+    severity: high
+    category: api
+    phase: Recon
+    cve: CVE-2026-0000
+    description: An unauthenticated debug endpoint is exposed.
+    remediation: Disable the debug endpoint in production.
+    requests:
+      - method: GET
+        path: /api/debug
+        headers:
+          Accept: application/json
+        status: [200]
+        all: ["debug"]
+        any: ["enabled", "verbose"]
+        not: ["sign in", "login"]
+        confirm: ["secret-token"]   # marks the finding as confirmed
+chains:
+  - id: chain_example_token_pivot
+    name: Example Token Pivot
+    severity: critical
+    cves: [CVE-2026-0000]
+    stages:
+      - name: Fetch anonymous token
+        method: GET
+        path: /api/token
+        all: ["token"]
+        extract:
+          token: '"token":"([^"]+)"'
+        produces: anonymous token
+      - name: Use token on admin API
+        method: GET
+        path: /api/admin?token={token}
+        any: ["admin", "users"]
+```
+
+```bash
+catchclaw scan -t 192.168.1.10:8080 --plugins ./my-plugin.yaml
+catchclaw list --plugins ./plugins/
+CATCHCLAW_PLUGINS="./plugins/:/opt/catchclaw/custom.json" catchclaw chain -t 192.168.1.10:8080
+```
+
+Validation rules: `version` 0/1; unique lowercase IDs (2-64 chars, not colliding with built-ins); known severity/category/phase; at least one request/stage; valid HTTP methods and status codes; compilable `extract` regexes; `retries` 0-5; `delay_ms` 0-60000. Chain stages reuse the full engine feature set: headers/body/status/all/any/not, `extract`/`json_extract`, `{var}` state substitution, `token_key`, `ws_method`/`ws_params`/`ws_notify`/`ws_handshake`, `optional`, retries and delays.
+
+Example bundle: [`catchclaw.plugin.example.yaml`](catchclaw.plugin.example.yaml).
+
+---
+
 ## MCP Server (AI Assistant Integration)
 
 CatchClaw runs as an MCP (Model Context Protocol) server over stdio, letting AI assistants (Claude Desktop, Cursor, etc.) drive security assessments through structured tool calls.
@@ -634,6 +695,7 @@ catchclaw scan -t TARGET [FLAGS]
       --baseline <FILE>        Compare against a saved baseline snapshot
       --save-baseline <FILE>   Write/update a baseline snapshot
       --fail-on <SPEC>         Exit 2 when matched: severity,confirmed,new,escalated,any
+      --plugins <PATH>         Plugin YAML/JSON file or directory (repeatable)
       --dry-run                Preview only
       --config <FILE>          Config file
       --platform <PLATFORM>    Target platform
@@ -695,6 +757,7 @@ go/
     │       ├── injection.go         # Agent, channel, skill, cron, etc.
     │       ├── cve.go               # CVE-specific exploit modules
     │       ├── platform.go          # 14 platform probes
+    │       ├── plugins.go           # Runtime YAML/JSON checks and chains
     │       └── register.go          # Auto-registration
     ├── platform/
     │   ├── platform.go              # Platform types, registry, endpoint kinds

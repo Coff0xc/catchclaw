@@ -93,6 +93,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 - **Confidence-aware scoring** — `confirmed` vs `signal`, module-level dedup, 100-point cap
 - **Baseline diff** — save snapshots, report new / resolved / unchanged / escalated findings
 - **CI gate** — `--fail-on` exits with code 2 on severity, confirmed, new, escalated, or any finding
+- **Runtime plugins** — declarative YAML/JSON checks and chains via `--plugins` / `CATCHCLAW_PLUGINS`
 
 </td>
 <td width="50%" valign="top">
@@ -193,6 +194,10 @@ catchclaw oob --listen 127.0.0.1:0 --timeout 60
 # Offline skill/plugin supply-chain scan
 catchclaw skillscan ./some-skill --min-severity medium
 
+# Load declarative plugin checks/chains (file or directory, repeatable)
+catchclaw scan -t 192.168.1.10:8080 --plugins catchclaw.plugin.example.yaml
+catchclaw list --plugins ./plugins/
+
 # Batch (authorization required for every expanded address)
 catchclaw scan --targets "192.168.1.0/24:8080" -o results.json
 catchclaw scan -f targets.txt -o results.json
@@ -234,6 +239,7 @@ catchclaw mcp --allow 10.0.0.0/8
 | `--baseline` | Compare the scan against a saved baseline snapshot |
 | `--save-baseline` | Write/update a baseline snapshot after the scan (merges `first_seen`) |
 | `--fail-on` | Exit 2 when matched: severity threshold, `confirmed`, `new`, `escalated`, `any` |
+| `--plugins` | Declarative plugin YAML/JSON file or directory (repeatable) |
 | `--dry-run` | Plan only |
 | `--config` | YAML / TOML / JSON |
 | `--platform` | `auto` or a profile name |
@@ -323,6 +329,8 @@ A **chain** is different: it is one module with several HTTP stages and in-memor
 
 **Baseline and gate** — `--save-baseline FILE` stores a deduplicated snapshot keyed by a stable fingerprint (target + module + title, evidence/timestamps excluded) and preserves `first_seen`. `--baseline FILE` compares the fresh scan and prints `[NEW]`, `[ESC]`, `[FIX]` lines plus per-target deltas embedded in reports. `--fail-on` accepts comma-separated tokens: severity thresholds (`low`…`critical`, meaning at-or-above), `confirmed`, `new`, `escalated`, or `any`; a triggered gate exits with code **2** after the report is written.
 
+**Plugins** — `--plugins PATH` (repeatable; also `CATCHCLAW_PLUGINS` with `os.PathListSeparator`) loads declarative YAML/JSON bundles containing `checks` (HTTP requests with `status` / `all` / `any` / `not` / `confirm` matchers, custom remediation, optional headers/body) and `chains` (state-passing stages with `extract` / `json_extract`, `{var}` substitution, retries, delays, WebSocket stages). Bundles are validated as a whole before registration (duplicate IDs, bad regexes, invalid methods/statuses/severity/category/phase are rejected), so a broken file never leaves partial state. See [`go/catchclaw.plugin.example.yaml`](go/catchclaw.plugin.example.yaml).
+
 **MCP** — `catchclaw mcp` speaks JSON-RPC on stdio. Tools: `catchclaw_scan`, `catchclaw_chain`, `catchclaw_discover`, `catchclaw_nuclei`, `catchclaw_skillscan`, `catchclaw_oob_start`, `catchclaw_oob_poll`, `catchclaw_oob_stop`, `catchclaw_list_modules`, `catchclaw_list_chains`, `catchclaw_osint`. Default allowlist is private address space; public targets need `--allow` / `--allow-file`. Every resolved IP is pinned and must stay in the allowlist (anti-rebinding). Scan mutex + 2s cooldown. Audit logs redact secrets. Keys never accepted as tool arguments. OOB sessions are loopback-only and capped at 30s poll waits.
 
 **OSINT** — 20 built-in platform dorks. Output is host/port intelligence, not a scan. You still need authorization before you point `scan` at anything it returns.
@@ -360,6 +368,7 @@ catchclaw/
 ├── go/                      # v6.1.0 (supported)
 │   ├── main.go
 │   ├── catchclaw.example.yaml
+│   ├── catchclaw.plugin.example.yaml
 │   └── internal/
 │       ├── cli/             # scan exploit chain discover nuclei skillscan oob osint mcp list
 │       ├── baseline/        # Snapshot fingerprints, diff, first_seen tracking
