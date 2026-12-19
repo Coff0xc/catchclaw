@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/artifacts"
 	"github.com/Coff0xc/catchclaw/go/internal/baseline"
 	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/config"
@@ -55,7 +56,9 @@ func Run() {
 		return
 	}
 
-	Banner()
+	if os.Args[1] != "runs" {
+		Banner()
+	}
 
 	switch os.Args[1] {
 	case "scan":
@@ -66,6 +69,8 @@ func Run() {
 		runChain(os.Args[2:])
 	case "list":
 		runList(os.Args[2:])
+	case "runs":
+		runRuns(os.Args[2:])
 	case "config":
 		runConfig(os.Args[2:])
 	case "discover":
@@ -106,6 +111,7 @@ Commands:
   oob        Start a local out-of-band callback listener
   osint      Search Shodan / FOFA / Hunter for exposed AI platforms
   list       List all registered exploit modules
+  runs       List, inspect, or export locally stored scan runs
   config     Show current configuration
   version    Show version
 
@@ -130,6 +136,7 @@ Scan Flags:
       --severity-filter <SEV>  Filter: critical,high,medium,low,info
       --baseline <FILE>        Compare against a saved baseline snapshot
       --save-baseline <FILE>   Write/update a baseline snapshot after the scan
+      --store <DIR>            Save this run to a local artifact store
       --fail-on <SPEC>         Exit 2 when matched: severity,confirmed,new,escalated,any
       --dry-run                Preview execution plan
       --config <FILE>          Config file path
@@ -177,6 +184,13 @@ OOB Flags:
 Plugins:
       --plugins <PATH>         Declarative YAML/JSON checks and chains (repeatable)
   Env: CATCHCLAW_PLUGINS=<path1><path-separator><path2>
+
+Runs Flags:
+  runs list [--store <DIR>] [--json]
+  runs show [--store <DIR>] [--format <FMT>] [-o <FILE>] <RUN_ID>
+      --store <DIR>            Store path (default: CATCHCLAW_STORE or user config dir)
+      --format <FMT>           Export format: json | html | markdown | sarif
+  Env: CATCHCLAW_STORE=<DIR>
 `)
 }
 
@@ -210,6 +224,110 @@ func loadPlugins(paths []string) error {
 	fmt.Printf("\033[32m[+]\033[0m Loaded plugins: %d check(s), %d chain(s) (%d file(s))\n",
 		result.Checks, result.Chains, result.Files)
 	return nil
+}
+
+func runRuns(args []string) {
+	if len(args) == 0 {
+		fmt.Println("\033[31m[!]\033[0m Usage: catchclaw runs <list|show> [flags]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runRunsList(args[1:])
+	case "show":
+		runRunsShow(args[1:])
+	default:
+		fmt.Printf("\033[31m[!]\033[0m Unknown runs subcommand: %s\n", args[0])
+		os.Exit(1)
+	}
+}
+
+func runRunsList(args []string) {
+	fs := flag.NewFlagSet("runs list", flag.ExitOnError)
+	storeDir := fs.String("store", artifacts.DefaultDir(), "Local artifact store directory")
+	jsonOut := fs.Bool("json", false, "Emit JSON")
+	fs.Parse(args)
+
+	store, err := artifacts.Open(*storeDir)
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	entries, err := store.List()
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	if *jsonOut {
+		data, err := json.MarshalIndent(entries, "", "  ")
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(string(data))
+		return
+	}
+	if len(entries) == 0 {
+		fmt.Printf("\033[36m[*]\033[0m No saved runs in %s\n", store.Root())
+		return
+	}
+	fmt.Printf("\033[36m[*]\033[0m Saved runs in %s (%d)\n\n", store.Root(), len(entries))
+	fmt.Printf("  %-28s %-32s %-7s %-8s %-9s %-5s %s\n", "ID", "CREATED", "TARGETS", "FINDINGS", "CONFIRMED", "RISK", "HIGHEST")
+	for _, entry := range entries {
+		highest := entry.HighestSeverity
+		if highest == "" {
+			highest = "-"
+		}
+		fmt.Printf("  %-28s %-32s %-7d %-8d %-9d %-5d %s\n",
+			entry.ID, entry.CreatedAt, entry.Targets, entry.Findings, entry.Confirmed, entry.RiskScore, highest)
+	}
+}
+
+func runRunsShow(args []string) {
+	fs := flag.NewFlagSet("runs show", flag.ExitOnError)
+	storeDir := fs.String("store", artifacts.DefaultDir(), "Local artifact store directory")
+	format := fs.String("format", "json", "Export format: json|html|markdown|sarif")
+	output := fs.String("o", "", "Export path (required for non-JSON formats)")
+	fs.StringVar(output, "output", "", "Export path (required for non-JSON formats)")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		fmt.Println("\033[31m[!]\033[0m Usage: catchclaw runs show [flags] <RUN_ID>")
+		os.Exit(1)
+	}
+	id := fs.Arg(0)
+	normalized, ok := normalizeReportFormat(*format)
+	if !ok {
+		fmt.Printf("\033[31m[!]\033[0m Unsupported format %q\n", *format)
+		os.Exit(1)
+	}
+	store, err := artifacts.Open(*storeDir)
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	record, err := store.Load(id)
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	if *output != "" {
+		if err := writeReports(record.Results, *output, normalized); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("\033[32m[+]\033[0m Run %s exported to %s (%s)\n", id, *output, normalized)
+		return
+	}
+	if normalized != "json" {
+		fmt.Println("\033[31m[!]\033[0m Non-JSON formats require -o/--output")
+		os.Exit(1)
+	}
+	data, err := json.MarshalIndent(record, "", "  ")
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println(string(data))
 }
 
 func runList(args []string) {
@@ -253,6 +371,7 @@ type scanFlags struct {
 	severityFilter string
 	baselineFile   string
 	saveBaseline   string
+	storeDir       string
 	failOn         string
 	dryRun         bool
 	configFile     string
@@ -290,6 +409,7 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.StringVar(&f.severityFilter, "severity-filter", "", "Severity filter")
 	fs.StringVar(&f.baselineFile, "baseline", "", "Baseline snapshot to compare against")
 	fs.StringVar(&f.saveBaseline, "save-baseline", "", "Write updated baseline snapshot")
+	fs.StringVar(&f.storeDir, "store", "", "Save this run to a local artifact store")
 	fs.StringVar(&f.failOn, "fail-on", "", "Exit 2 when findings match: severity,confirmed,new,escalated,any")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Dry run")
 	fs.StringVar(&f.configFile, "config", "", "Config file")
@@ -534,6 +654,19 @@ func runScan(args []string) {
 		} else {
 			fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s (%s)\n", f.output, reportFormat)
 		}
+	}
+	if f.storeDir != "" {
+		store, err := artifacts.Open(f.storeDir)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+		record, path, err := store.Save(results)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("\033[32m[+]\033[0m Run saved: %s (%s)\n", record.ID, path)
 	}
 	if f.failOn != "" {
 		triggered, reason := evaluateFailOn(failSpec, results, baselineDiff)
