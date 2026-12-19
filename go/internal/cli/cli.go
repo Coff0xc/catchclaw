@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/baseline"
 	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/config"
 	"github.com/Coff0xc/catchclaw/go/internal/core"
@@ -115,7 +116,7 @@ Scan Flags:
       --token-named <N=V>      Named token for multi-identity modules (repeatable)
       --timeout <SECS>         Request timeout (default 10)
   -o, --output <FILE>          Report output path
-      --format <FMT>           Output: json | html | markdown (default json)
+      --format <FMT>           Output: json | html | markdown | sarif (default json)
       --concurrency <N>        Max concurrency (default 10)
       --tls                    Use HTTPS/WSS
       --tls-verify             Verify TLS certificates (default: skip)
@@ -126,6 +127,9 @@ Scan Flags:
       --oob-wait <SECS>        Seconds to wait for a callback (default 3)
       --profile <NAME>         Scan profile from config
       --severity-filter <SEV>  Filter: critical,high,medium,low,info
+      --baseline <FILE>        Compare against a saved baseline snapshot
+      --save-baseline <FILE>   Write/update a baseline snapshot after the scan
+      --fail-on <SPEC>         Exit 2 when matched: severity,confirmed,new,escalated,any
       --dry-run                Preview execution plan
       --config <FILE>          Config file path
       --platform <PLATFORM>    Target platform
@@ -189,6 +193,9 @@ type scanFlags struct {
 	oobWait        int
 	profile        string
 	severityFilter string
+	baselineFile   string
+	saveBaseline   string
+	failOn         string
 	dryRun         bool
 	configFile     string
 	platform       string
@@ -222,6 +229,9 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.IntVar(&f.oobWait, "oob-wait", 3, "Seconds to wait for an OOB callback")
 	fs.StringVar(&f.profile, "profile", "", "Scan profile")
 	fs.StringVar(&f.severityFilter, "severity-filter", "", "Severity filter")
+	fs.StringVar(&f.baselineFile, "baseline", "", "Baseline snapshot to compare against")
+	fs.StringVar(&f.saveBaseline, "save-baseline", "", "Write updated baseline snapshot")
+	fs.StringVar(&f.failOn, "fail-on", "", "Exit 2 when findings match: severity,confirmed,new,escalated,any")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Dry run")
 	fs.StringVar(&f.configFile, "config", "", "Config file")
 	fs.StringVar(&f.platform, "platform", "", "Target platform")
@@ -324,10 +334,15 @@ func runScan(args []string) {
 
 	reportFormat, formatOK := normalizeReportFormat(f.format)
 	if !formatOK {
-		fmt.Printf("\033[31m[!]\033[0m Unsupported report format %q (use json|html|markdown)\n", f.format)
+		fmt.Printf("\033[31m[!]\033[0m Unsupported report format %q (use json|html|markdown|sarif)\n", f.format)
 		os.Exit(1)
 	}
 	if _, err := severitySet(f.severityFilter); err != nil {
+		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
+		os.Exit(1)
+	}
+	failSpec, err := parseFailOn(f.failOn)
+	if err != nil {
 		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
 		os.Exit(1)
 	}
@@ -396,12 +411,65 @@ func runScan(args []string) {
 			filterFindings(result, f.severityFilter)
 		}
 	}
+
+	var baselineDiff *baseline.Diff
+	var baselineSnapshot *baseline.Snapshot
+	if f.baselineFile != "" {
+		loaded, err := baseline.Load(f.baselineFile)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to load baseline %s: %v\n", f.baselineFile, err)
+			os.Exit(1)
+		}
+		baselineSnapshot = loaded
+		baselineDiff = baseline.Compare(baselineSnapshot, results)
+		baselineDiff.BaselineFile = f.baselineFile
+		for _, result := range results {
+			result.Baseline = baselineDiff.DeltaFor(result.Target.String())
+		}
+		fmt.Printf("\033[36m[*]\033[0m Baseline diff: %d new, %d resolved, %d unchanged, %d escalated\n",
+			len(baselineDiff.New), len(baselineDiff.Resolved), len(baselineDiff.Unchanged), len(baselineDiff.Escalated))
+		for _, finding := range baselineDiff.New {
+			fmt.Printf("  \033[31m[NEW]\033[0m [%s] %s (%s)\n", finding.Severity.String(), finding.Title, finding.Module)
+		}
+		for _, finding := range baselineDiff.Escalated {
+			fmt.Printf("  \033[33m[ESC]\033[0m [%s] %s (%s)\n", finding.Severity.String(), finding.Title, finding.Module)
+		}
+		for _, entry := range baselineDiff.Resolved {
+			fmt.Printf("  \033[32m[FIX]\033[0m [%s] %s (%s)\n", entry.Severity.String(), entry.Title, entry.Module)
+		}
+	}
+	if f.saveBaseline != "" {
+		previous := baselineSnapshot
+		if previous == nil {
+			loaded, err := baseline.LoadOptional(f.saveBaseline)
+			if err != nil {
+				fmt.Printf("\033[31m[!]\033[0m Failed to load existing baseline %s: %v\n", f.saveBaseline, err)
+				os.Exit(1)
+			}
+			previous = loaded
+		}
+		next := baseline.Update(previous, results)
+		if err := next.Save(f.saveBaseline); err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to save baseline %s: %v\n", f.saveBaseline, err)
+			os.Exit(1)
+		}
+		fmt.Printf("\033[32m[+]\033[0m Baseline saved to %s (%d findings)\n", f.saveBaseline, len(next.Entries))
+	}
+
 	if f.output != "" {
 		if err := writeReports(results, f.output, reportFormat); err != nil {
 			fmt.Printf("\033[31m[!]\033[0m Failed to write report: %v\n", err)
 		} else {
 			fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s (%s)\n", f.output, reportFormat)
 		}
+	}
+	if f.failOn != "" {
+		triggered, reason := evaluateFailOn(failSpec, results, baselineDiff)
+		if triggered {
+			fmt.Printf("\033[31m[GATE] FAIL:\033[0m %s (--fail-on %s)\n", reason, f.failOn)
+			os.Exit(2)
+		}
+		fmt.Printf("\033[32m[GATE] PASS:\033[0m --fail-on %s\n", f.failOn)
 	}
 }
 
@@ -550,6 +618,8 @@ func normalizeReportFormat(format string) (string, bool) {
 		return "html", true
 	case "md", "markdown":
 		return "markdown", true
+	case "sarif":
+		return "sarif", true
 	default:
 		return "", false
 	}
@@ -575,6 +645,8 @@ func writeReports(results []*core.ScanResult, path, format string) error {
 			err = report.WriteHTMLMulti(results, path)
 		case "markdown":
 			err = report.WriteMarkdownMulti(results, path)
+		case "sarif":
+			err = report.WriteSARIF(results, path)
 		default:
 			err = report.WriteJSONMulti(results, path)
 		}
@@ -588,10 +660,98 @@ func writeReports(results []*core.ScanResult, path, format string) error {
 		err = report.WriteHTML(results[0], path)
 	case "markdown":
 		err = report.WriteMarkdown(results[0], path)
+	case "sarif":
+		err = report.WriteSARIF(results, path)
 	default:
 		err = report.WriteJSON(results[0], path)
 	}
 	return err
+}
+
+type failOnSpec struct {
+	any        bool
+	confirmed  bool
+	newOnly    bool
+	escalated  bool
+	thresholds []core.Severity
+}
+
+func parseFailOn(spec string) (*failOnSpec, error) {
+	parsed := &failOnSpec{}
+	if strings.TrimSpace(spec) == "" {
+		return parsed, nil
+	}
+	seen := make(map[core.Severity]bool)
+	for _, item := range strings.Split(spec, ",") {
+		token := strings.ToLower(strings.TrimSpace(item))
+		if token == "" {
+			continue
+		}
+		switch token {
+		case "any":
+			parsed.any = true
+		case "confirmed":
+			parsed.confirmed = true
+		case "new":
+			parsed.newOnly = true
+		case "escalated":
+			parsed.escalated = true
+		default:
+			severity, ok := parseSeverity(token)
+			if !ok {
+				return nil, fmt.Errorf("invalid --fail-on token %q (use severity, confirmed, new, escalated, any)", token)
+			}
+			if !seen[severity] {
+				seen[severity] = true
+				parsed.thresholds = append(parsed.thresholds, severity)
+			}
+		}
+	}
+	return parsed, nil
+}
+
+func evaluateFailOn(spec *failOnSpec, results []*core.ScanResult, diff *baseline.Diff) (bool, string) {
+	if spec == nil {
+		return false, ""
+	}
+	total := 0
+	confirmed := 0
+	for _, result := range results {
+		total += len(result.Findings)
+		confirmed += result.CountConfirmed()
+	}
+	if spec.any && total > 0 {
+		return true, fmt.Sprintf("%d finding(s) present", total)
+	}
+	if spec.confirmed && confirmed > 0 {
+		return true, fmt.Sprintf("%d confirmed finding(s)", confirmed)
+	}
+	for _, threshold := range spec.thresholds {
+		count := 0
+		for _, result := range results {
+			for _, finding := range result.Findings {
+				if finding.Severity >= threshold {
+					count++
+				}
+			}
+		}
+		if count > 0 {
+			return true, fmt.Sprintf("%d finding(s) at or above %s", count, threshold.String())
+		}
+	}
+	if spec.newOnly {
+		newCount := total
+		if diff != nil {
+			newCount = len(diff.New)
+		}
+		if newCount > 0 {
+			return true, fmt.Sprintf("%d new finding(s) versus baseline", newCount)
+		}
+	}
+	if spec.escalated && diff != nil && len(diff.Escalated) > 0 {
+		return true, fmt.Sprintf("%d escalated finding(s) versus baseline", len(diff.Escalated))
+	}
+	return false, ""
 }
 
 type exploitFlags struct {
@@ -672,7 +832,7 @@ func runChain(args []string) {
 	fs.StringVar(&chainFilter, "id", "", "Run single chain by ID")
 	fs.StringVar(&output, "o", "", "Output file")
 	fs.StringVar(&output, "output", "", "Output file")
-	fs.StringVar(&format, "format", "html", "Output format: html|markdown|json")
+	fs.StringVar(&format, "format", "html", "Output format: html|markdown|json|sarif")
 	fs.Parse(args)
 
 	if f.target == "" {
