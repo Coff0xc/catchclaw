@@ -1,6 +1,6 @@
-> **This translation lags v6.1.0.** Authoritative docs: [README.md](README.md) · legal risk: [LEGAL.md](LEGAL.md) · license: [LICENSE](LICENSE). Build from `go/`. Authorized testing only.
+> **This translation lags v6.2.0.** Authoritative docs: [README.md](README.md) · legal risk: [LEGAL.md](LEGAL.md) · license: [LICENSE](LICENSE). Build from `go/`. Authorized testing only.
 
-<h1 align="center">🦞 CatchClaw v6.1.0</h1>
+<h1 align="center">🦞 CatchClaw v6.2.0</h1>
 
 <p align="center">
   <b>Multi-Platform AI Agent Security Assessment Tool — 408 modules · 26 platform profiles</b><br>
@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
@@ -45,7 +45,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│                          CatchClaw v6.0.0                                │
+│                          CatchClaw v6.2.0                                │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  ● 87 DAG Attack Chains  ● 87 Exploit Modules   ● Goroutine Concurrency    │
 │  ● ATT&CK 9-Phase Map   ● Mermaid Attack Graph  ● JSON/HTML/MD Reports  │
@@ -189,7 +189,7 @@ go build . --release
 
 ### Requirements
 
-- Go 1.22+
+- Go 1.23+
 - Windows / Linux / macOS
 
 ---
@@ -242,7 +242,7 @@ catchclaw exploit -t TARGET_IP:PORT --chain-id 30
 ## CLI Usage
 
 ```
-CatchClaw v6.0.0 — Multi-Platform AI Agent Security Assessment Tool
+CatchClaw v6.2.0 — Multi-Platform AI Agent Security Assessment Tool
 
 Usage: catchclaw <COMMAND>
 
