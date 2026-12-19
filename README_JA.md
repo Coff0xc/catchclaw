@@ -1,11 +1,11 @@
-> **この翻訳は v6.0.0 に追いついていません。** 正文: [README.md](README.md) · 法的リスク: [LEGAL.md](LEGAL.md) · ライセンス: [LICENSE](LICENSE)。ビルドは `go/`。許可されたテストのみ。
+> **この翻訳は v6.1.0 に追いついていません。** 正文: [README.md](README.md) · 法的リスク: [LEGAL.md](LEGAL.md) · ライセンス: [LICENSE](LICENSE)。ビルドは `go/`。許可されたテストのみ。
 
-<h1 align="center">🦞 CatchClaw v6.0.0</h1>
+<h1 align="center">🦞 CatchClaw v6.1.0</h1>
 
 <p align="center">
   <b>マルチプラットフォーム AI エージェント セキュリティ評価ツール</b><br>
   <sub>OpenClaw · Open-WebUI · LibreChat · LobeChat · Dify · FastGPT · NextChat · AnythingLLM · Flowise · RAGFlow · Langflow · LiteLLM · Ollama · vLLM</sub><br>
-  <sub>87 DAG攻撃チェーン | 87 Exploitモジュール | ATT&CKフェーズマッピング | Goroutine並行エンジン | 攻撃グラフ可視化</sub>
+  <sub>408 モジュール | 43 チェーン | 26 プラットフォーム | 確信度スコア | ローカル OOB 検証 | MCP サーバー</sub>
 </p>
 
 <p align="center">
@@ -25,13 +25,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-5.3.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/Go-Edition_2024-DEA584?style=flat-square&logo=rust&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/DAG_Nodes-412-FF6B6B?style=flat-square" alt="Chains">
+  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
-  <img src="https://img.shields.io/badge/Modules-412-orange?style=flat-square" alt="Exploits">
-  <img src="https://img.shields.io/badge/Platforms-9-purple?style=flat-square" alt="Platforms">
-  <img src="https://img.shields.io/badge/License-Non--Commercial--v2.0-green?style=flat-square" alt="License">
+  <img src="https://img.shields.io/badge/Modules-408-orange?style=flat-square" alt="Exploits">
+  <img src="https://img.shields.io/badge/Platforms-26-purple?style=flat-square" alt="Platforms">
+  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
 </p>
 
 ---
