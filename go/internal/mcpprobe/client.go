@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 )
 
 const (
@@ -516,7 +518,7 @@ func (c *Client) initializeLegacy(ctx context.Context, requestedVersion string) 
 		"capabilities":    map[string]interface{}{},
 		"clientInfo": map[string]interface{}{
 			"name":    "CatchClaw",
-			"version": "6.1",
+			"version": buildinfo.Version,
 		},
 	}
 	response, headers, err := c.rpcCall(ctx, "initialize", params, false)
