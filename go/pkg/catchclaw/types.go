@@ -242,6 +242,37 @@ func resultFromCore(result *core.ScanResult) *ScanResult {
 	return converted
 }
 
+func resultToCore(result *ScanResult) (*core.ScanResult, error) {
+	if result == nil {
+		return nil, fmt.Errorf("scan result is nil")
+	}
+	target, err := result.Target.toCore()
+	if err != nil {
+		return nil, err
+	}
+	converted := &core.ScanResult{
+		Target:   target,
+		Findings: make([]core.Finding, 0, len(result.Findings)),
+		StartAt:  result.StartAt,
+		EndAt:    result.EndAt,
+	}
+	for _, finding := range result.Findings {
+		converted.Findings = append(converted.Findings, findingToCore(finding))
+	}
+	if result.Baseline != nil {
+		converted.Baseline = &core.BaselineDelta{
+			BaselineFile:         result.Baseline.BaselineFile,
+			New:                  result.Baseline.New,
+			Resolved:             result.Baseline.Resolved,
+			Unchanged:            result.Baseline.Unchanged,
+			Escalated:            result.Baseline.Escalated,
+			NewFingerprints:      append([]string{}, result.Baseline.NewFingerprints...),
+			ResolvedFingerprints: append([]string{}, result.Baseline.ResolvedFingerprints...),
+		}
+	}
+	return converted, nil
+}
+
 func (r *ScanResult) CountBySeverity(severity Severity) int {
 	count := 0
 	for _, finding := range r.Findings {
