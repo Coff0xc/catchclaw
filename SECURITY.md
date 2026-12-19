@@ -4,7 +4,8 @@
 
 | Version | Status |
 | ------- | ------ |
-| 6.0.x   | Supported (`go/`) |
+| 6.1.x   | Supported (`go/`) |
+| 6.0.x   | Security fixes only (`go/`) |
 | < 6.0   | Unsupported (v5 Rust tree was removed from `master`; retrieve it from git history or tag `v5.2.0`) |
 
 The supported product is the Go implementation in `go/`.

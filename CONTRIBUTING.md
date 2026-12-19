@@ -15,7 +15,7 @@ Read [LEGAL.md](LEGAL.md) and [SECURITY.md](SECURITY.md) before you send a patch
 
 ## Tree
 
-Supported implementation: **`go/`** (v6.0.1, Go 1.22+). The v5 Rust tree is not on `master`.
+Supported implementation: **`go/`** (v6.1.0, Go 1.22+). The v5 Rust tree is not on `master`.
 
 ## Development setup
 
@@ -81,7 +81,7 @@ Workflows live in `.github/workflows/`. Required gate for `master` is **CI**.
 
 | Workflow | File | When | What |
 |---|---|---|---|
-| CI | `ci.yml` | push / PR to `master` | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `go test -race` + coverage, host build, `catchclaw list` smoke (412), 5-way cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
+| CI | `ci.yml` | push / PR to `master` | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `go test -race` + coverage, host build, `catchclaw list` smoke (408), 5-way cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
 | CodeQL | `codeql.yml` | `go/**` + weekly | CodeQL on `go/` |
 | Release | `release.yml` | tag `vX.Y.Z` on this repository | `CGO_ENABLED=0` cross-build, LICENSE + LEGAL.md, SPDX SBOM, SHA-256, provenance attestation |
 
