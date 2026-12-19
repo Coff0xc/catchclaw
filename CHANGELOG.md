@@ -39,6 +39,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Broad fingerprint false positives removed (OpenClaw/NextChat/vLLM); discovery falls back between HTTP and HTTPS.
 - Prompt injection verification no longer treats any long non-error response as confirmed: YAML payloads require 2xx, JSON LLM-shaped output, non-echo content and control-baseline difference; canary matches are confirmed, template matches require non-echo JSON and are confirmed. A static HTTP server smoke test dropped from 115 findings to 0.
 - Tightened body-length-only heuristics in `secrets_resolve`, `log_disclosure`, `bypass_soul`, `redact_bypass`, `ipv6_ssrf_bypass` and `ws_auth_brute`; fixed the dead `ws_hijack` condition so a real 101 cross-origin upgrade is reported.
+- DAG completion log now uses the same confidence-aware risk score as reports and summaries (`RiskScoreForFindings`) instead of a separate sum-of-severity score.
 
 ## [6.0.1] - 2026-11-26
 
