@@ -1,6 +1,6 @@
-> **Cette traduction n'est pas à jour pour v6.1.0.** Référence : [README.md](README.md) · risque juridique : [LEGAL.md](LEGAL.md) · licence : [LICENSE](LICENSE). Compiler depuis `go/`. Tests autorisés uniquement.
+> **Cette traduction n'est pas à jour pour v6.2.0.** Référence : [README.md](README.md) · risque juridique : [LEGAL.md](LEGAL.md) · licence : [LICENSE](LICENSE). Compiler depuis `go/`. Tests autorisés uniquement.
 
-<h1 align="center">🦞 CatchClaw v6.1.0</h1>
+<h1 align="center">🦞 CatchClaw v6.2.0</h1>
 
 <p align="center">
   <b>Outil d'évaluation de sécurité multi-plateforme pour agents IA</b><br>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
@@ -46,13 +46,13 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│                          CatchClaw v6.0.0                                │
+│                          CatchClaw v6.2.0                                │
 ├────────────────────────────────────────────────────────────────────────────┤
-│  ● 87 chaînes DAG       ● 87 modules d'exploit  ● Moteur Goroutine    │
+│  ● 43 chaînes DAG       ● 408 modules enregistrés ● Moteur Goroutine  │
 │  ● ATT&CK 9 phases      ● Graphe Mermaid        ● Rapports JSON/HTML/MD │
 │  ● Tri topologique Kahn  ● Semaphore concurrence ● Condition/Fallback    │
 │  ● Multi-cibles (CIDR)  ● Scan ports / Découverte● 200+ payloads ext.   │
-│  ● 15 plateformes        ● Auto-identification    ● --platform sélection  │
+│  ● 26 profils            ● Auto-identification    ● --platform sélection  │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  Surface d'attaque: Gateway WS API | HTTP REST | OAuth | Webhook | Node  │
 │  Couverture: SSRF | RCE | Vol de clés | Détournement de session | Priv.  │
@@ -70,7 +70,7 @@
 - [Installation](#installation)
 - [Démarrage rapide](#démarrage-rapide)
 - [Utilisation CLI](#utilisation-cli)
-- [87 modules d'exploit](#87-modules-dexploit)
+- [408 modules enregistrés](#408-modules-enregistrés)
 - [Architecture des chaînes d'attaque DAG](#architecture-des-chaînes-dattaque-dag)
 - [Modèles Nuclei](#modèles-nuclei)
 - [Structure du projet](#structure-du-projet)
@@ -80,7 +80,7 @@
 
 ## Aperçu
 
-**CatchClaw** est un outil d'évaluation de sécurité automatisé multi-plateforme pour agents IA, écrit en Go. Au-delà de la prise en charge principale d'OpenClaw / Open-WebUI, il couvre 15 plateformes : LibreChat, LobeChat, Dify, FastGPT, NextChat, AnythingLLM, Flowise et RAGFlow. Il orchestre 87 modules d'exploit via un DAG (Graphe Acyclique Dirigé) de chaînes d'attaque, couvrant le cycle de vie complet ATT&CK de la reconnaissance à l'exfiltration de données.
+**CatchClaw** est un outil d'évaluation de sécurité automatisé multi-plateforme pour agents IA, écrit en Go. Au-delà de la prise en charge principale d'OpenClaw / Open-WebUI, il couvre 26 profils de plateformes : LibreChat, LobeChat, Dify, FastGPT, NextChat, AnythingLLM, Flowise et RAGFlow. Il orchestre 408 modules enregistrés (101 exploits manuscrits, 264 contrôles HTTP et 43 chaînes à état) via un DAG (Graphe Acyclique Dirigé), de la reconnaissance à l'exfiltration de données.
 
 Construit sur le Go goroutines, le moteur DAG utilise le tri topologique de Kahn pour une exécution parallèle par niveaux avec une concurrence limitée par Semaphore, une exécution conditionnelle et des nœuds de repli. Les résultats d'attaque sont visualisés sous forme de diagrammes Mermaid.
 
@@ -94,8 +94,8 @@ Construit sur le Go goroutines, le moteur DAG utilise le tri topologique de Kahn
 
 ### Moteur d'attaque
 
-- **87 modules d'exploit** — 10 catégories, auto-enregistrement par `init()`
-- **87 chaînes DAG** — 9 phases ATT&CK, orchestration automatisée
+- **408 modules enregistrés** — 101 exploits, 264 contrôles HTTP et 43 chaînes à état
+- **43 chaînes DAG** — 9 phases ATT&CK, orchestration automatisée
 - **Tri topologique de Kahn** — Exécution parallèle par niveaux avec résolution des dépendances
 - **Nœuds conditionnels/repli** — Décisions de chemin dynamiques basées sur les résultats précédents
 - **Visualisation du graphe** — Export Mermaid avec statuts touché/ignoré/repli
@@ -120,7 +120,7 @@ Construit sur le Go goroutines, le moteur DAG utilise le tri topologique de Kahn
 
 - **Scan multi-cibles** — CIDR (/24), plage IP, séparé par virgules, fichier cibles
 - **Scan de ports** — TCP connect scan + plages personnalisées
-- **Identification multi-plateforme** — Empreinte automatique de 15 plateformes (API/WebSocket/santé)
+- **Identification multi-plateforme** — Empreinte automatique de 26 profils de plateformes (API/WebSocket/santé)
 - **200+ Payloads** — SSRF/Injection/Prompt/Auth/XSS bibliothèque YAML externe
 - **Configuration** — Fichier TOML + profils de scan + support proxy
 
@@ -171,7 +171,7 @@ go build -o catchclaw .
 # Binaire: target/release/catchclaw
 ```
 
-**Prérequis :** Go 1.22+ | Windows / Linux / macOS
+**Prérequis :** Go 1.23+ | Windows / Linux / macOS
 
 ---
 
@@ -223,7 +223,7 @@ catchclaw exploit -t CIBLE_IP:PORT --chain-id 30
 ## Utilisation CLI
 
 ```
-CatchClaw v6.0.0 — Outil d'évaluation de sécurité multi-plateforme pour agents IA
+CatchClaw v6.2.0 — Outil d'évaluation de sécurité multi-plateforme pour agents IA
 
 Usage: catchclaw <COMMAND>
 
@@ -260,9 +260,9 @@ Exploit Flags:
 
 ---
 
-## 87 modules d'exploit
+## 408 modules enregistrés
 
-Par phase ATT&CK et catégorie d'attaque :
+Le catalogue complet comprend 101 exploits manuscrits, 264 contrôles HTTP et 43 chaînes à état. Le tableau ci-dessous présente le catalogue historique par phase ATT&CK :
 
 | Phase | Nombre | Modules clés |
 |-------|--------|-------------|
@@ -341,8 +341,8 @@ catchclaw/
 │       ├── config/                  # Chargement de la configuration (YAML/TOML/JSON)
 │       ├── core/                    # Target, Finding, Severity, Moteur DAG
 │       ├── exploit/                 # Registre de modules + contexte
-│       │   └── modules/             # 87 implémentations de modules d'exploit
-│       ├── platform/                # 15 profils de plateformes
+│       │   └── modules/             # 408 modules enregistrés
+│       ├── platform/                # 26 profils de plateformes
 │       ├── payload/                 # Registre YAML de payloads + mutation
 │       ├── nuclei/                  # Exécuteur de modèles Nuclei
 │       ├── scan/                    # Orchestration de scan + découverte
