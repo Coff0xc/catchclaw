@@ -53,6 +53,23 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
 
+      - name: Verify tag matches build version
+        working-directory: go
+        run: |
+          set -euo pipefail
+          expected="${GITHUB_REF_NAME#v}"
+          actual="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/buildinfo/buildinfo.go)"
+          test "$actual" = "$expected"
+
+      - name: Verify release checks
+        working-directory: go
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          go test -race -count=1 ./...
+          go vet ./...
+
       - name: Build
         working-directory: go
         env:

@@ -503,7 +503,7 @@ func sanitizeEvidence(value string) string {
 	var builder strings.Builder
 	for _, char := range value {
 		if unicode.IsControl(char) {
-			builder.WriteString(fmt.Sprintf("\\u%04x", char))
+			_, _ = fmt.Fprintf(&builder, "\\u%04x", char)
 		} else {
 			builder.WriteRune(char)
 		}
