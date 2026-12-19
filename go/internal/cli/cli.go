@@ -51,13 +51,11 @@ func Run() {
 	if os.Args[1] == "mcp" {
 		protoOut := os.Stdout
 		os.Stdout = os.Stderr
-		loadPluginsFromEnv()
 		runMCPWithOutput(os.Args[2:], protoOut)
 		return
 	}
 
 	Banner()
-	loadPluginsFromEnv()
 
 	switch os.Args[1] {
 	case "scan":
@@ -182,10 +180,10 @@ Plugins:
 `)
 }
 
-func loadPluginsFromEnv() {
+func envPluginPaths() []string {
 	raw := strings.TrimSpace(os.Getenv("CATCHCLAW_PLUGINS"))
 	if raw == "" {
-		return
+		return nil
 	}
 	var paths []string
 	for _, part := range strings.Split(raw, string(os.PathListSeparator)) {
@@ -193,21 +191,24 @@ func loadPluginsFromEnv() {
 			paths = append(paths, trimmed)
 		}
 	}
-	if err := loadPlugins(paths); err != nil {
-		fmt.Fprintf(os.Stderr, "\033[31m[!]\033[0m Failed to load plugins: %v\n", err)
-		os.Exit(1)
-	}
+	return paths
+}
+
+func withEnvPlugins(paths []string) []string {
+	combined := append([]string{}, envPluginPaths()...)
+	return append(combined, paths...)
 }
 
 func loadPlugins(paths []string) error {
-	for _, path := range paths {
-		result, err := modules.LoadPluginPath(path)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("\033[32m[+]\033[0m Loaded plugins from %s: %d check(s), %d chain(s) (%d file(s))\n",
-			path, result.Checks, result.Chains, result.Files)
+	if len(paths) == 0 {
+		return nil
 	}
+	result, err := modules.LoadPluginPaths(paths)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("\033[32m[+]\033[0m Loaded plugins: %d check(s), %d chain(s) (%d file(s))\n",
+		result.Checks, result.Chains, result.Files)
 	return nil
 }
 
@@ -221,6 +222,7 @@ func runList(args []string) {
 		return nil
 	})
 	fs.Parse(args)
+	plugins = withEnvPlugins(plugins)
 	if len(plugins) > 0 {
 		if err := loadPlugins(plugins); err != nil {
 			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
@@ -409,6 +411,7 @@ func runScan(args []string) {
 		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
 		os.Exit(1)
 	}
+	f.plugins = withEnvPlugins(f.plugins)
 	if len(f.plugins) > 0 {
 		if err := loadPlugins(f.plugins); err != nil {
 			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
@@ -855,6 +858,7 @@ func runExploit(args []string) {
 		return nil
 	})
 	fs.Parse(args)
+	f.plugins = withEnvPlugins(f.plugins)
 	if len(f.plugins) > 0 {
 		if err := loadPlugins(f.plugins); err != nil {
 			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
@@ -922,6 +926,7 @@ func runChain(args []string) {
 		return nil
 	})
 	fs.Parse(args)
+	f.plugins = withEnvPlugins(f.plugins)
 	if len(f.plugins) > 0 {
 		if err := loadPlugins(f.plugins); err != nil {
 			fmt.Printf("\033[31m[!]\033[0m %v\n", err)
@@ -1432,6 +1437,7 @@ func runMCPWithOutput(args []string, protoOut *os.File) {
 		return nil
 	})
 	fs.Parse(args)
+	plugins = withEnvPlugins(plugins)
 	if len(plugins) > 0 {
 		if err := loadPlugins(plugins); err != nil {
 			fmt.Fprintf(os.Stderr, "\033[31m[!]\033[0m %v\n", err)
