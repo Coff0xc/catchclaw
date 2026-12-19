@@ -265,8 +265,14 @@ func (r *ScanResult) CountSignals() int {
 }
 
 func (r *ScanResult) RiskScore() int {
+	return RiskScoreForFindings(r.Findings)
+}
+
+// RiskScoreForFindings scores a finding slice: highest impact per module,
+// confirmed at full weight and signals at 60%, capped at 100.
+func RiskScoreForFindings(findings []Finding) int {
 	moduleWeights := make(map[string]float64)
-	for _, finding := range r.Findings {
+	for _, finding := range findings {
 		weight := float64(finding.Severity.Score())
 		if finding.Confidence != ConfidenceConfirmed {
 			weight *= 0.6
