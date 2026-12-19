@@ -44,6 +44,8 @@
 | **Skill supply chain** | Offline static scanner for local skill/plugin packages (`catchclaw skillscan`) |
 | **2026 protocol probes** | MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification |
 | **Hardening** | TOML + deep-merged profiles, DNS-pinned targets, MCP audit redaction, configurable TLS verify |
+| **Baseline diff** | Stable finding fingerprints, `new` / `resolved` / `unchanged` / `escalated`, `first_seen` preservation |
+| **CI integration** | SARIF 2.1.0 output and `--fail-on` exit-code gate (code 2 when matched) |
 
 ---
 
@@ -619,7 +621,7 @@ catchclaw scan -t TARGET [FLAGS]
       --token <TOKEN>          Auth token
       --timeout <SECS>         Timeout (default 10)
   -o, --output <FILE>          Output path
-      --format <FMT>           json | html | markdown
+      --format <FMT>           json | html | markdown | sarif
       --concurrency <N>        Max concurrency
       --tls                    HTTPS/WSS
       --callback <URL>         SSRF callback
@@ -629,12 +631,15 @@ catchclaw scan -t TARGET [FLAGS]
       --oob-wait <SECS>        Seconds to wait for a callback (default 3)
       --profile <NAME>         Config profile
       --severity-filter <SEV>  Filter results
+      --baseline <FILE>        Compare against a saved baseline snapshot
+      --save-baseline <FILE>   Write/update a baseline snapshot
+      --fail-on <SPEC>         Exit 2 when matched: severity,confirmed,new,escalated,any
       --dry-run                Preview only
       --config <FILE>          Config file
       --platform <PLATFORM>    Target platform
 
 catchclaw exploit -t TARGET [--chain-id N]
-catchclaw chain -t TARGET [--id CHAIN_ID] [-o FILE --format json|html|markdown]
+catchclaw chain -t TARGET [--id CHAIN_ID] [-o FILE --format json|html|markdown|sarif]
 catchclaw discover -t HOST [--ports P1,P2] [--timeout N]
 catchclaw nuclei -t URL [--templates DIR] [--list]
 catchclaw skillscan <directory|file> [--json] [--min-severity info|low|medium|high|critical]
@@ -644,6 +649,25 @@ catchclaw list
 catchclaw config
 catchclaw version
 ```
+
+### Baseline diff, SARIF, and CI gates
+
+```bash
+# Save a snapshot (stable fingerprint = target + module + title)
+catchclaw scan -t 192.168.1.10:8080 --save-baseline baseline.json
+
+# Compare a later scan and fail CI only on regressions
+catchclaw scan -t 192.168.1.10:8080 \
+  --baseline baseline.json \
+  --save-baseline baseline.json \
+  -o report.sarif --format sarif \
+  --fail-on new,confirmed,high
+```
+
+- `--baseline` prints `[NEW]`, `[ESC]` (severity or signal→confirmed escalation), and `[FIX]` lines and embeds per-target deltas in JSON/HTML/Markdown reports.
+- `--save-baseline` merges with the previous snapshot (or an existing file) and preserves `first_seen` for findings that remain.
+- `--fail-on` accepts comma-separated severity thresholds (`low`…`critical`, at-or-above), `confirmed`, `new`, `escalated`, or `any`. A triggered gate exits with status **2** after reports are written; `1` remains usage/config errors.
+- SARIF output is 2.1.0 with deduplicated rules per module, `error`/`warning`/`note` levels, `catchclaw://<target>` locations, and `partialFingerprints` compatible with GitHub code scanning.
 
 ---
 
@@ -655,6 +679,7 @@ go/
 ├── go.mod
 └── internal/
     ├── cli/cli.go                   # CLI commands and flags
+    ├── baseline/baseline.go         # Snapshot fingerprints, diff, first_seen tracking
     ├── buildinfo/buildinfo.go       # Shared version constant
     ├── config/config.go             # Config loading (YAML/TOML/JSON)
     ├── core/
@@ -691,7 +716,8 @@ go/
     │   ├── scan.go                  # Scan orchestration, DAG builder
     │   └── discovery.go             # Port scan, service fingerprinting
     ├── report/
-    │   └── report.go                # JSON/HTML/Markdown/Mermaid export
+    │   ├── report.go                # JSON/HTML/Markdown/Mermaid export
+    │   └── sarif.go                 # SARIF 2.1.0 export
     └── utils/
         ├── http.go                  # HTTP client, false-positive filters
         └── ws.go                    # WebSocket client (coder/websocket)
