@@ -28,15 +28,28 @@ import (
 )
 
 const (
-	protocolVersion = "2024-11-05"
-	serverName      = "catchclaw"
-	serverVersion   = buildinfo.Version
-	maxRequestBytes = 1 << 20
-	maxFindingsOut  = 100
-	maxEvidenceLen  = 300
-	maxTimeoutSec   = 300
-	scanCooldown    = 2 * time.Second
+	latestProtocolVersion = "2026-07-28"
+	serverName            = "catchclaw"
+	serverVersion         = buildinfo.Version
+	maxRequestBytes       = 1 << 20
+	maxFindingsOut        = 100
+	maxEvidenceLen        = 300
+	maxTimeoutSec         = 300
+	scanCooldown          = 2 * time.Second
 )
+
+// supportedProtocolVersions is ordered newest first. A client that requests a
+// version in this list gets the same version echoed back; any other request is
+// answered with latestProtocolVersion per the MCP version negotiation rules.
+var supportedProtocolVersions = []string{
+	"2026-07-28",
+	"2025-11-25",
+	"2025-06-18",
+	"2025-03-26",
+	"2024-11-05",
+}
+
+const serverInstructions = "Authorized assessment only. Start catchclaw_oob_start before an OOB-assisted catchclaw_scan, then call catchclaw_oob_poll to confirm callbacks. Targets must stay inside the configured allowlist; every resolved IP is pinned for the scan."
 
 type Options struct {
 	AllowedTargets    []string
@@ -57,6 +70,8 @@ type Server struct {
 	oobSeq     int
 	out        *json.Encoder
 	encMu      sync.Mutex
+	protoMu    sync.Mutex
+	protocol   string
 }
 
 type rpcRequest struct {
@@ -92,6 +107,7 @@ func New(opts Options) *Server {
 		opts:       opts,
 		allowHosts: make(map[string]bool),
 		oobServers: make(map[string]*oob.Server),
+		protocol:   latestProtocolVersion,
 	}
 	defaultAllow := []string{
 		"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
@@ -777,9 +793,11 @@ func (s *Server) dispatch(req *rpcRequest) {
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 		json.Unmarshal(req.Params, &params)
-		s.audit("initialize client_protocol=%s", params.ProtocolVersion)
+		negotiated := negotiateProtocolVersion(params.ProtocolVersion)
+		s.setProtocol(negotiated)
+		s.audit("initialize client_protocol=%s negotiated=%s", params.ProtocolVersion, negotiated)
 		s.respond(req.ID, map[string]interface{}{
-			"protocolVersion": protocolVersion,
+			"protocolVersion": negotiated,
 			"capabilities": map[string]interface{}{
 				"tools": map[string]interface{}{},
 			},
@@ -787,6 +805,7 @@ func (s *Server) dispatch(req *rpcRequest) {
 				"name":    serverName,
 				"version": serverVersion,
 			},
+			"instructions": serverInstructions,
 		}, nil)
 
 	case "notifications/initialized", "initialized":
@@ -814,4 +833,26 @@ func (s *Server) dispatch(req *rpcRequest) {
 			s.respond(req.ID, nil, &rpcError{Code: -32601, Message: "method not found: " + req.Method})
 		}
 	}
+}
+
+func negotiateProtocolVersion(requested string) string {
+	requested = strings.TrimSpace(requested)
+	for _, version := range supportedProtocolVersions {
+		if requested == version {
+			return version
+		}
+	}
+	return latestProtocolVersion
+}
+
+func (s *Server) setProtocol(version string) {
+	s.protoMu.Lock()
+	s.protocol = version
+	s.protoMu.Unlock()
+}
+
+func (s *Server) negotiatedProtocol() string {
+	s.protoMu.Lock()
+	defer s.protoMu.Unlock()
+	return s.protocol
 }

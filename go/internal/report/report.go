@@ -42,13 +42,17 @@ func NewSummary(result *core.ScanResult) Summary {
 
 func WriteJSON(result *core.ScanResult, path string) error {
 	summary := NewSummary(result)
-	output, err := json.MarshalIndent(map[string]interface{}{
+	payload := map[string]interface{}{
 		"target":   result.Target,
 		"findings": result.Findings,
 		"summary":  summary,
 		"start_at": result.StartAt,
 		"end_at":   result.EndAt,
-	}, "", "  ")
+	}
+	if result.Baseline != nil {
+		payload["baseline"] = result.Baseline
+	}
+	output, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -61,13 +65,17 @@ func WriteJSONMulti(results []*core.ScanResult, path string) error {
 	for _, r := range results {
 		summary := NewSummary(r)
 		totalFindings += len(r.Findings)
-		entries = append(entries, map[string]interface{}{
+		entry := map[string]interface{}{
 			"target":   r.Target,
 			"findings": r.Findings,
 			"summary":  summary,
 			"start_at": r.StartAt,
 			"end_at":   r.EndAt,
-		})
+		}
+		if r.Baseline != nil {
+			entry["baseline"] = r.Baseline
+		}
+		entries = append(entries, entry)
 	}
 	output, err := json.MarshalIndent(map[string]interface{}{
 		"targets_scanned": len(results),
@@ -111,6 +119,10 @@ func renderMarkdown(result *core.ScanResult) string {
 	fmt.Fprintf(&md, "| Total findings | %d |\n", summary.TotalFindings)
 	fmt.Fprintf(&md, "| Risk score | %d/100 |\n", summary.RiskScore)
 	fmt.Fprintf(&md, "| Confirmed / signals | %d / %d |\n", summary.Confirmed, summary.Signals)
+	if result.Baseline != nil {
+		fmt.Fprintf(&md, "| Baseline new / resolved | %d / %d |\n", result.Baseline.New, result.Baseline.Resolved)
+		fmt.Fprintf(&md, "| Baseline unchanged / escalated | %d / %d |\n", result.Baseline.Unchanged, result.Baseline.Escalated)
+	}
 	fmt.Fprintf(&md, "| Critical | %d |\n", summary.Critical)
 	fmt.Fprintf(&md, "| High | %d |\n", summary.High)
 	fmt.Fprintf(&md, "| Medium | %d |\n", summary.Medium)
@@ -172,6 +184,10 @@ func renderHTMLBody(result *core.ScanResult) string {
 	fmt.Fprintf(&html, "<div class=\"summary-card\"><div class=\"value\">%d</div><div>Findings</div></div>\n", summary.TotalFindings)
 	fmt.Fprintf(&html, "<div class=\"summary-card\"><div class=\"value\">%d/100</div><div>Risk Score</div></div>\n", summary.RiskScore)
 	fmt.Fprintf(&html, "<div class=\"summary-card\"><div class=\"value\">%d / %d</div><div>Confirmed / Signals</div></div>\n", summary.Confirmed, summary.Signals)
+	if result.Baseline != nil {
+		fmt.Fprintf(&html, "<div class=\"summary-card\"><div class=\"value\">%d / %d</div><div>Baseline New / Resolved</div></div>\n", result.Baseline.New, result.Baseline.Resolved)
+		fmt.Fprintf(&html, "<div class=\"summary-card\"><div class=\"value\">%d / %d</div><div>Unchanged / Escalated</div></div>\n", result.Baseline.Unchanged, result.Baseline.Escalated)
+	}
 	fmt.Fprintf(&html, "<div class=\"summary-card critical\"><div class=\"value\">%d</div><div>Critical</div></div>\n", summary.Critical)
 	fmt.Fprintf(&html, "<div class=\"summary-card high\"><div class=\"value\">%d</div><div>High</div></div>\n", summary.High)
 	fmt.Fprintf(&html, "<div class=\"summary-card medium\"><div class=\"value\">%d</div><div>Medium</div></div>\n", summary.Medium)
