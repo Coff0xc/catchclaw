@@ -19,10 +19,23 @@ type Scanner struct {
 }
 
 func NewScanner(cfg *config.Config) *Scanner {
+	return NewScannerWithRegistry(cfg, exploit.GlobalRegistry())
+}
+
+// NewScannerWithRegistry creates a scanner over an explicit module registry.
+// The registry is captured by reference, so callers should finish mutating it
+// before starting concurrent scans.
+func NewScannerWithRegistry(cfg *config.Config, registry *exploit.Registry) *Scanner {
+	if cfg == nil {
+		cfg = config.Default()
+	}
+	if registry == nil {
+		registry = exploit.GlobalRegistry()
+	}
 	return &Scanner{
 		cfg:      cfg,
 		payloads: payload.Default(),
-		registry: exploit.GlobalRegistry(),
+		registry: registry,
 	}
 }
 
