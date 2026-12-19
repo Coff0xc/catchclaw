@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 )
 
 func TestProbeModernStatelessAndToolPoisoning(t *testing.T) {
@@ -78,6 +80,7 @@ func TestProbeModernStatelessAndToolPoisoning(t *testing.T) {
 }
 
 func TestProbeLegacySessionWithSSEResponse(t *testing.T) {
+	var clientVersion string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/mcp" {
 			http.NotFound(w, r)
@@ -92,6 +95,15 @@ func TestProbeLegacySessionWithSSEResponse(t *testing.T) {
 			return
 		}
 		if method == "initialize" {
+			var params struct {
+				ClientInfo struct {
+					Name    string `json:"name"`
+					Version string `json:"version"`
+				} `json:"clientInfo"`
+			}
+			if err := json.Unmarshal(request["params"], &params); err == nil {
+				clientVersion = params.ClientInfo.Version
+			}
 			w.Header().Set("Mcp-Session-Id", "session-1")
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"%s","capabilities":{"tools":{}},"serverInfo":{"name":"legacy-server","version":"1.0"}}}`, id, LegacyProtocolVersion)
@@ -133,6 +145,9 @@ func TestProbeLegacySessionWithSSEResponse(t *testing.T) {
 	}
 	if report.ServerInfo.Name != "legacy-server" || len(report.Tools) != 1 {
 		t.Fatalf("report = %#v", report)
+	}
+	if clientVersion != buildinfo.Version {
+		t.Fatalf("clientInfo.version = %q, want %q", clientVersion, buildinfo.Version)
 	}
 }
 

@@ -1,3 +1,3 @@
 package buildinfo
 
-const Version = "6.1.0"
+const Version = "6.2.0"
