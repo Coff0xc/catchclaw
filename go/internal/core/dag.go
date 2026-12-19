@@ -340,13 +340,7 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 	}
 
 	elapsed := time.Since(start)
-	score := 0
-	for _, f := range allFindings {
-		score += f.Severity.Score()
-	}
-	if score > 100 {
-		score = 100
-	}
+	score := RiskScoreForFindings(allFindings)
 
 	logf("\n\033[36m[*]\033[0m DAG chain complete: %d findings, risk score %d/100, %v %s\n",
 		len(allFindings), score, elapsed, strings.Repeat("═", 20))

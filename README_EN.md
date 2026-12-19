@@ -69,7 +69,7 @@
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [CLI Usage](#cli-usage)
-- [87 Exploit Modules](#87-exploit-modules)
+- [Handwritten Exploit Modules](#handwritten-exploit-modules)
 - [DAG Attack Chain Architecture](#dag-attack-chain-architecture)
 - [Nuclei Templates](#nuclei-templates)
 - [Project Structure](#project-structure)
@@ -79,7 +79,7 @@
 
 ## Overview
 
-**CatchClaw** is a Go-based multi-platform AI Agent security assessment tool supporting [OpenClaw](https://github.com/anthropics/open-claw) / Open-WebUI, Dify, FastGPT, LobeChat, and 27 major AI platforms. It executes 412 modules (370 checks + 42 attack chains) orchestrated through a DAG (Directed Acyclic Graph) attack chain, covering the full ATT&CK lifecycle from reconnaissance to data exfiltration.
+**CatchClaw** is a Go-based multi-platform AI Agent security assessment tool supporting OpenClaw, Open-WebUI, Dify, FastGPT, LobeChat and 26 platform profiles. It executes 408 modules (101 handwritten modules + 264 HTTP checks + 43 state-passing chains) orchestrated through a DAG (Directed Acyclic Graph), covering the full ATT&CK lifecycle from reconnaissance to data exfiltration.
 
 Built on Go goroutines, the DAG engine uses Kahn's topological sort for level-by-level concurrent execution with Semaphore-bounded concurrency, conditional execution, and fallback nodes. Attack results are visualized as Mermaid flowcharts.
 
@@ -87,11 +87,11 @@ Built on Go goroutines, the DAG engine uses Kahn's topological sort for level-by
 
 | Scenario | Manual Testing | CatchClaw |
 |----------|---------------|-----------|
-| **Vulnerability Validation** | Write PoCs one by one | 412 modules with automated orchestration |
+| **Vulnerability Validation** | Write PoCs one by one | 408 modules with automated orchestration |
 | **Attack Surface Coverage** | Experience-dependent | WS + HTTP + OAuth + Webhook + Node full coverage |
 | **Dependency Chain Discovery** | Hard to track | DAG auto-discovers vulnerability dependency paths |
 | **Result Visualization** | Manual compilation | Mermaid attack graph + JSON/HTML/Markdown report |
-| **CI/CD Integration** | None | 24 Nuclei templates plug-and-play |
+| **CI/CD Integration** | None | 45 Nuclei templates, SARIF 2.1.0, baseline diff and `--fail-on` gate |
 | **Multi-Target Scanning** | Test one at a time | CIDR, IP range, target file batch scanning |
 | **Service Discovery** | Requires nmap | Built-in port scan + multi-platform fingerprinting |
 | **Multi-Platform Coverage** | Research each platform separately | OpenClaw/Dify/FastGPT/NextChat/AnythingLLM/Flowise/RagFlow/LibreChat/LobeChat/Langflow/LiteLLM/Ollama/vLLM — 27 platforms auto-detected |
@@ -106,8 +106,8 @@ Built on Go goroutines, the DAG engine uses Kahn's topological sort for level-by
 
 ### Attack Engine
 
-- **87 Exploit Modules** — 10 categories, `inventory` macro auto-registration
-- **87 DAG Attack Chains** — 9 ATT&CK phases, automated orchestration
+- **101 Handwritten Modules** — registry auto-registration plus runtime YAML/JSON plugins
+- **43 State-Passing Chains** — ATT&CK phases, automated orchestration
 - **Kahn Topological Sort** — Level-by-level concurrent execution with dependency resolution
 - **Condition/Fallback Nodes** — Dynamic path decisions based on prior results
 - **Attack Graph Visualization** — Mermaid export with hit/skip/fallback status
@@ -279,7 +279,7 @@ Exploit Flags:
 
 ---
 
-## 87 Exploit Modules
+## Handwritten Exploit Modules
 
 Grouped by ATT&CK phase and attack category:
 
@@ -479,8 +479,8 @@ catchclaw/
 │       ├── config/                  # Config loading (YAML/TOML/JSON)
 │       ├── core/                    # Target, Finding, Severity, DAG engine
 │       ├── exploit/                 # Module registry and context
-│       │   └── modules/             # 412 modules (370 checks + 42 attack chains)
-│       ├── platform/                # 15 platform profiles
+│       │   └── modules/             # 408 modules (101 + 264 checks + 43 chains)
+│       ├── platform/                # 26 platform profiles
 │       ├── payload/                 # YAML payload registry + mutation
 │       ├── nuclei/                  # Nuclei template runner
 │       ├── scan/                    # Scan orchestration + discovery
