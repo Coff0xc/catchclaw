@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Coff0xc/catchclaw/go/internal/baseline"
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/oob"
 )
@@ -29,7 +30,7 @@ func TestWriteReportsSupportsMultiTargetFormats(t *testing.T) {
 		core.NewScanResult(core.Target{Host: "127.0.0.2", Port: 8002}),
 	}
 	dir := t.TempDir()
-	for _, format := range []string{"json", "html", "markdown"} {
+	for _, format := range []string{"json", "html", "markdown", "sarif"} {
 		path := filepath.Join(dir, "report."+format)
 		if err := writeReports(results, path, format); err != nil {
 			t.Fatalf("%s: %v", format, err)
@@ -39,6 +40,12 @@ func TestWriteReportsSupportsMultiTargetFormats(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := string(data)
+		if format == "sarif" {
+			if !strings.Contains(text, `"version": "2.1.0"`) || !strings.Contains(text, `"name": "CatchClaw"`) {
+				t.Fatalf("invalid sarif report: %s", text)
+			}
+			continue
+		}
 		if !strings.Contains(text, "127.0.0.1") || !strings.Contains(text, "127.0.0.2") {
 			t.Fatalf("%s report is missing targets: %s", format, text)
 		}
@@ -49,8 +56,59 @@ func TestNormalizeReportFormat(t *testing.T) {
 	if got, ok := normalizeReportFormat("MD"); !ok || got != "markdown" {
 		t.Fatalf("MD -> %q, %v", got, ok)
 	}
+	if got, ok := normalizeReportFormat("SARIF"); !ok || got != "sarif" {
+		t.Fatalf("SARIF -> %q, %v", got, ok)
+	}
 	if _, ok := normalizeReportFormat("xml"); ok {
 		t.Fatal("unsupported format accepted")
+	}
+}
+
+func TestParseFailOnValidation(t *testing.T) {
+	spec, err := parseFailOn("high,confirmed,new,escalated,any")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !spec.any || !spec.confirmed || !spec.newOnly || !spec.escalated || len(spec.thresholds) != 1 || spec.thresholds[0] != core.High {
+		t.Fatalf("spec = %#v", spec)
+	}
+	if _, err := parseFailOn("high,not-a-token"); err == nil {
+		t.Fatal("invalid fail-on token accepted")
+	}
+}
+
+func TestEvaluateFailOnThresholdsAndBaseline(t *testing.T) {
+	low := core.NewFinding("10.0.0.1:8080", "info_mod", "Info", core.Low, "desc")
+	result := core.NewScanResult(core.Target{Host: "10.0.0.1", Port: 8080})
+	result.Findings = append(result.Findings, low)
+	results := []*core.ScanResult{result}
+
+	highSpec, _ := parseFailOn("high")
+	if triggered, _ := evaluateFailOn(highSpec, results, nil); triggered {
+		t.Fatal("low finding must not trigger high gate")
+	}
+	anySpec, _ := parseFailOn("any")
+	if triggered, _ := evaluateFailOn(anySpec, results, nil); !triggered {
+		t.Fatal("any must trigger on a finding")
+	}
+	confirmedSpec, _ := parseFailOn("confirmed")
+	if triggered, _ := evaluateFailOn(confirmedSpec, results, nil); triggered {
+		t.Fatal("signal must not trigger confirmed gate")
+	}
+	result.Findings[0] = low.WithConfirmed()
+	if triggered, _ := evaluateFailOn(confirmedSpec, results, nil); !triggered {
+		t.Fatal("confirmed finding must trigger confirmed gate")
+	}
+
+	previous := baseline.Update(nil, []*core.ScanResult{core.NewScanResult(core.Target{Host: "10.0.0.1", Port: 8080})})
+	diff := baseline.Compare(previous, results)
+	newSpec, _ := parseFailOn("new")
+	if triggered, _ := evaluateFailOn(newSpec, results, diff); !triggered {
+		t.Fatal("new finding must trigger new gate")
+	}
+	cleanDiff := baseline.Compare(baseline.Update(nil, results), results)
+	if triggered, _ := evaluateFailOn(newSpec, results, cleanDiff); triggered {
+		t.Fatal("unchanged finding must not trigger new gate")
 	}
 }
 

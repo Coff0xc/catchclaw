@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -37,6 +38,34 @@ func (s Severity) Score() int {
 
 func (s Severity) MarshalJSON() ([]byte, error) {
 	return []byte(fmt.Sprintf("%q", strings.ToLower(s.String()))), nil
+}
+
+func (s *Severity) UnmarshalJSON(data []byte) error {
+	var raw string
+	if err := json.Unmarshal(data, &raw); err != nil {
+		var numeric int
+		if numericErr := json.Unmarshal(data, &numeric); numericErr != nil {
+			return err
+		}
+		if numeric < int(Info) || numeric > int(Critical) {
+			numeric = int(Info)
+		}
+		*s = Severity(numeric)
+		return nil
+	}
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "low":
+		*s = Low
+	case "medium":
+		*s = Medium
+	case "high":
+		*s = High
+	case "critical":
+		*s = Critical
+	default:
+		*s = Info
+	}
+	return nil
 }
 
 type Target struct {
@@ -177,10 +206,22 @@ func colorSeverity(s string) string {
 }
 
 type ScanResult struct {
-	Target   Target    `json:"target"`
-	Findings []Finding `json:"findings"`
-	StartAt  string    `json:"start_at"`
-	EndAt    string    `json:"end_at,omitempty"`
+	Target   Target         `json:"target"`
+	Findings []Finding      `json:"findings"`
+	StartAt  string         `json:"start_at"`
+	EndAt    string         `json:"end_at,omitempty"`
+	Baseline *BaselineDelta `json:"baseline,omitempty"`
+}
+
+// BaselineDelta is the per-target diff summary against a saved baseline snapshot.
+type BaselineDelta struct {
+	BaselineFile         string   `json:"baseline_file,omitempty"`
+	New                  int      `json:"new"`
+	Resolved             int      `json:"resolved"`
+	Unchanged            int      `json:"unchanged"`
+	Escalated            int      `json:"escalated"`
+	NewFingerprints      []string `json:"new_fingerprints,omitempty"`
+	ResolvedFingerprints []string `json:"resolved_fingerprints,omitempty"`
 }
 
 func NewScanResult(t Target) *ScanResult {
