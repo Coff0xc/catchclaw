@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,5 +158,57 @@ profile:
 	}
 	if cfg.Timeout != 3*time.Second || cfg.Concurrency != 4 || cfg.TLSSkipVerify {
 		t.Fatalf("config = %#v", cfg)
+	}
+}
+
+func TestRunStoreRoundTrip(t *testing.T) {
+	store, err := catchclaw.OpenRunStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := &catchclaw.ScanResult{
+		Target:  catchclaw.Target{Host: "127.0.0.1", Port: 8080, Token: "must-not-persist"},
+		StartAt: time.Now().UTC().Format(time.RFC3339),
+		Findings: []catchclaw.Finding{{
+			Target:      "127.0.0.1:8080",
+			Module:      "sdk_demo_probe",
+			Title:       "Stored finding",
+			Severity:    catchclaw.High,
+			Description: "stored by SDK",
+			Confidence:  catchclaw.ConfidenceConfirmed,
+			Timestamp:   time.Now().UTC().Format(time.RFC3339),
+		}},
+	}
+	record, path, err := store.Save([]*catchclaw.ScanResult{result})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Summary.Findings != 1 || record.Summary.Confirmed != 1 || record.Summary.RiskScore != 15 {
+		t.Fatalf("summary = %#v", record.Summary)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "must-not-persist") {
+		t.Fatal("SDK target token persisted")
+	}
+
+	loaded, err := store.Load(record.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Results) != 1 || len(loaded.Results[0].Findings) != 1 {
+		t.Fatalf("loaded = %#v", loaded)
+	}
+	entries, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].ID != record.ID {
+		t.Fatalf("entries = %#v", entries)
+	}
+	if _, _, err := store.Save([]*catchclaw.ScanResult{{Target: catchclaw.Target{Host: "127.0.0.1", Port: 0}}}); err == nil {
+		t.Fatal("invalid result saved")
 	}
 }
