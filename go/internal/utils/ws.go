@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/coder/websocket"
 )
 
@@ -131,7 +132,7 @@ func (c *WSClient) OpenClawHandshake(token string) (map[string]interface{}, erro
 		"maxProtocol": 4,
 		"client": map[string]interface{}{
 			"id":       "cli",
-			"version":  "6.1",
+			"version":  buildinfo.Version,
 			"platform": runtime.GOOS,
 			"mode":     "operator",
 		},
@@ -142,7 +143,7 @@ func (c *WSClient) OpenClawHandshake(token string) (map[string]interface{}, erro
 		"permissions": map[string]interface{}{},
 		"auth":        auth,
 		"locale":      "en-US",
-		"userAgent":   "catchclaw/6.1",
+		"userAgent":   "catchclaw/" + buildinfo.Version,
 	}
 	if nonce, ok := challenge["nonce"].(string); ok && nonce != "" {
 		params["challenge"] = map[string]interface{}{"nonce": nonce, "ts": challenge["ts"]}
