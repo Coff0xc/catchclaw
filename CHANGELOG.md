@@ -18,10 +18,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 2026 protocol probes: MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification.
 - Separate `PlatformOpenWebUI` profile; 26 platform profiles and 29 platform identifiers.
 - Shared `internal/buildinfo` version constant; `catchclaw_scan` MCP description uses the live module count.
+- Baseline snapshots (`internal/baseline`, `--baseline`, `--save-baseline`): stable target+module+title fingerprints, `new` / `resolved` / `unchanged` / `escalated` diffs, duplicate aggregation preferring confirmed/highest severity, and `first_seen` preservation.
+- CI gate: `--fail-on` accepts severity thresholds, `confirmed`, `new`, `escalated`, or `any` and exits with code 2 after reports are written.
+- SARIF 2.1.0 report output (`--format sarif`) with deduplicated rules, error/warning/note levels, target locations, and partial fingerprints for code scanning.
+- MCP `initialize` now negotiates protocol versions (`2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`) instead of always returning `2024-11-05`, and returns server instructions.
 
 ### Changed
 - Module inventory: 408 registered modules (101 handwritten + 264 HTTP checks + 43 state-passing chains).
 - Reports (JSON/HTML/Markdown) show confidence counts and confidence-weighted risk score; MCP findings include confidence.
+- Reports include optional per-target baseline deltas; `Severity` now round-trips through JSON (needed for snapshot loading).
 - Config supports TOML and deep-merges profile overlays; `--concurrency 0` auto-sizes workers.
 - MCP audit log redacts secrets; hostnames are resolved once and pinned to the chosen IP for the whole scan (anti-rebinding).
 - `--tls-verify` enforces certificate checks; check engine adds strong-evidence gates, file IDOR baseline diff, read-only Ollama inventory, and MLflow canary verification.

@@ -91,6 +91,8 @@ A module registry is compiled into a DAG, executed by topological level under a 
 - **Dry-run** — print the plan without firing the full probe set
 - **Profiles** — `quick` / `stealth` / `full` from YAML/TOML/JSON config
 - **Confidence-aware scoring** — `confirmed` vs `signal`, module-level dedup, 100-point cap
+- **Baseline diff** — save snapshots, report new / resolved / unchanged / escalated findings
+- **CI gate** — `--fail-on` exits with code 2 on severity, confirmed, new, escalated, or any finding
 
 </td>
 <td width="50%" valign="top">
@@ -134,7 +136,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 - **`oob`** — loopback out-of-band callback listener for SSRF/RCE confirmation
 - **`osint`** — Shodan / FOFA / Hunter dorks (keys from env only)
 - **`mcp`** — stdio MCP server, private-range default allowlist, audit redaction, OOB tools
-- Reports: JSON, dark HTML, Markdown, Mermaid, confidence + risk score
+- Reports: JSON, dark HTML, Markdown, **SARIF 2.1.0**, Mermaid, confidence + risk score + baseline diff
 
 </td>
 </tr>
@@ -178,6 +180,11 @@ catchclaw scan -t 192.168.1.10:8080 --platform dify --profile stealth
 catchclaw scan -t 192.168.1.10:8080 -o report.json
 catchclaw scan -t 192.168.1.10:8080 -o report.html --format html
 catchclaw scan -t 192.168.1.10:8080 -o report.md --format markdown --severity-filter critical,high
+catchclaw scan -t 192.168.1.10:8080 -o report.sarif --format sarif
+
+# Baseline tracking and CI gate (exit code 2 when gate matches)
+catchclaw scan -t 192.168.1.10:8080 --save-baseline baseline.json
+catchclaw scan -t 192.168.1.10:8080 --baseline baseline.json --fail-on new,confirmed,high
 
 # OOB verification for SSRF/RCE (single target only)
 catchclaw scan -t 192.168.1.10:8080 --oob --oob-wait 10
@@ -213,7 +220,7 @@ catchclaw mcp --allow 10.0.0.0/8
 | `--token` / `CATCHCLAW_TOKEN` | Gateway bearer token |
 | `--timeout` | Seconds (default 10) |
 | `-o, --output` | Report path |
-| `--format` | `json` (default) · `html` · `markdown` |
+| `--format` | `json` (default) · `html` · `markdown` · `sarif` |
 | `--concurrency` | Max parallel modules (default 10) |
 | `--tls` | HTTPS / WSS |
 | `--tls-verify` | Verify TLS certificates (default: skip, for lab certs) |
@@ -224,6 +231,9 @@ catchclaw mcp --allow 10.0.0.0/8
 | `--oob-wait` | Seconds to wait for a callback after the scan (default 3) |
 | `--profile` | `quick` · `stealth` · `full` |
 | `--severity-filter` | `critical,high,medium,low,info` |
+| `--baseline` | Compare the scan against a saved baseline snapshot |
+| `--save-baseline` | Write/update a baseline snapshot after the scan (merges `first_seen`) |
+| `--fail-on` | Exit 2 when matched: severity threshold, `confirmed`, `new`, `escalated`, `any` |
 | `--dry-run` | Plan only |
 | `--config` | YAML / TOML / JSON |
 | `--platform` | `auto` or a profile name |
@@ -309,7 +319,9 @@ A **chain** is different: it is one module with several HTTP stages and in-memor
 
 ## Reports, MCP, OSINT
 
-**Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; severity filter applied before write. Summary includes `confirmed` / `signals` counts and confidence-aware risk score.
+**Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; SARIF 2.1.0 for GitHub code scanning / CI; severity filter applied before write. Summary includes `confirmed` / `signals` counts, confidence-aware risk score, and an optional baseline diff (`new` / `resolved` / `unchanged` / `escalated`).
+
+**Baseline and gate** — `--save-baseline FILE` stores a deduplicated snapshot keyed by a stable fingerprint (target + module + title, evidence/timestamps excluded) and preserves `first_seen`. `--baseline FILE` compares the fresh scan and prints `[NEW]`, `[ESC]`, `[FIX]` lines plus per-target deltas embedded in reports. `--fail-on` accepts comma-separated tokens: severity thresholds (`low`…`critical`, meaning at-or-above), `confirmed`, `new`, `escalated`, or `any`; a triggered gate exits with code **2** after the report is written.
 
 **MCP** — `catchclaw mcp` speaks JSON-RPC on stdio. Tools: `catchclaw_scan`, `catchclaw_chain`, `catchclaw_discover`, `catchclaw_nuclei`, `catchclaw_skillscan`, `catchclaw_oob_start`, `catchclaw_oob_poll`, `catchclaw_oob_stop`, `catchclaw_list_modules`, `catchclaw_list_chains`, `catchclaw_osint`. Default allowlist is private address space; public targets need `--allow` / `--allow-file`. Every resolved IP is pinned and must stay in the allowlist (anti-rebinding). Scan mutex + 2s cooldown. Audit logs redact secrets. Keys never accepted as tool arguments. OOB sessions are loopback-only and capped at 30s poll waits.
 
@@ -350,6 +362,7 @@ catchclaw/
 │   ├── catchclaw.example.yaml
 │   └── internal/
 │       ├── cli/             # scan exploit chain discover nuclei skillscan oob osint mcp list
+│       ├── baseline/        # Snapshot fingerprints, diff, first_seen tracking
 │       ├── core/            # Target, Finding, DAG
 │       ├── buildinfo/       # Shared version constant
 │       ├── exploit/         # registry + modules + chains
