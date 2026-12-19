@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,18 +13,20 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/config"
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/exploit"
 	"github.com/Coff0xc/catchclaw/go/internal/mcpserver"
 	"github.com/Coff0xc/catchclaw/go/internal/nuclei"
+	"github.com/Coff0xc/catchclaw/go/internal/oob"
 	"github.com/Coff0xc/catchclaw/go/internal/osint"
 	"github.com/Coff0xc/catchclaw/go/internal/report"
 	"github.com/Coff0xc/catchclaw/go/internal/scan"
 	"github.com/Coff0xc/catchclaw/go/internal/skillscan"
 )
 
-const Version = "6.0.1"
+const Version = buildinfo.Version
 
 func Banner() {
 	art := `
@@ -69,6 +72,8 @@ func Run() {
 		runNuclei(os.Args[2:])
 	case "skillscan":
 		runSkillScan(os.Args[2:])
+	case "oob":
+		runOOB(os.Args[2:])
 	case "osint":
 		runOsint(os.Args[2:])
 	case "version", "-v", "--version":
@@ -96,6 +101,7 @@ Commands:
   discover   Port scan and platform fingerprinting
   nuclei     Run Nuclei templates
   skillscan  Scan a local skill/plugin package for supply-chain threats
+  oob        Start a local out-of-band callback listener
   osint      Search Shodan / FOFA / Hunter for exposed AI platforms
   list       List all registered exploit modules
   config     Show current configuration
@@ -114,6 +120,10 @@ Scan Flags:
       --tls                    Use HTTPS/WSS
       --tls-verify             Verify TLS certificates (default: skip)
       --callback <URL>         SSRF callback URL
+      --oob                    Start a local OOB callback listener for this scan
+      --oob-listen <ADDR>      OOB bind address (default 127.0.0.1:0)
+      --oob-public <URL>       Public callback base; {port} is expanded
+      --oob-wait <SECS>        Seconds to wait for a callback (default 3)
       --profile <NAME>         Scan profile from config
       --severity-filter <SEV>  Filter: critical,high,medium,low,info
       --dry-run                Preview execution plan
@@ -150,6 +160,13 @@ OSINT Flags:
       --json                   JSON output
       --list-dorks             List built-in platform dorks
   Env keys: SHODAN_API_KEY, FOFA_EMAIL + FOFA_KEY, HUNTER_API_KEY
+
+OOB Flags:
+      --listen <ADDR>          Bind address (default 127.0.0.1:0)
+      --public <URL>           Public base URL; {port} is expanded
+      --timeout <SECS>         Wait timeout (default 60)
+      --label <NAME>           Callback path label
+      --json                   Emit one JSON result after the wait
 `)
 }
 
@@ -166,6 +183,10 @@ type scanFlags struct {
 	tls            bool
 	tlsVerify      bool
 	callback       string
+	oob            bool
+	oobListen      string
+	oobPublic      string
+	oobWait        int
 	profile        string
 	severityFilter string
 	dryRun         bool
@@ -195,6 +216,10 @@ func parseScanFlags(args []string) *scanFlags {
 	fs.BoolVar(&f.tls, "tls", false, "Use TLS")
 	fs.BoolVar(&f.tlsVerify, "tls-verify", false, "Verify TLS certificates")
 	fs.StringVar(&f.callback, "callback", "", "SSRF callback URL")
+	fs.BoolVar(&f.oob, "oob", false, "Start a local OOB callback listener")
+	fs.StringVar(&f.oobListen, "oob-listen", "127.0.0.1:0", "OOB bind address")
+	fs.StringVar(&f.oobPublic, "oob-public", "", "Public OOB callback base URL")
+	fs.IntVar(&f.oobWait, "oob-wait", 3, "Seconds to wait for an OOB callback")
 	fs.StringVar(&f.profile, "profile", "", "Scan profile")
 	fs.StringVar(&f.severityFilter, "severity-filter", "", "Severity filter")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Dry run")
@@ -306,19 +331,65 @@ func runScan(args []string) {
 		fmt.Printf("\033[31m[!]\033[0m %v\n", err)
 		os.Exit(1)
 	}
-
-	printScanConfig(cfg, allTargets)
+	if f.oob && f.callback != "" {
+		fmt.Println("\033[31m[!]\033[0m Use either --callback or --oob, not both")
+		os.Exit(1)
+	}
+	if f.oob && len(allTargets) != 1 {
+		fmt.Println("\033[31m[!]\033[0m --oob requires exactly one target so callbacks can be attributed")
+		os.Exit(1)
+	}
 
 	if f.dryRun {
+		printScanConfig(cfg, allTargets)
 		printDryRun(cfg)
 		return
 	}
+
+	var oobServer *oob.Server
+	if f.oob {
+		var err error
+		oobServer, err = oob.Start(f.oobListen, f.oobPublic)
+		if err != nil {
+			fmt.Printf("\033[31m[!]\033[0m Failed to start OOB listener: %v\n", err)
+			os.Exit(1)
+		}
+		defer oobServer.Close()
+		cfg.CallbackURL = oobServer.URL("scan")
+		fmt.Printf("\033[36m[*]\033[0m OOB callback URL: %s\n", cfg.CallbackURL)
+	}
+
+	printScanConfig(cfg, allTargets)
 
 	var results []*core.ScanResult
 	if len(allTargets) == 1 {
 		results = append(results, scan.RunFullScan(allTargets[0], cfg))
 	} else {
 		results = scan.RunMultiScan(allTargets, cfg)
+	}
+	if oobServer != nil {
+		waitSeconds := f.oobWait
+		if waitSeconds < 0 {
+			waitSeconds = 0
+		}
+		if waitSeconds > 60 {
+			waitSeconds = 60
+		}
+		waitCtx, cancel := context.WithTimeout(context.Background(), time.Duration(waitSeconds)*time.Second)
+		hit, observed := oobServer.Wait(waitCtx)
+		cancel()
+		if observed {
+			results[0].Findings = append(results[0].Findings, oobFinding(results[0].Target, hit))
+			for index := range results[0].Findings {
+				if results[0].Findings[index].Module == "c2_exfil" {
+					results[0].Findings[index] = results[0].Findings[index].WithConfirmed()
+				}
+			}
+			fmt.Printf("\033[31m[+]\033[0m OOB callback observed: %s %s from %s\n",
+				hit.Method, hit.Path, hit.RemoteAddr)
+		} else {
+			fmt.Printf("\033[33m[!]\033[0m No OOB callback observed within %ds\n", waitSeconds)
+		}
 	}
 	for _, result := range results {
 		if f.severityFilter != "" {
@@ -332,6 +403,19 @@ func runScan(args []string) {
 			fmt.Printf("\n\033[32m[+]\033[0m Report saved to %s (%s)\n", f.output, reportFormat)
 		}
 	}
+}
+
+func oobFinding(target core.Target, hit oob.Hit) core.Finding {
+	evidence := fmt.Sprintf("%s %s from %s", hit.Method, hit.Path, hit.RemoteAddr)
+	if len(hit.QueryKeys) > 0 {
+		evidence += " query_keys=" + strings.Join(hit.QueryKeys, ",")
+	}
+	return core.NewFinding(target.String(), "oob_callback",
+		"Target initiated an out-of-band callback", core.High,
+		"The target requested the unique callback URL during the scan, confirming server-side request capability.",
+	).WithEvidence(evidence).
+		WithRemediation("Restrict outbound access, validate user-controlled URLs, and block metadata/private destinations").
+		WithConfirmed()
 }
 
 func parsePlatform(s string) core.Platform {
@@ -402,6 +486,9 @@ func printScanConfig(cfg *config.Config, targets []core.Target) {
 	fmt.Printf("\033[36m│\033[0m %-43s \033[36m│\033[0m\n", fmt.Sprintf("TLS skip verify: %v", cfg.TLSSkipVerify))
 	if cfg.HasProxy() {
 		fmt.Printf("\033[36m│\033[0m %-43s \033[36m│\033[0m\n", fmt.Sprintf("Proxy: %s", cfg.PrimaryProxy()))
+	}
+	if cfg.CallbackURL != "" {
+		fmt.Printf("\033[36m│\033[0m %-43s \033[36m│\033[0m\n", fmt.Sprintf("Callback: %s", core.TruncateStr(cfg.CallbackURL, 43)))
 	}
 	fmt.Printf("\033[36m%s\033[0m\n", "└─────────────────────────────────────────────┘")
 }
@@ -930,6 +1017,64 @@ func runSkillScan(args []string) {
 			fmt.Printf("    Evidence: %s\n", finding.Evidence)
 		}
 		fmt.Printf("    Fix: %s\n\n", finding.Remediation)
+	}
+}
+
+func runOOB(args []string) {
+	fs := flag.NewFlagSet("oob", flag.ExitOnError)
+	listen := fs.String("listen", "127.0.0.1:0", "Bind address")
+	public := fs.String("public", "", "Public callback base URL")
+	timeout := fs.Int("timeout", 60, "Wait timeout in seconds")
+	label := fs.String("label", "scan", "Callback path label")
+	jsonOutput := fs.Bool("json", false, "Emit JSON result")
+	fs.Parse(args)
+
+	server, err := oob.Start(*listen, *public)
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m Failed to start OOB listener: %v\n", err)
+		os.Exit(1)
+	}
+	defer server.Close()
+	callback := server.URL(*label)
+	if *jsonOutput {
+		fmt.Fprintln(os.Stderr, callback)
+	} else {
+		fmt.Printf("\033[36m[*]\033[0m OOB callback URL: %s\n", callback)
+		fmt.Println("Waiting for the first callback...")
+	}
+
+	waitSeconds := *timeout
+	if waitSeconds < 1 {
+		waitSeconds = 1
+	}
+	if waitSeconds > 3600 {
+		waitSeconds = 3600
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(waitSeconds)*time.Second)
+	defer cancel()
+	hit, observed := server.Wait(ctx)
+	if *jsonOutput {
+		result := map[string]interface{}{
+			"callback_url": callback,
+			"observed":     observed,
+		}
+		if observed {
+			result["hit"] = hit
+		}
+		encoder := json.NewEncoder(os.Stdout)
+		encoder.SetIndent("", "  ")
+		_ = encoder.Encode(result)
+	} else if observed {
+		fmt.Printf("\033[31m[+]\033[0m Callback observed: %s %s from %s\n",
+			hit.Method, hit.Path, hit.RemoteAddr)
+		if len(hit.QueryKeys) > 0 {
+			fmt.Printf("    Query keys: %s\n", strings.Join(hit.QueryKeys, ", "))
+		}
+	} else {
+		fmt.Printf("\033[33m[!]\033[0m No callback observed within %ds\n", waitSeconds)
+	}
+	if !observed {
+		os.Exit(1)
 	}
 }
 

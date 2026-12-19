@@ -56,6 +56,31 @@ func TestSeverityScoreAndChainCap(t *testing.T) {
 	}
 }
 
+func TestRiskScoreWeightsConfidenceAndModules(t *testing.T) {
+	result := NewScanResult(Target{Host: "h", Port: 1})
+	result.Add(NewFinding("h:1", "m1", "signal", Critical, "d"))
+	if got := result.RiskScore(); got != 15 {
+		t.Fatalf("critical signal score = %d, want 15", got)
+	}
+	result.Findings[0] = result.Findings[0].WithConfirmed()
+	if got := result.RiskScore(); got != 25 {
+		t.Fatalf("critical confirmed score = %d, want 25", got)
+	}
+	result.Add(NewFinding("h:1", "m1", "duplicate module", High, "d"))
+	if got := result.RiskScore(); got != 25 {
+		t.Fatalf("same-module findings inflated score: %d", got)
+	}
+	for index := 0; index < 6; index++ {
+		result.Add(NewFinding("h:1", "other-"+string(rune('a'+index)), "signal", Critical, "d"))
+	}
+	if got := result.RiskScore(); got != 100 {
+		t.Fatalf("distinct module score = %d, want cap 100", got)
+	}
+	if result.CountConfirmed() != 1 || result.CountSignals() != 7 {
+		t.Fatalf("confidence counts = %d/%d", result.CountConfirmed(), result.CountSignals())
+	}
+}
+
 func TestTruncateUTF8(t *testing.T) {
 	if TruncateStr("abc", 10) != "abc" {
 		t.Fatal("short string changed")

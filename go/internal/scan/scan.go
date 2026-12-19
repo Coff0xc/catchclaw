@@ -289,12 +289,10 @@ func effectiveParallelism(total, configured int) int {
 }
 
 func (s *Scanner) printSummary(result *core.ScanResult) {
-	score := result.ChainScore()
-	if score > 100 {
-		score = 100
-	}
+	score := result.RiskScore()
 	fmt.Printf("\n%s\n", strings.Repeat("═", 60))
 	fmt.Printf("\033[32m[✓]\033[0m Scan complete: %d findings, risk score: %d\n", len(result.Findings), score)
+	fmt.Printf("  Confirmed: %d | Signals: %d\n", result.CountConfirmed(), result.CountSignals())
 	fmt.Printf("  Critical: %d | High: %d | Medium: %d | Low: %d | Info: %d\n",
 		result.CountBySeverity(core.Critical),
 		result.CountBySeverity(core.High),
