@@ -4,6 +4,7 @@
 
 | Version | Status |
 | ------- | ------ |
+| 6.2.x   | Supported (`go/`) |
 | 6.1.x   | Supported (`go/`) |
 | 6.0.x   | Security fixes only (`go/`) |
 | < 6.0   | Unsupported (v5 Rust tree was removed from `master`; retrieve it from git history or tag `v5.2.0`) |
@@ -44,6 +45,8 @@ These are current behaviors, not invitations to disable controls in production s
 - The Go HTTP/WS client skips TLS certificate verification by default (`scanner.tls_skip_verify: true`) so lab hosts with self-signed certs scan. Pass `--tls-verify` or set `tls_skip_verify: false` to enforce validation. Redirects are disabled. Treat reports as sensitive.
 - MCP listens on stdio. Default target allowlist is private address space. Public targets require explicit `--allow` / `--allow-file`. Every resolved IP must stay in the allowlist.
 - OSINT API keys are read from the environment only and must never be passed as MCP tool arguments.
+- Runtime plugins and chain stages stay on the configured target origin; absolute and scheme-relative request URLs are rejected.
+- Local run artifacts are opt-in (`scan --store DIR`), written atomically with owner-only permissions where the OS supports them, and omit target tokens. Reports and stored evidence may still contain sensitive response data; protect the store as confidential.
 - Scan modules can be intrusive (brute force, race, RCE probes). Use `--dry-run` to preview; use `--profile stealth` and a defined window on fragile systems.
 - Findings can be false positives. Independent verification is required before disclosure or remediation decisions.
 
