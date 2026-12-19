@@ -1,12 +1,12 @@
-<h1 align="center">🦞 CatchClaw v6.1.0 (Go)</h1>
+<h1 align="center">🦞 CatchClaw v6.2.0 (Go)</h1>
 
 <p align="center">
   <b>Implementation notes for the supported Go tree</b><br>
-  <sub>408 modules (101 exploits + 264 HTTP checks + 43 chains) · 26 platform profiles · product overview in the <a href="../README.md">root README</a></sub>
+  <sub>408 modules (101 exploits + 264 HTTP checks + 43 chains) · 26 platform profiles · Go SDK · local run artifacts · <a href="../README.md">root README</a></sub>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/Modules-408-FF6B6B?style=flat-square" alt="Modules">
   <img src="https://img.shields.io/badge/Profiles-26-purple?style=flat-square" alt="Platforms">
@@ -25,7 +25,7 @@
 
 **Unauthorized use is illegal.** You need prior written authorization for every target. You bear all legal risk. See [LEGAL.md](../LEGAL.md), [LICENSE](../LICENSE), and [SECURITY.md](../SECURITY.md).
 
-### v6.1.0 Highlights
+### v6.2.0 Highlights
 
 | Improvement | Details |
 |---|---|
@@ -47,6 +47,10 @@
 | **Baseline diff** | Stable finding fingerprints, `new` / `resolved` / `unchanged` / `escalated`, `first_seen` preservation |
 | **CI integration** | SARIF 2.1.0 output and `--fail-on` exit-code gate (code 2 when matched) |
 | **Runtime plugins** | Declarative YAML/JSON checks and chains via `--plugins` / `CATCHCLAW_PLUGINS`, validated atomically before registration |
+| **Go SDK** | Public `go/pkg/catchclaw` boundary with explicit registry, custom modules, single/multi-target engine, config loading, and run-store access |
+| **Run artifacts** | Opt-in `scan --store`, `runs list/show`, JSON/HTML/Markdown/SARIF export, atomic owner-only storage, strict IDs, target tokens omitted |
+| **Boundary hardening** | Plugin and chain stages reject absolute/scheme-relative URLs, including URLs injected through extracted state; registry is concurrency-safe |
+| **Evidence quality** | Structured JSON/field checks replace loose length/keyword heuristics; positive/negative regressions cover generic catch-all services |
 
 ---
 
@@ -80,7 +84,7 @@ GOOS=windows GOARCH=amd64 go build -o catchclaw.exe .
 
 ### Requirements
 
-- Go 1.22+
+- Go 1.23+
 - No external runtime dependencies (single binary)
 
 ---
@@ -131,6 +135,11 @@ catchclaw skillscan ./some-skill --min-severity medium
 # Load declarative plugin checks/chains
 catchclaw scan -t 192.168.1.100:8080 --plugins catchclaw.plugin.example.yaml
 catchclaw list --plugins ./plugins/
+
+# Save a run locally and inspect/export it later
+catchclaw scan -t 192.168.1.100:8080 --store ./runs
+catchclaw runs list --store ./runs
+catchclaw runs show --store ./runs --format sarif -o run.sarif <RUN_ID>
 ```
 
 ---
@@ -680,11 +689,13 @@ catchclaw scan -t TARGET [FLAGS]
       --targets <SPEC>         Multi: comma,CIDR,IP range
   -f, --targets-file <FILE>    Target file
       --token <TOKEN>          Auth token
+      --token-named <N=V>      Named token for multi-identity modules (repeatable)
       --timeout <SECS>         Timeout (default 10)
   -o, --output <FILE>          Output path
       --format <FMT>           json | html | markdown | sarif
       --concurrency <N>        Max concurrency
       --tls                    HTTPS/WSS
+      --tls-verify             Verify TLS certificates (default: skip)
       --callback <URL>         SSRF callback
       --oob                    Start a local OOB callback listener (single target)
       --oob-listen <ADDR>      OOB bind address (default 127.0.0.1:0)
@@ -694,11 +705,13 @@ catchclaw scan -t TARGET [FLAGS]
       --severity-filter <SEV>  Filter results
       --baseline <FILE>        Compare against a saved baseline snapshot
       --save-baseline <FILE>   Write/update a baseline snapshot
+      --store <DIR>            Save this run to a local artifact store
       --fail-on <SPEC>         Exit 2 when matched: severity,confirmed,new,escalated,any
       --plugins <PATH>         Plugin YAML/JSON file or directory (repeatable)
       --dry-run                Preview only
       --config <FILE>          Config file
       --platform <PLATFORM>    Target platform
+      --skill-path <PATH>      Local skill/plugin package to analyze with scan modules
 
 catchclaw exploit -t TARGET [--chain-id N]
 catchclaw chain -t TARGET [--id CHAIN_ID] [-o FILE --format json|html|markdown|sarif]
@@ -707,6 +720,8 @@ catchclaw nuclei -t URL [--templates DIR] [--list]
 catchclaw skillscan <directory|file> [--json] [--min-severity info|low|medium|high|critical]
 catchclaw oob [--listen ADDR] [--public URL] [--timeout N] [--label NAME] [--json]
 catchclaw osint --engine E [--query Q | --platform P] [--size N] [--json]
+catchclaw runs list [--store DIR] [--json]
+catchclaw runs show [--store DIR] [--format json|html|markdown|sarif] [-o FILE] RUN_ID
 catchclaw list
 catchclaw config
 catchclaw version
@@ -731,6 +746,12 @@ catchclaw scan -t 192.168.1.10:8080 \
 - `--fail-on` accepts comma-separated severity thresholds (`low`…`critical`, at-or-above), `confirmed`, `new`, `escalated`, or `any`. A triggered gate exits with status **2** after reports are written; `1` remains usage/config errors.
 - SARIF output is 2.1.0 with deduplicated rules per module, `error`/`warning`/`note` levels, `catchclaw://<target>` locations, and `partialFingerprints` compatible with GitHub code scanning.
 
+### Local run artifacts
+
+`scan --store DIR` writes completed results to a local run store after report generation. `runs list` shows saved runs, and `runs show` prints one run as JSON or exports HTML, Markdown, or SARIF with `-o`.
+
+The store defaults to `CATCHCLAW_STORE` when set, otherwise the user configuration directory under `catchclaw/runs`. Records are written atomically with owner-only permissions, use strict timestamp-plus-random Run IDs, reject records larger than 64 MiB, and omit target tokens. Run artifacts are evidence for the local operator; they are not uploaded anywhere.
+
 ---
 
 ## Project Structure
@@ -739,8 +760,11 @@ catchclaw scan -t 192.168.1.10:8080 \
 go/
 ├── main.go                          # Entry point
 ├── go.mod
+├── pkg/
+│   └── catchclaw/                   # Public embeddable SDK (engine, registry, run store)
 └── internal/
     ├── cli/cli.go                   # CLI commands and flags
+    ├── artifacts/store.go           # Atomic local run store, strict IDs, bounded records
     ├── baseline/baseline.go         # Snapshot fingerprints, diff, first_seen tracking
     ├── buildinfo/buildinfo.go       # Shared version constant
     ├── config/config.go             # Config loading (YAML/TOML/JSON)
@@ -756,7 +780,7 @@ go/
     │       ├── dataleak.go          # API key, secrets, sessions, etc.
     │       ├── injection.go         # Agent, channel, skill, cron, etc.
     │       ├── cve.go               # CVE-specific exploit modules
-    │       ├── platform.go          # 14 platform probes
+    │       ├── platform.go          # Platform fingerprint and login probes
     │       ├── plugins.go           # Runtime YAML/JSON checks and chains
     │       └── register.go          # Auto-registration
     ├── platform/
@@ -783,14 +807,99 @@ go/
     │   └── sarif.go                 # SARIF 2.1.0 export
     └── utils/
         ├── http.go                  # HTTP client, false-positive filters
+        ├── url.go                   # Target-origin parsing and URL boundary checks
         └── ws.go                    # WebSocket client (coder/websocket)
 ```
+
+Repository-level architecture decision: [`docs/2026-platform-direction.md`](../docs/2026-platform-direction.md).
+
+---
+
+## Go SDK
+
+The supported embedding boundary is `github.com/Coff0xc/catchclaw/go/pkg/catchclaw`. It exposes typed targets and results, an explicit module registry, a reusable scan engine, config loading, and the local run store without requiring callers to import `internal/`.
+
+```bash
+go get github.com/Coff0xc/catchclaw/go@latest
+```
+
+```go
+package main
+
+import (
+    "fmt"
+
+    "github.com/Coff0xc/catchclaw/go/pkg/catchclaw"
+)
+
+func main() {
+    engine := catchclaw.New(catchclaw.DefaultConfig())
+
+    target, err := catchclaw.ParseTarget("127.0.0.1:8080", false)
+    if err != nil {
+        panic(err)
+    }
+
+    result, err := engine.Scan(target)
+    if err != nil {
+        panic(err)
+    }
+
+    fmt.Printf("findings=%d confirmed=%d risk=%d\n",
+        len(result.Findings), result.CountConfirmed(), result.RiskScore())
+}
+```
+
+Only scan systems you own or are explicitly authorized to test.
+
+### Custom modules and explicit registries
+
+`DefaultRegistry()` returns a snapshot of the built-in modules. `NewRegistry()` starts empty, and `WithRegistry` binds an engine to either registry. A custom module implements `Module`:
+
+```go
+type Module interface {
+    Meta() ModuleMeta
+    Run(target Target, cfg Config) ([]Finding, Outcome)
+}
+```
+
+Register with a stable ID, then pass the registry to the engine:
+
+```go
+registry := catchclaw.DefaultRegistry()
+if err := registry.Register(MyModule{}); err != nil {
+    panic(err)
+}
+
+engine := catchclaw.New(catchclaw.DefaultConfig(), catchclaw.WithRegistry(registry))
+```
+
+Registration validates the module ID, category, and phase, rejects duplicates, and is safe for concurrent use. The registry is explicit: plugin loading or later global registrations do not mutate an already constructed SDK engine.
+
+### Run-store API
+
+```go
+store, err := catchclaw.OpenRunStore("./runs")
+if err != nil {
+    panic(err)
+}
+
+record, _, err := store.Save([]*catchclaw.ScanResult{result})
+if err != nil {
+    panic(err)
+}
+
+entries, err := store.List()
+loaded, err := store.Load(record.ID)
+```
+
+`DefaultRunStoreDir()` applies the same `CATCHCLAW_STORE` and user-config-directory defaults as the CLI. Saved records contain results and summaries, not target tokens.
 
 ---
 
 ## Performance
 
-| Metric | Rust v5.3.0 | Go v6.1.0 |
+| Metric | Rust v5.3.0 | Go v6.2.0 |
 |--------|-------------|-----------|
 | Binary size | ~8 MB | ~6 MB |
 | Memory (idle) | ~15 MB | ~8 MB |

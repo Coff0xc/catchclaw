@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Authorized security assessment for self-hosted AI / LLM platforms</b><br>
-  <sub>Go v6.1.0 · 408 modules · 26 platform profiles · ATT&amp;CK-mapped DAG · Nuclei · OSINT · MCP · OOB</sub>
+  <sub>Go v6.2.0 · 408 modules · 26 platform profiles · ATT&amp;CK-mapped DAG · Nuclei · OSINT · MCP · OOB · Go SDK</sub>
 </p>
 
 <p align="center">
@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-6.1.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/go-1.22+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/version-6.2.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/go-1.23+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/modules-408-FF6B6B?style=flat-square" alt="Modules">
   <img src="https://img.shields.io/badge/profiles-26-9B59B6?style=flat-square" alt="Profiles">
   <img src="https://img.shields.io/badge/chains-43-orange?style=flat-square" alt="Chains">
@@ -35,7 +35,7 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-Source lives in [`go/`](go/) (v6.1.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`).
+Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). Architecture direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md).
 
 ---
 
@@ -62,7 +62,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 <p align="center">
   <img src="docs/figures/fig1-architecture.svg" alt="Figure 1. CatchClaw system architecture" width="100%">
 </p>
-<p align="center"><sub><b>Figure 1.</b> Layered architecture of the v6.1 Go binary.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> Layered architecture of the v6.2 Go binary.</sub></p>
 
 <p align="center">
   <img src="docs/figures/fig2-methodology.svg" alt="Figure 2. Assessment methodology" width="100%">
@@ -135,8 +135,10 @@ A module registry is compiled into a DAG, executed by topological level under a 
 - **`nuclei`** — bundled templates (45 IDs) without a Nuclei binary; raw HTTP + WebSocket
 - **`skillscan`** — offline local skill/plugin supply-chain scan
 - **`oob`** — loopback out-of-band callback listener for SSRF/RCE confirmation
+- **`runs`** — inspect or export locally stored scan artifacts (`list` / `show`)
 - **`osint`** — Shodan / FOFA / Hunter dorks (keys from env only)
 - **`mcp`** — stdio MCP server, private-range default allowlist, audit redaction, OOB tools
+- **Go SDK** — embed the scanner with an explicit registry, custom modules, and run-store access
 - Reports: JSON, dark HTML, Markdown, **SARIF 2.1.0**, Mermaid, confidence + risk score + baseline diff
 
 </td>
@@ -159,8 +161,9 @@ A module registry is compiled into a DAG, executed by topological level under a 
 | `osint` | Query cyberspace engines; never pass API keys on the CLI |
 | `mcp` | Expose scan/chain/discover/nuclei/skillscan/oob/osint to an AI assistant |
 | `list` | Print the 408-module catalog |
+| `runs` | List, inspect, or export saved local scan runs |
 | `config` | Show merged configuration |
-| `version` | Print `6.1.0` |
+| `version` | Print `6.2.0` |
 
 **Only against systems you own or are written-authorized to test.** CIDR expansion, target files, OSINT hosts, and MCP `--allow` must stay inside that writing.
 
@@ -186,6 +189,11 @@ catchclaw scan -t 192.168.1.10:8080 -o report.sarif --format sarif
 # Baseline tracking and CI gate (exit code 2 when gate matches)
 catchclaw scan -t 192.168.1.10:8080 --save-baseline baseline.json
 catchclaw scan -t 192.168.1.10:8080 --baseline baseline.json --fail-on new,confirmed,high
+
+# Opt-in local run history (atomic, owner-only storage; tokens are not persisted)
+catchclaw scan -t 192.168.1.10:8080 --store ~/.catchclaw/runs
+catchclaw runs list --store ~/.catchclaw/runs
+catchclaw runs show --store ~/.catchclaw/runs --format sarif -o run.sarif <RUN_ID>
 
 # OOB verification for SSRF/RCE (single target only)
 catchclaw scan -t 192.168.1.10:8080 --oob --oob-wait 10
@@ -238,6 +246,7 @@ catchclaw mcp --allow 10.0.0.0/8
 | `--severity-filter` | `critical,high,medium,low,info` |
 | `--baseline` | Compare the scan against a saved baseline snapshot |
 | `--save-baseline` | Write/update a baseline snapshot after the scan (merges `first_seen`) |
+| `--store` | Save this run to a local artifact store (opt-in; default store for `runs` is `CATCHCLAW_STORE` or the user config dir) |
 | `--fail-on` | Exit 2 when matched: severity threshold, `confirmed`, `new`, `escalated`, `any` |
 | `--plugins` | Declarative plugin YAML/JSON file or directory (repeatable) |
 | `--dry-run` | Plan only |
@@ -293,7 +302,7 @@ Fingerprint is keyword-based. Treat `discover` output as a hint and pass `--plat
 
 ## Modules and DAG
 
-`catchclaw list` loads **408** entries (counted from source in v6.1.0):
+`catchclaw list` loads **408** entries (counted from source in v6.2.0):
 
 | Kind | Count | Role |
 |------|------:|------|
@@ -327,6 +336,8 @@ A **chain** is different: it is one module with several HTTP stages and in-memor
 
 **Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; SARIF 2.1.0 for GitHub code scanning / CI; severity filter applied before write. Summary includes `confirmed` / `signals` counts, confidence-aware risk score, and an optional baseline diff (`new` / `resolved` / `unchanged` / `escalated`).
 
+**Local run artifacts** — `scan --store DIR` writes a versioned run record atomically with owner-only permissions where supported. `runs list` prints summaries; `runs show [flags] RUN_ID` emits JSON or exports HTML/Markdown/SARIF with `-o`. The store omits target tokens, enforces strict run IDs, and caps records at 64 MiB. Evidence can still contain sensitive response data, so protect the directory as confidential.
+
 **Baseline and gate** — `--save-baseline FILE` stores a deduplicated snapshot keyed by a stable fingerprint (target + module + title, evidence/timestamps excluded) and preserves `first_seen`. `--baseline FILE` compares the fresh scan and prints `[NEW]`, `[ESC]`, `[FIX]` lines plus per-target deltas embedded in reports. `--fail-on` accepts comma-separated tokens: severity thresholds (`low`…`critical`, meaning at-or-above), `confirmed`, `new`, `escalated`, or `any`; a triggered gate exits with code **2** after the report is written.
 
 **Plugins** — `--plugins PATH` (repeatable; also `CATCHCLAW_PLUGINS` with `os.PathListSeparator`) loads declarative YAML/JSON bundles containing `checks` (HTTP requests with `status` / `all` / `any` / `not` / `confirm` matchers, custom remediation, optional headers/body) and `chains` (state-passing stages with `extract` / `json_extract`, `{var}` substitution, retries, delays, WebSocket stages). Bundles are validated as a whole before registration (duplicate IDs, bad regexes, invalid methods/statuses/severity/category/phase are rejected), so a broken file never leaves partial state. See [`go/catchclaw.plugin.example.yaml`](go/catchclaw.plugin.example.yaml).
@@ -339,9 +350,38 @@ A **chain** is different: it is one module with several HTTP stages and in-memor
 
 ---
 
+## Embedding (Go SDK)
+
+The public package at [`go/pkg/catchclaw`](go/pkg/catchclaw) wraps the same engine used by the CLI and MCP server without exposing `internal` packages. `DefaultRegistry()` snapshots the 408 built-ins; `NewRegistry()` plus `WithRegistry` lets an embedder supply only its own modules.
+
+```go
+package main
+
+import (
+    "fmt"
+
+    "github.com/Coff0xc/catchclaw/go/pkg/catchclaw"
+)
+
+func main() {
+    cfg := catchclaw.DefaultConfig()
+    cfg.Quiet = true
+    engine := catchclaw.New(cfg)
+    result, err := engine.Scan(catchclaw.Target{Host: "127.0.0.1", Port: 8080})
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println(len(result.Findings), result.RiskScore())
+}
+```
+
+The SDK also exposes `ParseTarget`, `LoadConfig`, `ScanMany`, `RunStore` (`Save` / `List` / `Load`), confidence/risk helpers, and custom `Module` registration. See the [Go README](go/README.md#go-sdk) for a custom-module example.
+
+---
+
 ## Install
 
-Go **1.22+**. One static binary.
+Go **1.23+**. One static binary.
 
 ```bash
 git clone https://github.com/Coff0xc/catchclaw.git
@@ -365,13 +405,15 @@ Root `make build` / `make ci` delegate to `go/`. Release tags `vX.Y.Z` publish a
 
 ```
 catchclaw/
-├── go/                      # v6.1.0 (supported)
+├── go/                      # v6.2.0 (supported)
 │   ├── main.go
 │   ├── catchclaw.example.yaml
 │   ├── catchclaw.plugin.example.yaml
+│   ├── pkg/catchclaw/       # Public embeddable Go SDK
 │   └── internal/
 │       ├── cli/             # scan exploit chain discover nuclei skillscan oob osint mcp list
 │       ├── baseline/        # Snapshot fingerprints, diff, first_seen tracking
+│       ├── artifacts/       # Atomic local run store (list/show/export)
 │       ├── core/            # Target, Finding, DAG
 │       ├── buildinfo/       # Shared version constant
 │       ├── exploit/         # registry + modules + chains
@@ -384,7 +426,8 @@ catchclaw/
 │       ├── osint/           # Shodan / FOFA / Hunter
 │       ├── mcpserver/       # allowlist + audit redaction + OOB tools
 │       ├── report/          # JSON / HTML / Markdown / Mermaid
-│       └── utils/           # HTTP (no redirect), WebSocket
+│       └── utils/           # HTTP (no redirect), WebSocket, target-origin URL resolver
+├── docs/2026-platform-direction.md  # ADR: local-first platform direction
 ├── payloads/                # SSRF, injection, prompt, auth, XSS, CVE
 ├── nuclei-templates/
 ├── .github/workflows/       # CI, CodeQL, release

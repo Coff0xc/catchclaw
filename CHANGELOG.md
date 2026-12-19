@@ -6,6 +6,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-19
+
+### Added
+- Public Go SDK (`go/pkg/catchclaw`): explicit module registry, custom module adapter, single/multi-target `Engine`, configuration-file loading, JSON-friendly result types, risk/confidence helpers, and a stable external-package boundary.
+- Local run artifact store (`internal/artifacts`): opt-in `scan --store DIR`, `runs list`, `runs show` with JSON/HTML/Markdown/SARIF export, and SDK `RunStore`; atomic writes, 64 MiB record limit, strict run IDs, owner-only file permissions where supported, and target tokens omitted from persisted records.
+- Architecture decision record (`docs/2026-platform-direction.md`) documenting the decision to keep Go and evolve CatchClaw as a local-first, CLI-first, MCP/SDK/plugin-driven platform.
+- Target-origin URL resolver (`utils.ResolveTargetURL` / `ResolveTargetWSURL`) and regression tests covering HTTP, WebSocket, static plugin validation, and state-injected URL escapes.
+- Structured-evidence JSON helpers and positive/negative regression suites for credential, data-leak, prompt, platform-probe, and generic catch-all JSON responses.
+
+### Changed
+- Module registry is concurrency-safe and supports atomic unique registration; `scan.NewScannerWithRegistry` allows an explicit registry instead of process-global state.
+- Runtime plugins are validated and registered across all environment and CLI paths as one batch; duplicate physical files and symlink aliases are loaded once.
+- Weak body-length/keyword checks in `api_key`, OAuth, secret extraction, session/transcript/memory leak, C2, log, hidden-content, execution-socket, mDNS, prompt-marker, SSRF, platform-probe, and related modules now require structured fields, non-empty values, baseline differences, or strong execution markers.
+- Documentation and build metadata now consistently require Go 1.23+.
+
+### Fixed
+- Runtime plugin and chain stages could follow absolute or scheme-relative URLs outside the configured target; they now fail closed at validation or execution time, including URLs injected through extracted chain state.
+- Supplying the same plugin through both `CATCHCLAW_PLUGINS` and `--plugins` no longer causes duplicate registration; a failing later path no longer leaves earlier plugins partially registered.
+- Platform probes no longer identify arbitrary OpenAI-compatible or generic JSON services as vLLM, LocalAI, Xinference, ChromaDB, Jupyter, DB-GPT, Ray, or other platforms without platform-specific markers.
+- Generic 200 JSON responses no longer trigger broad credential, log, memory, session, C2, or prompt-marker findings.
+
 ## [6.1.0] - 2026-12-19
 
 ### Added
