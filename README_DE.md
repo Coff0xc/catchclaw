@@ -1,6 +1,6 @@
-> **Diese Übersetzung hinkt v6.1.0 hinterher.** Maßgeblich: [README.md](README.md) · Rechtsrisiko: [LEGAL.md](LEGAL.md) · Lizenz: [LICENSE](LICENSE). Bauen unter `go/`. Nur autorisierte Tests.
+> **Diese Übersetzung hinkt v6.2.0 hinterher.** Maßgeblich: [README.md](README.md) · Rechtsrisiko: [LEGAL.md](LEGAL.md) · Lizenz: [LICENSE](LICENSE). Bauen unter `go/`. Nur autorisierte Tests.
 
-<h1 align="center">🦞 CatchClaw v6.1.0</h1>
+<h1 align="center">🦞 CatchClaw v6.2.0</h1>
 
 <p align="center">
   <b>Multi-Plattform AI-Agent Sicherheitsbewertungstool</b><br>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
@@ -46,7 +46,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│                          CatchClaw v6.0.0                                │
+│                          CatchClaw v6.2.0                                │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  ● 87 DAG-Angriffsketten ● 87 Exploit-Module    ● Goroutine-Engine    │
 │  ● ATT&CK 9-Phasen-Map  ● Mermaid-Angriffsgraph ● JSON/HTML/MD-Berichte│
@@ -171,7 +171,7 @@ go build -o catchclaw .
 # Binärdatei: target/release/catchclaw
 ```
 
-**Voraussetzungen:** Go 1.22+ | Windows / Linux / macOS
+**Voraussetzungen:** Go 1.23+ | Windows / Linux / macOS
 
 ---
 
@@ -223,7 +223,7 @@ catchclaw exploit -t ZIEL_IP:PORT --chain-id 30
 ## CLI-Verwendung
 
 ```
-CatchClaw v6.0.0 — Multi-Plattform AI-Agent Sicherheitsbewertungstool
+CatchClaw v6.2.0 — Multi-Plattform AI-Agent Sicherheitsbewertungstool
 
 Usage: catchclaw <COMMAND>
 

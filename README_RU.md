@@ -1,6 +1,6 @@
-> **Этот перевод отстаёт от v6.1.0.** Эталон: [README.md](README.md) · юридические риски: [LEGAL.md](LEGAL.md) · лицензия: [LICENSE](LICENSE). Сборка из `go/`. Только уполномоченное тестирование.
+> **Этот перевод отстаёт от v6.2.0.** Эталон: [README.md](README.md) · юридические риски: [LEGAL.md](LEGAL.md) · лицензия: [LICENSE](LICENSE). Сборка из `go/`. Только уполномоченное тестирование.
 
-<h1 align="center">🦞 CatchClaw v6.1.0</h1>
+<h1 align="center">🦞 CatchClaw v6.2.0</h1>
 
 <p align="center">
   <b>Мультиплатформенный инструмент оценки безопасности AI-агентов</b><br>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
   <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
@@ -46,7 +46,7 @@
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│                          CatchClaw v6.0.0                                │
+│                          CatchClaw v6.2.0                                │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  ● 87 DAG-цепочек атак  ● 87 Exploit-модулей    ● Goroutine-движок    │
 │  ● ATT&CK 9 фаз        ● Mermaid граф атак     ● JSON/HTML/MD-отчёты   │
@@ -171,7 +171,7 @@ go build -o catchclaw .
 # Бинарник: target/release/catchclaw
 ```
 
-**Требования:** Go 1.22+ | Windows / Linux / macOS
+**Требования:** Go 1.23+ | Windows / Linux / macOS
 
 ---
 
@@ -223,7 +223,7 @@ catchclaw exploit -t ЦЕЛЬ_IP:ПОРТ --chain-id 30
 ## Использование CLI
 
 ```
-CatchClaw v6.0.0 — Мультиплатформенный инструмент оценки безопасности AI-агентов
+CatchClaw v6.2.0 — Мультиплатформенный инструмент оценки безопасности AI-агентов
 
 Usage: catchclaw <COMMAND>
 
