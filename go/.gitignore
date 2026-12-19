@@ -1,5 +1,5 @@
-catchclaw
-catchclaw-*
+/catchclaw
+/catchclaw-*
 *.exe
 *.test
 *.out
