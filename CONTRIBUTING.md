@@ -15,7 +15,7 @@ Read [LEGAL.md](LEGAL.md) and [SECURITY.md](SECURITY.md) before you send a patch
 
 ## Tree
 
-Supported implementation: **`go/`** (v6.2.0, Go 1.23+). The v5 Rust tree is not on `master`.
+Supported implementation: **`go/`** (v6.2.0, Go 1.26+). The v5 Rust tree is not on `master`.
 
 ## Development setup
 

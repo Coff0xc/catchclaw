@@ -171,7 +171,7 @@ go build -o catchclaw .
 # Binaire: target/release/catchclaw
 ```
 
-**Prérequis :** Go 1.23+ | Windows / Linux / macOS
+**Prérequis :** Go 1.26+ | Windows / Linux / macOS
 
 ---
 

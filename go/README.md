@@ -84,7 +84,7 @@ GOOS=windows GOARCH=amd64 go build -o catchclaw.exe .
 
 ### Requirements
 
-- Go 1.23+
+- Go 1.26+
 - No external runtime dependencies (single binary)
 
 ---

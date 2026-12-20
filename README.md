@@ -23,7 +23,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-6.2.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/go-1.23+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/modules-408-FF6B6B?style=flat-square" alt="Modules">
   <img src="https://img.shields.io/badge/profiles-26-9B59B6?style=flat-square" alt="Profiles">
   <img src="https://img.shields.io/badge/chains-43-orange?style=flat-square" alt="Chains">
@@ -381,7 +381,7 @@ The SDK also exposes `ParseTarget`, `LoadConfig`, `ScanMany`, `RunStore` (`Save`
 
 ## Install
 
-Go **1.23+**. One static binary.
+Go **1.26+**. One static binary.
 
 ```bash
 git clone https://github.com/Coff0xc/catchclaw.git

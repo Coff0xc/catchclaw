@@ -171,7 +171,7 @@ go build -o catchclaw .
 # Бинарник: target/release/catchclaw
 ```
 
-**Требования:** Go 1.23+ | Windows / Linux / macOS
+**Требования:** Go 1.26+ | Windows / Linux / macOS
 
 ---
 
