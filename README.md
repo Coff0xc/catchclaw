@@ -35,7 +35,7 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). Engineering direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md). Product strategy: [`docs/2026-product-strategy-v5.md`](docs/2026-product-strategy-v5.md).
+Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). Engineering direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md). Product strategy: [`docs/2026-product-strategy-v6.md`](docs/2026-product-strategy-v6.md).
 
 ---
 
