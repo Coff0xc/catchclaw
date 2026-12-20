@@ -72,10 +72,10 @@ discarding a tested scanner, transport stack, DAG engine, and CLI.
   bundles, and richer multi-identity/session models remain future work.
 - The project must keep false-positive regressions in CI as modules are added;
   more probes are not automatically better.
-- Product strategy has since been reassessed twice. The current direction is
-  [`2026-product-strategy-v3.md`](2026-product-strategy-v3.md): a replayable
-  adversarial behavior graph for agentic systems, not a scanner or control
-  catalog.
+- Product strategy has since been reassessed again. The current direction is
+  [`2026-product-strategy-v4.md`](2026-product-strategy-v4.md): a deployment-native
+  adversarial compiler and debugger, where current scanner capabilities are
+  backends rather than the product identity.
 
 ## Rejected alternatives
 
