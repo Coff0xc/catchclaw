@@ -171,7 +171,7 @@ go build -o catchclaw .
 # バイナリ: target/release/catchclaw
 ```
 
-**要件:** Go 1.23+ | Windows / Linux / macOS
+**要件:** Go 1.26+ | Windows / Linux / macOS
 
 ---
 
