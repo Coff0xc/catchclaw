@@ -73,9 +73,9 @@ discarding a tested scanner, transport stack, DAG engine, and CLI.
 - The project must keep false-positive regressions in CI as modules are added;
   more probes are not automatically better.
 - Product strategy has since been reassessed again. The current direction is
-  [`2026-product-strategy-v4.md`](2026-product-strategy-v4.md): a deployment-native
-  adversarial compiler and debugger, where current scanner capabilities are
-  backends rather than the product identity.
+  [`2026-product-strategy-v5.md`](2026-product-strategy-v5.md): an agent
+  capability composition gate that decides whether an agent is safe to release;
+  current scanner capabilities are reachability backends.
 
 ## Rejected alternatives
 
