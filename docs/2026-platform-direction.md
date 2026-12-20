@@ -72,10 +72,10 @@ discarding a tested scanner, transport stack, DAG engine, and CLI.
   bundles, and richer multi-identity/session models remain future work.
 - The project must keep false-positive regressions in CI as modules are added;
   more probes are not automatically better.
-- Product maturity work is tracked separately in
-  [`2026-product-maturity-roadmap.md`](2026-product-maturity-roadmap.md). The
-  next investment is evidence quality and agentic scenario semantics, not a
-  larger module count.
+- Product strategy has since been reassessed. The current direction is
+  [`2026-product-strategy-redesign.md`](2026-product-strategy-redesign.md):
+  control validation for deployed agentic systems, rather than incremental
+  scanner maturity.
 
 ## Rejected alternatives
 
