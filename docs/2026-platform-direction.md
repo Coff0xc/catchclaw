@@ -73,9 +73,9 @@ discarding a tested scanner, transport stack, DAG engine, and CLI.
 - The project must keep false-positive regressions in CI as modules are added;
   more probes are not automatically better.
 - Product strategy has since been reassessed again. The current direction is
-  [`2026-product-strategy-v6.md`](2026-product-strategy-v6.md): a local authority
-  budget compiler and runtime power auditor for AI agents; current scanner
-  capabilities are evidence collectors for the Power Ledger.
+  [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md): an independent
+  verifier of AI-agent security evidence; current scanner capabilities are
+  evidence collectors and local re-verification backends.
 
 ## Rejected alternatives
 
