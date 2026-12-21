@@ -4,6 +4,7 @@
 - Date: 2026-12-21
 - Supersedes: `2026-complete-product-blueprint.md` and all earlier drafts
 - Critical review: `2026-blueprint-critical-review.md`
+- Final product positioning: `2026-final-product-positioning.md`
 
 ## 0. Executive decision
 
