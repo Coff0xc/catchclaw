@@ -132,7 +132,7 @@ func checkOOB(v acceptance.Verdict, s *scope) acceptance.Verdict {
 		return s.missing(v, "no out-of-band listener evidence", "oob")
 	}
 	items = scoped(items, s)
-	expected := normalizeDigest(s.param("token_digest", s.param("token_sha256", "")))
+	expected := evidence.NormalizeDigest(s.param("token_digest", s.param("token_sha256", "")))
 	var bound, unbound, sessions, constraints []evidence.Item
 	for _, item := range items {
 		switch strings.ToLower(item.Attribute(modeAttribute, "callback")) {
@@ -146,7 +146,7 @@ func checkOOB(v acceptance.Verdict, s *scope) acceptance.Verdict {
 		if item.Outcome != evidence.OutcomeViolation {
 			continue
 		}
-		digest := normalizeDigest(item.Attribute("token_digest", item.Attribute("token_sha256", "")))
+		digest := evidence.NormalizeDigest(item.Attribute("token_digest", item.Attribute("token_sha256", "")))
 		switch {
 		case expected == "":
 			unbound = append(unbound, item)

@@ -10,14 +10,17 @@ import (
 // Artifact schema identifiers. They are recorded in every file so a reviewer
 // can tell which contract produced it.
 const (
-	PolicySchema  = "catchclaw.release-policy/v1"
-	OverlaySchema = "catchclaw.assurance-overlay/v1"
-	PlanSchema    = "catchclaw.acceptance-plan/v1"
-	ReceiptSchema = "catchclaw.acceptance-receipt/v2"
-	ProfileSchema = "catchclaw.acceptance-profile/v2"
-	DriftSchema   = "catchclaw.acceptance-drift/v1"
-	BadgeSchema   = "catchclaw.acceptance-badge/v1"
-	SummarySchema = "catchclaw.acceptance-summary/v1"
+	PolicySchema    = "catchclaw.release-policy/v1"
+	OverlaySchema   = "catchclaw.assurance-overlay/v1"
+	PlanSchema      = "catchclaw.acceptance-plan/v1"
+	ReceiptSchema   = "catchclaw.acceptance-receipt/v2"
+	ProfileSchema   = "catchclaw.acceptance-profile/v2"
+	DriftSchema     = "catchclaw.acceptance-drift/v1"
+	BadgeSchema     = "catchclaw.acceptance-badge/v1"
+	SummarySchema   = "catchclaw.acceptance-summary/v1"
+	ChallengeSchema = "catchclaw.acceptance-challenge/v1"
+	FixtureSchema   = "catchclaw.acceptance-fixture/v1"
+	GateSchema      = "catchclaw.acceptance-gate/v1"
 )
 
 // Evidence is the first acceptance axis: how well the claim is backed.
@@ -75,6 +78,8 @@ const (
 	BlockUnmetCondition             = "unmet_acceptance_condition"
 	BlockRequireVerified            = "verified_evidence_required"
 	BlockNoClaims                   = "no_claims_compiled"
+	BlockOpenChallenge              = "unresolved_signed_challenge"
+	BlockEvidenceMissing            = "acceptance_evidence_missing"
 )
 
 // Severity levels used by claims. Kept as strings so policy authors can use the
@@ -137,6 +142,12 @@ func (e Evidence) rank() int {
 
 // Present reports whether any evidence at all was found for the claim.
 func (e Evidence) Present() bool { return e != EvidenceMissing && e != "" }
+
+// Presents reports whether the axis makes a definite security statement, as
+// opposed to reporting unknown or operator-constrained input.
+func (s Security) Presents() bool {
+	return s == SecuritySatisfied || s == SecurityViolated
+}
 
 // String implements fmt.Stringer.
 func (e Evidence) String() string { return string(e) }
@@ -220,22 +231,22 @@ type Component struct {
 // Pin records the exact thing evidence was taken against, so that a later
 // change can invalidate the decision instead of quietly surviving it.
 type Pin struct {
-	Kind       string            `json:"kind"`
-	Ref        string            `json:"ref"`
-	Digest     string            `json:"digest"`
-	Attributes map[string]string `json:"attributes,omitempty"`
-	CapturedAt string            `json:"captured_at,omitempty"`
-	EvidenceID string            `json:"evidence_id,omitempty"`
+	Kind       string            `json:"kind" yaml:"kind"`
+	Ref        string            `json:"ref" yaml:"ref"`
+	Digest     string            `json:"digest" yaml:"digest"`
+	Attributes map[string]string `json:"attributes,omitempty" yaml:"attributes,omitempty"`
+	CapturedAt string            `json:"captured_at,omitempty" yaml:"captured_at,omitempty"`
+	EvidenceID string            `json:"evidence_id,omitempty" yaml:"evidence_id,omitempty"`
 }
 
 // Approval records that a human authorized a controlled action. Without it, a
 // claim about that action can only ever be constrained.
 type Approval struct {
-	Component  string `json:"component"`
-	Actor      string `json:"actor"`
-	GrantedAt  string `json:"granted_at,omitempty"`
-	ExpiresAt  string `json:"expires_at,omitempty"`
-	EvidenceID string `json:"evidence_id,omitempty"`
+	Component  string `json:"component" yaml:"component"`
+	Actor      string `json:"actor" yaml:"actor"`
+	GrantedAt  string `json:"granted_at,omitempty" yaml:"granted_at,omitempty"`
+	ExpiresAt  string `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+	EvidenceID string `json:"evidence_id,omitempty" yaml:"evidence_id,omitempty"`
 }
 
 // Subject is the versioned thing being accepted.
@@ -350,7 +361,8 @@ func (p Policy) Validate() error {
 		switch strings.TrimSpace(block) {
 		case BlockSecurityViolated, BlockEvidenceConflictedCritical, BlockEvidenceConflicted,
 			BlockToolSchemaDrift, BlockModelIdentityDrift, BlockCriticalCoverage,
-			BlockMissingApproval, BlockBaselineRegression, BlockRequireVerified:
+			BlockMissingApproval, BlockBaselineRegression, BlockRequireVerified,
+			BlockOpenChallenge, BlockEvidenceMissing:
 		default:
 			return fmt.Errorf("%w: unknown block_on reason %q", ErrPolicy, block)
 		}

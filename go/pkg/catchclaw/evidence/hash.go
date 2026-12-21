@@ -46,6 +46,16 @@ func IsHash(value string) bool {
 	return hashPattern.MatchString(strings.TrimSpace(value))
 }
 
+// NormalizeDigest labels a bare hex digest as sha256 and lowercases it, so
+// digests coming from different producers compare equal.
+func NormalizeDigest(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" || strings.HasPrefix(value, HashPrefix) {
+		return value
+	}
+	return HashPrefix + value
+}
+
 // ShortHash renders a digest as a compact, comparable label.
 func ShortHash(value string) string {
 	trimmed := strings.TrimPrefix(strings.TrimSpace(value), HashPrefix)

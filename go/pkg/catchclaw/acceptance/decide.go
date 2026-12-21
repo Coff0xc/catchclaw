@@ -332,6 +332,7 @@ const (
 	KindDriftCoverageDrop   = "coverage_drop"
 	KindDriftClaimAdded     = "claim_added"
 	KindDriftClaimRemoved   = "claim_removed"
+	KindDriftOpenChallenge  = "signed_challenge"
 )
 
 func driftRule(kind string) (string, bool) {
@@ -340,6 +341,8 @@ func driftRule(kind string) (string, bool) {
 		return BlockToolSchemaDrift, true
 	case KindDriftModelIdentity:
 		return BlockModelIdentityDrift, true
+	case KindDriftOpenChallenge:
+		return BlockOpenChallenge, true
 	case KindDriftEvidenceWeaken, KindDriftSecurityWorse, KindDriftCoverageDrop, KindDriftClaimRemoved:
 		return BlockBaselineRegression, true
 	case KindDriftSubject:
