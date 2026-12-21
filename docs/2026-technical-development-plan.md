@@ -3,9 +3,14 @@
 - Status: Confirmed implementation plan
 - Date: 2026-12-21
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
+- Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
 - Engineering baseline: `master` after `eb18d4b`
 
 ## 1. Confirmation
+
+This plan implements the open source mission in
+[`2026-open-source-mission.md`](2026-open-source-mission.md): every core
+artifact described here is public, local-first and community-extensible.
 
 The product direction is confirmed as:
 
