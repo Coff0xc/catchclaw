@@ -1,6 +1,7 @@
 # CatchClaw v7: Evidence Receiver and Independent Verifier
 
 - Technical implementation plan: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)
+- Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
 
 ## Final critique of prior strategies
 
