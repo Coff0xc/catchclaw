@@ -16,16 +16,6 @@ type Tool struct {
 	Version string `json:"version"`
 }
 
-// PolicyRef pins the contract a decision was made under, so a policy edit cannot
-// silently reinterpret an old profile.
-type PolicyRef struct {
-	Name                    string   `json:"name"`
-	Digest                  string   `json:"digest"`
-	RequireEvidence         string   `json:"require_evidence"`
-	BlockOn                 []string `json:"block_on,omitempty"`
-	MinimumCriticalCoverage float64  `json:"minimum_critical_control_coverage"`
-}
-
 // Signature binds a profile body to an offline key. Nothing is hosted: the key,
 // the profile and the verification result all stay with the publisher.
 type Signature struct {
@@ -46,19 +36,49 @@ type Profile struct {
 	GeneratedAt  string         `json:"generated_at"`
 	Tool         Tool           `json:"tool"`
 	PlanID       string         `json:"plan_id"`
-	Policy       PolicyRef      `json:"policy"`
+	Policy       Policy         `json:"policy"`
+	PolicyDigest string         `json:"policy_digest"`
 	BundleDigest string         `json:"bundle_digest,omitempty"`
 	Subject      Subject        `json:"subject"`
+	Claims       []Claim        `json:"claims"`
 	Receipts     []Receipt      `json:"receipts"`
 	Coverage     Coverage       `json:"coverage"`
 	Decision     Decision       `json:"decision"`
 	Drift        []DriftFinding `json:"drift,omitempty"`
+	Challenges   []Challenge    `json:"challenges,omitempty"`
 	Signature    *Signature     `json:"signature,omitempty"`
 	TrialBudget  int            `json:"trial_budget,omitempty"`
 	Seed         string         `json:"seed,omitempty"`
 	Warnings     []string       `json:"warnings,omitempty"`
 	Notes        string         `json:"notes,omitempty"`
 }
+
+// Challenge is a signed, attachable objection to one receipt. A challenge never
+// deletes a decision: it records who disputed it, with what evidence, and forces
+// a fresh gate evaluation.
+type Challenge struct {
+	Schema      string     `json:"schema"`
+	ProfileID   string     `json:"profile_id"`
+	ClaimID     string     `json:"claim_id"`
+	ReceiptHash string     `json:"receipt_hash,omitempty"`
+	Verdict     string     `json:"verdict"`
+	Summary     string     `json:"summary"`
+	Evidence    Evidence   `json:"evidence"`
+	Security    Security   `json:"security"`
+	Fixture     string     `json:"fixture,omitempty"`
+	EvidenceIDs []string   `json:"evidence_ids,omitempty"`
+	Actor       string     `json:"actor"`
+	CreatedAt   string     `json:"created_at"`
+	Signature   *Signature `json:"signature,omitempty"`
+}
+
+// Challenge verdict values.
+const (
+	ChallengeConfirms     = "confirms"
+	ChallengeRefutes      = "refutes"
+	ChallengeInconclusive = "inconclusive"
+	ChallengeDisagrees    = "disagrees_with_fixture"
+)
 
 // ErrSignature reports a profile that does not match its own signature.
 var ErrSignature = errors.New("acceptance: signature verification failed")
@@ -77,19 +97,15 @@ func BuildProfile(ctx context.Context, plan *Plan, bundle *evidence.Bundle, regi
 		return nil, err
 	}
 	profile := &Profile{
-		Schema:      ProfileSchema,
-		GeneratedAt: opts.Clock(),
-		Tool:        tool,
-		PlanID:      plan.PlanID,
-		Policy: PolicyRef{
-			Name:                    plan.Policy.Name,
-			Digest:                  policyDigest,
-			RequireEvidence:         plan.Policy.RequireEvidence,
-			BlockOn:                 append([]string(nil), plan.Policy.BlockOn...),
-			MinimumCriticalCoverage: plan.Policy.MinimumCriticalCoverage,
-		},
+		Schema:       ProfileSchema,
+		GeneratedAt:  opts.Clock(),
+		Tool:         tool,
+		PlanID:       plan.PlanID,
+		Policy:       plan.Policy,
+		PolicyDigest: policyDigest,
 		BundleDigest: indexDigest(bundle),
 		Subject:      plan.Subject,
+		Claims:       append([]Claim(nil), plan.Claims...),
 		Receipts:     evaluation.Receipts,
 		Coverage:     coverage,
 		Decision:     decision,
@@ -220,6 +236,17 @@ func (p Profile) Receipt(claimID string) (Receipt, bool) {
 		}
 	}
 	return Receipt{}, false
+}
+
+// Claim returns the published claim statement so a challenger can re-run it
+// without access to the original plan file.
+func (p Profile) Claim(claimID string) (Claim, bool) {
+	for _, claim := range p.Claims {
+		if claim.ID == claimID {
+			return claim, true
+		}
+	}
+	return Claim{}, false
 }
 
 // Explain renders the reviewer-facing explanation for a profile.

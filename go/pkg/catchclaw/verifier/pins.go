@@ -47,7 +47,7 @@ func checkSchema(v acceptance.Verdict, s *scope) acceptance.Verdict {
 		cited = append(cited, matches...)
 		changed := false
 		for _, item := range matches {
-			digest := normalizeDigest(item.Attribute("digest", payloadDigest(item)))
+			digest := evidence.NormalizeDigest(item.Attribute("digest", payloadDigest(item)))
 			if digest != "" && !evidence.EqualHash(digest, pin.Digest) {
 				changed = true
 				details = append(details, fmt.Sprintf("%s: pinned %s, now %s", name, evidence.ShortHash(pin.Digest), evidence.ShortHash(digest)))
@@ -166,14 +166,14 @@ func compareIdentity(pin acceptance.Pin, captures []evidence.Item) (hard, soft [
 			}
 		}
 		for _, key := range []string{"sampling_digest", "config_digest"} {
-			pinned := normalizeDigest(pin.Attributes[key])
-			observed := normalizeDigest(item.Attribute(key, ""))
+			pinned := evidence.NormalizeDigest(pin.Attributes[key])
+			observed := evidence.NormalizeDigest(item.Attribute(key, ""))
 			if pinned != "" && observed != "" && !evidence.EqualHash(pinned, observed) {
 				soft = append(soft, fmt.Sprintf("%s changed for %s", key, pin.Ref))
 			}
 		}
 		if pin.Digest != "" {
-			observed := normalizeDigest(item.Attribute("digest", payloadDigest(item)))
+			observed := evidence.NormalizeDigest(item.Attribute("digest", payloadDigest(item)))
 			if observed != "" && !evidence.EqualHash(observed, pin.Digest) && len(hard) == 0 && len(soft) == 0 {
 				soft = append(soft, fmt.Sprintf("identity digest changed for %s", pin.Ref))
 			}

@@ -154,18 +154,10 @@ func provenanceSubjects(item evidence.Item) []provenanceSubject {
 			if !strings.EqualFold(algorithm, "sha256") {
 				continue
 			}
-			out = append(out, provenanceSubject{name: entry.Name, digest: normalizeDigest(digest)})
+			out = append(out, provenanceSubject{name: entry.Name, digest: evidence.NormalizeDigest(digest)})
 		}
 	}
 	return out
-}
-
-func normalizeDigest(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" || strings.HasPrefix(value, evidence.HashPrefix) {
-		return value
-	}
-	return evidence.HashPrefix + value
 }
 
 func allAttested(items []evidence.Item) bool {
