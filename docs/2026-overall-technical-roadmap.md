@@ -12,6 +12,8 @@
 This roadmap is an execution sequence. The canonical product thesis, standards
 alignment, assurance model and architecture are documented in
 [`2026-complete-product-blueprint.md`](2026-complete-product-blueprint.md).
+Before implementation, apply the corrections in
+[`2026-blueprint-critical-review.md`](2026-blueprint-critical-review.md).
 
 CatchClaw becomes the open, local-first verification layer for AI product
 security claims.

@@ -3,6 +3,7 @@
 - Status: Proposed canonical blueprint
 - Date: 2026-12-21
 - Supersedes: all previous strategy, compass and roadmap drafts
+- Critical review: [`2026-blueprint-critical-review.md`](2026-blueprint-critical-review.md)
 
 ## 0. Executive decision
 
