@@ -4,6 +4,7 @@
 - Date: 2026-12-21
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
 - Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
+- Overall technical roadmap: [`2026-overall-technical-roadmap.md`](2026-overall-technical-roadmap.md)
 - Engineering baseline: `master` after `eb18d4b`
 
 ## 1. Confirmation
