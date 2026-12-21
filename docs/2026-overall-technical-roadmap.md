@@ -5,14 +5,14 @@
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
 - Technical design: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)
 - Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
-- Canonical product blueprint: [`2026-complete-product-blueprint.md`](2026-complete-product-blueprint.md)
+- Canonical product blueprint: [`2026-complete-product-blueprint-v2.md`](2026-complete-product-blueprint-v2.md)
 
 ## 1. North star
 
 This roadmap is an execution sequence. The canonical product thesis, standards
 alignment, assurance model and architecture are documented in
-[`2026-complete-product-blueprint.md`](2026-complete-product-blueprint.md).
-Before implementation, apply the corrections in
+[`2026-complete-product-blueprint-v2.md`](2026-complete-product-blueprint-v2.md).
+The rationale for the corrections is in
 [`2026-blueprint-critical-review.md`](2026-blueprint-critical-review.md).
 
 CatchClaw becomes the open, local-first verification layer for AI product
