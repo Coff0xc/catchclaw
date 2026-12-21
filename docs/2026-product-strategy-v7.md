@@ -1,5 +1,7 @@
 # CatchClaw v7: Evidence Receiver and Independent Verifier
 
+- Technical implementation plan: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)
+
 ## Final critique of prior strategies
 
 Previous drafts kept trying to invent a new security object: control claims,
