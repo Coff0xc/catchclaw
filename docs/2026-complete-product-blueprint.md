@@ -4,6 +4,7 @@
 - Date: 2026-12-21
 - Supersedes: all previous strategy, compass and roadmap drafts
 - Critical review: [`2026-blueprint-critical-review.md`](2026-blueprint-critical-review.md)
+- **Superseded by:** [`2026-complete-product-blueprint-v2.md`](2026-complete-product-blueprint-v2.md)
 
 ## 0. Executive decision
 
