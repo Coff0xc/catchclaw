@@ -35,7 +35,7 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). Extended product/technical compass: [`docs/2026-extended-product-technical-compass.md`](docs/2026-extended-product-technical-compass.md). Open source mission: [`docs/2026-open-source-mission.md`](docs/2026-open-source-mission.md). Engineering direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md). Product strategy: [`docs/2026-product-strategy-v7.md`](docs/2026-product-strategy-v7.md). Technical development plan: [`docs/2026-technical-development-plan.md`](docs/2026-technical-development-plan.md). Overall technical roadmap: [`docs/2026-overall-technical-roadmap.md`](docs/2026-overall-technical-roadmap.md).
+Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). Canonical product blueprint: [`docs/2026-complete-product-blueprint.md`](docs/2026-complete-product-blueprint.md). Open source mission: [`docs/2026-open-source-mission.md`](docs/2026-open-source-mission.md). Engineering direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md). Product strategy: [`docs/2026-product-strategy-v7.md`](docs/2026-product-strategy-v7.md). Technical development plan: [`docs/2026-technical-development-plan.md`](docs/2026-technical-development-plan.md). Overall technical roadmap: [`docs/2026-overall-technical-roadmap.md`](docs/2026-overall-technical-roadmap.md).
 
 ---
 
