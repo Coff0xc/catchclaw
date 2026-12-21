@@ -5,8 +5,14 @@
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
 - Technical design: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)
 - Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
+- Extended product/technical compass: [`2026-extended-product-technical-compass.md`](2026-extended-product-technical-compass.md)
 
 ## 1. North star
+
+This roadmap is the execution sequence. The broader product frontier and the
+reason AI-BOM+, contamination flow analysis, statistical assurance and
+federated benchmarks are included are documented in
+[`2026-extended-product-technical-compass.md`](2026-extended-product-technical-compass.md).
 
 CatchClaw becomes the open, local-first verification layer for AI product
 security claims.
