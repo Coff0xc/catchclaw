@@ -1,6 +1,7 @@
 # CatchClaw Overall Technical Roadmap
 
-- Status: Confirmed execution roadmap
+- Status: Historical roadmap for the 7.x acceptance engine
+- Forward plan: [Enterprise AI agent security](enterprise/README.en.md) · [中文开发计划](enterprise/README.md)
 - Date: 2026-12-21
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
 - Technical design: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)

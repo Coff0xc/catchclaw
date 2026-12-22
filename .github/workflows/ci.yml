@@ -139,25 +139,38 @@ jobs:
           set -euo pipefail
           examples=../examples/acceptance
           work="$(mktemp -d)"
-          ./catchclaw accept init \
-            --bom "$examples/bom.cdx.json" \
-            --overlay "$examples/overlay.yaml" \
-            --policy "$examples/policy-strict.yaml" \
-            --out "$work/plan.json"
-          ./catchclaw accept run --plan "$work/plan.json" \
-            --reports "$examples/evidence/benign.bundle.json" \
-            --out "$work/profile.json"
+          trap 'rm -rf -- "$work"' EXIT
+          while read -r fixture policy claim status decision evidence security outcome; do
+            ./catchclaw accept init \
+              --bom "$examples/bom.cdx.json" \
+              --overlay "$examples/overlay.yaml" \
+              --policy "$examples/policy-$policy.yaml" \
+              --out "$work/$fixture.plan.json"
+            exit_code=0
+            ./catchclaw accept run --plan "$work/$fixture.plan.json" \
+              --reports "$examples/evidence/$fixture.bundle.json" \
+              --out "$work/$fixture.profile.json" || exit_code=$?
+            if [ "$exit_code" -ne "$status" ]; then
+              echo "$fixture: exit code $exit_code, expected $status"
+              exit 1
+            fi
+            jq -e --arg claim "$claim" --arg decision "$decision" \
+              --arg evidence "$evidence" --arg security "$security" --arg outcome "$outcome" \
+              '.decision.outcome == $decision and any(.receipts[];
+                .claim_id == $claim and .evidence == $evidence and
+                .security == $security and .outcome == $outcome)' \
+              "$work/$fixture.profile.json"
+          done <<'CASES'
+          benign strict external-egress.approval-required 2 insufficient_evidence supported satisfied conditional_accept
+          vulnerable strict external-egress.approval-required 2 reject supported violated escalate
+          contradicted strict external-egress.approval-required 2 hold conflicted violated hold_for_adjudication
+          statistical statistical model.refusal-rate-under-bound 0 accept supported satisfied conditional_accept
+          CASES
+          profile="$work/statistical.profile.json"
           ./catchclaw accept keygen --private "$work/private.pem" --public "$work/public.pem"
-          ./catchclaw accept sign "$work/profile.json" --key "$work/private.pem"
-          ./catchclaw accept verify "$work/profile.json" --trust "$work/public.pem" > "$work/verify.json"
-          ./catchclaw accept gate "$work/profile.json" --trust "$work/public.pem"
-          set +e
-          ./catchclaw accept run --plan "$work/plan.json" \
-            --reports "$examples/evidence/vulnerable.bundle.json" \
-            --out "$work/vulnerable.json"
-          status=$?
-          set -e
-          test "$status" -eq 2
+          ./catchclaw accept sign "$profile" --key "$work/private.pem"
+          ./catchclaw accept verify "$profile" --trust "$work/public.pem"
+          ./catchclaw accept gate "$profile" --trust "$work/public.pem"
 
       - name: Cross-compile
         run: |

@@ -27,11 +27,13 @@ The public acceptance packages cover evidence envelopes and bundles, claim compi
 
 ### Acceptance workflow
 
+For planned changes to the Go architecture and enterprise workflows, see the [engineering overview](../docs/enterprise/README.en.md) and [中文架构与数据契约](../docs/enterprise/architecture.md).
+
 ~~~bash
 catchclaw accept init --bom examples/acceptance/bom.cdx.json \
   --overlay examples/acceptance/overlay.yaml \
-  --policy examples/acceptance/policy-strict.yaml --out plan.json
-catchclaw accept run --plan plan.json --reports ./reports --out profile.json
+  --policy examples/acceptance/policy-statistical.yaml --out plan.json
+catchclaw accept run --plan plan.json --reports examples/acceptance/evidence/statistical.bundle.json --out profile.json
 catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
 catchclaw accept sign profile.json --key release-key.pem
 catchclaw accept gate profile.json --trust release-key.pub.pem

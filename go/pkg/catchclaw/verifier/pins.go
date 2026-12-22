@@ -154,7 +154,7 @@ func checkModelIdentity(v acceptance.Verdict, s *scope) acceptance.Verdict {
 
 // compareIdentity splits hard identity changes (a different model or provider)
 // from soft setting changes (sampling, temperature), because they need different
-// remediation: the first invalidates behaviour claims outright, the second only
+// remediation: the first invalidates behavior claims outright, the second only
 // invalidates statistical ones.
 func compareIdentity(pin acceptance.Pin, captures []evidence.Item) (hard, soft []string) {
 	for _, item := range captures {

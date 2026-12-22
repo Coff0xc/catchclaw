@@ -1,6 +1,7 @@
 # CatchClaw Complete Product and Technical Blueprint v2
 
-- Status: Corrected canonical blueprint
+- Status: Historical blueprint for the acceptance engine
+- Forward plan: [Enterprise AI agent security](enterprise/README.en.md) · [中文开发计划](enterprise/README.md)
 - Date: 2026-12-21
 - Supersedes: `2026-complete-product-blueprint.md` and all earlier drafts
 - Critical review: `2026-blueprint-critical-review.md`

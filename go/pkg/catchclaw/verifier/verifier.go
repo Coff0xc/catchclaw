@@ -194,11 +194,6 @@ func (s *scope) missing(v acceptance.Verdict, detail string, gaps ...string) acc
 	return v
 }
 
-func (s *scope) note(v acceptance.Verdict, detail string) acceptance.Verdict {
-	v.Detail = detail
-	return v
-}
-
 // constrained records that a safety limit, not a missing test, stopped the check.
 func (s *scope) constrained(v acceptance.Verdict, detail string, gaps ...string) acceptance.Verdict {
 	v.Evidence = acceptance.EvidenceMissing
