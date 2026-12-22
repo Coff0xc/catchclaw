@@ -25,3 +25,8 @@ hand-maintained fixture expectations.
 
 Root schemas describe the public evidence bundle, overlay, policy, plan,
 receipt, profile, drift, challenge and gate documents.
+
+The producers directory contains synthetic contract fixtures for the PyRIT
+adversarial benchmark exporter and AI-Infra-Guard Agent Scan report v1. PyRIT
+attack outcomes remain inconclusive until a claim-bound scorer interprets them.
+AI-Infra-Guard MCP Scan emits SARIF 2.1.0 and uses the shared SARIF adapter.

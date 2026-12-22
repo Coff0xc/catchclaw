@@ -64,6 +64,11 @@ The synthetic walkthrough in [examples/acceptance/README.md](examples/acceptance
 covers benign, vulnerable, contradicted and statistical decisions. Existing
 scans, Nuclei, OOB, skillscan and producer reports remain evidence collectors;
 use accept seal to normalize reports or import them directly with accept run.
+The acceptance importer also reads [PyRIT adversarial benchmark exports](https://github.com/microsoft/PyRIT/blob/main/build_scripts/export_adversarial_benchmark_result.py)
+and AI-Infra-Guard Agent Scan agent-security-report@1 JSON. PyRIT attack
+outcomes remain inconclusive until a claim binds their meaning to a scorer;
+AI-Infra-Guard MCP Scan reports use the existing SARIF 2.1.0 importer. This
+integration is **Based on Tencent Zhuque Lab AI-Infra-Guard** ([upstream](https://github.com/Tencent/AI-Infra-Guard)).
 
 ## Evidence collection capabilities
 
