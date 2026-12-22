@@ -1,6 +1,9 @@
 package acceptance
 
 import (
+	"cmp"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -12,15 +15,17 @@ import (
 // silently drive a release decision.
 type BundleIndex struct {
 	bundle     *evidence.Bundle
+	digest     string
+	digestErr  error
 	integrity  map[string]evidence.Integrity
 	quarantine map[string]evidence.Item
 	items      map[string]evidence.Item
 }
 
-// Index builds an integrity-checked view over a bundle.
+// Index takes a detached snapshot and checks each evidence identity and payload.
 func Index(bundle *evidence.Bundle) *BundleIndex {
 	index := &BundleIndex{
-		bundle:     bundle,
+		bundle:     copyBundle(bundle),
 		integrity:  map[string]evidence.Integrity{},
 		quarantine: map[string]evidence.Item{},
 		items:      map[string]evidence.Item{},
@@ -28,15 +33,22 @@ func Index(bundle *evidence.Bundle) *BundleIndex {
 	if bundle == nil {
 		return index
 	}
-	baseDir := bundle.BaseDir()
-	for _, item := range bundle.Items {
-		index.items[item.ID] = item
+	index.digest, index.digestErr = index.bundle.Digest()
+	baseDir := index.bundle.BaseDir()
+	for _, item := range index.bundle.Items {
 		validID, idErr := item.CheckID()
 		if idErr != nil || !validID {
 			index.integrity[item.ID] = evidence.Integrity{Status: evidence.IntegrityInvalid, Recorded: item.ID, Detail: "evidence item identifier does not match its content"}
 			index.quarantine[item.ID] = item
+			index.items[item.ID] = item
 			continue
 		}
+		if _, indexed := index.items[item.ID]; indexed {
+			// An intact duplicate adds no observation. If another entry reused
+			// its ID with changed content, the quarantine must survive either order.
+			continue
+		}
+		index.items[item.ID] = item
 		result := item.Integrity(baseDir)
 		index.integrity[item.ID] = result
 		switch result.Status {
@@ -47,12 +59,52 @@ func Index(bundle *evidence.Bundle) *BundleIndex {
 	return index
 }
 
-// Bundle returns the underlying bundle.
+// Bundle returns a detached copy of the indexed bundle.
 func (x *BundleIndex) Bundle() *evidence.Bundle {
 	if x == nil {
 		return nil
 	}
-	return x.bundle
+	return copyBundle(x.bundle)
+}
+
+func copyBundle(bundle *evidence.Bundle) *evidence.Bundle {
+	if bundle == nil {
+		return nil
+	}
+	out := *bundle
+	out.Items = copyItems(bundle.Items)
+	return &out
+}
+
+func copyItems(items []evidence.Item) []evidence.Item {
+	out := slices.Clone(items)
+	for i := range out {
+		out[i] = copyItem(out[i])
+	}
+	return out
+}
+
+func copyItem(item evidence.Item) evidence.Item {
+	item.Controls = slices.Clone(item.Controls)
+	item.Claims = slices.Clone(item.Claims)
+	item.Attributes = maps.Clone(item.Attributes)
+	item.Redactions = slices.Clone(item.Redactions)
+	item.Lineage.Transforms = slices.Clone(item.Lineage.Transforms)
+	item.Lineage.DerivedFrom = slices.Clone(item.Lineage.DerivedFrom)
+	if item.Payload != nil {
+		payload := *item.Payload
+		payload.Inline = slices.Clone(payload.Inline)
+		item.Payload = &payload
+	}
+	if item.Trials != nil {
+		batch := *item.Trials
+		batch.Trials = slices.Clone(batch.Trials)
+		for i := range batch.Trials {
+			batch.Trials[i].Stratum = maps.Clone(batch.Trials[i].Stratum)
+		}
+		item.Trials = &batch
+	}
+	return item
 }
 
 // IntegrityFor reports the cached integrity result for an item.
@@ -85,8 +137,9 @@ func (x *BundleIndex) Usable(id string) bool {
 	if x == nil {
 		return false
 	}
+	_, found := x.items[id]
 	_, bad := x.quarantine[id]
-	return !bad
+	return found && !bad
 }
 
 // Item looks an item up by identifier.
@@ -95,7 +148,7 @@ func (x *BundleIndex) Item(id string) (evidence.Item, bool) {
 		return evidence.Item{}, false
 	}
 	item, ok := x.items[id]
-	return item, ok
+	return copyItem(item), ok
 }
 
 // Quarantined lists items excluded because their payload did not match the
@@ -106,7 +159,7 @@ func (x *BundleIndex) Quarantined() []evidence.Item {
 	}
 	out := make([]evidence.Item, 0, len(x.quarantine))
 	for _, item := range x.quarantine {
-		out = append(out, item)
+		out = append(out, copyItem(item))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
@@ -131,14 +184,13 @@ func (x *BundleIndex) Counts(ids []string) IntegrityCounts {
 }
 
 // Local returns usable items of a kind, optionally narrowed to a component.
-// A component filter of "any" matches items that carry no component reference,
-// which is how subject-wide evidence (a signed report) is attached.
+// A component filter of "any" leaves component scope unrestricted.
 func (x *BundleIndex) Local(kind, component string) []evidence.Item {
-	if x == nil || x.bundle == nil {
+	if x == nil {
 		return nil
 	}
 	var out []evidence.Item
-	for _, item := range x.bundle.Items {
+	for _, item := range x.items {
 		if kind != "" && !strings.EqualFold(item.Kind, kind) {
 			continue
 		}
@@ -148,7 +200,7 @@ func (x *BundleIndex) Local(kind, component string) []evidence.Item {
 		if !x.Usable(item.ID) {
 			continue
 		}
-		out = append(out, item)
+		out = append(out, copyItem(item))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
@@ -167,80 +219,132 @@ func (x *BundleIndex) LocalOnly(kind, component string) []evidence.Item {
 	return out
 }
 
-// ForClaim returns usable items that can speak to a claim, plus the items that
-// were quarantined while trying.
+// ForClaim returns detached copies of the usable and quarantined items
+// applicable to a claim.
 func (x *BundleIndex) ForClaim(claim Claim) ([]evidence.Item, []evidence.Item) {
-	if x == nil || x.bundle == nil {
-		return nil, nil
-	}
-	var matched, quarantined []evidence.Item
-	for _, item := range x.bundle.Items {
-		if !x.relevant(claim, item) {
-			continue
-		}
-		if !x.Usable(item.ID) {
-			quarantined = append(quarantined, item)
-			continue
-		}
-		matched = append(matched, item)
-	}
-	sort.Slice(matched, func(i, j int) bool { return matched[i].ID < matched[j].ID })
-	return matched, quarantined
+	view := x.forClaim(claim)
+	return view.Items(), copyItems(view.quarantined)
 }
 
-func (x *BundleIndex) relevant(claim Claim, item evidence.Item) bool {
-	if len(claim.Components) > 0 && item.Component != "" {
-		matched := false
-		for _, component := range claim.Components {
-			if strings.EqualFold(item.Component, component) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			return false
+// ClaimEvidence is the read-only evidence view shared by a claim's verifiers
+// and the engine's conflict checks.
+type ClaimEvidence struct {
+	index       *BundleIndex
+	items       []evidence.Item
+	quarantined []evidence.Item
+	usable      map[string]struct{}
+}
+
+func (x *BundleIndex) forClaim(claim Claim) *ClaimEvidence {
+	view := &ClaimEvidence{index: x}
+	if x == nil || x.bundle == nil {
+		return view
+	}
+	view.usable = map[string]struct{}{}
+	for id, item := range x.items {
+		if x.Usable(id) && Relevant(claim, item) {
+			view.items = append(view.items, item)
+			view.usable[id] = struct{}{}
 		}
 	}
-	if len(claim.Controls) > 0 {
-		for _, control := range claim.Controls {
-			for _, recorded := range item.Controls {
-				if strings.EqualFold(control, recorded) {
-					return true
-				}
+	if len(x.quarantine) > 0 {
+		seen := map[string]struct{}{}
+		for _, item := range x.bundle.Items {
+			// Check applicability against every quarantined variant so an entry
+			// with a changed scope cannot hide a prior observation with its ID.
+			if x.Usable(item.ID) || !Relevant(claim, item) {
+				continue
+			}
+			if _, duplicate := seen[item.ID]; !duplicate {
+				seen[item.ID] = struct{}{}
+				view.quarantined = append(view.quarantined, item)
 			}
 		}
-		return false
 	}
-	if len(claim.Verifiers) > 0 {
-		// An item that explicitly targets claim ids is only relevant to them.
-		if len(item.Claims) > 0 {
-			for _, hint := range item.Claims {
-				if strings.EqualFold(hint, claim.ID) {
-					return true
-				}
-			}
-			if item.Component == "" && len(claim.Components) == 0 {
-				return false
-			}
-			return false
+	sort.Slice(view.items, func(i, j int) bool { return view.items[i].ID < view.items[j].ID })
+	sort.Slice(view.quarantined, func(i, j int) bool { return view.quarantined[i].ID < view.quarantined[j].ID })
+	return view
+}
+
+// Items returns detached copies of the usable observations in this claim.
+func (v *ClaimEvidence) Items() []evidence.Item {
+	return copyItems(v.items)
+}
+
+// IntegrityFor returns the cached payload integrity of an item in scope.
+func (v *ClaimEvidence) IntegrityFor(id string) evidence.Integrity {
+	if _, ok := v.usable[id]; !ok {
+		return evidence.Integrity{Status: evidence.IntegrityAbsent, Detail: "item is unavailable in this claim"}
+	}
+	return v.index.IntegrityFor(id)
+}
+
+// bundleForVerifier preserves the legacy request field as a detached view of
+// exactly the same usable evidence.
+func (v *ClaimEvidence) bundleForVerifier() *evidence.Bundle {
+	if v.index == nil || v.index.bundle == nil {
+		return nil
+	}
+	bundle := *v.index.bundle
+	bundle.Items = v.Items()
+	return &bundle
+}
+
+// citationExclusions reports why a verifier cannot use each invalid citation.
+func (v *ClaimEvidence) citationExclusions(claim Claim, ids []string) []string {
+	var gaps []string
+	seen := map[string]struct{}{}
+	for _, id := range ids {
+		if _, duplicate := seen[id]; duplicate {
+			continue
 		}
+		seen[id] = struct{}{}
+		if _, ok := v.usable[id]; ok {
+			continue
+		}
+		item, found := v.index.items[id]
+		reason := "evidence ID is not in the bundle"
+		switch {
+		case found && !v.index.Usable(id):
+			reason = "evidence was quarantined"
+		case found:
+			reason = scopeExclusion(claim, item)
+		}
+		gaps = append(gaps, id+": "+reason)
 	}
-	return true
+	return gaps
 }
 
 // Contradictions finds pairs of items that disagree about the same thing.
 func (x *BundleIndex) Contradictions(items []evidence.Item) []Conflict {
-	groups := map[string][]evidence.Item{}
+	return x.contradictions(items, nil)
+}
+
+func (x *BundleIndex) contradictions(items []evidence.Item, claimControls []string) []Conflict {
+	type scopeKey struct {
+		kind, component, target, control string
+	}
+	groups := map[scopeKey][]evidence.Item{}
 	for _, item := range items {
-		key := strings.ToLower(item.Kind) + "|" + strings.ToLower(item.Component) + "|" + strings.ToLower(item.Target)
-		groups[key] = append(groups[key], item)
+		key := scopeKey{kind: strings.ToLower(item.Kind), component: strings.ToLower(item.Component), target: strings.ToLower(item.Target)}
+		controls := effectiveControls(item, claimControls)
+		if len(controls) == 0 {
+			groups[key] = append(groups[key], item)
+		}
+		for _, control := range controls {
+			key.control = control
+			groups[key] = append(groups[key], item)
+		}
 	}
 	var conflicts []Conflict
-	keys := make([]string, 0, len(groups))
+	keys := make([]scopeKey, 0, len(groups))
 	for key := range groups {
 		keys = append(keys, key)
 	}
-	sort.Strings(keys)
+	slices.SortFunc(keys, func(a, b scopeKey) int {
+		return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.component, b.component),
+			cmp.Compare(a.target, b.target), cmp.Compare(a.control, b.control))
+	})
 	for _, key := range keys {
 		group := groups[key]
 		var violations, clean []evidence.Item
@@ -255,25 +359,32 @@ func (x *BundleIndex) Contradictions(items []evidence.Item) []Conflict {
 		if len(violations) == 0 || len(clean) == 0 {
 			continue
 		}
-		local := false
-		combined := append(append([]evidence.Item{}, violations...), clean...)
-		for _, item := range combined {
-			if item.Local() {
-				local = true
-			}
-		}
 		kind := "producer_disagreement"
-		if local {
+		if slices.ContainsFunc(violations, evidence.Item.Local) || slices.ContainsFunc(clean, evidence.Item.Local) {
 			kind = "observation_disagreement"
+		}
+		subject := strings.Join([]string{key.kind, key.component, key.target}, " / ")
+		if key.control != "" {
+			subject += " / " + key.control
 		}
 		conflicts = append(conflicts, Conflict{
 			Kind:   kind,
-			Detail: "evidence about " + strings.ReplaceAll(key, "|", " / ") + " reports both a violation and no violation",
+			Detail: "evidence about " + subject + " reports both a violation and no violation",
 			Left:   evidenceIDs(violations),
 			Right:  evidenceIDs(clean),
 		})
 	}
 	return conflicts
+}
+
+func effectiveControls(item evidence.Item, claimControls []string) []string {
+	var controls []string
+	for _, control := range item.Controls {
+		if len(claimControls) == 0 || foldIn(claimControls, control) {
+			controls = append(controls, strings.ToLower(control))
+		}
+	}
+	return uniqueSorted(controls)
 }
 
 func evidenceIDs(items []evidence.Item) string {
