@@ -74,8 +74,12 @@ func TestLoadFixtureValidatesSchemaAndResolvesEvidence(t *testing.T) {
 	if fixture.Schema != acceptance.FixtureSchema || fixture.ClaimID != "auth" {
 		t.Fatalf("loaded fixture = %+v", fixture)
 	}
-	if want := filepath.Join(dir, "cases", "bundle.json"); fixture.EvidencePath() != want {
-		t.Fatalf("EvidencePath = %q, want %q", fixture.EvidencePath(), want)
+	path, err := fixture.EvidencePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "cases", "bundle.json"); path != want {
+		t.Fatalf("EvidencePath = %q, want %q", path, want)
 	}
 
 	if err := os.WriteFile(fixturePath, []byte("schema: unsupported/v9\nclaim_id: auth\n"), 0o600); err != nil {
@@ -89,5 +93,38 @@ func TestLoadFixtureValidatesSchemaAndResolvesEvidence(t *testing.T) {
 	}
 	if _, err := LoadFixture(fixturePath); err == nil {
 		t.Fatal("fixture without claim id unexpectedly loaded")
+	}
+}
+
+func TestLoadFixtureRejectsEvidencePathEscape(t *testing.T) {
+	dir := t.TempDir()
+	fixturePath := filepath.Join(dir, "fixture.yaml")
+	for _, ref := range []string{"../outside.json", filepath.Join(dir, "outside.json"), `C:\outside.json`} {
+		content := "claim_id: auth\nevidence: \"" + strings.ReplaceAll(ref, `\`, `\\`) + "\"\n"
+		if err := os.WriteFile(fixturePath, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadFixture(fixturePath); err == nil {
+			t.Fatalf("fixture evidence path %q escaped its directory", ref)
+		}
+	}
+}
+
+func TestLoadFixtureRejectsEvidenceSymlinkEscape(t *testing.T) {
+	dir := t.TempDir()
+	outside := t.TempDir()
+	outsidePath := filepath.Join(outside, "evidence.json")
+	if err := os.WriteFile(outsidePath, []byte(`{"items":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsidePath, filepath.Join(dir, "evidence.json")); err != nil {
+		t.Skipf("symlink creation is unavailable: %v", err)
+	}
+	fixturePath := filepath.Join(dir, "fixture.yaml")
+	if err := os.WriteFile(fixturePath, []byte("claim_id: auth\nevidence: evidence.json\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFixture(fixturePath); err == nil {
+		t.Fatal("fixture evidence symlink escaped its directory")
 	}
 }

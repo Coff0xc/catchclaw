@@ -49,14 +49,42 @@ func (f *Fixture) Dir() string { return f.dir }
 
 // EvidencePath returns the resolved evidence bundle path, or empty when the fixture
 // does not ship one.
-func (f *Fixture) EvidencePath() string {
+func (f *Fixture) EvidencePath() (string, error) {
 	if strings.TrimSpace(f.Evidence) == "" {
-		return ""
+		return "", nil
 	}
-	if filepath.IsAbs(f.Evidence) {
-		return f.Evidence
+	return resolveFixtureEvidencePath(f.dir, f.Evidence)
+}
+
+func resolveFixtureEvidencePath(dir, ref string) (string, error) {
+	cleaned := strings.ReplaceAll(strings.TrimSpace(ref), `\`, "/")
+	if cleaned == "" {
+		return "", nil
 	}
-	return filepath.Join(f.dir, filepath.FromSlash(f.Evidence))
+	if strings.HasPrefix(cleaned, "/") || strings.HasPrefix(cleaned, "//") ||
+		filepath.IsAbs(ref) || filepath.VolumeName(filepath.FromSlash(cleaned)) != "" ||
+		(len(cleaned) >= 2 && ((cleaned[0] >= 'a' && cleaned[0] <= 'z') || (cleaned[0] >= 'A' && cleaned[0] <= 'Z')) && cleaned[1] == ':') {
+		return "", fmt.Errorf("challenge: fixture evidence path must be relative: %q", ref)
+	}
+	resolved := filepath.Clean(filepath.FromSlash(cleaned))
+	if resolved == "." || resolved == ".." || strings.HasPrefix(resolved, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("challenge: fixture evidence path escapes its directory: %q", ref)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", fmt.Errorf("challenge: open fixture directory: %w", err)
+	}
+	defer root.Close()
+	file, err := root.Open(resolved)
+	if err != nil && !os.IsNotExist(err) {
+		return "", fmt.Errorf("challenge: fixture evidence path is unsafe: %w", err)
+	}
+	if file != nil {
+		if closeErr := file.Close(); closeErr != nil {
+			return "", closeErr
+		}
+	}
+	return filepath.Join(dir, resolved), nil
 }
 
 // LoadFixture reads a fixture written as YAML or JSON.
@@ -84,6 +112,9 @@ func LoadFixture(path string) (*Fixture, error) {
 		return nil, fmt.Errorf("%s: fixture needs claim_id", path)
 	}
 	fixture.dir = filepath.Dir(path)
+	if _, err := resolveFixtureEvidencePath(fixture.dir, fixture.Evidence); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return &fixture, nil
 }
 

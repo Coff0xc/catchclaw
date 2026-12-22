@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Evidence payload references are opened under a rooted directory, preventing symlinks from escaping the bundle; payload reads remain size-bounded.
 - Bundle and report files are read with a hard 64 MiB cap before decoding.
 - Invalid DAGs (missing or repeated dependencies, duplicate IDs, missing runners, or cycles) now produce explicit scan errors instead of silently omitting nodes.
+- Challenge fixtures reject absolute, parent-directory and symlink-escaping evidence paths before loading referenced reports.
 
 ## [7.4.0] - 2026-12-21
 
