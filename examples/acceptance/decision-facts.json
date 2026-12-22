@@ -1,0 +1,33 @@
+{
+  "schema": "catchclaw.decision-facts/v1",
+  "profile_id": "example-crm-profile",
+  "outcome": "insufficient_evidence",
+  "messages": [
+    {
+      "reason_code": "RELEASE_DECISION",
+      "message_key": "decision.outcome",
+      "params": {"outcome": "insufficient_evidence"}
+    },
+    {
+      "reason_code": "RELEASE_BLOCKER",
+      "message_key": "decision.blocker",
+      "params": {
+        "rule": "verified_evidence_required",
+        "claim_id": "external-egress.approval-required",
+        "severity": "critical"
+      }
+    },
+    {
+      "reason_code": "MISSING_EFFECTIVE_STATE",
+      "message_key": "verification.missing_effective_state",
+      "params": {"deployment_id": "crm-analytics-01", "count": 1},
+      "evidence_refs": ["obs-104"]
+    },
+    {
+      "reason_code": "MISSING_EFFECTIVE_STATE",
+      "message_key": "verification.missing_effective_state",
+      "params": {"deployment_id": "crm-analytics-02", "count": 2},
+      "evidence_refs": ["obs-105"]
+    }
+  ]
+}

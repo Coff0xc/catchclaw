@@ -140,6 +140,7 @@ func LoadBOM(path string) (*Inventory, error) {
 func ParseBOM(data []byte) (*Inventory, error) {
 	var probe struct {
 		BOMFormat   string `json:"bomFormat"`
+		SpecVersion string `json:"specVersion"`
 		SPDXVersion string `json:"spdxVersion"`
 	}
 	if err := json.Unmarshal(data, &probe); err != nil {
@@ -147,9 +148,21 @@ func ParseBOM(data []byte) (*Inventory, error) {
 	}
 	switch {
 	case strings.EqualFold(probe.BOMFormat, "CycloneDX"):
-		return parseCycloneDX(data)
-	case strings.HasPrefix(probe.SPDXVersion, "SPDX_"):
-		return parseSPDX(data, probe.SPDXVersion)
+		switch probe.SpecVersion {
+		case "", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7":
+			return parseCycloneDX(data)
+		default:
+			return nil, fmt.Errorf("%w: CycloneDX specVersion %q (supported inventory versions: 1.0–1.7)", ErrUnsupported, probe.SpecVersion)
+		}
+	case probe.SPDXVersion != "":
+		// Accept the older underscore spelling without changing its inventory digest.
+		version := strings.Replace(probe.SPDXVersion, "SPDX_", "SPDX-", 1)
+		switch version {
+		case "SPDX-2.0", "SPDX-2.1", "SPDX-2.2", "SPDX-2.3":
+			return parseSPDX(data, probe.SPDXVersion)
+		default:
+			return nil, fmt.Errorf("%w: SPDX spdxVersion %q (supported JSON inventory versions: SPDX-2.0–SPDX-2.3)", ErrUnsupported, probe.SPDXVersion)
+		}
 	}
 	return nil, fmt.Errorf("%w: document is neither CycloneDX nor SPDX (bomFormat=%q spdxVersion=%q)",
 		ErrUnsupported, probe.BOMFormat, probe.SPDXVersion)
@@ -351,19 +364,31 @@ func parseSPDX(data []byte, version string) (*Inventory, error) {
 			} `json:"checksums"`
 			Refs []struct {
 				ReferenceType string `json:"referenceType"`
-				Locator       string `json:"locator"`
+				Locator       string `json:"referenceLocator"`
+				LegacyLocator string `json:"locator"`
 			} `json:"externalRefs"`
 		} `json:"packages"`
 	}
 	if err := parseBOMJSON(data, &doc); err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(doc.Name) == "" {
+		return nil, fmt.Errorf("SPDX inventory requires a document name")
+	}
 	inventory := &Inventory{Format: FormatSPDX, SpecVersion: version, Name: doc.Name}
 	described := map[string]bool{}
 	for _, ref := range doc.DocumentDescribes {
 		described[ref] = true
 	}
+	seen := map[string]bool{}
 	for _, pkg := range doc.Packages {
+		if strings.TrimSpace(pkg.SPDXID) == "" || strings.TrimSpace(pkg.Name) == "" {
+			return nil, fmt.Errorf("SPDX package requires SPDXID and name")
+		}
+		if seen[pkg.SPDXID] {
+			return nil, fmt.Errorf("duplicate SPDX package ID %q", pkg.SPDXID)
+		}
+		seen[pkg.SPDXID] = true
 		entry := Component{
 			BOMRef:  pkg.SPDXID,
 			Name:    pkg.Name,
@@ -376,6 +401,9 @@ func parseSPDX(data []byte, version string) (*Inventory, error) {
 		for _, ref := range pkg.Refs {
 			if strings.EqualFold(ref.ReferenceType, "purl") {
 				entry.PURL = ref.Locator
+				if entry.PURL == "" {
+					entry.PURL = ref.LegacyLocator
+				}
 			}
 		}
 		for _, check := range pkg.Checks {
