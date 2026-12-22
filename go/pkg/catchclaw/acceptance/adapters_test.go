@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,5 +119,25 @@ func TestImportEvidenceFileRejectsOversizedInputBeforeDecode(t *testing.T) {
 	}
 	if _, _, err := ImportEvidenceFile(path, EvidenceOptions{}); err == nil || !strings.Contains(err.Error(), "evidence import limit") {
 		t.Fatalf("oversized import error = %v", err)
+	}
+}
+
+func TestUniqueStringsTrimsDeduplicatesAndSorts(t *testing.T) {
+	got := uniqueStrings([]string{" b ", "a", "", "b", " a "})
+	want := []string{"a", "b"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("uniqueStrings = %v, want %v", got, want)
+	}
+}
+
+func BenchmarkUniqueStrings4KDescending(b *testing.B) {
+	values := make([]string, 4096)
+	for index := range values {
+		values[index] = fmt.Sprintf("claim-%04d", len(values)-index)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_ = uniqueStrings(values)
 	}
 }
