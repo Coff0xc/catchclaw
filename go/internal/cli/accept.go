@@ -492,8 +492,14 @@ func acceptChallenge(args []string) {
 		if *claimID == "" {
 			*claimID = fixture.ClaimID
 		}
-		if len(reports) == 0 && fixture.EvidencePath() != "" {
-			reports = append(reports, fixture.EvidencePath())
+		if len(reports) == 0 {
+			evidencePath, pathErr := fixture.EvidencePath()
+			if pathErr != nil {
+				acceptFail("resolve fixture evidence: %v", pathErr)
+			}
+			if evidencePath != "" {
+				reports = append(reports, evidencePath)
+			}
 		}
 		expectation = fixture.Expect
 		if *actor == "anonymous" && fixture.Actor != "" {
