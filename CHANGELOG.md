@@ -23,6 +23,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Challenge fixtures reject absolute, parent-directory and symlink-escaping evidence paths before loading referenced reports.
 - Evidence import normalization replaces quadratic insertion sorting with O(n log n) sorting. A local 4,096-key reverse-order microbenchmark fell from 35.4 ms/op to 0.141 ms/op; end-to-end import performance is not yet measured.
 - Verifier regression tests now cover digest, provenance, config, producer, statement, approval, schema/model pin and OOB/replay outcomes; local verifier statement coverage rose from 20.4% to 69.1%, with a 60% floor enforced in CI.
+- Acceptance verifiers and conflict checks now share one evidence scope. Evidence for another control or claim and untagged evidence for a scoped control are excluded. Duplicate observations count once, and inconsistent evidence IDs are quarantined.
 
 ## [7.4.0] - 2026-12-21
 
