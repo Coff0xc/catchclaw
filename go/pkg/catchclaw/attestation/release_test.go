@@ -160,6 +160,7 @@ func releaseProfile(t *testing.T, plan *acceptance.Plan, key *Key, at time.Time)
 	bundle := evidence.NewBundle(plan.Subject.Name + " " + plan.Subject.Version)
 	item := evidence.NewItem(evidence.KindConfigSnapshot, "synthetic", evidence.OutcomeInconclusive, "captured approval configuration")
 	item.Lineage.Trust = evidence.TrustLocal
+	item.Controls = []string{"approval"}
 	item.WithPayload(json.RawMessage(`{"approval_required":true}`))
 	if _, err := bundle.Add(item); err != nil {
 		t.Fatal(err)
