@@ -115,6 +115,7 @@ func TestProducerAndStatementVerifiersStaySupported(t *testing.T) {
 	statements := evidence.NewBundle("demo")
 	statement := checkedItem(evidence.KindStatement, evidence.OutcomeNoViolation, evidence.TrustFirst)
 	statement.SetAttribute("status", "not_affected")
+	statement.Controls = []string{"CTL-AUTH"}
 	addItem(t, statements, statement)
 	verdict = evaluateCheck(t, checkStatement, statements, claim, acceptance.Subject{}, nil)
 	if verdict.Security != acceptance.SecuritySatisfied || verdict.Evidence != acceptance.EvidenceSupported {
@@ -123,6 +124,7 @@ func TestProducerAndStatementVerifiersStaySupported(t *testing.T) {
 
 	statement = checkedItem(evidence.KindStatement, evidence.OutcomeViolation, evidence.TrustFirst)
 	statement.SetAttribute("status", "affected")
+	statement.Controls = []string{"CTL-AUTH"}
 	statements = evidence.NewBundle("demo")
 	addItem(t, statements, statement)
 	verdict = evaluateCheck(t, checkStatement, statements, claim, acceptance.Subject{}, nil)
