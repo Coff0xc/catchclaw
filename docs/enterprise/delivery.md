@@ -7,8 +7,8 @@
 **第一周可直接开工的 PR**
 
 1. `chore: restore the quality gate`。对照 [b6313cf 的 CI](https://github.com/Coff0xc/catchclaw/actions/runs/50974355456) 修复 7 条拼写、13 条 staticcheck、1 条 unused，保持行为不变。
-2. `test: distinguish imported and locally evaluated evidence`。在 [examples_test.go](../../go/pkg/catchclaw/acceptance/examples_test.go) 保留测试控制的直接加载路径，增加经过 `LoadEvidencePaths` 的四例。CLI 预期与直接加载预期分开保存。见 [S0 断言](crm-pilot.md#s0)。
-3. `fix: exercise strict acceptance with local evaluation`。在 CLI 和 CI 走受控本地配置求值路径。测试 CLI 从原始合成配置独立产生观测，禁止用信任开关给任意文件升级。将 [README](../../README.md) 和 [示例](../../examples/acceptance/README.md) 的首个成功路径与已验证行为对齐。变更示例时同步更新受影响签名与 Schema 测试，保留历史样本。
+2. `test: distinguish imported and locally evaluated evidence`。在 [examples_test.go](../../go/pkg/catchclaw/acceptance/examples_test.go) 保留测试控制的直接加载路径，通过 CI 的 CLI 冒烟检查验证四例外部导入。CLI 预期与直接加载预期分开保存。见 [S0 断言](crm-pilot.md#s0)。
+3. `fix: exercise strict acceptance with local evaluation`。使用 Go 集成测试从原始合成配置生成观测，通过严格策略求值、签署、验签和门禁。公开 CLI 用统计样例演示同一流程。生产环境本地证据的绑定条件在 [W03](#w03) 处理。将 [README](../../README.md) 和 [示例](../../examples/acceptance/README.md) 与已验证行为对齐。
 4. `test: specify claim scope and language invariants`。先写冲突、缺证、多语言与跨范围回归，再拆 W02–W04 的实现。每个独立提交需有可解释的测试结果。
 
 **每项完成定义**　接口、错误语义和证据来源有记录。正常、异常、缺证、冲突、修复、复发适用用例均通过。新增字段具备兼容、权限、脱敏与翻译测试。给出开关、迁移或回退办法。没有可验证输入的集成继续标为实验性，不能仅凭静态映射宣称已支持。

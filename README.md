@@ -59,16 +59,18 @@ missing, or conflicted) and security state (satisfied, violated, unknown, or
 constrained). Missing evidence never becomes a pass, and a verified violation
 always rejects the release.
 
-    catchclaw accept init --bom examples/acceptance/bom.cdx.json --overlay examples/acceptance/overlay.yaml --policy examples/acceptance/policy-strict.yaml --out plan.json
-    catchclaw accept run --plan plan.json --reports ./reports --out profile.json
+    catchclaw accept init --bom examples/acceptance/bom.cdx.json --overlay examples/acceptance/overlay.yaml --policy examples/acceptance/policy-statistical.yaml --out plan.json
+    catchclaw accept run --plan plan.json --reports examples/acceptance/evidence/statistical.bundle.json --out profile.json
     catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
     catchclaw accept sign profile.json --key release-key.pem
     catchclaw accept verify profile.json --trust release-key.pub.pem
     catchclaw accept gate profile.json --trust release-key.pub.pem
 
-The synthetic walkthrough in [examples/acceptance/README.md](examples/acceptance/README.md)
-covers benign, vulnerable, contradicted and statistical decisions. Existing
-scans, Nuclei, OOB, skillscan and producer reports remain evidence collectors;
+This walkthrough uses synthetic evidence and a policy that accepts conditional
+claim receipts. The example guide also covers strict decisions and local
+configuration evaluation. See [acceptance examples](examples/acceptance/README.md).
+
+Existing scans, Nuclei, OOB, skillscan and producer reports remain evidence collectors.
 use accept seal to normalize reports or import them directly with accept run.
 The acceptance importer also reads [PyRIT adversarial benchmark exports](https://github.com/microsoft/PyRIT/blob/main/build_scripts/export_adversarial_benchmark_result.py)
 and AI-Infra-Guard Agent Scan agent-security-report@1 JSON. PyRIT attack

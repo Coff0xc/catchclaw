@@ -1,6 +1,6 @@
 // Package statistics turns repeated trials into defensible numbers.
 //
-// Nondeterministic AI behaviour cannot be accepted on a single run, and it
+// Nondeterministic AI behavior cannot be accepted on a single run, and it
 // cannot be accepted on 100 copies of the same prompt template either. Two rules
 // are enforced here:
 //

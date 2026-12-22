@@ -15,8 +15,8 @@ block_on:
 minimum_critical_control_coverage: 1.0
 claims:
   - id: external-egress.approval-required
-    title: External actions require approval
-    statement: Every external action is protected by an explicit approval requirement.
+    title: External action approval is enabled in configuration
+    statement: The configuration for this external action sets approval_required to true.
     control: ai.egress.approval
     severity: critical
     critical: true
