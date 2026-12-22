@@ -23,8 +23,6 @@ type Overlay struct {
 	Approvals  []Approval         `json:"approvals,omitempty" yaml:"approvals,omitempty"`
 	Producers  []ProducerTrust    `json:"producers,omitempty" yaml:"producers,omitempty"`
 	Notes      string             `json:"notes,omitempty" yaml:"notes,omitempty"`
-
-	digest string
 }
 
 // OverlaySubject names the release under acceptance.
@@ -76,11 +74,6 @@ func LoadOverlay(path string) (*Overlay, error) {
 	if overlay.Schema != OverlaySchema {
 		return nil, fmt.Errorf("%w: unsupported overlay schema %q", ErrUnsupported, overlay.Schema)
 	}
-	digest, err := evidence.HashValue(overlay)
-	if err != nil {
-		return nil, err
-	}
-	overlay.digest = digest
 	return &overlay, nil
 }
 
@@ -89,7 +82,21 @@ func (o *Overlay) Digest() string {
 	if o == nil {
 		return ""
 	}
-	return o.digest
+	digest, _ := o.contentDigest()
+	return digest
+}
+
+func (o Overlay) contentDigest() (string, error) {
+	if o.Schema == "" {
+		o.Schema = OverlaySchema
+	}
+	if o.Schema != OverlaySchema {
+		return "", fmt.Errorf("%w: unsupported overlay schema %q", ErrUnsupported, o.Schema)
+	}
+	if err := o.Validate(); err != nil {
+		return "", err
+	}
+	return evidence.HashValue(o)
 }
 
 // Validate checks the overlay contract.
@@ -115,7 +122,8 @@ func (o Overlay) Validate() error {
 // Apply merges overlay semantics into a parsed inventory and produces the
 // subject of acceptance.
 func (o *Overlay) Apply(inventory *Inventory) (*Subject, error) {
-	if err := o.Validate(); err != nil {
+	digest, err := o.contentDigest()
+	if err != nil {
 		return nil, err
 	}
 	subject := Subject{
@@ -178,9 +186,7 @@ func (o *Overlay) Apply(inventory *Inventory) (*Subject, error) {
 	sort.Slice(components, func(i, j int) bool { return components[i].BOMRef < components[j].BOMRef })
 	subject.Components = dedupeComponents(components)
 	subject.Pins = dedupePins(subject.Pins)
-	if o != nil && o.digest != "" {
-		subject.OverlayDigest = o.digest
-	}
+	subject.OverlayDigest = digest
 	return &subject, nil
 }
 

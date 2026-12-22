@@ -194,8 +194,9 @@ func TestEmptyPlanIsNeverAccept(t *testing.T) {
 
 func TestUnboundVerifiedConclusionIsDowngraded(t *testing.T) {
 	bundle, id := localBundle(t, evidence.OutcomeNoViolation)
-	plan := testPlan(t, claim("pinned_claim", true))
-	plan.Claims[0].RequiresPins = []string{"tool_schema"}
+	pinned := claim("pinned_claim", true)
+	pinned.RequiresPins = []string{"tool_schema"}
+	plan := testPlan(t, pinned)
 	verdict := Verdict{Verifier: "stub", Evidence: EvidenceVerified, Security: SecuritySatisfied, EvidenceIDs: []string{id}}
 	profile, err := BuildProfile(context.Background(), plan, bundle, stubRegistry(verdict), Options{}, Tool{})
 	if err != nil {
