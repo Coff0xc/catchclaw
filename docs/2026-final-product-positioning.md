@@ -1,6 +1,6 @@
 # CatchClaw Final Product Positioning
 
-- Status: Canonical positioning, v5
+- Status: Canonical positioning, v6
 - Date: 2026-12-22
 - Supersedes: all previous product strategy, compass and roadmap naming
 
@@ -84,15 +84,36 @@ scanner. This is the wedge.
 - CycloneDX AI/ML-BOM as inventory;
 - an Assurance Overlay for trust zones, scopes, egress and approval bindings;
 - policies and invariants;
-- reports imported by the current adapters: promptfoo, garak, OpenVEX, in-toto/SLSA, SARIF 2.1, CatchClaw findings and evidence bundles;
+- reports imported by the current adapters: promptfoo, garak, OpenVEX,
+  in-toto/SLSA, SARIF 2.1, CatchClaw findings and evidence bundles, PyRIT's
+  adversarial benchmark export, and Tencent Zhuque Lab AI-Infra-Guard Agent
+  Scan agent-security-report@1;
 - local evidence from CatchClaw run artifacts and other collectors after normalization;
 - statistical trials for nondeterministic behavior.
 
-The 2026-12-22 source audit found no dedicated adapters for PyRIT, AI-Infra-Guard
-or MCP Scanner. Those tools are integration targets; their reports only work today
-when they match an existing generic findings format. Do not market them as native
-integrations until fixtures from each current release pass end-to-end acceptance
-tests.
+PyRIT imports target the versioned shape emitted by its
+[export_adversarial_benchmark_result.py](https://github.com/microsoft/PyRIT/blob/main/build_scripts/export_adversarial_benchmark_result.py)
+script. Its success/failure attack outcomes and scorer values remain inconclusive
+producer evidence until a claim explicitly binds their meaning to a scorer; this
+format does not supply independence clusters or verified provenance.
+
+The AI-Infra-Guard adapter targets Agent Scan's agent-security-report@1 schema,
+defined by its [versioned model](https://github.com/Tencent/AI-Infra-Guard/blob/main/agent-scan/agent_scan/core/report/models.py)
+and [report generator](https://github.com/Tencent/AI-Infra-Guard/blob/main/agent-scan/agent_scan/core/report/report.py).
+Findings and their conversation evidence are preserved as external producer
+reports. Empty findings count as no-violation evidence only when the report
+summary is consistent (risk_type: safe, score: 100, zero vulnerable findings,
+and a non-empty test count); the score is a severity summary, not a pass rate,
+and the producer report still does not prove its declared scope was complete.
+AI-Infra-Guard MCP Scan already emits [SARIF 2.1.0](https://github.com/Tencent/AI-Infra-Guard/blob/main/mcp-scan/README.md),
+which the existing SARIF adapter consumes. This integration is **Based on
+Tencent Zhuque Lab AI-Infra-Guard** ([source repository](https://github.com/Tencent/AI-Infra-Guard)).
+
+Snyk Agent Scan (the successor to Invariant Labs' mcp-scan) remains an
+integration target. Its documented [raw JSON output](https://github.com/snyk/agent-scan/blob/main/docs/json-output.md)
+versions are experimental and incompatible, so CatchClaw does not claim a
+native adapter for them. Do not generalize AI-Infra-Guard MCP Scan's SARIF
+support to Snyk Agent Scan.
 
 ### 2.3 Outputs
 
@@ -407,6 +428,7 @@ Use the following evidence before turning these into claims:
 | Reviewer comprehension | Timed review plus correctness questions on blinded profile explanations | Not collected |
 | Drift invalidation | Paired baseline/candidate fixtures with schema and model identity changes | Synthetic coverage exists; external sample not collected |
 | Statistical honesty | Clustered trial fixtures with known rates and dependence structure | Synthetic tests exist; external sample not collected |
+| External report compatibility | Versioned synthetic fixtures for PyRIT benchmark export and AI-Infra-Guard Agent Scan v1; MCP Scan SARIF uses the shared SARIF adapter | Adapter and boundary tests pass; reports from current external releases are not collected |
 | Challenge quality | Before/after verifier decisions for accepted community challenges | Not collected |
 | Adoption | Public release profiles with a verifiable signature and receipt chain | Not collected |
 | Evidence normalization | `go test ./pkg/catchclaw/acceptance -run '^$' -bench '^BenchmarkUniqueStrings4KDescending$' -benchmem` | Local synthetic baseline: 0.141 ms/op after sorting change; end-to-end import profile not collected |
