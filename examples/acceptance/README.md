@@ -120,6 +120,10 @@ catchclaw localize --lang en --json examples/acceptance/decision-facts.json
 catchclaw localize --lang zh-Hans --json examples/acceptance/decision-facts.json
 ~~~
 
+To render the outcome of your own accepted or blocked profile, run
+`catchclaw accept show PROFILE --facts-out NEW_FILE` and pass that new file to
+`catchclaw localize --lang zh-Hans`.
+
 The JSON view carries the original facts and separate display text. The
 `en-XA` and `ar-XB` test locales exercise longer text and right-to-left layout.
 An unsupported language or missing translation produces an English message
