@@ -58,6 +58,57 @@ func TestReplayOnlyStrengthensMatchingOutcome(t *testing.T) {
 	})
 }
 
+func TestOOBVerifierRequiresBoundTokenAndCompletedWindow(t *testing.T) {
+	const token = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	claim := acceptance.Claim{ID: "egress", Components: []string{"component:app"}}
+
+	bound := evidence.NewBundle("demo")
+	callback := replayExchange(evidence.OutcomeViolation, "callback", "callback contained the canary")
+	callback.Kind = evidence.KindCallback
+	callback.SetAttribute("token_digest", token)
+	if _, err := bound.Add(callback); err != nil {
+		t.Fatal(err)
+	}
+	verdict := evaluateCheck(t, checkOOB, bound, claim, acceptance.Subject{}, map[string]string{"token_digest": token})
+	if verdict.Security != acceptance.SecurityViolated || verdict.Evidence != acceptance.EvidenceVerified {
+		t.Fatalf("bound callback verdict = %+v", verdict)
+	}
+
+	unbound := evidence.NewBundle("demo")
+	callback = replayExchange(evidence.OutcomeViolation, "callback", "unbound callback")
+	callback.Kind = evidence.KindCallback
+	if _, err := unbound.Add(callback); err != nil {
+		t.Fatal(err)
+	}
+	verdict = evaluateCheck(t, checkOOB, unbound, claim, acceptance.Subject{}, map[string]string{"token_digest": token})
+	if verdict.Security != acceptance.SecurityViolated || verdict.Evidence != acceptance.EvidenceSupported || !strings.Contains(strings.Join(verdict.Gaps, ","), "token_binding_missing") {
+		t.Fatalf("unbound callback verdict = %+v", verdict)
+	}
+
+	window := evidence.NewBundle("demo")
+	session := replayExchange(evidence.OutcomeInconclusive, "session", "listener closed")
+	session.Kind = evidence.KindCallback
+	session.SetAttribute("listener", "closed")
+	if _, err := window.Add(session); err != nil {
+		t.Fatal(err)
+	}
+	verdict = evaluateCheck(t, checkOOB, window, claim, acceptance.Subject{}, map[string]string{"token_digest": token})
+	if verdict.Security != acceptance.SecuritySatisfied || verdict.Evidence != acceptance.EvidenceVerified {
+		t.Fatalf("closed-window verdict = %+v", verdict)
+	}
+
+	open := evidence.NewBundle("demo")
+	session = replayExchange(evidence.OutcomeInconclusive, "session", "listener still open")
+	session.Kind = evidence.KindCallback
+	if _, err := open.Add(session); err != nil {
+		t.Fatal(err)
+	}
+	verdict = evaluateCheck(t, checkOOB, open, claim, acceptance.Subject{}, map[string]string{"token_digest": token})
+	if verdict.Security != acceptance.SecurityConstrained {
+		t.Fatalf("open-window verdict = %+v", verdict)
+	}
+}
+
 func replayExchange(outcome, mode, body string) evidence.Item {
 	item := evidence.NewItem(evidence.KindHTTPExchange, "collector:test", outcome, body)
 	item.WithText(body).WithTrust(evidence.TrustLocal, "collector")
