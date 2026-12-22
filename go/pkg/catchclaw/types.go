@@ -213,6 +213,7 @@ type BaselineDelta struct {
 type ScanResult struct {
 	Target   Target         `json:"target"`
 	Findings []Finding      `json:"findings"`
+	Errors   []string       `json:"errors,omitempty"`
 	StartAt  string         `json:"start_at"`
 	EndAt    string         `json:"end_at,omitempty"`
 	Baseline *BaselineDelta `json:"baseline,omitempty"`
@@ -222,6 +223,7 @@ func resultFromCore(result *core.ScanResult) *ScanResult {
 	converted := &ScanResult{
 		Target:   targetFromCore(result.Target),
 		Findings: make([]Finding, 0, len(result.Findings)),
+		Errors:   append([]string(nil), result.Errors...),
 		StartAt:  result.StartAt,
 		EndAt:    result.EndAt,
 	}
@@ -253,6 +255,7 @@ func resultToCore(result *ScanResult) (*core.ScanResult, error) {
 	converted := &core.ScanResult{
 		Target:   target,
 		Findings: make([]core.Finding, 0, len(result.Findings)),
+		Errors:   append([]string(nil), result.Errors...),
 		StartAt:  result.StartAt,
 		EndAt:    result.EndAt,
 	}

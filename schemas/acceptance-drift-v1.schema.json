@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-drift-v1.schema.json",
+  "title": "CatchClaw Acceptance Drift v1",
+  "type": "object",
+  "required": ["schema", "generated_at", "subject", "baseline_profile_id", "candidate_profile_id", "findings", "explain"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-drift/v1" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "subject": { "type": "string" },
+    "baseline_profile_id": { "type": "string" },
+    "baseline_generated_at": { "type": "string", "format": "date-time" },
+    "candidate_profile_id": { "type": "string" },
+    "findings": { "type": "array", "items": { "$ref": "acceptance-profile-v2.schema.json#/$defs/driftFinding" } },
+    "explain": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

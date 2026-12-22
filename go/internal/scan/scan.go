@@ -62,6 +62,14 @@ func (s *Scanner) Scan(target core.Target) *core.ScanResult {
 	}
 
 	findings, graph := dag.Execute(target, s.cfg, nil)
+	if graph != nil && len(graph.Errors) > 0 {
+		result.Errors = append(result.Errors, graph.Errors...)
+		if !s.cfg.Quiet {
+			for _, scanErr := range graph.Errors {
+				fmt.Printf("\033[31m[!]\033[0m Scan incomplete: %s\n", scanErr)
+			}
+		}
+	}
 	for _, f := range findings {
 		result.Add(f)
 	}

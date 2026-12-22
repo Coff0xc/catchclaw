@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,19 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/oob"
 )
+
+func TestAcceptFlagsAfterPositionalArgumentsAreParsed(t *testing.T) {
+	set := flag.NewFlagSet("accept sign", flag.ContinueOnError)
+	key := set.String("key", "", "signing key")
+	jsonOutput := set.Bool("json", false, "json output")
+	args := flagsFirst([]string{"profile.json", "--key", "private.pem", "--json"}, set)
+	if err := set.Parse(args); err != nil {
+		t.Fatal(err)
+	}
+	if *key != "private.pem" || !*jsonOutput || set.NArg() != 1 || set.Arg(0) != "profile.json" {
+		t.Fatalf("flags after positional argument were not parsed: key=%q json=%v args=%v", *key, *jsonOutput, set.Args())
+	}
+}
 
 func TestSeveritySetValidation(t *testing.T) {
 	allowed, err := severitySet("critical,high")

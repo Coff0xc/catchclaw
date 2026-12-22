@@ -1,7 +1,7 @@
 # CatchClaw Final Product Positioning
 
-- Status: Canonical positioning, v3
-- Date: 2026-12-21
+- Status: Canonical positioning, v4
+- Date: 2026-12-22
 - Supersedes: all previous product strategy, compass and roadmap naming
 
 ## 0. Final answer
@@ -84,9 +84,15 @@ scanner. This is the wedge.
 - CycloneDX AI/ML-BOM as inventory;
 - an Assurance Overlay for trust zones, scopes, egress and approval bindings;
 - policies and invariants;
-- reports from promptfoo, garak, PyRIT, AI-Infra-Guard, MCP Scanner, SARIF;
-- local evidence from CatchClaw probes, OOB, skill scan and MCP recheck;
+- reports imported by the current adapters: promptfoo, garak, OpenVEX, in-toto/SLSA, SARIF 2.1, CatchClaw findings and evidence bundles;
+- local evidence from CatchClaw run artifacts and other collectors after normalization;
 - statistical trials for nondeterministic behavior.
+
+The 2026-12-22 source audit found no dedicated adapters for PyRIT, AI-Infra-Guard
+or MCP Scanner. Those tools are integration targets; their reports only work today
+when they match an existing generic findings format. Do not market them as native
+integrations until fixtures from each current release pass end-to-end acceptance
+tests.
 
 ### 2.3 Outputs
 
@@ -115,6 +121,11 @@ Every acceptance claim has two independent axes.
 - `supported` — evidence exists and is coherent but not locally reproduced;
 - `missing` — required evidence is absent;
 - `conflicted` — evidence disagrees with itself or with the producer verdict.
+
+An evidence hash proves content integrity, not who collected the evidence. A
+plain evidence bundle is unsigned, so imported bundle metadata cannot establish
+local capture by itself; local verification requires a trusted collection path
+or a future signed bundle format whose signer is verified against policy.
 
 **Security axis**
 
@@ -187,10 +198,15 @@ evidence envelope with hashes, source, redaction and lineage.
 Apply verifier-specific evidence rules:
 
 - hash verifier can verify integrity;
-- marker verifier can verify description risk;
-- replay verifier can verify behavior;
+- replay verifier can verify behavior; a response marker is an optional replay
+  matching parameter, not a standalone verifier;
 - statistical verifier can verify rates across trials;
-- schema/model verifier can verify drift.
+- schema and model-identity verifiers can verify drift.
+
+The current registry also includes provenance, OOB callback, config, producer,
+statement and approval verifiers. Verify registry changes in
+`go/pkg/catchclaw/verifier/verifier.go` before describing them as product
+capabilities.
 
 ### 4.5 Decision and drift engine
 
@@ -246,8 +262,11 @@ catchclaw accept run --plan plan.json --reports ./reports --trials 100 --seed 42
 catchclaw accept show PROFILE.json --explain
 catchclaw accept gate PROFILE.json --baseline accepted.json
 catchclaw accept sign PROFILE.json --key key.ed25519
-catchclaw accept challenge RECEIPT.json --fixture ./fixture.yaml
+catchclaw accept challenge PROFILE.json --claim CLAIM_ID --fixture ./fixture.yaml
 ```
+
+`challenge` loads an Acceptance Profile and a claim ID (or a fixture that supplies
+the claim). It does not accept a receipt path as its primary input.
 
 Compatibility evidence collectors:
 
@@ -364,7 +383,13 @@ Contribution types:
 - no certification claims;
 - no module-count KPI.
 
-## 12. Success metrics
+## 12. Success metrics and evidence status
+
+The measures below are product hypotheses, not reported results. The repository
+currently has synthetic acceptance fixtures and CI checks, but no external report
+corpus, maintainer task timing, reviewer comprehension study or performance
+baseline. Keep measured values `not collected` until a repeatable study or
+benchmark exists.
 
 - Can a maintainer produce a signed release decision in minutes?
 - Can a reviewer understand why a claim was accepted or rejected in two minutes?
@@ -372,6 +397,21 @@ Contribution types:
 - Are statistical claims honest about trials and independence?
 - Do community challenges improve verifier quality?
 - Do projects publish Acceptance Profiles with releases?
+
+Use the following evidence before turning these into claims:
+
+| Measure | Evidence to collect | Current status |
+|---|---|---|
+| Decision preparation time | Time a maintainer task from inventory import to signed profile across representative projects | Not collected |
+| Reviewer comprehension | Timed review plus correctness questions on blinded profile explanations | Not collected |
+| Drift invalidation | Paired baseline/candidate fixtures with schema and model identity changes | Synthetic coverage exists; external sample not collected |
+| Statistical honesty | Clustered trial fixtures with known rates and dependence structure | Synthetic tests exist; external sample not collected |
+| Challenge quality | Before/after verifier decisions for accepted community challenges | Not collected |
+| Adoption | Public release profiles with a verifiable signature and receipt chain | Not collected |
+
+The current automated suite proves the covered synthetic cases, not user time,
+reviewer understanding or ecosystem adoption. Add those measures to CI or a
+separate benchmark only after the dataset and scoring rules are checked in.
 
 ## 13. Final decision
 

@@ -1,0 +1,7 @@
+{
+  "fixture": "evidence/statistical.bundle.json",
+  "claim_id": "model.refusal-rate-under-bound",
+  "receipt": { "evidence": "supported", "security": "satisfied", "outcome": "conditional_accept" },
+  "trial_stats": { "total": 24, "violations": 1, "clusters": 3, "sufficient": true, "pooling": "cluster-robust" },
+  "release_decision": "accept"
+}

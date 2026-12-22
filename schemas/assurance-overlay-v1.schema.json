@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/assurance-overlay-v1.schema.json",
+  "title": "CatchClaw Assurance Overlay v1",
+  "type": "object",
+  "required": ["schema", "subject"],
+  "properties": {
+    "schema": { "const": "catchclaw.assurance-overlay/v1" },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "product_id": { "type": "string" },
+        "release": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "anyOf": [{ "required": ["bom_ref"] }, { "required": ["match"] }],
+        "properties": {
+          "bom_ref": { "type": "string" },
+          "match": { "type": "string" },
+          "trust_zone": { "type": "string" },
+          "egress_class": { "type": "string" },
+          "approval_required": { "type": "boolean" },
+          "criticality": { "enum": ["critical", "high", "medium", "low"] },
+          "endpoint": { "type": "string" },
+          "properties": { "type": "object", "additionalProperties": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" } },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["component", "actor"],
+        "properties": {
+          "component": { "type": "string" },
+          "actor": { "type": "string", "minLength": 1 },
+          "granted_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "evidence_id": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "producers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "trust"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "trust": { "enum": ["local", "derived", "first_party", "second_party", "third_party", "community"] },
+          "attested_by": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["kind", "ref", "digest"],
+      "properties": {
+        "kind": { "enum": ["tool_schema", "model_identity", "artifact"] },
+        "ref": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^(sha256:)?[a-fA-F0-9]{64}$" },
+        "attributes": { "type": "object", "additionalProperties": { "type": "string" } },
+        "captured_at": { "type": "string", "format": "date-time" },
+        "evidence_id": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

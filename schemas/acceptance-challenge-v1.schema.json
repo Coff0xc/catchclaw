@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-challenge-v1.schema.json",
+  "title": "CatchClaw Acceptance Challenge v1",
+  "type": "object",
+  "required": ["schema", "profile_id", "claim_id", "verdict", "summary", "evidence", "security", "actor", "created_at"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-challenge/v1" },
+    "profile_id": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "claim_id": { "type": "string" },
+    "receipt_hash": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "verdict": { "enum": ["confirms", "refutes", "inconclusive", "disagrees_with_fixture"] },
+    "summary": { "type": "string" },
+    "evidence": { "enum": ["verified", "supported", "missing", "conflicted"] },
+    "security": { "enum": ["satisfied", "violated", "unknown", "constrained"] },
+    "fixture": { "type": "string" },
+    "evidence_ids": { "type": "array", "items": { "type": "string" } },
+    "actor": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "signature": { "$ref": "acceptance-profile-v2.schema.json#/$defs/signature" }
+  },
+  "additionalProperties": false
+}

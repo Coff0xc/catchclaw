@@ -1,12 +1,12 @@
-<h1 align="center">🦞 CatchClaw v6.2.0 (Go)</h1>
+<h1 align="center">🦞 CatchClaw v7.4.0 (Go)</h1>
 
 <p align="center">
-  <b>Implementation notes for the supported Go tree</b><br>
-  <sub>408 modules (101 exploits + 264 HTTP checks + 43 chains) · 26 platform profiles · Go SDK · local run artifacts · <a href="../README.md">root README</a></sub>
+  <b>Open-source AI Security Acceptance with a local-first Go engine</b><br>
+  <sub>Signed profiles · CycloneDX/SPDX inventory · semantic drift · statistical evidence · challenge receipts · 408 evidence collectors · <a href="../README.md">root README</a></sub>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-7.4.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/Modules-408-FF6B6B?style=flat-square" alt="Modules">
   <img src="https://img.shields.io/badge/Profiles-26-purple?style=flat-square" alt="Platforms">
@@ -21,14 +21,34 @@
 
 ## What is CatchClaw?
 
-**CatchClaw** is an authorized AI Agent and LLM platform security assessment tool. It probes self-hosted AI infrastructure — from exposed Ollama instances to multi-tenant Dify deployments — using 408 registered modules (101 handwritten exploits, 264 HTTP checks, 43 state-passing chains) orchestrated on an ATT&CK-mapped DAG.
+**CatchClaw** is an open-source AI Security Acceptance system. It turns an AI product's inventory, release policy, test reports and locally collected checks into evidence-bound receipts, signed acceptance profiles and reproducible release gates. Its existing probes and scan modules are evidence collectors that feed this workflow.
+
+The public acceptance packages cover evidence envelopes and bundles, claim compilation, two-axis adjudication, statistical trials, producer adapters, offline Ed25519 attestations, semantic drift, challenges and release gates. The workflow does not upload evidence or require a hosted service.
+
+### Acceptance workflow
+
+~~~bash
+catchclaw accept init --bom examples/acceptance/bom.cdx.json \
+  --overlay examples/acceptance/overlay.yaml \
+  --policy examples/acceptance/policy-strict.yaml --out plan.json
+catchclaw accept run --plan plan.json --reports ./reports --out profile.json
+catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
+catchclaw accept sign profile.json --key release-key.pem
+catchclaw accept gate profile.json --trust release-key.pub.pem
+~~~
+
+The synthetic examples and expected decisions are documented in [examples/acceptance/README.md](../examples/acceptance/README.md).
 
 **Unauthorized use is illegal.** You need prior written authorization for every target. You bear all legal risk. See [LEGAL.md](../LEGAL.md), [LICENSE](../LICENSE), and [SECURITY.md](../SECURITY.md).
 
-### v6.2.0 Highlights
+### v7.4.0 Highlights
 
 | Improvement | Details |
 |---|---|
+| **AI Security Acceptance** | Claim compilation, two-axis evidence/security receipts, signed profiles and release gates through the accept command family |
+| **Inventory and drift** | CycloneDX AI-BOM, SPDX, Assurance Overlay, schema/model identity pins and semantic baseline comparison |
+| **Trust and challenge** | Offline Ed25519 profiles, trusted-key verification, public fixture challenges, local SVG badges and metadata-only federated summaries |
+| **Statistical acceptance** | Repeated trials, stable cluster identity across batches, stratified bounds and explicit insufficiency when independence is weak |
 | **Language** | Complete rewrite from Rust to Go — single static binary, no runtime dependencies |
 | **Performance** | Goroutine-based concurrency, connection pooling, optimized HTTP client |
 | **Platforms** | 26 profiles (OpenClaw, Open-WebUI, Langflow, LiteLLM, Ollama, vLLM, Ray, MLflow, vector DBs, and others) |
@@ -682,6 +702,23 @@ catchclaw osint --engine hunter --platform ray --size 50 --json
 ---
 
 ## CLI Reference
+
+### Acceptance commands
+
+    catchclaw accept init --bom BOM.json --overlay overlay.yaml --policy policy.yaml --out plan.json
+    catchclaw accept run --plan plan.json --reports ./reports --out profile.json
+    catchclaw accept show profile.json
+    catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
+    catchclaw accept sign profile.json --key release-key.pem
+    catchclaw accept verify profile.json --trust release-key.pub.pem
+    catchclaw accept gate profile.json --trust release-key.pub.pem --baseline accepted.json
+    catchclaw accept challenge profile.json --claim CLAIM_ID --reports ./challenge-evidence --sign-key reviewer.pem
+    catchclaw accept collect --run RUN_ID --out run.bundle.json
+    catchclaw accept seal --in ./reports --out evidence.bundle.json
+    catchclaw accept badge profile.json --trust release-key.pub.pem --out badge.svg
+    catchclaw accept federate --trust release-key.pub.pem --out summary.json profile-a.json profile-b.json
+
+Gate, challenge and federation inputs should use public keys maintained in a separate trusted-key set. A self-signed profile proves artifact integrity, not who signed it. Blocked and insufficient decisions return exit status 2.
 
 ```
 catchclaw scan -t TARGET [FLAGS]

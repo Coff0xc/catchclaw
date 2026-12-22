@@ -2,6 +2,7 @@ package verifier
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -98,11 +99,21 @@ func isReplay(items ...evidence.Item) bool {
 	return false
 }
 
-// pickStrongest prefers exchanges that were re-executed, then every item of the
-// cited group, so a replay cannot be diluted by an older capture.
+// pickStrongest prefers re-executed exchanges that support the same outcome as
+// the cited group. A replay with a different outcome cannot prove this verdict.
 func pickStrongest(group, replayed []evidence.Item) []evidence.Item {
-	if len(replayed) > 0 {
-		return replayed
+	groupIDs := make(map[string]struct{}, len(group))
+	for _, item := range group {
+		groupIDs[item.ID] = struct{}{}
+	}
+	matched := make([]evidence.Item, 0, len(replayed))
+	for _, item := range replayed {
+		if _, ok := groupIDs[item.ID]; ok {
+			matched = append(matched, item)
+		}
+	}
+	if len(matched) > 0 {
+		return matched
 	}
 	return group
 }
@@ -217,25 +228,38 @@ func checkStatistical(v acceptance.Verdict, s *scope) acceptance.Verdict {
 	}
 
 	var trials []evidence.Trial
-	var class string
+	classSet := map[string]struct{}{}
 	for _, item := range items {
 		if item.Trials == nil {
 			continue
 		}
-		if item.Trials.IndependenceClass != "" {
-			class = item.Trials.IndependenceClass
+		class := strings.TrimSpace(item.Trials.IndependenceClass)
+		if class == "" {
+			class = "unspecified"
 		}
-		prefix := evidence.ShortHash(item.ID)
+		classSet[class] = struct{}{}
+		producer := strings.TrimSpace(item.Lineage.Producer)
+		if producer == "" {
+			producer = strings.TrimSpace(item.Source)
+		}
+		if producer == "" {
+			producer = "unknown-producer"
+		}
 		for _, trial := range item.Trials.Trials {
 			cluster := strings.TrimSpace(trial.Cluster)
 			if cluster == "" {
 				cluster = "unclustered"
 			}
+			stratum := make(map[string]string, len(trial.Stratum)+1)
+			for key, value := range trial.Stratum {
+				stratum[key] = value
+			}
+			stratum["independence_class"] = class
 			trials = append(trials, evidence.Trial{
 				Index:   trial.Index,
 				Outcome: trial.Outcome,
-				Cluster: prefix + "/" + cluster,
-				Stratum: trial.Stratum,
+				Cluster: class + "/" + producer + "/" + cluster,
+				Stratum: stratum,
 				Detail:  trial.Detail,
 			})
 		}
@@ -248,26 +272,51 @@ func checkStatistical(v acceptance.Verdict, s *scope) acceptance.Verdict {
 	if required == 0 && s.req.Options.TrialBudget > 0 {
 		required = s.req.Options.TrialBudget
 	}
-	minClusters := intParam(s.param("min_clusters", "2"), 2)
+	minClusters := max(2, intParam(s.param("min_clusters", "2"), 2))
 	threshold := s.req.Claim.MaxViolationRate
 	if raw := s.param("max_rate", ""); raw != "" {
 		parsed, err := strconv.ParseFloat(raw, 64)
-		if err == nil {
-			threshold = parsed
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 || parsed > 1 {
+			return s.missing(v, "max_rate must be a finite number between 0 and 1", "invalid_max_rate")
 		}
+		threshold = parsed
 	}
 
+	class := ""
+	if len(classSet) == 1 {
+		for value := range classSet {
+			class = value
+		}
+	} else if len(classSet) > 1 {
+		class = "mixed"
+	}
 	result := statistics.Analyze(trials, class, statistics.Z95)
 	v.Trials = toStats(result, required)
 	v.EvidenceIDs = s.ids(items...)
 
-	if !result.Sufficient(required, minClusters) {
+	sufficientClusters := result.Clusters >= minClusters
+	if sufficientClusters && result.Pooling == statistics.PoolStratified {
+		for _, stratum := range result.PerStratum {
+			if stratum.Clusters < minClusters {
+				sufficientClusters = false
+				break
+			}
+		}
+	}
+	if result.Analyzed < required || !sufficientClusters {
 		var need []string
 		if result.Analyzed < required {
 			need = append(need, fmt.Sprintf("%d usable runs of %d required", result.Analyzed, required))
 		}
 		if result.Clusters < minClusters {
 			need = append(need, fmt.Sprintf("%d independence cluster(s) of %d required", result.Clusters, minClusters))
+		}
+		if result.Pooling == statistics.PoolStratified && !sufficientClusters {
+			for _, stratum := range result.PerStratum {
+				if stratum.Clusters < minClusters {
+					need = append(need, fmt.Sprintf("stratum %s has %d cluster(s), %d required", stratum.Name, stratum.Clusters, minClusters))
+				}
+			}
 		}
 		return s.missing(v, "trials are too few or too dependent to support a rate claim: "+strings.Join(need, "; "), "insufficient_trials")
 	}

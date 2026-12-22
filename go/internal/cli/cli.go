@@ -38,7 +38,7 @@ func Banner() {
      ╚═╝╩ ╩ ╩ ╚═╝╩ ╩╚═╝╩═╝╩ ╩╚╩╝
 `
 	fmt.Print("\033[31;1m" + art + "\033[0m")
-	fmt.Printf("    \033[31;1mCatchClaw\033[0m v%s — Authorized AI/LLM platform security assessment (Go)\n", Version)
+	fmt.Printf("    \033[31;1mCatchClaw\033[0m v%s — Open-source AI Security Acceptance (Go)\n", Version)
 	fmt.Printf("    Written authorization required worldwide. Unauthorized use is illegal. See LEGAL.md\n\n")
 }
 
@@ -56,11 +56,13 @@ func Run() {
 		return
 	}
 
-	if os.Args[1] != "runs" {
+	if os.Args[1] != "runs" && os.Args[1] != "accept" {
 		Banner()
 	}
 
 	switch os.Args[1] {
+	case "accept":
+		runAccept(os.Args[2:])
 	case "scan":
 		runScan(os.Args[2:])
 	case "exploit":
@@ -102,6 +104,7 @@ Unauthorized access is illegal in every applicable jurisdiction. You assume all 
 See LEGAL.md and LICENSE. This is not legal advice.
 
 Commands:
+  accept     Build, inspect, sign, and gate AI security acceptance profiles
   scan       Full security scan (DAG orchestrated)
   exploit    Run specific exploit chains
   chain      Run multi-stage attack chains only (state-passing)
@@ -191,6 +194,20 @@ Runs Flags:
       --store <DIR>            Store path (default: CATCHCLAW_STORE or user config dir)
       --format <FMT>           Export format: json | html | markdown | sarif
   Env: CATCHCLAW_STORE=<DIR>
+
+Acceptance Flags:
+  accept init --bom <FILE> --overlay <FILE> --policy <FILE> --out <FILE>
+  accept run --plan <FILE> [--reports <PATH>]... [--out <PROFILE>]
+  accept show <PROFILE> [--explain|--json]
+  accept gate <PROFILE> [--trust <PUBLIC_KEY>] [--baseline <PROFILE>] [--bundle <BUNDLE>] [--challenge <FILE>]...
+  accept keygen --private <FILE> [--public <FILE>]
+  accept sign <PROFILE> --key <PRIVATE_KEY>
+  accept verify <PROFILE|BUNDLE> [--trust <PUBLIC_KEY>]...
+  accept challenge <PROFILE> --claim <ID> --reports <PATH>...
+  accept collect --run <RUN_ID> [--store <DIR>] --out <BUNDLE>
+  accept seal --in <REPORT_OR_BUNDLE>... --out <BUNDLE>
+  accept badge <PROFILE> --trust <PUBLIC_KEY> [--out <SVG>]
+  accept federate --trust <PUBLIC_KEY>... --out <SUMMARY> <PROFILE>...
 `)
 }
 
@@ -574,6 +591,14 @@ func runScan(args []string) {
 	} else {
 		results = scan.RunMultiScan(allTargets, cfg)
 	}
+	for _, result := range results {
+		if len(result.Errors) > 0 {
+			for _, scanErr := range result.Errors {
+				fmt.Printf("\033[31m[!]\033[0m Scan incomplete for %s: %s\n", result.Target, scanErr)
+			}
+			os.Exit(1)
+		}
+	}
 	if oobServer != nil {
 		waitSeconds := f.oobWait
 		if waitSeconds < 0 {
@@ -770,7 +795,11 @@ func printDryRun(cfg *config.Config) {
 	fmt.Printf("\n\033[36m[*]\033[0m Dry-run: DAG execution plan\n\n")
 	scanner := scan.NewScanner(cfg)
 	dag := scanner.BuildDAGForDryRun()
-	levels := dag.TopologicalLevels()
+	levels, err := dag.TopologicalLevels()
+	if err != nil {
+		fmt.Printf("\033[31m[!]\033[0m Invalid scan DAG: %v\n", err)
+		os.Exit(1)
+	}
 	nodes := dag.Nodes()
 
 	phaseNames := []string{"Recon", "Initial Access", "Credential Access", "Execution", "Persistence", "Exfiltration"}

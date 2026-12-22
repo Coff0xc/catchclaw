@@ -281,6 +281,29 @@ func (o *Overlay) TrustFor(producer string) (string, string, bool) {
 	return evidence.TrustThird, "", false
 }
 
+// OptionsForOverlay turns the overlay's producer table into evidence import
+// options. Listing producers is an explicit statement about who to believe, so
+// once an overlay declares any producer, an unlisted producer is treated as
+// third-party and can never reach "verified" on this machine.
+func OptionsForOverlay(overlay *Overlay) EvidenceOptions {
+	if overlay == nil || len(overlay.Producers) == 0 {
+		return EvidenceOptions{}
+	}
+	trust := make(map[string]string, len(overlay.Producers))
+	for _, entry := range overlay.Producers {
+		name := strings.ToLower(strings.TrimSpace(entry.Name))
+		if name == "" {
+			continue
+		}
+		level := entry.Trust
+		if level == "" {
+			level = evidence.TrustSecond
+		}
+		trust[name] = level
+	}
+	return EvidenceOptions{TrustFor: trust, DefaultTrust: evidence.TrustThird}
+}
+
 // LoadPolicy reads a release policy written as YAML or JSON.
 func LoadPolicy(path string) (*Policy, error) {
 	data, err := os.ReadFile(path)

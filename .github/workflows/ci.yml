@@ -130,6 +130,31 @@ jobs:
           test -f ../go/pkg/catchclaw/engine.go
           test -f ../go/pkg/catchclaw/store.go
 
+      - name: Acceptance workflow smoke
+        run: |
+          set -euo pipefail
+          examples=../examples/acceptance
+          work="$(mktemp -d)"
+          ./catchclaw accept init \
+            --bom "$examples/bom.cdx.json" \
+            --overlay "$examples/overlay.yaml" \
+            --policy "$examples/policy-strict.yaml" \
+            --out "$work/plan.json"
+          ./catchclaw accept run --plan "$work/plan.json" \
+            --reports "$examples/evidence/benign.bundle.json" \
+            --out "$work/profile.json"
+          ./catchclaw accept keygen --private "$work/private.pem" --public "$work/public.pem"
+          ./catchclaw accept sign "$work/profile.json" --key "$work/private.pem"
+          ./catchclaw accept verify "$work/profile.json" --trust "$work/public.pem" > "$work/verify.json"
+          ./catchclaw accept gate "$work/profile.json" --trust "$work/public.pem"
+          set +e
+          ./catchclaw accept run --plan "$work/plan.json" \
+            --reports "$examples/evidence/vulnerable.bundle.json" \
+            --out "$work/vulnerable.json"
+          status=$?
+          set -e
+          test "$status" -eq 2
+
       - name: Cross-compile
         run: |
           set -euo pipefail

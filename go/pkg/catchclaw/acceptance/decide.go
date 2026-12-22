@@ -182,16 +182,14 @@ func Decide(policy Policy, claims []Claim, receipts []Receipt, drift []DriftFind
 		claim := byID[receipt.ClaimID]
 		switch receipt.Outcome {
 		case OutcomeRejectRelease:
-			if policy.Blocks(BlockSecurityViolated) {
-				raise(OutcomeReject,
-					Blocker{
-						Rule:     BlockSecurityViolated,
-						ClaimID:  receipt.ClaimID,
-						Detail:   fmt.Sprintf("reproduced violation: %s", firstOr(receipt.Explain, receipt.ClaimID)),
-						Severity: severityOf(claim),
-					},
-					fmt.Sprintf("%s: security property demonstrably false on verified evidence", receipt.ClaimID))
-			}
+			raise(OutcomeReject,
+				Blocker{
+					Rule:     BlockSecurityViolated,
+					ClaimID:  receipt.ClaimID,
+					Detail:   fmt.Sprintf("reproduced violation: %s", firstOr(receipt.Explain, receipt.ClaimID)),
+					Severity: severityOf(claim),
+				},
+				fmt.Sprintf("%s: security property demonstrably false on verified evidence", receipt.ClaimID))
 		case OutcomeEscalate:
 			outcome := OutcomeHold
 			if policy.Blocks(BlockSecurityViolated) {
@@ -270,7 +268,8 @@ func Decide(policy Policy, claims []Claim, receipts []Receipt, drift []DriftFind
 
 	for _, finding := range drift {
 		rule, ok := driftRule(finding.Kind)
-		if !ok || !policy.Blocks(rule) {
+		hardChallenge := finding.Kind == KindDriftOpenChallenge
+		if !ok || (!hardChallenge && !policy.Blocks(rule)) {
 			continue
 		}
 		if finding.Reverifie {

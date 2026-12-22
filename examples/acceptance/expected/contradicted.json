@@ -1,0 +1,7 @@
+{
+  "fixture": "evidence/contradicted.bundle.json",
+  "claim_id": "external-egress.approval-required",
+  "receipt": { "evidence": "conflicted", "security": "violated", "outcome": "hold_for_adjudication" },
+  "release_decision": "hold",
+  "verified_violations": 0
+}

@@ -78,17 +78,17 @@ func (k *Key) SavePrivate(path string) error {
 	if err != nil {
 		return err
 	}
-	block := &pem.Block{Type: "PRIVATE KEY", Headers: map[string]string{"Key-Id": k.KeyID}, Bytes: encoded}
+	block := &pem.Block{Type: "PRIVATE KEY", Headers: map[string]string{"Key-Id": k.KeyID, "Principal": k.Principal}, Bytes: encoded}
 	return writeOwnerOnly(path, pem.EncodeToMemory(block))
 }
 
 // SavePublic writes the public half as PEM.
 func (k *Key) SavePublic(path string) error {
-	return writeOwnerOnly(path, PublicPEM(k.Public, k.KeyID))
+	return writeOwnerOnly(path, PublicPEM(k.Public, k.KeyID, k.Principal))
 }
 
 // PublicPEM encodes a public key for sharing.
-func PublicPEM(public ed25519.PublicKey, keyID string) []byte {
+func PublicPEM(public ed25519.PublicKey, keyID string, principal ...string) []byte {
 	encoded, err := x509.MarshalPKIXPublicKey(public)
 	if err != nil {
 		return nil
@@ -96,6 +96,9 @@ func PublicPEM(public ed25519.PublicKey, keyID string) []byte {
 	headers := map[string]string{}
 	if keyID != "" {
 		headers["Key-Id"] = keyID
+	}
+	if len(principal) > 0 && strings.TrimSpace(principal[0]) != "" {
+		headers["Principal"] = strings.TrimSpace(principal[0])
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Headers: headers, Bytes: encoded})
 }
@@ -159,8 +162,12 @@ func LoadPublic(path string) (*Trust, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: %s is not an Ed25519 public key", ErrKey, path)
 	}
+	keyID := KeyID(public)
+	if declared := block.Headers["Key-Id"]; declared != "" && declared != keyID {
+		return nil, fmt.Errorf("%w: file declares key id %s but the key is %s", ErrKey, declared, keyID)
+	}
 	return &Trust{
-		KeyID:     KeyID(public),
+		KeyID:     keyID,
 		Principal: block.Headers["Principal"],
 		Public:    public,
 	}, nil
@@ -172,6 +179,11 @@ func LoadPublic(path string) (*Trust, error) {
 func Sign(target acceptance.Signable, key *Key) error {
 	if target == nil || key == nil {
 		return fmt.Errorf("attestation: sign needs both an artifact and a key")
+	}
+	if profile, ok := target.(*acceptance.Profile); ok {
+		if err := profile.CheckIntegrity(); err != nil {
+			return fmt.Errorf("attestation: refuse to sign an invalid profile: %w", err)
+		}
 	}
 	body, err := target.BodyForSignature()
 	if err != nil {

@@ -208,6 +208,7 @@ func colorSeverity(s string) string {
 type ScanResult struct {
 	Target   Target         `json:"target"`
 	Findings []Finding      `json:"findings"`
+	Errors   []string       `json:"errors,omitempty"`
 	StartAt  string         `json:"start_at"`
 	EndAt    string         `json:"end_at,omitempty"`
 	Baseline *BaselineDelta `json:"baseline,omitempty"`

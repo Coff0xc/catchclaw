@@ -145,19 +145,25 @@ func (p Profile) digest() (string, error) {
 	return evidence.HashValue(body)
 }
 
-// BodyForSignature returns the canonical bytes a signature covers.
+// BodyForSignature returns the canonical bytes a signature covers. GeneratedAt
+// stays in the signed body so a publisher cannot backdate a profile after signing.
 func (p Profile) BodyForSignature() ([]byte, error) {
 	body := p
 	body.ProfileID = ""
-	body.GeneratedAt = ""
 	body.Signature = nil
 	return evidence.CanonicalValue(body)
 }
 
 // CheckIntegrity recomputes the profile identity and every receipt hash.
 func (p Profile) CheckIntegrity() error {
-	if p.Schema != "" && p.Schema != ProfileSchema {
+	if p.Schema != ProfileSchema {
 		return fmt.Errorf("%w: unsupported profile schema %q", ErrProfile, p.Schema)
+	}
+	if parseTime(p.GeneratedAt).IsZero() {
+		return fmt.Errorf("%w: profile generation time is missing or invalid", ErrProfile)
+	}
+	if !evidence.IsHash(p.ProfileID) {
+		return fmt.Errorf("%w: profile id is missing or malformed", ErrProfile)
 	}
 	expected, err := p.digest()
 	if err != nil {
@@ -167,8 +173,8 @@ func (p Profile) CheckIntegrity() error {
 		return fmt.Errorf("%w: profile id %s does not match content hash %s", ErrProfile, evidence.ShortHash(p.ProfileID), evidence.ShortHash(expected))
 	}
 	for _, receipt := range p.Receipts {
-		if receipt.ReceiptHash == "" {
-			continue
+		if !evidence.IsHash(receipt.ReceiptHash) {
+			return fmt.Errorf("%w: receipt %s has a missing or malformed hash", ErrProfile, receipt.ClaimID)
 		}
 		hash, err := receipt.digest()
 		if err != nil {
@@ -193,6 +199,9 @@ func (r Receipt) digest() (string, error) {
 func (p *Profile) SaveProfile(path string) error {
 	if p.Schema == "" {
 		p.Schema = ProfileSchema
+	}
+	if err := p.CheckIntegrity(); err != nil {
+		return err
 	}
 	return saveJSON(path, p)
 }

@@ -10,7 +10,10 @@ func TestTopologicalLevelsOrder(t *testing.T) {
 	d.AddNode(Node{ID: 1, Name: "child", DependsOn: []int{0}, Run: func(Target, interface{}) ([]Finding, Outcome) { return nil, OutcomeClean }})
 	d.AddNode(Node{ID: 2, Name: "peer", Run: func(Target, interface{}) ([]Finding, Outcome) { return nil, OutcomeClean }})
 
-	levels := d.TopologicalLevels()
+	levels, err := d.TopologicalLevels()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(levels) < 2 {
 		t.Fatalf("levels = %d, want at least 2", len(levels))
 	}
@@ -23,6 +26,45 @@ func TestTopologicalLevelsOrder(t *testing.T) {
 	}
 	if len(levels[1]) != 1 || d.nodes[levels[1][0]].ID != 1 {
 		t.Fatalf("level 1 = %v, want node 1", levels[1])
+	}
+}
+
+func TestTopologicalLevelsRejectsInvalidGraphs(t *testing.T) {
+	runner := func(Target, interface{}) ([]Finding, Outcome) { return nil, OutcomeClean }
+	for _, test := range []struct {
+		name  string
+		nodes []Node
+	}{
+		{name: "missing dependency", nodes: []Node{{ID: 1, Name: "child", DependsOn: []int{0}, Run: runner}}},
+		{name: "cycle", nodes: []Node{{ID: 0, Name: "a", DependsOn: []int{1}, Run: runner}, {ID: 1, Name: "b", DependsOn: []int{0}, Run: runner}}},
+		{name: "duplicate id", nodes: []Node{{ID: 1, Name: "a", Run: runner}, {ID: 1, Name: "b", Run: runner}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dag := NewDAG(1)
+			for _, node := range test.nodes {
+				dag.AddNode(node)
+			}
+			if levels, err := dag.TopologicalLevels(); err == nil {
+				t.Fatalf("invalid graph returned levels %v", levels)
+			}
+		})
+	}
+}
+
+func TestExecuteReturnsErrorForInvalidGraphInsteadOfEmptyScan(t *testing.T) {
+	ran := false
+	dag := NewDAG(1)
+	dag.AddNode(Node{ID: 6, Name: "dependent", DependsOn: []int{0}, Run: func(Target, interface{}) ([]Finding, Outcome) {
+		ran = true
+		return nil, OutcomeClean
+	}})
+
+	findings, graph := dag.Execute(Target{Host: "127.0.0.1", Port: 9}, nil, nil)
+	if ran || len(findings) != 0 {
+		t.Fatalf("invalid graph ran a node: ran=%v findings=%d", ran, len(findings))
+	}
+	if len(graph.Errors) != 1 || graph.NodeStatus[6] != "error" {
+		t.Fatalf("invalid graph was not surfaced: %#v", graph)
 	}
 }
 

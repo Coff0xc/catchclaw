@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-profile-v2.schema.json",
+  "title": "CatchClaw Acceptance Profile v2",
+  "type": "object",
+  "required": ["schema", "profile_id", "generated_at", "tool", "plan_id", "policy", "policy_digest", "subject", "claims", "receipts", "coverage", "decision"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-profile/v2" },
+    "profile_id": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "tool": { "type": "object", "required": ["name", "version"], "properties": { "name": { "type": "string" }, "version": { "type": "string" } }, "additionalProperties": false },
+    "plan_id": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "policy": { "$ref": "release-policy-v1.schema.json" },
+    "policy_digest": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "bundle_digest": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "subject": { "$ref": "acceptance-plan-v1.schema.json#/$defs/subject" },
+    "claims": { "type": "array", "items": { "$ref": "release-policy-v1.schema.json#/$defs/claim" } },
+    "receipts": { "type": "array", "items": { "$ref": "acceptance-receipt-v2.schema.json" } },
+    "coverage": { "type": "object", "required": ["claims", "covered", "verified", "supported", "missing", "conflicted", "critical", "critical_covered", "ratio", "critical_ratio"], "properties": { "claims": { "type": "integer" }, "covered": { "type": "integer" }, "verified": { "type": "integer" }, "supported": { "type": "integer" }, "missing": { "type": "integer" }, "conflicted": { "type": "integer" }, "critical": { "type": "integer" }, "critical_covered": { "type": "integer" }, "ratio": { "type": "number", "minimum": 0, "maximum": 1 }, "critical_ratio": { "type": "number", "minimum": 0, "maximum": 1 }, "uncovered": { "type": "array", "items": { "type": "string" } }, "uncovered_critical": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
+    "decision": { "$ref": "#/$defs/decision" },
+    "drift": { "type": "array", "items": { "$ref": "#/$defs/driftFinding" } },
+    "challenges": { "type": "array", "items": { "$ref": "acceptance-challenge-v1.schema.json" } },
+    "signature": { "$ref": "#/$defs/signature" },
+    "trial_budget": { "type": "integer", "minimum": 0 },
+    "seed": { "type": "string" },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "decision": {
+      "type": "object",
+      "required": ["outcome", "reasons", "computed_at"],
+      "properties": {
+        "outcome": { "enum": ["accept", "hold", "reject", "insufficient_evidence"] },
+        "reasons": { "type": "array", "items": { "type": "string" } },
+        "blockers": { "type": "array", "items": { "type": "object", "required": ["rule", "detail"], "properties": { "rule": { "type": "string" }, "claim_id": { "type": "string" }, "detail": { "type": "string" }, "severity": { "type": "string" } }, "additionalProperties": false } },
+        "conditions": { "type": "array", "items": { "type": "string" } },
+        "follow_ups": { "type": "array", "items": { "type": "string" } },
+        "computed_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "driftFinding": { "type": "object", "required": ["kind", "detail", "reverified"], "properties": { "kind": { "type": "string" }, "claim_id": { "type": "string" }, "detail": { "type": "string" }, "reverified": { "type": "boolean" }, "severity": { "type": "string" } }, "additionalProperties": false },
+    "signature": { "type": "object", "required": ["key_id", "algorithm", "signed_at", "value", "digest"], "properties": { "key_id": { "type": "string" }, "algorithm": { "const": "ed25519" }, "public_key": { "type": "string" }, "signed_at": { "type": "string", "format": "date-time" }, "value": { "type": "string" }, "digest": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" }, "trust_note": { "type": "string" }, "description": { "type": "string" } }, "additionalProperties": false }
+  }
+}

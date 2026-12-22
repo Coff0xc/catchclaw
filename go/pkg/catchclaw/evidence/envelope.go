@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -170,6 +171,37 @@ func (i *Item) WithText(text string) *Item {
 	return i
 }
 
+// MaterializePayload replaces a bundle-relative payload reference with an
+// inline representation after validating that the referenced file stays within
+// baseDir and is within the evidence size limit. This lets multiple bundles be
+// safely combined without losing the directory each reference came from.
+func (i *Item) MaterializePayload(baseDir string) error {
+	if i.Payload == nil || i.Payload.Ref == "" {
+		return nil
+	}
+	content, encoding, err := i.Payload.payloadBytes(baseDir)
+	if err != nil {
+		return err
+	}
+	if len(content) > MaxPayloadBytes {
+		return fmt.Errorf("%w: payload exceeds %d bytes", ErrMalformedItem, MaxPayloadBytes)
+	}
+	payload := &Payload{Encoding: encoding, Hash: HashBytes(content), Size: int64(len(content))}
+	switch encoding {
+	case EncodingJSON:
+		payload.Inline = append(json.RawMessage(nil), content...)
+	case EncodingText:
+		payload.Text = string(content)
+	case EncodingBase64, EncodingFileRef:
+		payload.Encoding = EncodingBase64
+		payload.Data = base64.StdEncoding.EncodeToString(content)
+	default:
+		return fmt.Errorf("%w: unsupported materialized payload encoding %q", ErrMalformedItem, encoding)
+	}
+	i.Payload = payload
+	return i.Seal("")
+}
+
 // WithTrust sets lineage trust and producer in one call.
 func (i *Item) WithTrust(trust, producer string) *Item {
 	i.Lineage.Trust = trust
@@ -229,16 +261,29 @@ func (p *Payload) payloadBytes(baseDir string) ([]byte, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		info, err := os.Stat(resolved)
+		root, err := os.OpenRoot(baseDir)
+		if err != nil {
+			return nil, "", err
+		}
+		defer root.Close()
+		file, err := root.Open(resolved)
+		if err != nil {
+			return nil, "", err
+		}
+		defer file.Close()
+		info, err := file.Stat()
 		if err != nil {
 			return nil, "", err
 		}
 		if info.Size() > MaxPayloadBytes {
 			return nil, "", fmt.Errorf("%w: payload %s exceeds %d bytes", ErrMalformedItem, p.Ref, MaxPayloadBytes)
 		}
-		content, err := os.ReadFile(resolved)
+		content, err := io.ReadAll(io.LimitReader(file, MaxPayloadBytes+1))
 		if err != nil {
 			return nil, "", err
+		}
+		if len(content) > MaxPayloadBytes {
+			return nil, "", fmt.Errorf("%w: payload %s exceeds %d bytes", ErrMalformedItem, p.Ref, MaxPayloadBytes)
 		}
 		if looksJSON(content) {
 			canonical, err := Canonical(content)
@@ -252,31 +297,25 @@ func (p *Payload) payloadBytes(baseDir string) ([]byte, string, error) {
 	return nil, "", fmt.Errorf("%w: payload has no content", ErrMalformedItem)
 }
 
-// resolveRef keeps payload references local and inside the bundle directory.
-// A reference that points at a URL, an absolute path, or outside baseDir is a
-// containment failure, not a hint.
+// resolveRef normalizes a bundle-relative path. Payload reads use os.Root as a
+// second boundary so symlinks cannot escape the bundle directory.
 func resolveRef(ref, baseDir string) (string, error) {
-	cleaned := filepath.ToSlash(strings.TrimSpace(ref))
+	cleaned := strings.ReplaceAll(strings.TrimSpace(ref), `\`, "/")
 	if cleaned == "" {
 		return "", fmt.Errorf("%w: empty payload reference", ErrMalformedItem)
 	}
-	if strings.Contains(cleaned, "://") || strings.HasPrefix(cleaned, `\\`) {
+	if strings.Contains(cleaned, "://") || strings.HasPrefix(cleaned, "//") {
 		return "", fmt.Errorf("%w: payload reference %q is not a local path", ErrMalformedItem, ref)
 	}
 	if baseDir == "" {
 		return "", fmt.Errorf("%w: payload reference %q needs a bundle directory", ErrMalformedItem, ref)
 	}
-	absBase, err := filepath.Abs(baseDir)
-	if err != nil {
-		return "", err
-	}
-	candidate := filepath.Join(absBase, filepath.FromSlash(cleaned))
-	if cleaned[0] == '/' || filepath.IsAbs(ref) {
+	if strings.HasPrefix(cleaned, "/") || filepath.IsAbs(ref) || filepath.VolumeName(filepath.FromSlash(cleaned)) != "" ||
+		(len(cleaned) >= 2 && ((cleaned[0] >= 'a' && cleaned[0] <= 'z') || (cleaned[0] >= 'A' && cleaned[0] <= 'Z')) && cleaned[1] == ':') {
 		return "", fmt.Errorf("%w: payload reference %q must be relative", ErrMalformedItem, ref)
 	}
-	resolved := filepath.Clean(candidate)
-	rel, err := filepath.Rel(absBase, resolved)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	resolved := filepath.Clean(filepath.FromSlash(cleaned))
+	if resolved == "." || resolved == ".." || strings.HasPrefix(resolved, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%w: payload reference %q escapes the bundle directory", ErrMalformedItem, ref)
 	}
 	return resolved, nil

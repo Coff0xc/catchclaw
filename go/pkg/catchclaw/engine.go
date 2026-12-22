@@ -2,6 +2,7 @@ package catchclaw
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Coff0xc/catchclaw/go/internal/core"
 	"github.com/Coff0xc/catchclaw/go/internal/scan"
@@ -50,7 +51,8 @@ func (e *Engine) Scan(target Target) (*ScanResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return resultFromCore(e.scanner.Scan(internalTarget)), nil
+	result := resultFromCore(e.scanner.Scan(internalTarget))
+	return result, scanExecutionError(result)
 }
 
 func (e *Engine) ScanMany(targets []Target) ([]*ScanResult, error) {
@@ -64,10 +66,22 @@ func (e *Engine) ScanMany(targets []Target) ([]*ScanResult, error) {
 	}
 	results := e.scanner.ScanMulti(internalTargets)
 	converted := make([]*ScanResult, 0, len(results))
+	var scanErr error
 	for _, result := range results {
-		converted = append(converted, resultFromCore(result))
+		convertedResult := resultFromCore(result)
+		converted = append(converted, convertedResult)
+		if scanErr == nil {
+			scanErr = scanExecutionError(convertedResult)
+		}
 	}
-	return converted, nil
+	return converted, scanErr
+}
+
+func scanExecutionError(result *ScanResult) error {
+	if result == nil || len(result.Errors) == 0 {
+		return nil
+	}
+	return fmt.Errorf("catchclaw: scan incomplete: %s", strings.Join(result.Errors, "; "))
 }
 
 func (e *Engine) Registry() *Registry {

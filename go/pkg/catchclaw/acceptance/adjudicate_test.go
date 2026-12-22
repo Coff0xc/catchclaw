@@ -43,6 +43,27 @@ func TestDecisionTable(t *testing.T) {
 	}
 }
 
+func TestVerifiedViolationCannotBeDisabledByCustomBlockList(t *testing.T) {
+	claim := Claim{ID: "auth", Statement: "auth required", Critical: true}
+	receipt := Receipt{ClaimID: claim.ID, Outcome: OutcomeRejectRelease, Evidence: EvidenceVerified, Security: SecurityViolated, Explain: []string{"reproduced"}}
+	policy := Policy{Name: "custom", BlockOn: []string{BlockEvidenceMissing}}
+	decision := Decide(policy, []Claim{claim}, []Receipt{receipt}, nil, Coverage{}, "now")
+	if decision.Outcome != OutcomeReject {
+		t.Fatalf("verified violation was disabled by block_on: %+v", decision)
+	}
+}
+
+func TestOpenChallengeCannotBeDisabledByCustomBlockList(t *testing.T) {
+	claim := Claim{ID: "auth", Statement: "auth required"}
+	receipt := Receipt{ClaimID: claim.ID, Outcome: OutcomeAcceptClaim, Evidence: EvidenceVerified, Security: SecuritySatisfied}
+	policy := Policy{Name: "custom", BlockOn: []string{BlockSecurityViolated}}
+	finding := DriftFinding{Kind: KindDriftOpenChallenge, ClaimID: claim.ID, Detail: "signed reviewer challenge", Reverifie: false}
+	decision := Decide(policy, []Claim{claim}, []Receipt{receipt}, []DriftFinding{finding}, Coverage{}, "now")
+	if decision.Outcome != OutcomeHold {
+		t.Fatalf("open challenge did not hold release: %+v", decision)
+	}
+}
+
 func TestMergeVerdictsPrefersReproducibleTier(t *testing.T) {
 	verdicts := []Verdict{
 		{Verifier: "replay", Evidence: EvidenceVerified, Security: SecuritySatisfied},

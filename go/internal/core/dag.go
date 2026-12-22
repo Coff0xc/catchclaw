@@ -58,6 +58,7 @@ type AttackGraph struct {
 	Edges        []AttackEdge   `json:"edges"`
 	NodeStatus   map[int]string `json:"node_status"`
 	NodeFindings map[int]int    `json:"node_findings"`
+	Errors       []string       `json:"errors,omitempty"`
 }
 
 func NewAttackGraph() *AttackGraph {
@@ -149,7 +150,6 @@ type Node struct {
 
 type DAG struct {
 	nodes       []Node
-	nodeMap     map[int]int
 	concurrency int
 }
 
@@ -159,13 +159,11 @@ func NewDAG(concurrency int) *DAG {
 	}
 	return &DAG{
 		nodes:       []Node{},
-		nodeMap:     make(map[int]int),
 		concurrency: concurrency,
 	}
 }
 
 func (d *DAG) AddNode(n Node) {
-	d.nodeMap[n.ID] = len(d.nodes)
 	d.nodes = append(d.nodes, n)
 }
 
@@ -177,17 +175,44 @@ func (d *DAG) Nodes() []Node {
 	return d.nodes
 }
 
-func (d *DAG) TopologicalLevels() [][]int {
+func (d *DAG) TopologicalLevels() ([][]int, error) {
+	indices := make(map[int]int, len(d.nodes))
+	for index, node := range d.nodes {
+		if _, exists := indices[node.ID]; exists {
+			return nil, fmt.Errorf("DAG contains duplicate node ID %d", node.ID)
+		}
+		indices[node.ID] = index
+		if node.Run == nil {
+			return nil, fmt.Errorf("DAG node %d (%s) has no runner", node.ID, node.Name)
+		}
+	}
+
 	inDegree := make(map[int]int)
 	children := make(map[int][]int)
 
 	for _, n := range d.nodes {
-		if _, ok := inDegree[n.ID]; !ok {
-			inDegree[n.ID] = 0
-		}
+		seenDependencies := make(map[int]struct{}, len(n.DependsOn))
 		for _, dep := range n.DependsOn {
+			if _, exists := indices[dep]; !exists {
+				return nil, fmt.Errorf("DAG node %d (%s) depends on missing node %d", n.ID, n.Name, dep)
+			}
+			if dep == n.ID {
+				return nil, fmt.Errorf("DAG node %d (%s) depends on itself", n.ID, n.Name)
+			}
+			if _, duplicate := seenDependencies[dep]; duplicate {
+				return nil, fmt.Errorf("DAG node %d (%s) repeats dependency %d", n.ID, n.Name, dep)
+			}
+			seenDependencies[dep] = struct{}{}
 			children[dep] = append(children[dep], n.ID)
 			inDegree[n.ID]++
+		}
+		if n.FallbackFor != nil {
+			if _, exists := indices[*n.FallbackFor]; !exists {
+				return nil, fmt.Errorf("DAG node %d (%s) falls back from missing node %d", n.ID, n.Name, *n.FallbackFor)
+			}
+			if _, dependsOnParent := seenDependencies[*n.FallbackFor]; !dependsOnParent {
+				return nil, fmt.Errorf("DAG fallback node %d (%s) must depend on node %d", n.ID, n.Name, *n.FallbackFor)
+			}
 		}
 	}
 
@@ -199,13 +224,13 @@ func (d *DAG) TopologicalLevels() [][]int {
 	}
 
 	var levels [][]int
+	processed := 0
 	for len(queue) > 0 {
 		var levelIndices []int
 		var nextQueue []int
 		for _, id := range queue {
-			if idx, ok := d.nodeMap[id]; ok {
-				levelIndices = append(levelIndices, idx)
-			}
+			levelIndices = append(levelIndices, indices[id])
+			processed++
 			for _, kid := range children[id] {
 				inDegree[kid]--
 				if inDegree[kid] == 0 {
@@ -216,12 +241,31 @@ func (d *DAG) TopologicalLevels() [][]int {
 		levels = append(levels, levelIndices)
 		queue = nextQueue
 	}
-	return levels
+	if processed != len(d.nodes) {
+		var cycle []int
+		for id, degree := range inDegree {
+			if degree > 0 {
+				cycle = append(cycle, id)
+			}
+		}
+		sort.Ints(cycle)
+		return nil, fmt.Errorf("DAG contains a dependency cycle; unresolved nodes %v", cycle)
+	}
+	return levels, nil
 }
 
 func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, string, NodeStatus)) ([]Finding, *AttackGraph) {
 	if len(d.nodes) == 0 {
 		return nil, NewAttackGraph()
+	}
+	levels, err := d.TopologicalLevels()
+	if err != nil {
+		graph := NewAttackGraph()
+		graph.Errors = []string{err.Error()}
+		for _, node := range d.nodes {
+			graph.NodeStatus[node.ID] = "error"
+		}
+		return nil, graph
 	}
 	quiet := quietMode(cfg)
 	logf := func(format string, args ...interface{}) {
@@ -234,7 +278,6 @@ func (d *DAG) Execute(target Target, cfg interface{}, onProgress func(int, strin
 	logf("\033[36m[*]\033[0m Target: %s\n", target)
 
 	start := time.Now()
-	levels := d.TopologicalLevels()
 
 	graph := NewAttackGraph()
 	var allFindings []Finding
@@ -393,6 +436,9 @@ func (d *DAG) ExecutePhase(target Target, cfg interface{}, phases []string, onPr
 				}
 			}
 			n.DependsOn = deps
+			if n.FallbackFor != nil && !inFiltered[*n.FallbackFor] {
+				n.FallbackFor = nil
+			}
 			filtered.AddNode(n)
 		}
 	}

@@ -39,11 +39,22 @@ func Gate(profile *Profile, findings []DriftFinding, extra []Challenge, at strin
 	if profile == nil {
 		return nil, fmt.Errorf("%w: profile is required", ErrProfile)
 	}
+	if err := profile.CheckIntegrity(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrProfile, err)
+	}
+	if err := VerifyEmbeddedSignature(profile); err != nil {
+		return nil, fmt.Errorf("%w: profile must have a valid Ed25519 signature: %v", ErrProfile, err)
+	}
 	if at == "" {
 		at = nowLabel()
 	}
 	challenges := append([]Challenge{}, profile.Challenges...)
 	challenges = append(challenges, extra...)
+	for index := range challenges {
+		if err := VerifyEmbeddedSignature(&challenges[index]); err != nil {
+			return nil, fmt.Errorf("%w: challenge %s has no valid signature: %v", ErrProfile, challenges[index].ClaimID, err)
+		}
+	}
 	report := &GateReport{
 		Schema:             GateSchema,
 		GeneratedAt:        at,
@@ -76,7 +87,6 @@ func Gate(profile *Profile, findings []DriftFinding, extra []Challenge, at strin
 // postdates it is unresolved.
 func challengeFindings(profile *Profile, challenges []Challenge) []DriftFinding {
 	var findings []DriftFinding
-	created := parseTime(profile.GeneratedAt)
 	for _, challenge := range challenges {
 		switch challenge.Verdict {
 		case ChallengeRefutes, ChallengeDisagrees:
@@ -84,11 +94,15 @@ func challengeFindings(profile *Profile, challenges []Challenge) []DriftFinding 
 			if challenge.Verdict == ChallengeDisagrees {
 				severity = SeverityMedium
 			}
+			current, hasReceipt := profile.Receipt(challenge.ClaimID)
+			reverified := hasReceipt && challenge.ReceiptHash != "" && current.ReceiptHash != challenge.ReceiptHash &&
+				!parseTime(profile.GeneratedAt).IsZero() && !parseTime(challenge.CreatedAt).IsZero() &&
+				parseTime(profile.GeneratedAt).After(parseTime(challenge.CreatedAt))
 			findings = append(findings, DriftFinding{
 				Kind:      KindDriftOpenChallenge,
 				ClaimID:   challenge.ClaimID,
 				Detail:    fmt.Sprintf("%s challenges %s: %s", challenge.Verdict, challenge.Actor, challenge.Summary),
-				Reverifie: !created.IsZero() && !parseTime(challenge.CreatedAt).IsZero() && created.After(parseTime(challenge.CreatedAt)),
+				Reverifie: reverified,
 				Severity:  severity,
 			})
 		}
