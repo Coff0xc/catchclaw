@@ -31,6 +31,12 @@ func Index(bundle *evidence.Bundle) *BundleIndex {
 	baseDir := bundle.BaseDir()
 	for _, item := range bundle.Items {
 		index.items[item.ID] = item
+		validID, idErr := item.CheckID()
+		if idErr != nil || !validID {
+			index.integrity[item.ID] = evidence.Integrity{Status: evidence.IntegrityInvalid, Recorded: item.ID, Detail: "evidence item identifier does not match its content"}
+			index.quarantine[item.ID] = item
+			continue
+		}
 		result := item.Integrity(baseDir)
 		index.integrity[item.ID] = result
 		switch result.Status {

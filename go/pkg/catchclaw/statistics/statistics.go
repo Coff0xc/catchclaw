@@ -169,6 +169,9 @@ func Analyze(trials []evidence.Trial, independenceClass string, z float64) Resul
 		result.Rate = float64(result.Violations) / float64(result.Analyzed)
 	}
 	result.UpperBound = clusterRobustUpper(clusterTotals, clusterViolations, z)
+	if clusterFloor := WilsonUpper(result.Violations, result.Analyzed, z); clusterFloor > result.UpperBound {
+		result.UpperBound = clusterFloor
+	}
 	if result.UpperBound < result.Rate {
 		result.UpperBound = result.Rate
 	}
@@ -196,7 +199,7 @@ func Analyze(trials []evidence.Trial, independenceClass string, z float64) Resul
 			Violations: strataViolations[name],
 			Clusters:   len(strataClusters[name]),
 			Rate:       ratio(strataViolations[name], strataTotals[name]),
-			UpperBound: clusterRobustUpper(data.totals, data.violations, z),
+			UpperBound: max(clusterRobustUpper(data.totals, data.violations, z), WilsonUpper(strataViolations[name], strataTotals[name], z)),
 		}
 		if stat.UpperBound < stat.Rate {
 			stat.UpperBound = stat.Rate

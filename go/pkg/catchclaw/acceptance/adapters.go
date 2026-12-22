@@ -3,6 +3,7 @@ package acceptance
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -27,7 +28,7 @@ func (o EvidenceOptions) trustFor(producer string) string {
 	if o.DefaultTrust != "" {
 		return o.DefaultTrust
 	}
-	return evidence.TrustSecond
+	return evidence.DefaultTrust
 }
 
 // LoadEvidencePaths imports producer reports from files or directories.
@@ -43,6 +44,11 @@ func LoadEvidencePaths(paths []string, opts EvidenceOptions) (*evidence.Bundle, 
 			added, imported, err := ImportEvidenceFile(file, opts)
 			if err != nil {
 				return nil, nil, err
+			}
+			for index := range added {
+				if err := added[index].MaterializePayload(filepath.Dir(file)); err != nil {
+					return nil, nil, fmt.Errorf("%s: materialize evidence payload: %w", file, err)
+				}
 			}
 			count, err := bundle.Add(added...)
 			if err != nil {
@@ -86,13 +92,41 @@ func expandEvidencePaths(path string) ([]string, error) {
 // ImportEvidenceFile detects the format of a producer report and converts it into
 // evidence items.
 func ImportEvidenceFile(path string, opts EvidenceOptions) ([]evidence.Item, string, error) {
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, "", err
 	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, evidence.MaxBundleBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > evidence.MaxBundleBytes {
+		return nil, "", fmt.Errorf("%s exceeds the %d-byte evidence import limit", path, evidence.MaxBundleBytes)
+	}
+	if detectEvidenceFormat(data) == "bundle" {
+		// Parse once with the source directory pinned, then apply this importer's
+		// trust policy instead of accepting trust labels from the bundle itself.
+		bundle, bundleErr := evidence.ParseBundleAt(data, filepath.Dir(path))
+		if bundleErr != nil {
+			return nil, "bundle", fmt.Errorf("%s (bundle): %w", path, bundleErr)
+		}
+		if err := applyBundleTrust(bundle, opts); err != nil {
+			return nil, "bundle", fmt.Errorf("%s (bundle): %w", path, err)
+		}
+		return bundle.Items, "bundle", nil
+	}
+	return ImportEvidenceBytes(filepath.Base(path), data, opts)
+}
+
+// ImportEvidenceBytes classifies producer material that is already in memory and
+// converts it into evidence items. Loadable from a store, an HTTP body or a
+// directory walk without inventing a temporary file.
+func ImportEvidenceBytes(name string, data []byte, opts EvidenceOptions) ([]evidence.Item, string, error) {
 	format := detectEvidenceFormat(data)
-	base := filepath.Base(path)
+	base := name
 	var items []evidence.Item
+	var err error
 	switch format {
 	case "sarif":
 		items, err = importSARIF(data, base, opts)
@@ -108,17 +142,37 @@ func ImportEvidenceFile(path string, opts EvidenceOptions) ([]evidence.Item, str
 		items, err = importFindings(data, base, opts)
 	case "bundle":
 		var bundle *evidence.Bundle
-		bundle, err = evidence.LoadBundle(path)
+		bundle, err = evidence.ParseBundle(data)
 		if err == nil {
+			err = applyBundleTrust(bundle, opts)
 			items = bundle.Items
 		}
+	case "bom":
+		return nil, format, fmt.Errorf("%w: BOM is inventory input; use accept init --bom", ErrUnsupported)
 	default:
-		return nil, "", fmt.Errorf("%w: cannot identify the format of %s", ErrUnsupported, path)
+		return nil, "", fmt.Errorf("%w: cannot identify the format of %s", ErrUnsupported, name)
 	}
 	if err != nil {
-		return nil, format, fmt.Errorf("%s (%s): %w", path, format, err)
+		return nil, format, fmt.Errorf("%s (%s): %w", name, format, err)
 	}
 	return items, format, nil
+}
+
+func applyBundleTrust(bundle *evidence.Bundle, opts EvidenceOptions) error {
+	for index := range bundle.Items {
+		item := &bundle.Items[index]
+		trust := opts.trustFor(item.Lineage.Producer)
+		if trust == evidence.TrustLocal || trust == evidence.TrustDerived {
+			// Bundle labels and item hashes are self-asserted. Without a verified
+			// bundle signature, importing them cannot establish local capture.
+			trust = evidence.TrustThird
+		}
+		item.Lineage.Trust = trust
+		if err := item.Seal(bundle.BaseDir()); err != nil {
+			return fmt.Errorf("re-seal item %s after applying import trust: %w", item.ID, err)
+		}
+	}
+	return bundle.Validate()
 }
 
 func detectEvidenceFormat(data []byte) string {
@@ -146,6 +200,15 @@ func detectEvidenceFormat(data []byte) string {
 		if nested, ok := probe["results"].(map[string]any); ok {
 			if _, has := nested["results"]; has {
 				return "promptfoo"
+			}
+		}
+		if rows, ok := probe["results"].([]any); ok {
+			for _, row := range rows {
+				if record, ok := row.(map[string]any); ok {
+					if _, has := record["findings"]; has {
+						return "findings"
+					}
+				}
 			}
 		}
 	}

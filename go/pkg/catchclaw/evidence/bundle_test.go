@@ -98,6 +98,36 @@ func TestBundleSaveLoadRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSaveMaterializesPayloadReferencesForPortableBundle(t *testing.T) {
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "source")
+	if err := os.MkdirAll(sourceDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "response.txt"), []byte("status=200"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle := NewBundle("demo")
+	bundle.SetBaseDir(sourceDir)
+	item := NewItem(KindHTTPExchange, "collector:test", OutcomeNoViolation, "response captured")
+	item.Payload = &Payload{Ref: "response.txt"}
+	item.WithTrust(TrustLocal, "collector")
+	if _, err := bundle.Add(item); err != nil {
+		t.Fatal(err)
+	}
+	outPath := filepath.Join(root, "moved", "bundle.json")
+	if err := bundle.Save(outPath); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadBundle(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Items[0].Payload.Ref != "" || !loaded.Items[0].Integrity(loaded.BaseDir()).Verified() {
+		t.Fatalf("saved bundle did not materialize its reference: %+v", loaded.Items[0].Payload)
+	}
+}
+
 func TestBundleRejectsUnknownSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.json")
 	if err := os.WriteFile(path, []byte(`{"schema":"other/v9","items":[]}`), 0o600); err != nil {
@@ -116,6 +146,24 @@ func TestBundleRejectsDuplicateKeys(t *testing.T) {
 	}
 	if _, err := LoadBundle(path); err == nil {
 		t.Fatal("duplicate JSON keys accepted")
+	}
+}
+
+func TestLoadBundleRejectsOversizedSparseFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "oversized.json")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Truncate(MaxBundleBytes + 1); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadBundle(path); err == nil {
+		t.Fatal("oversized bundle was accepted")
 	}
 }
 

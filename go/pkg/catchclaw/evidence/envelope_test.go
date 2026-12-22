@@ -92,7 +92,7 @@ func TestPayloadReferencesStayLocal(t *testing.T) {
 		t.Fatalf("file-backed payload not verified: %+v", item.Integrity(dir))
 	}
 
-	for _, ref := range []string{"../secret.json", "/etc/passwd", "https://example.com/x.json", `\\server\share\x`} {
+	for _, ref := range []string{"../secret.json", "/etc/passwd", `\rooted\secret.json`, `C:\secret.json`, "https://example.com/x.json", `\\server\share\x`} {
 		escaped := Item{Kind: KindText, Source: "s", Payload: &Payload{Ref: ref, Hash: digest}}
 		if got := escaped.Integrity(dir); got.Status == IntegrityVerified {
 			t.Fatalf("reference %q was accepted", ref)
@@ -101,6 +101,63 @@ func TestPayloadReferencesStayLocal(t *testing.T) {
 
 	if got := (Item{Payload: &Payload{Ref: "exchange.json", Hash: digest}}).Integrity(""); got.Status == IntegrityVerified {
 		t.Fatal("reference resolved without a bundle directory")
+	}
+}
+
+func TestPayloadReferenceCannotEscapeThroughSymlink(t *testing.T) {
+	bundleDir := t.TempDir()
+	outsideDir := t.TempDir()
+	outsidePath := filepath.Join(outsideDir, "secret.json")
+	if err := os.WriteFile(outsidePath, []byte(`{"secret":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(bundleDir, "outside.json")
+	if err := os.Symlink(outsidePath, link); err != nil {
+		t.Skipf("symlink creation is unavailable: %v", err)
+	}
+
+	item := Item{Payload: &Payload{Ref: "outside.json"}}
+	if _, _, err := item.Payload.Digest(bundleDir); err == nil {
+		t.Fatal("payload reference followed a symlink outside the bundle root")
+	}
+}
+
+func TestMaterializePayloadRetainsVerifiedIntegrity(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "exchange.json")
+	if err := os.WriteFile(path, []byte("{\"status\":200,\"ok\":true}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	item := NewItem(KindHTTPExchange, "collector:test", OutcomeNoViolation, "captured response")
+	item.Payload = &Payload{Ref: "exchange.json"}
+	if err := item.Seal(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := item.MaterializePayload(dir); err != nil {
+		t.Fatal(err)
+	}
+	if item.Payload.Ref != "" || len(item.Payload.Inline) == 0 {
+		t.Fatalf("payload reference was not materialized: %+v", item.Payload)
+	}
+	if ok, err := item.CheckID(); err != nil || !ok {
+		t.Fatalf("materialized payload ID is not sealed: valid=%v err=%v", ok, err)
+	}
+	if integrity := item.Integrity(""); !integrity.Verified() {
+		t.Fatalf("materialized payload lost integrity: %+v", integrity)
+	}
+}
+
+func TestBundleRejectsMetadataMutationWithStaleItemID(t *testing.T) {
+	bundle := NewBundle("demo")
+	item := NewItem(KindHTTPExchange, "collector:test", OutcomeNoViolation, "authenticated response")
+	item.WithText("status=401")
+	item.WithTrust(TrustLocal, "collector")
+	if _, err := bundle.Add(item); err != nil {
+		t.Fatal(err)
+	}
+	bundle.Items[0].Outcome = OutcomeViolation
+	if err := bundle.Validate(); err == nil {
+		t.Fatal("bundle accepted modified outcome with stale item ID")
 	}
 }
 

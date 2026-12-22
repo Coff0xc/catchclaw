@@ -279,3 +279,43 @@ func TestCriticalCoverageGate(t *testing.T) {
 		t.Fatalf("coverage blocker missing: %+v", decision.Blockers)
 	}
 }
+
+func TestIndexQuarantinesMetadataChangedAfterEvidenceSeal(t *testing.T) {
+	bundle, id := localBundle(t, evidence.OutcomeNoViolation)
+	bundle.Items[0].Outcome = evidence.OutcomeViolation
+	index := Index(bundle)
+	if index.Usable(id) {
+		t.Fatal("evidence with a stale content ID was usable")
+	}
+	if got := index.IntegrityFor(id).Status; got != evidence.IntegrityInvalid {
+		t.Fatalf("stale item ID integrity = %q", got)
+	}
+}
+
+func TestProfileIntegrityRequiresProfileAndReceiptHashes(t *testing.T) {
+	profile := Profile{Schema: ProfileSchema, GeneratedAt: "2026-12-21T12:00:00Z", Claims: []Claim{}, Receipts: []Receipt{{ClaimID: "claim"}}}
+	if err := profile.CheckIntegrity(); err == nil {
+		t.Fatal("profile without a content hash was accepted")
+	}
+	profile.ProfileID, _ = profile.digest()
+	if err := profile.CheckIntegrity(); err == nil {
+		t.Fatal("profile with a receipt lacking a hash was accepted")
+	}
+}
+
+func TestChallengeNeedsChangedReceiptAfterChallengeToResolve(t *testing.T) {
+	profile := &Profile{
+		GeneratedAt: "2026-12-21T12:00:00Z",
+		Receipts:    []Receipt{{ClaimID: "auth", ReceiptHash: "sha256:current"}},
+	}
+	challenge := Challenge{ClaimID: "auth", ReceiptHash: "sha256:current", Verdict: ChallengeRefutes, Actor: "reviewer", CreatedAt: "2026-12-21T11:00:00Z"}
+	findings := challengeFindings(profile, []Challenge{challenge})
+	if len(findings) != 1 || findings[0].Reverifie {
+		t.Fatalf("timestamp alone cleared an unchanged receipt challenge: %+v", findings)
+	}
+	profile.Receipts[0].ReceiptHash = "sha256:new-receipt"
+	findings = challengeFindings(profile, []Challenge{challenge})
+	if len(findings) != 1 || !findings[0].Reverifie {
+		t.Fatalf("fresh receipt did not resolve a prior challenge: %+v", findings)
+	}
+}

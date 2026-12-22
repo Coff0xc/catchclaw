@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-gate-v1.schema.json",
+  "title": "CatchClaw Acceptance Gate v1",
+  "type": "object",
+  "required": ["schema", "generated_at", "profile_id", "policy_name", "subject", "acceptance_decision", "final_decision", "explain"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-gate/v1" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "profile_id": { "type": "string" },
+    "policy_name": { "type": "string" },
+    "subject": { "type": "string" },
+    "baseline_profile_id": { "type": "string" },
+    "baseline_decision": { "$ref": "acceptance-profile-v2.schema.json#/$defs/decision" },
+    "acceptance_decision": { "$ref": "acceptance-profile-v2.schema.json#/$defs/decision" },
+    "drift": { "type": "array", "items": { "$ref": "acceptance-profile-v2.schema.json#/$defs/driftFinding" } },
+    "challenges": { "type": "array", "items": { "$ref": "acceptance-challenge-v1.schema.json" } },
+    "final_decision": { "$ref": "acceptance-profile-v2.schema.json#/$defs/decision" },
+    "explain": { "type": "array", "items": { "type": "string" } },
+    "signature": { "$ref": "acceptance-profile-v2.schema.json#/$defs/signature" },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false
+}

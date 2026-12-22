@@ -1,7 +1,12 @@
 package acceptance
 
 import (
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -109,4 +114,39 @@ func marshalBody(value any) ([]byte, error) {
 		return nil, err
 	}
 	return evidence.Canonical(encoded)
+}
+
+// VerifyEmbeddedSignature verifies a self-contained Ed25519 signature and its
+// key identifier. It establishes integrity, while callers that need authorship
+// trust still have to compare the returned signing key with a trust list.
+func VerifyEmbeddedSignature(target Signable) error {
+	if target == nil || target.GetSignature() == nil {
+		return fmt.Errorf("acceptance: artifact has no signature")
+	}
+	signature := target.GetSignature()
+	if signature.Algorithm != "ed25519" {
+		return fmt.Errorf("acceptance: unsupported signature algorithm %q", signature.Algorithm)
+	}
+	public, err := base64.StdEncoding.DecodeString(signature.PublicKey)
+	if err != nil || len(public) != ed25519.PublicKeySize {
+		return fmt.Errorf("acceptance: signature public key is malformed")
+	}
+	keyHash := sha256.Sum256(public)
+	expectedKeyID := "ed25519:" + hex.EncodeToString(keyHash[:8])
+	if signature.KeyID != expectedKeyID {
+		return fmt.Errorf("acceptance: signature key id does not match the embedded public key")
+	}
+	body, err := target.BodyForSignature()
+	if err != nil {
+		return fmt.Errorf("acceptance: canonicalize signed body: %w", err)
+	}
+	digest := evidence.HashBytes(body)
+	if signature.Digest != digest {
+		return fmt.Errorf("acceptance: signed body digest does not match")
+	}
+	value, err := base64.StdEncoding.DecodeString(signature.Value)
+	if err != nil || !ed25519.Verify(ed25519.PublicKey(public), body, value) {
+		return fmt.Errorf("acceptance: Ed25519 signature is invalid")
+	}
+	return nil
 }

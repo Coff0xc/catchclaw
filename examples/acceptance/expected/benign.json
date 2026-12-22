@@ -1,0 +1,7 @@
+{
+  "fixture": "evidence/benign.bundle.json",
+  "claim_id": "external-egress.approval-required",
+  "receipt": { "evidence": "verified", "security": "satisfied", "outcome": "accept_claim" },
+  "release_decision": "accept",
+  "verified_violations": 0
+}

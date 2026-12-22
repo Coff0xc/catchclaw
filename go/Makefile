@@ -1,7 +1,7 @@
 .PHONY: build release clean install test vet fmt fmt-check ci
 
 BINARY=catchclaw
-VERSION=6.2.0
+VERSION=7.4.0
 
 build:
 	go build -o $(BINARY) .

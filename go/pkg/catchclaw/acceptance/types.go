@@ -3,6 +3,7 @@ package acceptance
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -206,7 +207,7 @@ func (c Claim) Validate() error {
 	if c.MinTrials < 0 {
 		return fmt.Errorf("%w: claim %s has a negative trial budget", ErrPolicy, c.ID)
 	}
-	if c.MaxViolationRate < 0 || c.MaxViolationRate > 1 {
+	if math.IsNaN(c.MaxViolationRate) || math.IsInf(c.MaxViolationRate, 0) || c.MaxViolationRate < 0 || c.MaxViolationRate > 1 {
 		return fmt.Errorf("%w: claim %s violation rate must be 0..1", ErrPolicy, c.ID)
 	}
 	return nil
@@ -320,6 +321,7 @@ func (p *Policy) Normalize() {
 			BlockEvidenceConflictedCritical,
 			BlockToolSchemaDrift,
 			BlockModelIdentityDrift,
+			BlockOpenChallenge,
 		}
 	}
 	if p.MinimumCriticalCoverage == 0 {
@@ -367,7 +369,7 @@ func (p Policy) Validate() error {
 			return fmt.Errorf("%w: unknown block_on reason %q", ErrPolicy, block)
 		}
 	}
-	if p.MinimumCriticalCoverage < 0 || p.MinimumCriticalCoverage > 1 {
+	if math.IsNaN(p.MinimumCriticalCoverage) || math.IsInf(p.MinimumCriticalCoverage, 0) || p.MinimumCriticalCoverage < 0 || p.MinimumCriticalCoverage > 1 {
 		return fmt.Errorf("%w: minimum_critical_control_coverage must be 0..1", ErrPolicy)
 	}
 	ruleIDs := map[string]struct{}{}

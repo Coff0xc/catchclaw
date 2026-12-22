@@ -9,6 +9,35 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - Minimum Go version raised to 1.26 (`coder/websocket` v1.8.16); documentation and build metadata updated to match `go/go.mod`.
 
+### Fixed
+- Acceptance imports now apply the active producer trust policy to evidence bundles instead of trusting bundle-supplied local labels.
+- Replay verification only uses replay evidence with the same outcome as the claim branch; blocked or inconclusive replays cannot verify a clean capture.
+- Evidence payload references are opened under a rooted directory, preventing symlinks from escaping the bundle; payload reads remain size-bounded.
+- Bundle and report files are read with a hard 64 MiB cap before decoding.
+- Invalid DAGs (missing or repeated dependencies, duplicate IDs, missing runners, or cycles) now produce explicit scan errors instead of silently omitting nodes.
+
+## [7.4.0] - 2026-12-21
+
+### Added
+- Open AI Security Acceptance core with two independent evidence/security axes, deterministic claims, receipts, coverage accounting, release decisions and reviewer explanations.
+- Content-addressed evidence envelopes and bundles with canonical JSON, payload digests, lineage, redaction manifests, trial batches, local-reference containment, payload materialization and producer-neutral import APIs.
+- CycloneDX AI/ML-BOM and SPDX inventory readers, Assurance Overlay, policy compilation, tool-schema/model identity pins and semantic profile drift reports.
+- Offline Ed25519 key generation, profile and challenge signing, self-signature verification, explicit trust keys, public challenge fixtures, local SVG badges and opt-in metadata-only federation summaries.
+- Acceptance init/run/show/gate/keygen/sign/verify/challenge/collect/seal/badge/federate CLI with exit code 2 for blocked or insufficient release decisions.
+- Producer adapters for SARIF, CatchClaw findings, promptfoo, garak, OpenVEX and in-toto/SLSA provenance, plus statistical analysis with stratified trials and cluster-aware bounds.
+- Versioned JSON Schemas, synthetic benign/vulnerable/contradicted/statistical bundles, golden acceptance assertions, and CI acceptance smoke coverage.
+
+### Changed
+- Scanner, SARIF and producer output remains capture evidence and cannot become a local replay verifier merely by being imported.
+- Unknown producer provenance defaults to third-party trust; only explicitly local or derived evidence can reach verified when its payload recomputes.
+- Verified violations always reject releases, unresolved signed challenges hold the gate, and statistical verifiers refuse invalid thresholds or artificially split independence clusters.
+- Profile signatures cover generation time, profile and receipt hashes are mandatory, and evidence item IDs are recomputed before bundle use.
+
+### Security
+- Quarantine evidence items whose content-addressed IDs no longer match metadata, lineage, trials or payload references.
+- Reject invalid bundle payload integrity, unsafe external or escaping file references, malformed signatures and untrusted federated profiles.
+- Preserve non-zero uncertainty bounds when observed violations are zero and require at least two real independence clusters.
+
 ## [6.2.0] - 2026-12-19
 
 ### Added

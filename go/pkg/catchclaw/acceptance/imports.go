@@ -456,14 +456,23 @@ func importFindings(data []byte, source string, opts EvidenceOptions) ([]evidenc
 }
 
 type scanResultSet struct {
-	Target       string         `json:"target"`
+	Target       any            `json:"target"`
 	TargetObject map[string]any `json:"targetRef"`
 	Findings     []scanFinding  `json:"findings"`
 }
 
 func (s scanResultSet) TargetString() string {
-	if s.Target != "" {
-		return s.Target
+	if target, ok := s.Target.(string); ok && target != "" {
+		return target
+	}
+	if target, ok := s.Target.(map[string]any); ok {
+		host := stringField(target, "host", "url", "address")
+		if port, ok := target["port"].(float64); ok && port > 0 && !strings.Contains(host, ":") {
+			return fmt.Sprintf("%s:%d", host, int(port))
+		}
+		if host != "" {
+			return host
+		}
 	}
 	return stringField(s.TargetObject, "host", "url", "address")
 }

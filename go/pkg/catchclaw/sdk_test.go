@@ -22,6 +22,16 @@ func (demoModule) Meta() catchclaw.ModuleMeta {
 	}
 }
 
+type ssrfModule struct{}
+
+func (ssrfModule) Meta() catchclaw.ModuleMeta {
+	return catchclaw.ModuleMeta{ID: "ssrf", Name: "SSRF probe", Category: catchclaw.CategorySSRF, Phase: catchclaw.PhaseExecution}
+}
+
+func (ssrfModule) Run(catchclaw.Target, catchclaw.Config) ([]catchclaw.Finding, catchclaw.Outcome) {
+	return nil, catchclaw.OutcomeClean
+}
+
 func (demoModule) Run(target catchclaw.Target, cfg catchclaw.Config) ([]catchclaw.Finding, catchclaw.Outcome) {
 	if target.Port < 1 || !cfg.Quiet {
 		return nil, catchclaw.OutcomeError
@@ -78,6 +88,24 @@ func TestEngineRunsExplicitRegistryModule(t *testing.T) {
 	}
 	if _, err := engine.ScanMany([]catchclaw.Target{{Host: "127.0.0.1", Port: 0}}); err == nil {
 		t.Fatal("invalid target accepted in ScanMany")
+	}
+}
+
+func TestEngineReportsMissingStaticDependency(t *testing.T) {
+	registry := catchclaw.NewRegistry()
+	if err := registry.Register(ssrfModule{}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := catchclaw.DefaultConfig()
+	cfg.Quiet = true
+	engine := catchclaw.New(cfg, catchclaw.WithRegistry(registry))
+
+	result, err := engine.Scan(catchclaw.Target{Host: "127.0.0.1", Port: 1})
+	if err == nil {
+		t.Fatal("scan with an unresolved static dependency returned success")
+	}
+	if result == nil || len(result.Errors) != 1 || len(result.Findings) != 0 {
+		t.Fatalf("incomplete scan result = %#v", result)
 	}
 }
 

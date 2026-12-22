@@ -106,6 +106,11 @@ func newScope(req acceptance.Request, spec acceptance.VerifierSpec) *scope {
 	}
 	base := req.Bundle.BaseDir()
 	for _, item := range req.Items() {
+		validID, idErr := item.CheckID()
+		if idErr != nil || !validID {
+			s.quarantined++
+			continue
+		}
 		switch item.Integrity(base).Status {
 		case evidence.IntegrityMismatch, evidence.IntegrityInvalid, evidence.IntegrityMissingFile:
 			s.quarantined++

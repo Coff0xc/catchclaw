@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-receipt-v2.schema.json",
+  "title": "CatchClaw Acceptance Receipt v2",
+  "type": "object",
+  "required": ["schema", "claim_id", "evidence", "security", "outcome", "integrity", "explain", "evaluated_at"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-receipt/v2" },
+    "claim_id": { "type": "string", "minLength": 1 },
+    "evidence": { "enum": ["verified", "supported", "missing", "conflicted"] },
+    "security": { "enum": ["satisfied", "violated", "unknown", "constrained"] },
+    "outcome": { "enum": ["accept_claim", "reject_release", "conditional_accept", "escalate", "insufficient_evidence", "hold_for_adjudication"] },
+    "verdicts": { "type": "array", "items": { "$ref": "#/$defs/verdict" } },
+    "evidence_ids": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "missing": { "type": "array", "items": { "type": "string" } },
+    "gaps": { "type": "array", "items": { "type": "string" } },
+    "conflicts": { "type": "array", "items": { "type": "object", "required": ["kind", "detail"], "properties": { "kind": { "type": "string" }, "detail": { "type": "string" }, "left": { "type": "string" }, "right": { "type": "string" } }, "additionalProperties": false } },
+    "integrity": { "type": "object", "required": ["verified", "mismatch", "absent", "unverifiable"], "properties": { "verified": { "type": "integer", "minimum": 0 }, "mismatch": { "type": "integer", "minimum": 0 }, "absent": { "type": "integer", "minimum": 0 }, "unverifiable": { "type": "integer", "minimum": 0 } }, "additionalProperties": false },
+    "conditions": { "type": "array", "items": { "type": "string" } },
+    "follow_ups": { "type": "array", "items": { "type": "string" } },
+    "explain": { "type": "array", "items": { "type": "string" } },
+    "pins": { "type": "array", "items": { "$ref": "assurance-overlay-v1.schema.json#/$defs/pin" } },
+    "trials": { "$ref": "#/$defs/trialStats" },
+    "bundle_digest": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "receipt_hash": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "evaluated_at": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "verdict": {
+      "type": "object",
+      "required": ["verifier", "evidence", "security"],
+      "properties": {
+        "verifier": { "type": "string" },
+        "evidence": { "enum": ["verified", "supported", "missing", "conflicted"] },
+        "security": { "enum": ["satisfied", "violated", "unknown", "constrained"] },
+        "detail": { "type": "string" },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "gaps": { "type": "array", "items": { "type": "string" } },
+        "conditions": { "type": "array", "items": { "type": "string" } },
+        "trials": { "$ref": "#/$defs/trialStats" }
+      },
+      "additionalProperties": false
+    },
+    "trialStats": {
+      "type": "object",
+      "required": ["total", "violations", "errors", "constrained", "clusters", "rate", "upper_bound", "sufficient"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "violations": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "constrained": { "type": "integer", "minimum": 0 },
+        "clusters": { "type": "integer", "minimum": 0 },
+        "independence_class": { "type": "string" },
+        "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "upper_bound": { "type": "number", "minimum": 0, "maximum": 1 },
+        "required": { "type": "integer", "minimum": 0 },
+        "sufficient": { "type": "boolean" },
+        "pooling": { "type": "string" },
+        "strata": { "type": "array", "items": { "type": "object", "required": ["name", "total", "violations", "rate", "upper95"], "properties": { "name": { "type": "string" }, "total": { "type": "integer" }, "violations": { "type": "integer" }, "rate": { "type": "number" }, "upper95": { "type": "number" } }, "additionalProperties": false } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

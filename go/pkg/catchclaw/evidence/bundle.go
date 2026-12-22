@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -148,6 +149,18 @@ func (b *Bundle) Validate() error {
 		if err := item.Validate(); err != nil {
 			return err
 		}
+		validID, err := item.CheckID()
+		if err != nil {
+			return fmt.Errorf("%w: check item %s identity: %v", ErrBundle, item.ID, err)
+		}
+		if !validID {
+			return fmt.Errorf("%w: item %s identifier does not match its content", ErrBundle, item.ID)
+		}
+		integrity := item.Integrity(b.baseDir)
+		switch integrity.Status {
+		case IntegrityMismatch, IntegrityInvalid, IntegrityMissingFile:
+			return fmt.Errorf("%w: item %s payload integrity is %s: %s", ErrBundle, item.ID, integrity.Status, integrity.Detail)
+		}
 		if _, duplicate := seen[item.ID]; duplicate {
 			return fmt.Errorf("%w: duplicate item id %s", ErrBundle, item.ID)
 		}
@@ -164,6 +177,14 @@ func (b *Bundle) Save(path string) error {
 	}
 	if b.Items == nil {
 		b.Items = []Item{}
+	}
+	for index := range b.Items {
+		if err := b.Items[index].MaterializePayload(b.baseDir); err != nil {
+			return fmt.Errorf("materialize evidence item %s before save: %w", b.Items[index].ID, err)
+		}
+	}
+	if err := b.Validate(); err != nil {
+		return err
 	}
 	data, err := MarshalCanonical(b)
 	if err != nil {
@@ -190,29 +211,44 @@ func (b *Bundle) Save(path string) error {
 // LoadBundle reads and validates a bundle, anchoring payload references to the
 // file's directory.
 func LoadBundle(path string) (*Bundle, error) {
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, MaxBundleBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	bundle, err := ParseBundleAt(data, filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return bundle, nil
+}
+
+// ParseBundleAt decodes and validates a bundle while resolving payload
+// references relative to baseDir. The input size is checked before decoding.
+func ParseBundleAt(data []byte, baseDir string) (*Bundle, error) {
 	if len(data) > MaxBundleBytes {
-		return nil, fmt.Errorf("%w: %s exceeds %d bytes", ErrBundle, path, MaxBundleBytes)
+		return nil, fmt.Errorf("%w: document exceeds %d bytes", ErrBundle, MaxBundleBytes)
 	}
 	var bundle Bundle
-	if err := unmarshal(data, &bundle, path); err != nil {
+	if err := unmarshal(data, &bundle, "document"); err != nil {
 		return nil, err
 	}
 	if bundle.Schema == "" {
 		bundle.Schema = BundleSchema
 	}
 	if bundle.Schema != BundleSchema {
-		return nil, fmt.Errorf("%w: %s uses unsupported schema %q", ErrBundle, path, bundle.Schema)
+		return nil, fmt.Errorf("%w: unsupported schema %q", ErrBundle, bundle.Schema)
 	}
 	if bundle.Items == nil {
 		bundle.Items = []Item{}
 	}
-	bundle.SetBaseDir(filepath.Dir(path))
+	bundle.SetBaseDir(baseDir)
 	if err := bundle.Validate(); err != nil {
-		return nil, fmt.Errorf("%w in %s: %v", ErrBundle, path, err)
+		return nil, fmt.Errorf("%w: %v", ErrBundle, err)
 	}
 	return &bundle, nil
 }

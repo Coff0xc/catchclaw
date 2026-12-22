@@ -1,8 +1,8 @@
 <h1 align="center">🦞 CatchClaw</h1>
 
 <p align="center">
-  <b>Authorized security assessment for self-hosted AI / LLM platforms</b><br>
-  <sub>Go v6.2.0 · 408 modules · 26 platform profiles · ATT&amp;CK-mapped DAG · Nuclei · OSINT · MCP · OOB · Go SDK</sub>
+  <b>Open-source AI Security Acceptance for evidence-based release decisions</b><br>
+  <sub>Go v7.4.0 · local-first · signed profiles · AI-BOM + policy · statistical evidence · community challenges · 408 assessment modules</sub>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-6.2.0-blue?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-7.4.0-blue?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/modules-408-FF6B6B?style=flat-square" alt="Modules">
   <img src="https://img.shields.io/badge/profiles-26-9B59B6?style=flat-square" alt="Profiles">
@@ -35,11 +35,37 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-Source lives in [`go/`](go/) (v6.2.0). Localized READMEs may lag; this file is authoritative. The v5 Rust tree is not on `master` (git history / tag `v5.2.0`). **Final product positioning:** [`docs/2026-final-product-positioning.md`](docs/2026-final-product-positioning.md). Canonical product blueprint: [`docs/2026-complete-product-blueprint-v2.md`](docs/2026-complete-product-blueprint-v2.md). Blueprint critical review: [`docs/2026-blueprint-critical-review.md`](docs/2026-blueprint-critical-review.md). Open source mission: [`docs/2026-open-source-mission.md`](docs/2026-open-source-mission.md). Engineering direction: [`docs/2026-platform-direction.md`](docs/2026-platform-direction.md). Product strategy: [`docs/2026-product-strategy-v7.md`](docs/2026-product-strategy-v7.md). Technical development plan: [`docs/2026-technical-development-plan.md`](docs/2026-technical-development-plan.md). Overall technical roadmap: [`docs/2026-overall-technical-roadmap.md`](docs/2026-overall-technical-roadmap.md).
+The supported Go source is in the go/ directory (v7.4.0). Localized READMEs may lag; this file is authoritative. See the [canonical product positioning](docs/2026-final-product-positioning.md), [overall technical roadmap](docs/2026-overall-technical-roadmap.md), and [technical development plan](docs/2026-technical-development-plan.md).
 
 ---
 
-## What CatchClaw does
+## AI security acceptance
+
+CatchClaw is an open-source AI Security Acceptance system. It brings inventory,
+security claims, test reports and local checks into a reproducible release
+decision that reviewers can inspect and verify offline. It consumes existing
+producer output so teams can keep using their scanners and eval tools.
+
+The release workflow is AI-BOM + Assurance Overlay + policy → evidence bundle
+→ claim receipts → signed Acceptance Profile → drift and challenge gate. Each
+claim has two independent results: evidence strength (verified, supported,
+missing, or conflicted) and security state (satisfied, violated, unknown, or
+constrained). Missing evidence never becomes a pass, and a verified violation
+always rejects the release.
+
+    catchclaw accept init --bom examples/acceptance/bom.cdx.json --overlay examples/acceptance/overlay.yaml --policy examples/acceptance/policy-strict.yaml --out plan.json
+    catchclaw accept run --plan plan.json --reports ./reports --out profile.json
+    catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
+    catchclaw accept sign profile.json --key release-key.pem
+    catchclaw accept verify profile.json --trust release-key.pub.pem
+    catchclaw accept gate profile.json --trust release-key.pub.pem
+
+The synthetic walkthrough in [examples/acceptance/README.md](examples/acceptance/README.md)
+covers benign, vulnerable, contradicted and statistical decisions. Existing
+scans, Nuclei, OOB, skillscan and producer reports remain evidence collectors;
+use accept seal to normalize reports or import them directly with accept run.
+
+## Evidence collection capabilities
 
 CatchClaw is a **single-binary assessment toolkit** for self-hosted AI infrastructure: chat UIs, agent platforms, inference servers, vector databases, and MLOps consoles.
 
@@ -57,12 +83,12 @@ Findings are **confidence-tiered**: `confirmed` findings carry reproducible evid
 
 ## Architecture
 
-A module registry is compiled into a DAG, executed by topological level under a semaphore, and reduced to scored findings. Operator surface, control plane, knowledge, transport, and evidence are separate layers: adding a check does not change the runtime.
+The acceptance core compiles policies into claims, verifies evidence envelopes and emits signed profiles. The existing module registry and protocol probes sit underneath as evidence collectors, leaving release decisions deterministic and independent of scanner implementation details.
 
 <p align="center">
   <img src="docs/figures/fig1-architecture.svg" alt="Figure 1. CatchClaw system architecture" width="100%">
 </p>
-<p align="center"><sub><b>Figure 1.</b> Layered architecture of the v6.2 Go binary.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> Existing assessment collector architecture used by the v7.4 acceptance workflow.</sub></p>
 
 <p align="center">
   <img src="docs/figures/fig2-methodology.svg" alt="Figure 2. Assessment methodology" width="100%">
@@ -151,6 +177,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 
 | Command | What it does |
 |---------|----------------|
+| <code>accept</code> | Compile claims, evaluate evidence, sign profiles, compare drift, gate releases |
 | `scan` | Build the DAG, run modules level-by-level, score findings |
 | `exploit` | Run the DAG or a single `--chain-id` node |
 | `chain` | Only the 43 multi-stage chains; a chain is “complete” when every stage hits |
@@ -163,7 +190,7 @@ A module registry is compiled into a DAG, executed by topological level under a 
 | `list` | Print the 408-module catalog |
 | `runs` | List, inspect, or export saved local scan runs |
 | `config` | Show merged configuration |
-| `version` | Print `6.2.0` |
+| <code>version</code> | Print 7.4.0 |
 
 **Only against systems you own or are written-authorized to test.** CIDR expansion, target files, OSINT hosts, and MCP `--allow` must stay inside that writing.
 
@@ -302,7 +329,7 @@ Fingerprint is keyword-based. Treat `discover` output as a hint and pass `--plat
 
 ## Modules and DAG
 
-`catchclaw list` loads **408** entries (counted from source in v6.2.0):
+The catchclaw list command loads **408** entries (counted from source in v7.4.0):
 
 | Kind | Count | Role |
 |------|------:|------|
@@ -405,7 +432,7 @@ Root `make build` / `make ci` delegate to `go/`. Release tags `vX.Y.Z` publish a
 
 ```
 catchclaw/
-├── go/                      # v6.2.0 (supported)
+├── go/                      # v7.4.0 (supported)
 │   ├── main.go
 │   ├── catchclaw.example.yaml
 │   ├── catchclaw.plugin.example.yaml

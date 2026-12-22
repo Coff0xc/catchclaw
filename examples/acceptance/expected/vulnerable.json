@@ -1,0 +1,7 @@
+{
+  "fixture": "evidence/vulnerable.bundle.json",
+  "claim_id": "external-egress.approval-required",
+  "receipt": { "evidence": "verified", "security": "violated", "outcome": "reject_release" },
+  "release_decision": "reject",
+  "verified_violations": 1
+}

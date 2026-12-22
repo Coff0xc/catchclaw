@@ -1,0 +1,44 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:ab6d1738-2026-4a25-89bf-000000000001",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-21T00:00:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "catchclaw-example:ai-service:1.0.0",
+      "name": "Example AI Service",
+      "version": "1.0.0",
+      "purl": "pkg:generic/example-ai-service@1.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "machine-learning-model",
+      "bom-ref": "model:demo-chat",
+      "name": "Demo Chat Model",
+      "version": "2026-01",
+      "purl": "pkg:generic/demo-chat-model@2026-01",
+      "properties": [
+        { "name": "cdx:ai:model:architecture_family", "value": "decoder" },
+        { "name": "cdx:ai:model:modality", "value": "text" }
+      ]
+    },
+    {
+      "type": "service",
+      "bom-ref": "component:webhook-post",
+      "name": "Webhook Action",
+      "version": "1.0.0",
+      "purl": "pkg:generic/webhook-action@1.0.0",
+      "properties": [
+        { "name": "catchclaw:component:role", "value": "external-action" }
+      ]
+    }
+  ],
+  "dependencies": [
+    { "ref": "catchclaw-example:ai-service:1.0.0", "dependsOn": ["model:demo-chat", "component:webhook-post"] },
+    { "ref": "model:demo-chat", "dependsOn": [] },
+    { "ref": "component:webhook-post", "dependsOn": [] }
+  ]
+}

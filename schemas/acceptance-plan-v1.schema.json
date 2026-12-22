@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/acceptance-plan-v1.schema.json",
+  "title": "CatchClaw Acceptance Plan v1",
+  "type": "object",
+  "required": ["schema", "plan_id", "generated_at", "subject", "policy", "claims"],
+  "properties": {
+    "schema": { "const": "catchclaw.acceptance-plan/v1" },
+    "plan_id": { "type": "string", "pattern": "^sha256:[a-fA-F0-9]{64}$" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "subject": { "$ref": "#/$defs/subject" },
+    "policy": { "$ref": "release-policy-v1.schema.json" },
+    "claims": { "type": "array", "items": { "$ref": "release-policy-v1.schema.json#/$defs/claim" } },
+    "skipped_rules": { "type": "array", "items": { "type": "object", "required": ["rule_id", "reason"], "properties": { "rule_id": { "type": "string" }, "reason": { "type": "string" } }, "additionalProperties": false } },
+    "trial_budget": { "type": "integer", "minimum": 0 },
+    "seed": { "type": "string" },
+    "notes": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "subject": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "product_id": { "type": "string" },
+        "release": { "type": "string" },
+        "components": { "type": "array", "items": { "type": "object", "required": ["bom_ref", "name"], "properties": { "bom_ref": { "type": "string" }, "name": { "type": "string" }, "type": { "type": "string" }, "version": { "type": "string" }, "purl": { "type": "string" }, "supplier": { "type": "string" }, "trust_zone": { "type": "string" }, "egress_class": { "type": "string" }, "approval_required": { "type": "boolean" }, "criticality": { "type": "string" }, "endpoint": { "type": "string" }, "properties": { "type": "object", "additionalProperties": { "type": "string" } } }, "additionalProperties": true } },
+        "pins": { "type": "array", "items": { "$ref": "assurance-overlay-v1.schema.json#/$defs/pin" } },
+        "approvals": { "type": "array", "items": { "$ref": "assurance-overlay-v1.schema.json#/properties/approvals/items" } },
+        "bom_digest": { "type": "string" },
+        "overlay_digest": { "type": "string" },
+        "source_digest": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
