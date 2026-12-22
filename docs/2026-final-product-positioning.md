@@ -1,6 +1,7 @@
 # CatchClaw Final Product Positioning
 
-- Status: Canonical positioning, v6
+- Status: Historical positioning for the 7.x acceptance workflow
+- Forward plan: [Enterprise AI agent security](enterprise/README.en.md) · [中文开发计划](enterprise/README.md)
 - Date: 2026-12-22
 - Supersedes: all previous product strategy, compass and roadmap naming
 

@@ -39,7 +39,9 @@
 >
 > **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
 
-The supported Go source is in the go/ directory (v7.4.0). Localized READMEs may lag; this file is authoritative. See the [canonical product positioning](docs/2026-final-product-positioning.md), [overall technical roadmap](docs/2026-overall-technical-roadmap.md), and [technical development plan](docs/2026-technical-development-plan.md).
+The supported Go source is in the go/ directory (v7.4.0). Localized READMEs may lag. This file describes the current product.
+
+The [enterprise AI agent security plan](docs/enterprise/README.en.md) ([中文技术开发计划](docs/enterprise/README.md)) covers future work on agent inventory, risk identification, assisted remediation and independent verification across regions and languages. The [7.x acceptance design](docs/2026-final-product-positioning.md) remains available for background.
 
 ---
 
