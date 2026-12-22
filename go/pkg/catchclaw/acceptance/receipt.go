@@ -117,36 +117,26 @@ func (o Options) Clock() string {
 
 // Request is everything a verifier may look at.
 type Request struct {
-	Claim   Claim
+	Claim Claim
+	// Bundle contains only usable evidence for engine-created requests.
 	Bundle  *evidence.Bundle
 	Subject Subject
 	Options Options
+	view    *ClaimEvidence
 }
 
-// Items returns the bundle items a verifier is allowed to reason about,
-// narrowed to the claim's components when the claim names any.
+// Evidence returns the engine's claim evidence view. Standalone callers can
+// supply Bundle and Claim to get the same filtering and integrity checks.
+func (r Request) Evidence() *ClaimEvidence {
+	if r.view != nil {
+		return r.view
+	}
+	return Index(r.Bundle).forClaim(r.Claim)
+}
+
+// Items returns detached copies of the usable evidence applicable to the claim.
 func (r Request) Items() []evidence.Item {
-	if r.Bundle == nil {
-		return nil
-	}
-	items := r.Bundle.Items
-	if len(r.Claim.Components) == 0 {
-		return items
-	}
-	var matched []evidence.Item
-	for _, item := range items {
-		if item.Component == "" {
-			matched = append(matched, item)
-			continue
-		}
-		for _, component := range r.Claim.Components {
-			if strings.EqualFold(item.Component, component) {
-				matched = append(matched, item)
-				break
-			}
-		}
-	}
-	return matched
+	return r.Evidence().Items()
 }
 
 // Param reads a verifier parameter with a fallback.

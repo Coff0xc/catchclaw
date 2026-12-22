@@ -326,7 +326,7 @@ func checkProducer(v acceptance.Verdict, s *scope) acceptance.Verdict {
 	if len(items) == 0 {
 		return s.missing(v, "no producer report was imported", "producer_report")
 	}
-	relevant := speakToClaim(items, s)
+	relevant := scoped(items, s)
 	if len(relevant) == 0 {
 		return s.missing(v, "imported reports do not cover this claim's control or component", "producer_coverage")
 	}
@@ -364,38 +364,6 @@ func filterAttested(items []evidence.Item) []evidence.Item {
 		}
 	}
 	return out
-}
-
-// speakToClaim keeps producer evidence scoped. A report about a different control
-// or a different component is not evidence here, which is what stops a big scan
-// from making unrelated claims look covered.
-func speakToClaim(items []evidence.Item, s *scope) []evidence.Item {
-	controls := claimControls(s.req.Claim)
-	var out []evidence.Item
-	for _, item := range items {
-		if !matchesComponent(item, s.components()) {
-			continue
-		}
-		if len(controls) > 0 && len(item.Controls) > 0 && !intersectsFold(controls, item.Controls) {
-			continue
-		}
-		if len(s.req.Claim.ID) > 0 && len(item.Claims) > 0 && !containsFold(item.Claims, s.req.Claim.ID) {
-			continue
-		}
-		out = append(out, item)
-	}
-	return out
-}
-
-func intersectsFold(a, b []string) bool {
-	for _, left := range a {
-		for _, right := range b {
-			if strings.EqualFold(left, right) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func containsFold(values []string, wanted string) bool {
@@ -495,29 +463,21 @@ func checkApproval(v acceptance.Verdict, s *scope) acceptance.Verdict {
 	v.Evidence = acceptance.EvidenceSupported
 	v.Detail = "approval recorded by " + live[0].Actor
 	if live[0].EvidenceID != "" {
-		if item, ok := findItem(s.items, live[0].EvidenceID); ok && s.localIntact(item) {
-			v.Evidence = acceptance.EvidenceVerified
+		item, found := findItem(s.items, live[0].EvidenceID)
+		if found {
 			v.EvidenceIDs = append(v.EvidenceIDs, item.ID)
+		}
+		if found && s.localIntact(item) {
+			v.Evidence = acceptance.EvidenceVerified
 			v.Detail += " with the signed record present in the bundle"
 		} else {
-			v.EvidenceIDs = append(v.EvidenceIDs, live[0].EvidenceID)
-			v.Conditions = append(v.Conditions, "approval record is declared but its evidence item is not recomputable here")
+			v.Conditions = append(v.Conditions, "approval record is declared without reproducible evidence in this claim")
 		}
 	}
 	if len(live) > 1 {
 		v.Detail += " (plus " + strconv.Itoa(len(live)-1) + " more)"
 	}
 	return v
-}
-
-// claimControls lists the control identifiers a claim speaks to.
-func claimControls(claim acceptance.Claim) []string {
-	out := make([]string, 0, len(claim.Controls)+1)
-	if claim.Control != "" {
-		out = append(out, claim.Control)
-	}
-	out = append(out, claim.Controls...)
-	return out
 }
 
 func findItem(items []evidence.Item, id string) (evidence.Item, bool) {
