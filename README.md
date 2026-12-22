@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/cover.jpg" width="100%" alt="CatchClaw · AI security checks">
+</p>
+
 <h1 align="center">🦞 CatchClaw</h1>
 
 <p align="center">
