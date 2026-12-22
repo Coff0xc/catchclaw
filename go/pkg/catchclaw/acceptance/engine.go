@@ -28,6 +28,12 @@ func Evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 	if err := plan.Validate(); err != nil {
 		return nil, err
 	}
+	if index == nil {
+		index = Index(nil)
+	}
+	if index.digestErr != nil {
+		return nil, fmt.Errorf("digest evidence bundle: %w", index.digestErr)
+	}
 	evaluation := &Evaluation{}
 	for _, claim := range plan.Claims {
 		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts)
@@ -43,17 +49,19 @@ func Evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 
 func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIndex, registry *Registry, opts Options) (Receipt, []string, error) {
 	receipt := Receipt{
-		Schema:      ReceiptSchema,
-		ClaimID:     claim.ID,
-		EvaluatedAt: opts.Clock(),
-		Explain:     []string{},
+		Schema:       ReceiptSchema,
+		ClaimID:      claim.ID,
+		EvaluatedAt:  opts.Clock(),
+		Explain:      []string{},
+		BundleDigest: index.digest,
 	}
 	var warnings []string
 	var cited []string
 	var explain []string
 	var conflicts []Conflict
 
-	req := Request{Claim: claim, Bundle: index.Bundle(), Subject: plan.Subject, Options: opts}
+	view := index.forClaim(claim)
+	req := Request{Claim: claim, Subject: plan.Subject, Options: opts, view: view}
 	for _, spec := range claim.Verifiers {
 		verifier, err := registry.Build(spec)
 		if err != nil {
@@ -63,6 +71,7 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 			warnings = append(warnings, fmt.Sprintf("%s: %v", claim.ID, err))
 			continue
 		}
+		req.Bundle = view.bundleForVerifier()
 		verdict, err := verifier.Verify(ctx, req)
 		if err != nil {
 			name := spec.Type
@@ -75,6 +84,16 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 		}
 		if verdict.Verifier == "" {
 			verdict.Verifier = spec.Type
+		}
+		if issues := view.citationExclusions(claim, verdict.EvidenceIDs); len(issues) > 0 {
+			verdict.Evidence = EvidenceMissing
+			verdict.Security = SecurityUnknown
+			verdict.EvidenceIDs = nil
+			verdict.Trials = nil
+			verdict.Conditions = nil
+			verdict.Detail = "verifier cited evidence outside the usable claim set"
+			verdict.Gaps = append(verdict.Gaps, issues...)
+			explain = append(explain, spec.Type+": "+strings.Join(issues, "; "))
 		}
 		enforced, changed := EnforceIntegrity(verdict, index)
 		if changed {
@@ -90,15 +109,12 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 
 	// Evidence that disagrees with itself, or that was tampered with, holds the
 	// claim instead of being averaged into whichever conclusion is convenient.
-	usable, quarantined := index.ForClaim(claim)
-	conflicts = append(conflicts, index.Contradictions(usable)...)
-	for _, item := range quarantined {
-		if item.Outcome != evidence.OutcomeViolation && item.Outcome != evidence.OutcomeNoViolation {
-			continue
-		}
+	conflicts = append(conflicts, index.contradictions(view.items, claimControls(claim))...)
+	for _, item := range view.quarantined {
+		integrity := index.IntegrityFor(item.ID)
 		conflicts = append(conflicts, Conflict{
 			Kind:   "integrity_mismatch",
-			Detail: fmt.Sprintf("item %s was quarantined because its payload does not match its recorded digest", item.ID),
+			Detail: fmt.Sprintf("item %s was quarantined: %s", item.ID, integrity.Detail),
 			Left:   item.ID,
 		})
 	}
@@ -171,7 +187,6 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 	receipt.FollowUps = uniqueSorted(followUpsFor(outcome, level))
 	explain = append(explain, receipt.Conditions...)
 	receipt.Explain = dedupeNonEmpty(explain)
-	receipt.BundleDigest, _ = digestOf(index.Bundle())
 	hash, err := receipt.digest()
 	if err != nil {
 		return receipt, warnings, err
@@ -271,13 +286,6 @@ func dedupeNonEmpty(values []string) []string {
 		out = append(out, trimmed)
 	}
 	return out
-}
-
-func digestOf(bundle *evidence.Bundle) (string, error) {
-	if bundle == nil {
-		return "", nil
-	}
-	return bundle.Digest()
 }
 
 // ReceiptsByID indexes receipts for gate and challenge tooling.

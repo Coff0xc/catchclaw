@@ -103,7 +103,7 @@ func BuildProfile(ctx context.Context, plan *Plan, bundle *evidence.Bundle, regi
 		PlanID:       plan.PlanID,
 		Policy:       plan.Policy,
 		PolicyDigest: policyDigest,
-		BundleDigest: indexDigest(bundle),
+		BundleDigest: index.digest,
 		Subject:      plan.Subject,
 		Claims:       append([]Claim(nil), plan.Claims...),
 		Receipts:     evaluation.Receipts,
@@ -122,17 +122,6 @@ func BuildProfile(ctx context.Context, plan *Plan, bundle *evidence.Bundle, regi
 	}
 	profile.ProfileID = id
 	return profile, nil
-}
-
-func indexDigest(bundle *evidence.Bundle) string {
-	if bundle == nil {
-		return ""
-	}
-	digest, err := bundle.Digest()
-	if err != nil {
-		return ""
-	}
-	return digest
 }
 
 // digest is the profile identity: everything except the id, timestamp and
