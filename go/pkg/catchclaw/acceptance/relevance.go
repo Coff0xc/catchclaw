@@ -16,22 +16,36 @@ import (
 //     intersects them; an unscoped report cannot cover a scoped control;
 //  4. otherwise the item is in scope.
 func Relevant(claim Claim, item evidence.Item) bool {
-	if len(claim.Components) > 0 && item.Component != "" && !foldIn(claim.Components, item.Component) {
-		return false
+	return scopeExclusion(claim, item) == ""
+}
+
+func scopeExclusion(claim Claim, item evidence.Item) string {
+	if len(claim.Components) > 0 && strings.TrimSpace(item.Component) != "" && !foldIn(claim.Components, item.Component) {
+		return "component does not match the claim"
 	}
 	if len(item.Claims) > 0 && !foldIn(item.Claims, claim.ID) {
-		return false
+		return "claim hints exclude this claim"
 	}
-	controls := claimControls(claim)
-	if len(controls) > 0 {
-		if len(item.Controls) == 0 {
-			return false
+	scopedControl := strings.TrimSpace(claim.Control)
+	if scopedControl != "" && foldIn(item.Controls, scopedControl) {
+		return ""
+	}
+	if !intersectsFold(claim.Controls, item.Controls) && (scopedControl != "" || hasScope(claim.Controls)) {
+		if !hasScope(item.Controls) {
+			return "evidence names no control"
 		}
-		if !intersectsFold(controls, item.Controls) {
-			return false
+		return "controls do not overlap the claim"
+	}
+	return ""
+}
+
+func hasScope(values []string) bool {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 func foldIn(values []string, wanted string) bool {
@@ -45,7 +59,7 @@ func foldIn(values []string, wanted string) bool {
 
 func intersectsFold(left, right []string) bool {
 	for _, candidate := range left {
-		if foldIn(right, candidate) {
+		if strings.TrimSpace(candidate) != "" && foldIn(right, candidate) {
 			return true
 		}
 	}
