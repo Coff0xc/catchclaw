@@ -41,6 +41,25 @@ hand-maintained fixture expectations.
 Root schemas describe the public evidence bundle, overlay, policy, plan,
 receipt, profile, drift, challenge and gate documents.
 
+The inventory examples include CycloneDX 1.5 and [SPDX 2.3](bom.spdx.json).
+The inventory reader projects package identity, supplier, version, package URL
+and checksum fields into the plan. It reports unrecognized versions with the
+supported inventory versions.
+
+The synthetic [decision facts](decision-facts.json) file has English and
+Simplified Chinese views. Run these commands from the repository root.
+
+~~~sh
+catchclaw localize --lang en --json examples/acceptance/decision-facts.json
+catchclaw localize --lang zh-Hans --json examples/acceptance/decision-facts.json
+~~~
+
+The JSON view carries the original facts and separate display text. The
+`en-XA` and `ar-XB` test locales exercise longer text and right-to-left layout.
+An unsupported language or missing translation produces an English message
+with a fallback reason. Every message key has a declared reason code and
+parameter types.
+
 The producers directory contains synthetic contract fixtures for the PyRIT
 adversarial benchmark exporter and AI-Infra-Guard Agent Scan report v1. PyRIT
 attack outcomes remain inconclusive until a claim-bound scorer interprets them.

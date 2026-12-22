@@ -1,0 +1,39 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "Example CRM Connector",
+  "documentNamespace": "https://example.invalid/spdx/crm-connector-1.2.0",
+  "creationInfo": {
+    "created": "2026-12-21T12:00:00Z",
+    "creators": ["Tool: CatchClaw-Example"]
+  },
+  "documentDescribes": ["SPDXRef-CRM"],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-CRM",
+      "name": "crm-connector",
+      "versionInfo": "1.2.0",
+      "supplier": "Organization: Example Engineering",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "APPLICATION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:generic/crm-connector@1.2.0"
+        }
+      ],
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "messages": {
+    "decision.outcome": {
+      "other": "发布结论：{outcome}"
+    },
+    "decision.blocker": {
+      "other": "阻断规则 {rule}（声明：{claim_id}，严重程度：{severity}）"
+    },
+    "verification.missing_effective_state": {
+      "other": "部署 {deployment_id} 缺少 {count} 条实际生效状态的观测。"
+    }
+  },
+  "outcomes": {
+    "accept": "接受",
+    "hold": "暂缓",
+    "reject": "拒绝",
+    "insufficient_evidence": "证据不足"
+  }
+}
