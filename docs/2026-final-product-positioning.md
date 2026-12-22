@@ -1,6 +1,6 @@
 # CatchClaw Final Product Positioning
 
-- Status: Canonical positioning, v4
+- Status: Canonical positioning, v5
 - Date: 2026-12-22
 - Supersedes: all previous product strategy, compass and roadmap naming
 
@@ -387,9 +387,10 @@ Contribution types:
 
 The measures below are product hypotheses, not reported results. The repository
 currently has synthetic acceptance fixtures and CI checks, but no external report
-corpus, maintainer task timing, reviewer comprehension study or performance
-baseline. Keep measured values `not collected` until a repeatable study or
-benchmark exists.
+corpus, maintainer task timing, reviewer comprehension study or end-to-end
+performance baseline. A local microbenchmark now covers one 4,096-item evidence
+normalization path; it is not a representative import workload. Keep broader
+measures `not collected` until a repeatable study or benchmark exists.
 
 - Can a maintainer produce a signed release decision in minutes?
 - Can a reviewer understand why a claim was accepted or rejected in two minutes?
@@ -408,6 +409,7 @@ Use the following evidence before turning these into claims:
 | Statistical honesty | Clustered trial fixtures with known rates and dependence structure | Synthetic tests exist; external sample not collected |
 | Challenge quality | Before/after verifier decisions for accepted community challenges | Not collected |
 | Adoption | Public release profiles with a verifiable signature and receipt chain | Not collected |
+| Evidence normalization | `go test ./pkg/catchclaw/acceptance -run '^$' -bench '^BenchmarkUniqueStrings4KDescending$' -benchmem` | Local synthetic baseline: 0.141 ms/op after sorting change; end-to-end import profile not collected |
 
 The current automated suite proves the covered synthetic cases, not user time,
 reviewer understanding or ecosystem adoption. Add those measures to CI or a
