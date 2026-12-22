@@ -172,6 +172,25 @@ jobs:
           ./catchclaw accept verify "$profile" --trust "$work/public.pem"
           ./catchclaw accept gate "$profile" --trust "$work/public.pem"
 
+      - name: SPDX inventory and localized decision facts
+        run: |
+          set -euo pipefail
+          examples=../examples/acceptance
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          ./catchclaw accept init --bom "$examples/bom.spdx.json" \
+            --policy "$examples/policy-statistical.yaml" --out "$work/spdx-plan.json"
+          jq -e '.subject.version == "1.2.0" and any(.subject.components[];
+            .bom_ref == "SPDXRef-CRM" and .purl == "pkg:generic/crm-connector@1.2.0")' "$work/spdx-plan.json"
+          facts="$examples/decision-facts.json"
+          ./catchclaw localize --lang en --json "$facts" > "$work/en.json"
+          ./catchclaw localize --lang zh-Hans --json "$facts" > "$work/zh-Hans.json"
+          jq -es --slurpfile input "$facts" '
+            length == 2 and all(.[]; .facts == $input[0]) and
+            .[0].messages[0].language == "en" and .[1].messages[0].language == "zh-Hans" and
+            .[0].messages[0].text != .[1].messages[0].text
+          ' "$work/en.json" "$work/zh-Hans.json"
+
       - name: Cross-compile
         run: |
           set -euo pipefail

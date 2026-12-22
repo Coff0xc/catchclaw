@@ -1,0 +1,20 @@
+{
+  "messages": {
+    "decision.outcome": {
+      "other": "Release decision: {outcome}"
+    },
+    "decision.blocker": {
+      "other": "Blocking rule {rule} (claim: {claim_id}, severity: {severity})"
+    },
+    "verification.missing_effective_state": {
+      "one": "Deployment {deployment_id} is missing {count} effective-state observation.",
+      "other": "Deployment {deployment_id} is missing {count} effective-state observations."
+    }
+  },
+  "outcomes": {
+    "accept": "Accepted",
+    "hold": "On hold",
+    "reject": "Rejected",
+    "insufficient_evidence": "Insufficient evidence"
+  }
+}
