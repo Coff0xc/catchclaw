@@ -93,33 +93,15 @@ func (p *paramVerifier) Verify(_ context.Context, req acceptance.Request) (accep
 // scope is the evidence view a verifier works from: usable items only, already
 // narrowed to the claim, plus parameter access.
 type scope struct {
-	req         acceptance.Request
-	spec        acceptance.VerifierSpec
-	items       []evidence.Item
-	quarantined int
+	req   acceptance.Request
+	spec  acceptance.VerifierSpec
+	view  *acceptance.ClaimEvidence
+	items []evidence.Item
 }
 
 func newScope(req acceptance.Request, spec acceptance.VerifierSpec) *scope {
-	s := &scope{req: req, spec: spec}
-	if req.Bundle == nil {
-		return s
-	}
-	base := req.Bundle.BaseDir()
-	for _, item := range req.Items() {
-		validID, idErr := item.CheckID()
-		if idErr != nil || !validID {
-			s.quarantined++
-			continue
-		}
-		switch item.Integrity(base).Status {
-		case evidence.IntegrityMismatch, evidence.IntegrityInvalid, evidence.IntegrityMissingFile:
-			s.quarantined++
-			continue
-		}
-		s.items = append(s.items, item)
-	}
-	return s
-
+	view := req.Evidence()
+	return &scope{req: req, spec: spec, view: view, items: view.Items()}
 }
 
 // param reads a verifier parameter, falling back to the claim-level request.
@@ -156,13 +138,7 @@ func (s *scope) components() []string {
 // localIntact reports whether the operator captured the item and its payload
 // digest recomputes here. This is the gate on "verified".
 func (s *scope) localIntact(item evidence.Item) bool {
-	if !item.Local() {
-		return false
-	}
-	if s.req.Bundle == nil {
-		return false
-	}
-	return item.Integrity(s.req.Bundle.BaseDir()).Verified()
+	return item.Local() && s.view.IntegrityFor(item.ID).Verified()
 }
 
 // levelFor returns the strongest level a set of cited items can support.
@@ -204,11 +180,11 @@ func (s *scope) constrained(v acceptance.Verdict, detail string, gaps ...string)
 }
 
 func matchesComponent(item evidence.Item, components []string) bool {
-	if len(components) == 0 || item.Component == "" {
+	if len(components) == 0 || strings.TrimSpace(item.Component) == "" {
 		return true
 	}
 	for _, component := range components {
-		if strings.EqualFold(item.Component, component) {
+		if strings.EqualFold(strings.TrimSpace(item.Component), strings.TrimSpace(component)) {
 			return true
 		}
 	}
