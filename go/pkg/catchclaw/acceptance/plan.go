@@ -240,6 +240,11 @@ func (p Plan) digest() (string, error) {
 
 // Validate checks the plan contract.
 func (p Plan) Validate() error {
+	if p.PlanID != "" {
+		if err := p.CheckIdentity(); err != nil {
+			return err
+		}
+	}
 	if p.Schema != "" && p.Schema != PlanSchema {
 		return fmt.Errorf("%w: unsupported plan schema %q", ErrPlan, p.Schema)
 	}
@@ -253,6 +258,39 @@ func (p Plan) Validate() error {
 		if err := claim.Validate(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// CheckIdentity requires a compiled plan and checks its recorded content identity.
+func (p Plan) CheckIdentity() error {
+	if p.Schema != PlanSchema || !evidence.IsHash(p.PlanID) {
+		return fmt.Errorf("%w: a compiled plan with a valid id is required", ErrPlan)
+	}
+	expected, err := p.digest()
+	if err != nil {
+		return err
+	}
+	if p.PlanID != expected {
+		return fmt.Errorf("%w: plan id does not match its content", ErrPlan)
+	}
+	return nil
+}
+
+// CheckOverlay validates the actual overlay, including its producer trust settings.
+func (p Plan) CheckOverlay(overlay *Overlay) error {
+	if overlay == nil {
+		if p.Subject.OverlayDigest == "" {
+			return nil
+		}
+		return fmt.Errorf("%w: the overlay used to compile the plan is required", ErrPlan)
+	}
+	digest, err := overlay.contentDigest()
+	if err != nil {
+		return err
+	}
+	if digest != p.Subject.OverlayDigest {
+		return fmt.Errorf("%w: actual overlay does not match the plan's overlay digest", ErrPlan)
 	}
 	return nil
 }
@@ -272,6 +310,9 @@ func (p *Plan) SavePlan(path string) error {
 	if p.Schema == "" {
 		p.Schema = PlanSchema
 	}
+	if err := p.CheckIdentity(); err != nil {
+		return err
+	}
 	return saveJSON(path, p)
 }
 
@@ -285,8 +326,8 @@ func LoadPlan(path string) (*Plan, error) {
 	if err := parseJSON(data, &plan, path); err != nil {
 		return nil, err
 	}
-	if plan.Schema == "" {
-		plan.Schema = PlanSchema
+	if plan.PlanID == "" {
+		return nil, fmt.Errorf("%w: stored plan has no id", ErrPlan)
 	}
 	if err := plan.Validate(); err != nil {
 		return nil, err

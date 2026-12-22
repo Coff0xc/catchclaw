@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/challenge"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/drift"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/presentation"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/verifier"
 )
 
@@ -186,6 +188,7 @@ func acceptRun(args []string) {
 	var reports stringList
 	set.Var(&reports, "reports", "Evidence report file or directory (repeatable)")
 	out := set.String("out", "", "Profile output path")
+	bundleOut := set.String("bundle-out", "", "Write normalized candidate evidence evaluated by this run")
 	jsonOutput := set.Bool("json", false, "Emit profile JSON")
 	trials := set.Int("trials", 0, "Maximum trial budget")
 	seed := set.String("seed", "", "Trial seed metadata")
@@ -207,6 +210,9 @@ func acceptRun(args []string) {
 		if loadErr != nil {
 			acceptFail("load overlay: %v", loadErr)
 		}
+		if err := plan.CheckOverlay(overlay); err != nil {
+			acceptFail("check overlay: %v", err)
+		}
 		importOptions = acceptance.OptionsForOverlay(overlay)
 	}
 	bundle, notes, err := acceptance.LoadEvidencePaths(reports, importOptions)
@@ -214,6 +220,12 @@ func acceptRun(args []string) {
 		acceptFail("load evidence: %v", err)
 	}
 	bundle.Subject = plan.Subject.Name + " " + plan.Subject.Version
+	if *bundleOut != "" {
+		checkDistinctAcceptanceOutputs(*out, *bundleOut)
+		if err := bundle.Save(*bundleOut); err != nil {
+			acceptFail("save normalized candidate evidence: %v", err)
+		}
+	}
 	profile, err := acceptance.BuildProfile(context.Background(), plan, bundle, verifier.NewRegistry(), acceptance.Options{TrialBudget: *trials, Seed: *seed}, acceptance.Tool{Name: "catchclaw", Version: buildinfo.Version})
 	if err != nil {
 		acceptFail("evaluate plan: %v", err)
@@ -239,6 +251,7 @@ func acceptRun(args []string) {
 func acceptShow(args []string) {
 	set := flag.NewFlagSet("accept show", flag.ContinueOnError)
 	explain := set.Bool("explain", true, "Render reviewer explanation")
+	factsOut := set.String("facts-out", "", "Write language-independent decision facts to a new file")
 	jsonOutput := set.Bool("json", false, "Emit profile JSON")
 	set.SetOutput(os.Stderr)
 	args = flagsFirst(args, set)
@@ -255,6 +268,9 @@ func acceptShow(args []string) {
 	if err := profile.CheckIntegrity(); err != nil {
 		acceptFail("profile integrity: %v", err)
 	}
+	if *factsOut != "" {
+		writeDecisionFacts(*factsOut, *profile, profile.Decision)
+	}
 	if *jsonOutput {
 		printAcceptanceJSON(profile)
 	} else if *explain {
@@ -266,6 +282,11 @@ func acceptShow(args []string) {
 
 func acceptGate(args []string) {
 	set := flag.NewFlagSet("accept gate", flag.ContinueOnError)
+	strict := set.Bool("strict", false, "Require authorized signers and independently pinned release inputs")
+	authorizationPath := set.String("authorization", "", "Operator-controlled release authorization JSON for strict mode")
+	planPath := set.String("plan", "", "Pinned compiled plan for strict mode")
+	overlayPath := set.String("overlay", "", "Actual Assurance Overlay used to compile the plan")
+	factsOut := set.String("facts-out", "", "Write language-independent decision facts to a new file")
 	baselinePath := set.String("baseline", "", "Previously accepted profile")
 	bundlePath := set.String("bundle", "", "Candidate evidence bundle")
 	var trustPaths stringList
@@ -281,6 +302,13 @@ func acceptGate(args []string) {
 	if set.NArg() != 1 {
 		acceptFail("gate requires one candidate profile path")
 	}
+	if *strict && (*authorizationPath == "" || *planPath == "" || *baselinePath == "" || *bundlePath == "" || len(trustPaths) == 0) {
+		acceptFail("strict gate requires --authorization, --plan, --baseline, --bundle and --trust")
+	}
+	if !*strict && (*authorizationPath != "" || *planPath != "" || *overlayPath != "") {
+		acceptFail("gate requires --strict with --authorization, --plan or --overlay")
+	}
+	checkDistinctAcceptanceOutputs(*out, *factsOut)
 	profile, err := acceptance.LoadProfile(set.Arg(0))
 	if err != nil {
 		acceptFail("load profile: %v", err)
@@ -289,7 +317,9 @@ func acceptGate(args []string) {
 		acceptFail("profile integrity: %v", err)
 	}
 	trusted := loadTrustedKeys(trustPaths)
-	verifyProfileForGate(profile, trusted)
+	if !*strict {
+		verifyProfileForGate(profile, trusted)
+	}
 	var baseline *acceptance.Profile
 	var findings []acceptance.DriftFinding
 	var bundle *evidence.Bundle
@@ -301,20 +331,15 @@ func acceptGate(args []string) {
 		if err := baseline.CheckIntegrity(); err != nil {
 			acceptFail("baseline integrity: %v", err)
 		}
-		verifyProfileForGate(baseline, trusted)
+		if !*strict {
+			verifyProfileForGate(baseline, trusted)
+		}
 	}
 	if *bundlePath != "" {
 		bundle, err = evidence.LoadBundle(*bundlePath)
 		if err != nil {
 			acceptFail("load evidence bundle: %v", err)
 		}
-	}
-	if baseline != nil {
-		report, compareErr := drift.Compare(baseline, profile, bundle)
-		if compareErr != nil {
-			acceptFail("compare baseline: %v", compareErr)
-		}
-		findings = report.Findings
 	}
 	challenges := make([]acceptance.Challenge, 0, len(challengePaths))
 	for _, path := range challengePaths {
@@ -326,19 +351,44 @@ func acceptGate(args []string) {
 		if err := json.Unmarshal(data, &item); err != nil {
 			acceptFail("decode challenge: %v", err)
 		}
-		if item.Signature != nil {
+		if !*strict {
 			verified, err := attestation.Verify(&item, trusted...)
 			if err != nil || !verified.Valid || (len(trusted) > 0 && !verified.Trusted) {
 				acceptFail("challenge %s has an invalid signature: %v", path, err)
 			}
-		} else {
-			acceptFail("challenge %s is unsigned", path)
 		}
 		challenges = append(challenges, item)
 	}
-	report, err := acceptance.Gate(profile, findings, challenges, time.Now().UTC().Format(time.RFC3339))
+	now := time.Now().UTC()
+	if *strict {
+		checkStrictReleaseInputs(*authorizationPath, *planPath, *overlayPath, attestation.ReleaseInputs{
+			Candidate: profile, Baseline: baseline, Bundle: bundle, Challenges: challenges, Trusted: trusted, At: now,
+		})
+	} else {
+		fmt.Fprintln(os.Stderr, "gate demo mode: signature checks alone do not authorize a release; use --strict for release authorization")
+	}
+	if baseline != nil {
+		report, compareErr := drift.Compare(baseline, profile, bundle)
+		if compareErr != nil {
+			acceptFail("compare baseline: %v", compareErr)
+		}
+		findings = report.Findings
+	}
+	report, err := acceptance.Gate(profile, findings, challenges, now.Format(time.RFC3339))
 	if err != nil {
 		acceptFail("evaluate gate: %v", err)
+	}
+	if baseline != nil {
+		report.BaselineID = baseline.ProfileID
+		report.BaselineDecision = &baseline.Decision
+	}
+	if *strict {
+		report.Notes = "Strict gate: operator-pinned inputs and active release roles checked."
+	} else {
+		report.Notes = "Demo gate: release authorization was not checked."
+	}
+	if *factsOut != "" {
+		writeDecisionFacts(*factsOut, *profile, report.Final)
 	}
 	if *out != "" {
 		if err := saveAcceptanceJSON(*out, report); err != nil {
@@ -350,6 +400,55 @@ func acceptGate(args []string) {
 	}
 	if report.Final.Outcome != acceptance.OutcomeAccept {
 		os.Exit(2)
+	}
+}
+
+func checkStrictReleaseInputs(authorizationPath, planPath, overlayPath string, inputs attestation.ReleaseInputs) {
+	authorization, err := attestation.LoadReleaseAuthorization(authorizationPath)
+	if err != nil {
+		acceptFail("load release authorization: %v", err)
+	}
+	inputs.Plan, err = acceptance.LoadPlan(planPath)
+	if err != nil {
+		acceptFail("load pinned plan: %v", err)
+	}
+	if overlayPath != "" {
+		inputs.Overlay, err = acceptance.LoadOverlay(overlayPath)
+		if err != nil {
+			acceptFail("load actual overlay: %v", err)
+		}
+	}
+	if err := authorization.CheckReleaseInputs(inputs); err != nil {
+		acceptFail("validate strict release: %v", err)
+	}
+}
+
+func checkDistinctAcceptanceOutputs(first, second string) {
+	if first == "" || second == "" {
+		return
+	}
+	firstPath, firstErr := filepath.Abs(first)
+	secondPath, secondErr := filepath.Abs(second)
+	if firstErr != nil || secondErr != nil || strings.EqualFold(firstPath, secondPath) {
+		acceptFail("distinct output paths are required")
+	}
+}
+
+func writeDecisionFacts(path string, profile acceptance.Profile, decision acceptance.Decision) {
+	data, err := json.MarshalIndent(presentation.FromDecision(profile, decision), "", "  ")
+	if err != nil {
+		acceptFail("encode decision facts: %v", err)
+	}
+	// Require a new path so this sidecar cannot overwrite an input archive.
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		acceptFail("create decision facts: %v", err)
+	}
+	_, writeErr := file.Write(append(data, '\n'))
+	closeErr := file.Close()
+	if writeErr != nil || closeErr != nil {
+		_ = os.Remove(path)
+		acceptFail("save decision facts: write %v, close %v", writeErr, closeErr)
 	}
 }
 
