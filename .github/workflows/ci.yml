@@ -89,6 +89,10 @@ jobs:
       - name: Coverage summary
         run: go tool cover -func=coverage.out
 
+      - name: Verifier coverage floor
+        run: |
+          awk '$1 ~ /pkg\/catchclaw\/verifier\// { total += $2; if ($3 > 0) covered += $2 } END { percent = 100 * covered / total; printf "verifier statement coverage: %.1f%%\n", percent; if (percent < 60) exit 1 }' coverage.out
+
       - name: Upload coverage
         uses: actions/upload-artifact@v7
         with:

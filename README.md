@@ -471,7 +471,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). PRs must keep **CI** green.
 
 | Workflow | When | Checks |
 |----------|------|--------|
-| [CI](.github/workflows/ci.yml) | push / PR | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `-race` tests, coverage, host build + `list` smoke (408), cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
+| [CI](.github/workflows/ci.yml) | push / PR | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `-race` tests, coverage with a 60% verifier-package floor, host build + `list` smoke (408), cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
 | [CodeQL](.github/workflows/codeql.yml) | Go changes + weekly | CodeQL on `go/` |
 | [Release](.github/workflows/release.yml) | tag `vX.Y.Z` | Cross-build, LICENSE+LEGAL.md, SPDX SBOM, SHA-256, provenance attestation |
 

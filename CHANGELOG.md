@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Invalid DAGs (missing or repeated dependencies, duplicate IDs, missing runners, or cycles) now produce explicit scan errors instead of silently omitting nodes.
 - Challenge fixtures reject absolute, parent-directory and symlink-escaping evidence paths before loading referenced reports.
 - Evidence import normalization replaces quadratic insertion sorting with O(n log n) sorting. A local 4,096-key reverse-order microbenchmark fell from 35.4 ms/op to 0.141 ms/op; end-to-end import performance is not yet measured.
+- Verifier regression tests now cover digest, provenance, config, producer, statement, approval, schema/model pin and OOB/replay outcomes; local verifier statement coverage rose from 20.4% to 69.1%, with a 60% floor enforced in CI.
 
 ## [7.4.0] - 2026-12-21
 
