@@ -138,6 +138,10 @@ func ImportEvidenceBytes(name string, data []byte, opts EvidenceOptions) ([]evid
 		items, err = importOpenVEX(data, base, opts)
 	case "provenance":
 		items, err = importProvenance(data, base, opts)
+	case "pyrit-benchmark":
+		items, err = importPyRITBenchmark(data, base, opts)
+	case "ai-infra-agent-scan":
+		items, err = importAIInfraAgentScan(data, base, opts)
 	case "findings":
 		items, err = importFindings(data, base, opts)
 	case "bundle":
@@ -189,6 +193,16 @@ func detectEvidenceFormat(data []byte) string {
 	if _, ok := probe["schema"]; ok {
 		if text, _ := probe["schema"].(string); strings.HasPrefix(text, "catchclaw.evidence-bundle") {
 			return "bundle"
+		}
+	}
+	if version, _ := probe["schema_version"].(string); strings.HasPrefix(version, "agent-security-report@") {
+		return "ai-infra-agent-scan"
+	}
+	if _, hasScenario := probe["scenario_result_id"]; hasScenario {
+		if _, hasRows := probe["rows"]; hasRows {
+			if _, hasTotal := probe["total"]; hasTotal {
+				return "pyrit-benchmark"
+			}
 		}
 	}
 	if _, ok := probe["runs"]; ok {
