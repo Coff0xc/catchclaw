@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Minimum Go version raised to 1.26 (`coder/websocket` v1.8.16); documentation and build metadata updated to match `go/go.mod`.
 
 ### Fixed
+- The acceptance quickstart uses a synthetic report and its matching policy. CI checks all four report imports and independently verifies the strict policy against a locally captured configuration.
 - Acceptance imports now apply the active producer trust policy to evidence bundles instead of trusting bundle-supplied local labels.
 - Replay verification only uses replay evidence with the same outcome as the claim branch; blocked or inconclusive replays cannot verify a clean capture.
 - Evidence payload references are opened under a rooted directory, preventing symlinks from escaping the bundle; payload reads remain size-bounded.

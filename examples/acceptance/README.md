@@ -7,19 +7,34 @@ The BOM uses CycloneDX 1.5. The Assurance Overlay adds trust zone, external
 egress and criticality meaning that a BOM does not encode. The strict policy
 requires locally verified evidence for its critical approval claim.
 
-The three config bundles exercise the decision table: benign should produce
-verified/satisfied and accept; vulnerable should produce verified/violated and
-reject; contradicted contains two locally intact snapshots that disagree about
-the same component and control, so the release must be held for adjudication.
-The benign fixture is the false-positive guard: it must have zero
-verified/violated receipts.
+The CLI imports each bundle as an external report. The first three cases use the
+strict policy. The statistical case uses a policy that accepts conditional
+receipts. Follow the commands in the [project README](../../README.md) to
+generate, sign, verify and gate the statistical profile.
 
-The statistical bundle is intentionally third-party and has no payload digest.
-It demonstrates that repeated evidence can support a claim while staying
-supported, never verified. Its cluster count and confidence bound are reported
-separately from a binary pass/fail.
+| CLI report | Evidence | Security | Release decision | Run exit code |
+|---|---|---|---|---:|
+| benign | supported | satisfied | insufficient evidence | 2 |
+| vulnerable | supported | violated | reject | 2 |
+| contradicted | conflicted | violated | hold | 2 |
+| statistical | supported | satisfied | accept | 0 |
 
-The expected files record stable assertions for integration and golden tests.
+The statistical bundle contains clustered trials from a synthetic third-party
+producer. The report includes the number of clusters and the confidence bound.
+
+The strict configuration claim checks whether approval is enabled in the
+snapshot. Runtime approval and the order of approval and execution require
+separate evidence. To exercise the strict path, run the local configuration test
+from the repository root. It reads raw synthetic configuration from a temporary
+workspace and evaluates both enabled and disabled settings through the Go
+acceptance engine. It signs and verifies each profile before gating.
+
+~~~sh
+cd go
+go test ./pkg/catchclaw/acceptance -run '^TestLocalApprovalConfigurationStrictGate$' -count=1
+~~~
+
+The expected files record stable assertions for the evaluator's direct-load golden tests.
 They omit generated IDs, timestamps and hashes, which are not useful as
 hand-maintained fixture expectations.
 

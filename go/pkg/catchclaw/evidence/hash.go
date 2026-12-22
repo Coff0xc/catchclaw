@@ -16,7 +16,7 @@ const HashPrefix = "sha256:"
 
 var hashPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
-// HashBytes returns the labelled SHA-256 digest of a payload.
+// HashBytes returns the labeled SHA-256 digest of a payload.
 func HashBytes(payload []byte) string {
 	sum := sha256.Sum256(payload)
 	return HashPrefix + hex.EncodeToString(sum[:])
@@ -41,7 +41,7 @@ func HashValue(value any) (string, error) {
 	return HashBytes(canonical), nil
 }
 
-// IsHash reports whether a string is a well-formed labelled digest.
+// IsHash reports whether a string is a well-formed labeled digest.
 func IsHash(value string) bool {
 	return hashPattern.MatchString(strings.TrimSpace(value))
 }
