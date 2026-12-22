@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Minimum Go version raised to 1.26 (`coder/websocket` v1.8.16); documentation and build metadata updated to match `go/go.mod`.
+- SPDX 2.3 JSON now imports using the standard version and package URL fields. Unsupported inventory versions report the recognized range.
+- The `localize` command renders decision facts offline in English and Simplified Chinese. CI tests both views and the nine published acceptance JSON Schemas.
 
 ### Fixed
 - The acceptance quickstart uses a synthetic report and its matching policy. CI checks all four report imports and independently verifies the strict policy against a locally captured configuration.
