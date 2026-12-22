@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Versioned producer adapters for PyRIT adversarial benchmark exports and AI-Infra-Guard Agent Scan agent-security-report@1 reports. PyRIT outcomes remain inconclusive until a claim-bound scorer interprets them; empty AI-Infra-Guard results count as clean only with a consistent safe/100 summary.
+- AI-Infra-Guard Agent Scan integration attribution: **Based on Tencent Zhuque Lab AI-Infra-Guard** ([upstream project](https://github.com/Tencent/AI-Infra-Guard)).
+
 ### Changed
 - Minimum Go version raised to 1.26 (`coder/websocket` v1.8.16); documentation and build metadata updated to match `go/go.mod`.
 

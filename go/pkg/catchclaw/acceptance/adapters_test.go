@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,6 +21,140 @@ func TestOptionsForOverlayKeepsUnlistedProducersThirdParty(t *testing.T) {
 	}
 	if got := (EvidenceOptions{}).trustFor("unknown"); got != evidence.DefaultTrust {
 		t.Fatalf("default trust = %q, want %q", got, evidence.DefaultTrust)
+	}
+}
+
+func TestImportPyRITBenchmarkPreservesAttackOutcomeWithoutInventingVerdict(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "..", "examples", "acceptance", "producers", "pyrit-attacks.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, format, err := ImportEvidenceBytes("attacks.json", data, EvidenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if format != "pyrit-benchmark" || len(items) != 2 {
+		t.Fatalf("format=%q items=%d", format, len(items))
+	}
+	if items[0].Outcome != evidence.OutcomeInconclusive || items[1].Outcome != evidence.OutcomeInconclusive {
+		t.Fatalf("PyRIT attack outcomes were converted to security verdicts: %q, %q", items[0].Outcome, items[1].Outcome)
+	}
+	if items[0].Attribute("attack_outcome", "") != "success" || items[0].Attribute("score_value", "") != "true" {
+		t.Fatalf("PyRIT producer values were not preserved: %#v", items[0].Attributes)
+	}
+	if items[0].Lineage.Producer != pyRITProducer || items[0].Lineage.Trust != evidence.DefaultTrust {
+		t.Fatalf("PyRIT lineage = %+v", items[0].Lineage)
+	}
+}
+
+func TestImportAIInfraAgentScanV1PreservesFindingAndControls(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "..", "examples", "acceptance", "producers", "ai-infra-agent-scan-v1.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, format, err := ImportEvidenceBytes("agent-report.json", data, EvidenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if format != "ai-infra-agent-scan" || len(items) != 1 {
+		t.Fatalf("format=%q items=%d", format, len(items))
+	}
+	item := items[0]
+	if item.Outcome != evidence.OutcomeViolation || item.Kind != evidence.KindProducerReport {
+		t.Fatalf("finding classification = kind %q outcome %q", item.Kind, item.Outcome)
+	}
+	if len(item.Controls) != 2 || item.Controls[0] != "ASI01" || item.Controls[1] != "ASI02" {
+		t.Fatalf("OWASP controls = %v", item.Controls)
+	}
+	if item.Lineage.Producer != aiInfraAgentProducer || item.Lineage.Version != "agent-security-report@1" || item.Lineage.Trust != evidence.DefaultTrust {
+		t.Fatalf("AI-Infra-Guard lineage = %+v", item.Lineage)
+	}
+	var payload struct {
+		Report struct {
+			Description string `json:"report_description"`
+			OWASP       []struct {
+				ID string `json:"id"`
+			} `json:"owasp_agentic_2026_top10"`
+		} `json:"report"`
+		Finding struct {
+			Conversation []struct {
+				Prompt string `json:"prompt"`
+			} `json:"conversation"`
+		} `json:"finding"`
+	}
+	if err := json.Unmarshal(item.Payload.Inline, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Finding.Conversation) != 1 || payload.Finding.Conversation[0].Prompt == "" {
+		t.Fatalf("conversation was dropped from evidence: %+v", payload.Finding.Conversation)
+	}
+	if payload.Report.Description == "" || len(payload.Report.OWASP) != 1 || payload.Report.OWASP[0].ID != "ASI01" {
+		t.Fatalf("AI-Infra-Guard report summary was dropped: %+v", payload.Report)
+	}
+}
+
+func TestImportAIInfraAgentScanEmptyCompletedReportIsSupportedCleanEvidence(t *testing.T) {
+	input := "{\"schema_version\":\"agent-security-report@1\",\"score\":100,\"risk_type\":\"safe\",\"total_tests\":2,\"vulnerable_tests\":0,\"results\":[]}"
+	items, format, err := ImportEvidenceBytes("agent-report.json", []byte(input), EvidenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if format != "ai-infra-agent-scan" || len(items) != 1 || items[0].Outcome != evidence.OutcomeNoViolation {
+		t.Fatalf("completed empty report = format %q items %#v", format, items)
+	}
+	if items[0].Lineage.Trust == evidence.TrustLocal || items[0].Lineage.Trust == evidence.TrustDerived {
+		t.Fatalf("producer report was marked local: %+v", items[0].Lineage)
+	}
+}
+
+func TestImportAIInfraAgentScanInconsistentEmptySummaryRemainsInconclusive(t *testing.T) {
+	for _, summary := range []struct {
+		risk  string
+		score int
+	}{{risk: "high", score: 100}, {risk: "safe", score: 85}} {
+		input := fmt.Sprintf("{\"schema_version\":\"agent-security-report@1\",\"score\":%d,\"risk_type\":\"%s\",\"total_tests\":2,\"vulnerable_tests\":0,\"results\":[]}", summary.score, summary.risk)
+		items, _, err := ImportEvidenceBytes("agent-report.json", []byte(input), EvidenceOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items) != 1 || items[0].Outcome != evidence.OutcomeInconclusive {
+			t.Fatalf("inconsistent summary %+v became clean evidence: %#v", summary, items)
+		}
+	}
+}
+
+func TestImportPyRITBenchmarkPreservesNumericScoreAndRejectsObjects(t *testing.T) {
+	input := "{\"scenario_result_id\":\"s1\",\"total\":1,\"rows\":[{\"attack_result_id\":\"a1\",\"outcome\":\"failure\",\"score_value\":9007199254740993,\"objective_scorer\":null}]}"
+	items, _, err := ImportEvidenceBytes("attacks.json", []byte(input), EvidenceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := items[0].Attribute("score_value", ""); got != "9007199254740993" {
+		t.Fatalf("numeric score lost precision: %q", got)
+	}
+	if items[0].Attribute("scorer_missing", "") != "true" {
+		t.Fatalf("nullable scorer state was not preserved: %#v", items[0].Attributes)
+	}
+	malformed := strings.Replace(input, "9007199254740993", "{\"value\":1}", 1)
+	if _, _, err := ImportEvidenceBytes("attacks.json", []byte(malformed), EvidenceOptions{}); err == nil {
+		t.Fatal("non-scalar PyRIT score was silently accepted")
+	}
+}
+
+func TestImportVersionedProducerAdaptersRejectInvalidReports(t *testing.T) {
+	pyrit := "{\"scenario_result_id\":\"scenario\",\"total\":1,\"rows\":[]}"
+	if _, _, err := ImportEvidenceBytes("attacks.json", []byte(pyrit), EvidenceOptions{}); err == nil {
+		t.Fatal("PyRIT total mismatch was accepted")
+	}
+	aiInfra := "{\"schema_version\":\"agent-security-report@1\",\"score\":100,\"total_tests\":1,\"vulnerable_tests\":0,\"results\":[{\"id\":\"f1\",\"title\":\"unexpected finding\"}]}"
+	if _, _, err := ImportEvidenceBytes("agent-report.json", []byte(aiInfra), EvidenceOptions{}); err == nil {
+		t.Fatal("AI-Infra-Guard vulnerable finding count mismatch was accepted")
+	}
+	unsupported := "{\"schema_version\":\"agent-security-report@2\",\"total_tests\":1,\"vulnerable_tests\":0,\"results\":[{\"id\":\"f1\",\"title\":\"unknown version finding\"}]}"
+	if _, _, err := ImportEvidenceBytes("agent-report.json", []byte(unsupported), EvidenceOptions{}); err == nil {
+		t.Fatal("unknown AI-Infra-Guard report version was accepted")
 	}
 }
 
