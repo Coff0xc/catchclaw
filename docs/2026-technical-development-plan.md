@@ -1,6 +1,7 @@
 # CatchClaw 7 Technical Development Plan
 
-- Status: Confirmed implementation plan
+- Status: Historical 7.x implementation plan
+- Forward plan: [Enterprise AI agent security](enterprise/README.en.md) · [中文开发计划](enterprise/README.md)
 - Date: 2026-12-21
 - Product strategy: [`2026-product-strategy-v7.md`](2026-product-strategy-v7.md)
 - Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)

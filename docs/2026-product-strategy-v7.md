@@ -1,5 +1,7 @@
 # CatchClaw v7: Evidence Receiver and Independent Verifier
 
+> Historical 7.x strategy. See the [enterprise engineering plan](enterprise/README.en.md) and [中文开发计划](enterprise/README.md) for future work.
+
 - Technical implementation plan: [`2026-technical-development-plan.md`](2026-technical-development-plan.md)
 - Open source mission: [`2026-open-source-mission.md`](2026-open-source-mission.md)
 
