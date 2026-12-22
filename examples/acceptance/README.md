@@ -34,6 +34,72 @@ cd go
 go test ./pkg/catchclaw/acceptance -run '^TestLocalApprovalConfigurationStrictGate$' -count=1
 ~~~
 
+## Strict release authorization
+
+The quickstart gate runs in demo mode so a reader can verify decisions with a
+local test key. Release teams can run a strict gate with inputs approved and
+stored independently of the publisher.
+
+1. Compile the candidate plan with its release policy, inventory and actual
+   Overlay. Pass that same Overlay to `accept run` and use `--bundle-out` to
+   retain the normalized evidence evaluated by the run. A policy rejection
+   still writes requested output files and exits with status 2. The normalized
+   evidence can contain sensitive report data. Store it within the authorized
+   evidence boundary.
+2. Sign the candidate profile and retain the previously accepted, signed baseline.
+   In strict mode both profiles must use the individually approved policy digest
+   and have the configured product ID and subject name. The baseline can have an
+   earlier version. The operator pins the candidate plan and baseline profile IDs.
+3. Keep the authorization file and trusted public PEM files in an operator-managed
+   location separate from the candidate. The authorization uses the following
+   fields. Replace the placeholders with independently reviewed values.
+
+~~~json
+{
+  "schema": "catchclaw.release-authorization/v1",
+  "product_id": "example.ai-service",
+  "subject_name": "Example AI Service",
+  "plan_id": "<approved candidate plan_id>",
+  "policy_digest": "<approved policy_digest>",
+  "baseline_profile_id": "<accepted profile_id>",
+  "grants": [
+    {
+      "key_id": "<candidate publisher key ID>",
+      "principal": "release-automation",
+      "role": "candidate_publisher",
+      "not_before": "2026-12-01T00:00:00Z",
+      "expires_at": "2027-01-01T00:00:00Z"
+    },
+    {
+      "key_id": "<baseline publisher key ID>",
+      "principal": "release-owner",
+      "role": "baseline_publisher",
+      "not_before": "2026-12-01T00:00:00Z",
+      "expires_at": "2027-01-01T00:00:00Z"
+    }
+  ]
+}
+~~~
+
+4. Pass the independently managed authorization inputs and exact normalized
+   candidate bundle to the gate. Repeat `--trust` for each authorized signer.
+   Grants are checked at current gate time. Their start is inclusive and their
+   expiry is exclusive. Challenges require a `challenge_reviewer` grant whose
+   principal matches the challenge actor and whose signature covers a reference
+   to a receipt in the candidate or accepted baseline.
+
+~~~sh
+catchclaw accept gate candidate.json --strict --authorization authorization.json \
+  --plan plan.json --overlay overlay.yaml --baseline accepted.json \
+  --bundle normalized-candidate.json --trust publisher.pem --trust baseline.pem \
+  --out gate.json --facts-out gate-facts.json
+~~~
+
+Use `accept show PROFILE --facts-out NEW_FILE` to export the same language-independent
+format for an existing profile. These sidecars link the profile ID, outcome,
+blocker codes and available evidence references. The signed profile keeps its
+original text and signature.
+
 The expected files record stable assertions for the evaluator's direct-load golden tests.
 They omit generated IDs, timestamps and hashes, which are not useful as
 hand-maintained fixture expectations.
