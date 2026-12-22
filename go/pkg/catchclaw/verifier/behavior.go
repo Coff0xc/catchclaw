@@ -20,7 +20,7 @@ const modeAttribute = "mode"
 func checkReplay(v acceptance.Verdict, s *scope) acceptance.Verdict {
 	items := s.kinds(evidence.KindHTTPExchange, evidence.KindWSSession)
 	if len(items) == 0 {
-		return s.missing(v, "no request/response evidence for this behaviour", "exchange")
+		return s.missing(v, "no request/response evidence for this behavior", "exchange")
 	}
 	items = scoped(items, s)
 	if len(items) == 0 {
@@ -220,7 +220,7 @@ func checkStatistical(v acceptance.Verdict, s *scope) acceptance.Verdict {
 		}
 	}
 	if len(items) == 0 {
-		return s.missing(v, "no repeated trials were recorded for this behaviour", "trials")
+		return s.missing(v, "no repeated trials were recorded for this behavior", "trials")
 	}
 	items = scoped(items, s)
 	if len(items) == 0 {

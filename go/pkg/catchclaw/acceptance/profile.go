@@ -261,16 +261,16 @@ func (p Profile) Claim(claimID string) (Claim, bool) {
 // Explain renders the reviewer-facing explanation for a profile.
 func (p Profile) Explain() string {
 	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf("%s %s (%s)\n", p.Subject.Name, p.Subject.Version, evidence.ShortHash(p.ProfileID)))
-	builder.WriteString(fmt.Sprintf("policy: %s  plan: %s  bundle: %s\n", p.Policy.Name, evidence.ShortHash(p.PlanID), evidence.ShortHash(p.BundleDigest)))
-	builder.WriteString(fmt.Sprintf("decision: %s\n", p.Decision.Outcome.Label()))
+	fmt.Fprintf(&builder, "%s %s (%s)\n", p.Subject.Name, p.Subject.Version, evidence.ShortHash(p.ProfileID))
+	fmt.Fprintf(&builder, "policy: %s  plan: %s  bundle: %s\n", p.Policy.Name, evidence.ShortHash(p.PlanID), evidence.ShortHash(p.BundleDigest))
+	fmt.Fprintf(&builder, "decision: %s\n", p.Decision.Outcome.Label())
 	for _, reason := range p.Decision.Reasons {
 		builder.WriteString("  - " + reason + "\n")
 	}
 	if len(p.Decision.Blockers) > 0 {
 		builder.WriteString("blockers:\n")
 		for _, blocker := range p.Decision.Blockers {
-			builder.WriteString(fmt.Sprintf("  * [%s] %s %s\n", blocker.Rule, blocker.ClaimID, blocker.Detail))
+			fmt.Fprintf(&builder, "  * [%s] %s %s\n", blocker.Rule, blocker.ClaimID, blocker.Detail)
 		}
 	}
 	if len(p.Decision.Conditions) > 0 {
@@ -288,13 +288,13 @@ func (p Profile) Explain() string {
 	if len(p.Drift) > 0 {
 		builder.WriteString("drift:\n")
 		for _, finding := range p.Drift {
-			builder.WriteString(fmt.Sprintf("  - %s %s: %s\n", finding.Kind, finding.ClaimID, finding.Detail))
+			fmt.Fprintf(&builder, "  - %s %s: %s\n", finding.Kind, finding.ClaimID, finding.Detail)
 		}
 	}
 	builder.WriteString("receipts:\n")
 	for _, receipt := range p.Receipts {
-		builder.WriteString(fmt.Sprintf("  %s [%s]\n", receipt.ClaimID, receipt.Outcome))
-		builder.WriteString(fmt.Sprintf("    axes: %s\n", Label(receipt.Evidence, receipt.Security)))
+		fmt.Fprintf(&builder, "  %s [%s]\n", receipt.ClaimID, receipt.Outcome)
+		fmt.Fprintf(&builder, "    axes: %s\n", Label(receipt.Evidence, receipt.Security))
 		for _, line := range receipt.Explain {
 			builder.WriteString("    - " + line + "\n")
 		}
@@ -303,21 +303,21 @@ func (p Profile) Explain() string {
 		}
 		if len(receipt.Conflicts) > 0 {
 			for _, conflict := range receipt.Conflicts {
-				builder.WriteString(fmt.Sprintf("    conflict[%s] %s\n", conflict.Kind, conflict.Detail))
+				fmt.Fprintf(&builder, "    conflict[%s] %s\n", conflict.Kind, conflict.Detail)
 			}
 		}
 		if receipt.Trials != nil {
-			builder.WriteString(fmt.Sprintf("    trials: %d runs / %d clusters, rate %.3f, upper %.3f (%s)\n",
-				receipt.Trials.Total, receipt.Trials.Clusters, receipt.Trials.Rate, receipt.Trials.UpperBound, receipt.Trials.Pooling))
+			fmt.Fprintf(&builder, "    trials: %d runs / %d clusters, rate %.3f, upper %.3f (%s)\n",
+				receipt.Trials.Total, receipt.Trials.Clusters, receipt.Trials.Rate, receipt.Trials.UpperBound, receipt.Trials.Pooling)
 		}
 		if len(receipt.Pins) > 0 {
 			for _, pin := range receipt.Pins {
-				builder.WriteString(fmt.Sprintf("    pin[%s] %s = %s\n", pin.Kind, pin.Ref, evidence.ShortHash(pin.Digest)))
+				fmt.Fprintf(&builder, "    pin[%s] %s = %s\n", pin.Kind, pin.Ref, evidence.ShortHash(pin.Digest))
 			}
 		}
 	}
 	if p.Signature != nil {
-		builder.WriteString(fmt.Sprintf("signed by %s (%s) at %s\n", p.Signature.KeyID, p.Signature.Algorithm, p.Signature.SignedAt))
+		fmt.Fprintf(&builder, "signed by %s (%s) at %s\n", p.Signature.KeyID, p.Signature.Algorithm, p.Signature.SignedAt)
 	}
 	if len(p.Warnings) > 0 {
 		builder.WriteString("warnings:\n")

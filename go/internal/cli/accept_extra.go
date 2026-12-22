@@ -134,9 +134,10 @@ func acceptBadge(args []string) {
 	}
 	label := profile.Decision.Outcome.Label()
 	color := "#b42318"
-	if profile.Decision.Outcome == acceptance.OutcomeAccept {
+	switch profile.Decision.Outcome {
+	case acceptance.OutcomeAccept:
 		color = "#16803c"
-	} else if profile.Decision.Outcome == acceptance.OutcomeHold {
+	case acceptance.OutcomeHold:
 		color = "#b7791f"
 	}
 	label = xmlEscape(label)

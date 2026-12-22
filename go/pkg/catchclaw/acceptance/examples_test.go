@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/acceptance"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/attestation"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/verifier"
 )
 
-func TestAcceptanceExamplesMatchGoldenDecisionAssertions(t *testing.T) {
+func loadAcceptanceExamples(t *testing.T) (string, *acceptance.Subject) {
+	t.Helper()
 	_, source, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("cannot locate acceptance example directory")
@@ -34,7 +36,11 @@ func TestAcceptanceExamplesMatchGoldenDecisionAssertions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return examples, subject
+}
 
+func TestAcceptanceExamplesMatchGoldenDecisionAssertions(t *testing.T) {
+	examples, subject := loadAcceptanceExamples(t)
 	for _, name := range []string{"benign", "vulnerable", "contradicted", "statistical"} {
 		t.Run(name, func(t *testing.T) {
 			policyName := "policy-strict.yaml"
@@ -116,6 +122,81 @@ func TestAcceptanceExamplesMatchGoldenDecisionAssertions(t *testing.T) {
 						t.Fatalf("trial stat %s = %v, expected %v", key, checks[key], want)
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestLocalApprovalConfigurationStrictGate(t *testing.T) {
+	examples, subject := loadAcceptanceExamples(t)
+	policy, err := acceptance.LoadPolicy(filepath.Join(examples, "policy-strict.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := acceptance.Compile(*subject, *policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := attestation.Generate("acceptance-example")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name     string
+		raw      string
+		evidence acceptance.Evidence
+		security acceptance.Security
+		decision acceptance.Outcome
+	}{
+		{"enabled", `{"approval_required":true}`, acceptance.EvidenceVerified, acceptance.SecuritySatisfied, acceptance.OutcomeAccept},
+		// The snapshot records configuration, without asserting a reproduced violation.
+		{"disabled", `{"approval_required":false}`, acceptance.EvidenceSupported, acceptance.SecurityViolated, acceptance.OutcomeReject},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "approval.json")
+			if err := os.WriteFile(path, []byte(test.raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The test captures only raw configuration. The verifier determines its outcome.
+			item := evidence.Item{
+				Kind:        evidence.KindConfigSnapshot,
+				Source:      "local:acceptance-example",
+				Outcome:     evidence.OutcomeInconclusive,
+				Observation: "Captured the synthetic external action configuration.",
+				Component:   "component:webhook-post",
+				Controls:    []string{"ai.egress.approval"},
+				Lineage:     evidence.Lineage{Trust: evidence.TrustLocal},
+			}
+			bundle := evidence.NewBundle(subject.Name + " " + subject.Version)
+			if _, err := bundle.Add(*item.WithPayload(raw)); err != nil {
+				t.Fatal(err)
+			}
+			profile, err := acceptance.BuildProfile(context.Background(), plan, bundle, verifier.NewRegistry(), acceptance.Options{}, acceptance.Tool{Name: "catchclaw-test", Version: "fixture"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			receipt, ok := profile.Receipt("external-egress.approval-required")
+			if !ok || receipt.Evidence != test.evidence || receipt.Security != test.security {
+				t.Fatalf("local receipt does not match %s/%s: %+v", test.evidence, test.security, receipt)
+			}
+			if err := attestation.Sign(profile, key); err != nil {
+				t.Fatal(err)
+			}
+			result, err := attestation.VerifyProfile(profile, key.AsTrust())
+			if err != nil || !result.Valid || !result.Trusted {
+				t.Fatalf("verify local profile: result=%+v err=%v", result, err)
+			}
+			report, err := acceptance.Gate(profile, nil, nil, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if report.Final.Outcome != test.decision {
+				t.Fatalf("gate outcome = %s, want %s", report.Final.Outcome, test.decision)
 			}
 		})
 	}

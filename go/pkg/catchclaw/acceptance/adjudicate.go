@@ -62,9 +62,7 @@ func MergeVerdicts(verdicts []Verdict) (Evidence, Security, []string, []Conflict
 			if len(constrained) > 0 {
 				explain = append(explain, fmt.Sprintf("a stronger test was prevented by %s", strings.Join(constrained, ", ")))
 			}
-			for _, dissent := range weakerDissent(verdicts, level) {
-				explain = append(explain, dissent)
-			}
+			explain = append(explain, weakerDissent(verdicts, level)...)
 			return level, SecuritySatisfied, explain, conflicts
 		}
 		if len(constrained) > 0 {
