@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/risk"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/verification"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -26,19 +27,20 @@ const (
 var ErrStale = errors.New("ledger advanced during assessment; rerun against the latest state")
 
 type CaseEvent struct {
-	Schema           string    `json:"schema"`
-	TenantID         string    `json:"tenant_id"`
-	CaseID           string    `json:"case_id"`
-	Seq              uint64    `json:"seq"`
-	ExpectedRevision uint64    `json:"expected_revision"`
-	ID               string    `json:"event_id"`
-	Actor            string    `json:"actor"`
-	Reason           string    `json:"reason_code"`
-	At               time.Time `json:"at"`
-	BeforeRef        string    `json:"before_ref,omitempty"`
-	AfterRef         string    `json:"after_ref"`
-	CorrelationID    string    `json:"correlation_id"`
-	After            risk.Case `json:"after"`
+	Schema           string               `json:"schema"`
+	TenantID         string               `json:"tenant_id"`
+	CaseID           string               `json:"case_id"`
+	Seq              uint64               `json:"seq"`
+	ExpectedRevision uint64               `json:"expected_revision"`
+	ID               string               `json:"event_id"`
+	Actor            string               `json:"actor"`
+	Reason           string               `json:"reason_code"`
+	At               time.Time            `json:"at"`
+	BeforeRef        string               `json:"before_ref,omitempty"`
+	AfterRef         string               `json:"after_ref"`
+	CorrelationID    string               `json:"correlation_id"`
+	After            risk.Case            `json:"after"`
+	Verification     *verification.Record `json:"verification,omitempty"`
 }
 
 type segment struct {
@@ -79,6 +81,21 @@ func Open(root *os.Root, scope risk.Scope) (*Ledger, error) {
 // Load rebuilds the scope from finalized event segments. Scratch files and
 // derived snapshots do not affect recovery.
 func (l *Ledger) Load() (State, error) {
+	return l.replay(nil)
+}
+
+// History returns full scoped case events alongside the current projection.
+func (l *Ledger) History(caseID string) (State, []CaseEvent, error) {
+	history := []CaseEvent{}
+	state, err := l.replay(func(e CaseEvent) {
+		if e.CaseID == caseID {
+			history = append(history, e)
+		}
+	})
+	return state, history, err
+}
+
+func (l *Ledger) replay(visit func(CaseEvent)) (State, error) {
 	state := State{Schema: snapshotSchema, Scope: l.scope, Cases: []risk.Case{}}
 	dir, err := l.root.Open(".")
 	if err != nil {
@@ -114,15 +131,24 @@ func (l *Ledger) Load() (State, error) {
 		if err := apply(&state, byID, record); err != nil {
 			return state, fmt.Errorf("replay sealed segment %s: %w", name, err)
 		}
+		if visit != nil {
+			for _, event := range record.Events {
+				visit(event)
+			}
+		}
 	}
 	state.Cases = orderedCases(byID)
 	return state, nil
 }
 
-// Commit replaces the loaded state with a set of open cases. The transaction
+// Commit records the assessed cases. The transaction
 // publishes all events together. Another writer winning the next generation
 // fails this attempt without overwriting any state.
 func (l *Ledger) Commit(before State, at time.Time, cases []risk.Case) (State, error) {
+	return l.commit(before, at, cases, nil, "")
+}
+
+func (l *Ledger) commit(before State, at time.Time, cases []risk.Case, review *verification.Record, reviewer string) (State, error) {
 	if before.Scope != l.scope || before.Schema != snapshotSchema || at.IsZero() {
 		return before, fmt.Errorf("invalid ledger commit scope or cutoff")
 	}
@@ -138,7 +164,7 @@ func (l *Ledger) Commit(before State, at time.Time, cases []risk.Case) (State, e
 	}
 	for _, prior := range before.Cases {
 		if _, exists := candidates[prior.ID]; !exists {
-			return before, fmt.Errorf("an assessment cannot drop an open case")
+			return before, fmt.Errorf("an assessment cannot drop a recorded case")
 		}
 	}
 	correlation, err := evidence.HashValue(struct {
@@ -150,7 +176,7 @@ func (l *Ledger) Commit(before State, at time.Time, cases []risk.Case) (State, e
 		return before, err
 	}
 	for _, c := range orderedCases(candidates) {
-		if c.Scope != l.scope || c.Schema != risk.CaseSchema || c.State != "open" || !evidence.IsHash(c.ID) {
+		if c.Scope != l.scope || c.Schema != risk.CaseSchema || !evidence.IsHash(c.ID) {
 			return before, fmt.Errorf("invalid case for ledger scope")
 		}
 		prior, exists := index[c.ID]
@@ -176,12 +202,20 @@ func (l *Ledger) Commit(before State, at time.Time, cases []risk.Case) (State, e
 		if err != nil {
 			return before, err
 		}
-		reason := "reassessed"
-		if !exists {
-			reason = "opened"
+		actor := "local_assessor"
+		var evidenceRecord *verification.Record
+		if review != nil && c.ID == review.CaseID {
+			evidenceRecord = review
+			if reviewer != "" {
+				actor = reviewer
+			}
+		}
+		reason, err := transitionReason(prior, c, evidenceRecord, actor)
+		if err != nil {
+			return before, err
 		}
 		event := CaseEvent{Schema: EventSchema, TenantID: l.scope.TenantID, CaseID: c.ID, Seq: c.Revision, ExpectedRevision: prior.Revision,
-			Actor: "local_assessor", Reason: reason, At: at, BeforeRef: beforeRef, AfterRef: afterRef, CorrelationID: correlation, After: c}
+			Actor: actor, Reason: reason, At: at, BeforeRef: beforeRef, AfterRef: afterRef, CorrelationID: correlation, After: c, Verification: evidenceRecord}
 		event.ID, err = eventRef(event)
 		if err != nil {
 			return before, err
@@ -189,14 +223,7 @@ func (l *Ledger) Commit(before State, at time.Time, cases []risk.Case) (State, e
 		record.Events = append(record.Events, event)
 	}
 	if len(record.Events) == 0 && before.At != nil && at.Equal(*before.At) {
-		latest, err := l.Load()
-		if err != nil {
-			return before, err
-		}
-		if latest.HeadRef != before.HeadRef {
-			return before, ErrStale
-		}
-		return before, nil
+		return before, l.checkHead(before)
 	}
 	record.Ref, err = segmentRef(record)
 	if err != nil {
@@ -246,20 +273,22 @@ func apply(state *State, index map[string]risk.Case, record segment) error {
 func validateEvent(scope risk.Scope, at time.Time, prior risk.Case, event CaseEvent) error {
 	after := event.After
 	if event.Schema != EventSchema || event.TenantID != scope.TenantID || event.CaseID != after.ID ||
-		after.Scope != scope || after.Schema != risk.CaseSchema || after.State != "open" || !evidence.IsHash(after.ID) ||
+		after.Scope != scope || after.Schema != risk.CaseSchema || !evidence.IsHash(after.ID) ||
 		event.ExpectedRevision != prior.Revision || event.Seq != prior.Revision+1 || after.Revision != event.Seq ||
-		!event.At.Equal(at) || !evidence.IsHash(event.CorrelationID) || event.Actor != "local_assessor" {
+		!event.At.Equal(at) || !evidence.IsHash(event.CorrelationID) || (event.Verification != nil && !event.Verification.At.Equal(at)) {
 		return fmt.Errorf("case event scope or revision mismatch")
 	}
 	beforeRef := ""
-	reason := "opened"
+	reason, err := transitionReason(prior, after, event.Verification, event.Actor)
+	if err != nil {
+		return err
+	}
 	if prior.ID != "" {
 		var err error
 		beforeRef, err = evidence.HashValue(prior)
 		if err != nil {
 			return err
 		}
-		reason = "reassessed"
 	}
 	afterRef, err := evidence.HashValue(after)
 	if err != nil {

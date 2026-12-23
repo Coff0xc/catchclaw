@@ -55,7 +55,22 @@
       "minLength": 1
     },
     "state": {
-      "const": "open"
+      "enum": ["open", "pending_verification", "verified_closed"]
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "verification": {
+      "type": "object",
+      "required": ["record_ref", "plan_ref", "decision", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "record_ref": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "plan_ref": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "decision": { "enum": ["needs_evidence", "failed", "ready_to_close"] },
+        "at": { "type": "string", "format": "date-time" }
+      }
     },
     "priority": {
       "const": "p2"

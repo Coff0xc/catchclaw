@@ -42,12 +42,16 @@
       "pattern": "^sha256:[a-f0-9]{64}$"
     },
     "actor": {
-      "const": "local_assessor"
+      "type": "string",
+      "minLength": 1
     },
     "reason_code": {
       "enum": [
         "opened",
-        "reassessed"
+        "reassessed",
+        "verification_recorded",
+        "verified_closed",
+        "reopened"
       ]
     },
     "at": {
@@ -68,6 +72,9 @@
     },
     "after": {
       "$ref": "risk-case-v1.schema.json"
+    },
+    "verification": {
+      "$ref": "verification-record-v1.schema.json"
     }
   },
   "additionalProperties": false

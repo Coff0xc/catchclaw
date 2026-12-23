@@ -53,6 +53,20 @@ type CaseOwner struct {
 	OwnerRef string `json:"owner_ref"`
 }
 
+type VerificationReviewer struct {
+	Scope       Scope  `json:"scope"`
+	ReviewerRef string `json:"reviewer_ref"`
+}
+
+func (p Policy) ReviewerFor(scope Scope) string {
+	for _, reviewer := range p.VerificationReviewers {
+		if reviewer.Scope == scope {
+			return reviewer.ReviewerRef
+		}
+	}
+	return ""
+}
+
 func (p Policy) CaseOwnerFor(scope Scope) string {
 	for _, entry := range p.CaseOwners {
 		if entry.Scope == scope {
@@ -64,19 +78,20 @@ func (p Policy) CaseOwnerFor(scope Scope) string {
 
 // Policy is provided by the local operator. Import records cannot set its scope.
 type Policy struct {
-	Schema     string      `json:"schema"`
-	TenantID   string      `json:"tenant_id"`
-	Region     string      `json:"region"`
-	Purpose    string      `json:"purpose"`
-	DataClass  string      `json:"data_class"`
-	OutputDir  string      `json:"output_dir"`
-	Sources    []Source    `json:"sources"`
-	CaseOwners []CaseOwner `json:"case_owners,omitempty"`
+	Schema                string                 `json:"schema"`
+	TenantID              string                 `json:"tenant_id"`
+	Region                string                 `json:"region"`
+	Purpose               string                 `json:"purpose"`
+	DataClass             string                 `json:"data_class"`
+	OutputDir             string                 `json:"output_dir"`
+	Sources               []Source               `json:"sources"`
+	CaseOwners            []CaseOwner            `json:"case_owners,omitempty"`
+	VerificationReviewers []VerificationReviewer `json:"verification_reviewers,omitempty"`
 }
 
 func ParsePolicy(data []byte) (Policy, error) {
 	var p Policy
-	if err := decode(data, &p); err != nil {
+	if err := DecodeDocument(data, &p); err != nil {
 		return p, failure("invalid_policy", "policy must be a valid import policy JSON object")
 	}
 	if p.Schema != PolicySchema || !present(p.TenantID) || !present(p.Region) || !present(p.OutputDir) || len(p.Sources) == 0 {
@@ -95,6 +110,13 @@ func ParsePolicy(data []byte) (Policy, error) {
 			return p, failure("invalid_policy", "case owners require unique scopes and nonempty owner references")
 		}
 		owners[entry.Scope] = true
+	}
+	reviewers := make(map[Scope]bool, len(p.VerificationReviewers))
+	for _, entry := range p.VerificationReviewers {
+		if !entry.Scope.valid() || !present(entry.ReviewerRef) || reviewers[entry.Scope] || entry.ReviewerRef == "local_assessor" {
+			return p, failure("invalid_policy", "verification reviewers require unique scopes and a reviewer identity")
+		}
+		reviewers[entry.Scope] = true
 	}
 	return p, nil
 }
@@ -382,7 +404,11 @@ func checkedJSON(data []byte) ([]byte, error) {
 	return canonical, nil
 }
 
-func decode(data []byte, target any) error {
+// DecodeDocument reads one bounded, unambiguous local JSON document.
+func DecodeDocument(data []byte, target any) error {
+	if !json.Valid(data) {
+		return failure("invalid_export", "expected one JSON document")
+	}
 	canonical, err := checkedJSON(data)
 	if err != nil {
 		return err

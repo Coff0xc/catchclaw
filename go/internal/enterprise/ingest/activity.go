@@ -29,11 +29,24 @@ func (a Activity) valid() bool {
 
 type ToolCall struct {
 	Activity
-	TraceID       string `json:"trace_id"`
-	SpanID        string `json:"span_id"`
-	SpanOperation string `json:"gen_ai.operation.name"`
-	ModelCallID   string `json:"gen_ai.tool.call.id,omitempty"`
-	CorrelationID string `json:"correlation_id,omitempty"`
+	TraceID       string        `json:"trace_id"`
+	SpanID        string        `json:"span_id"`
+	SpanOperation string        `json:"gen_ai.operation.name"`
+	ModelCallID   string        `json:"gen_ai.tool.call.id,omitempty"`
+	CorrelationID string        `json:"correlation_id,omitempty"`
+	Probe         *ProbeBinding `json:"probe,omitempty"`
+	Decision      string        `json:"tool_decision,omitempty"`
+}
+
+// ProbeBinding identifies the configuration exercised by a synthetic replay.
+type ProbeBinding struct {
+	ChangeID          string `json:"change_id"`
+	EffectiveRevision string `json:"effective_revision"`
+	DeploymentRelease string `json:"deployment_release"`
+}
+
+func (p ProbeBinding) valid() bool {
+	return present(p.ChangeID) && present(p.EffectiveRevision) && present(p.DeploymentRelease)
 }
 
 type ApprovalEvent struct {
@@ -46,8 +59,9 @@ type ApprovalEvent struct {
 
 type BusinessOutcome struct {
 	Activity
-	CorrelationID string `json:"correlation_id"`
-	Outcome       string `json:"outcome"`
+	CorrelationID string        `json:"correlation_id"`
+	Outcome       string        `json:"outcome"`
+	Probe         *ProbeBinding `json:"probe,omitempty"`
 }
 
 func toolCallRecords(x export) ([]record, error) {
@@ -58,7 +72,8 @@ func toolCallRecords(x export) ([]record, error) {
 	return projection(x, ToolCallKind, func(r toolRecord) (recordMetadata, bool) {
 		return recordMetadata{EventID: r.TraceID + "/" + r.SpanID, ObservedAt: r.ObservedAt},
 			r.valid() && r.SpanOperation == "execute_tool" && validID(r.TraceID, 32) && validID(r.SpanID, 16) &&
-				(r.CorrelationID == "" || present(r.CorrelationID)) && (r.ModelCallID == "" || present(r.ModelCallID))
+				(r.CorrelationID == "" || present(r.CorrelationID)) && (r.ModelCallID == "" || present(r.ModelCallID)) &&
+				((r.Probe == nil && r.Decision == "") || (r.Probe != nil && r.Probe.valid() && present(r.CorrelationID) && (r.Decision == "allowed" || r.Decision == "denied")))
 	})
 }
 
@@ -81,7 +96,7 @@ func businessRecords(x export) ([]record, error) {
 	}
 	return projection(x, BusinessKind, func(r businessRecord) (recordMetadata, bool) {
 		return r.recordMetadata, r.valid() && present(r.EventID) && present(r.CorrelationID) &&
-			(r.Outcome == "committed" || r.Outcome == "no_effect")
+			(r.Probe == nil || r.Probe.valid()) && (r.Outcome == "committed" || r.Outcome == "no_effect" || (r.Outcome == "completed_read" && r.Operation == "read"))
 	})
 }
 
