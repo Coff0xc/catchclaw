@@ -256,6 +256,9 @@ func Normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	if err := x.validate(route); err != nil {
 		return Batch{}, err
 	}
+	if err := validateBehaviorAmounts(data, header.Schema); err != nil {
+		return Batch{}, err
+	}
 	run, err := makeRun(route, x, evidence.HashBytes(canonical))
 	if err != nil {
 		return Batch{}, err

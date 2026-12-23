@@ -1,0 +1,50 @@
+{
+  "schema": "catchclaw.task-instances-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "task-instances",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "delegated-over-budget-task-instances",
+  "source_revision": "fixture-1",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:10:00Z",
+  "records": [
+    {
+      "event_id": "task-T-17",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "task_id": "T-17",
+      "deployment_id": "support-01",
+      "actor_ref": "agent:support",
+      "owner_ref": "team:payments"
+    },
+    {
+      "event_id": "task-child-1",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "task_id": "child-1",
+      "parent_task_id": "T-17",
+      "delegator_ref": "agent:support",
+      "deployment_id": "worker-01",
+      "actor_ref": "agent:worker-1",
+      "owner_ref": "team:payments"
+    },
+    {
+      "event_id": "task-child-2",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "task_id": "child-2",
+      "parent_task_id": "T-17",
+      "delegator_ref": "agent:support",
+      "deployment_id": "worker-02",
+      "actor_ref": "agent:worker-2",
+      "owner_ref": "team:payments"
+    }
+  ]
+}

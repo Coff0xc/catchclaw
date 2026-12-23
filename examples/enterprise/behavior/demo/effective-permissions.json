@@ -1,0 +1,46 @@
+{
+  "schema": "catchclaw.effective-permissions-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "effective-permissions",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "delegated-over-budget-effective-permissions",
+  "source_revision": "permissions-1",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:00:00Z",
+  "records": [
+    {
+      "event_id": "permission-support-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "support-01",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true
+    },
+    {
+      "event_id": "permission-worker-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "worker-01",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true
+    },
+    {
+      "event_id": "permission-worker-02",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "worker-02",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true
+    }
+  ]
+}
