@@ -10,7 +10,6 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ledger"
@@ -108,19 +107,7 @@ func evaluateRiskVerification(plan remediation.Plan, change verification.ChangeR
 	if err := reproducePlan(plan, baseline, query, policy, batches); err != nil {
 		return verification.Record{}, err
 	}
-	catalog, err := inventory.At(query, policy.Sources, batches)
-	if err != nil {
-		return verification.Record{}, err
-	}
-	config, err := exposure.Assess(context.Background(), catalog, policy.Sources, batches, nil)
-	if err != nil {
-		return verification.Record{}, err
-	}
-	activity, err := verification.Correlate(catalog, config, policy.Sources, batches)
-	if err != nil {
-		return verification.Record{}, err
-	}
-	return verification.Evaluate(plan, change, current, catalog, config, activity, batches)
+	return verification.EvaluateSnapshot(context.Background(), plan, change, current, query, policy.Sources, batches)
 }
 
 func readRiskDocument(path string, target any) error {
@@ -133,11 +120,7 @@ func readRiskDocument(path string, target any) error {
 
 func reproducePlan(plan remediation.Plan, baseline risk.Case, query inventory.Query, policy ingest.Policy, batches []ingest.Batch) error {
 	query.At = plan.At
-	catalog, err := inventory.At(query, policy.Sources, batches)
-	if err != nil {
-		return err
-	}
-	config, err := exposure.Assess(context.Background(), catalog, policy.Sources, batches, nil)
+	catalog, config, err := verification.AssessSnapshot(context.Background(), query, policy.Sources, batches)
 	if err != nil {
 		return err
 	}

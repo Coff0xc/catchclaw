@@ -1,6 +1,7 @@
 package pilot
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -45,6 +46,12 @@ type FieldContract struct {
 type SourceGrant struct {
 	SystemOfRecord string `json:"system_of_record"`
 	ReadGrantRef   string `json:"read_grant_ref"`
+	Feeds          []Feed `json:"feeds,omitempty"`
+}
+
+type Feed struct {
+	SourceID string `json:"source_id"`
+	Format   string `json:"format"`
 }
 
 type S2Admission struct {
@@ -99,13 +106,27 @@ func (c FieldContract) AuthorizeRenewal(next FieldContract, now time.Time) error
 	if next.PilotID != c.PilotID || next.DataClass != c.DataClass || next.Purpose != c.Purpose ||
 		next.Scope != c.Scope || next.Workflow != c.Workflow || next.PlatformVersion != c.PlatformVersion ||
 		!next.EvidenceFrom.Equal(c.EvidenceFrom) || next.ControlSource.SystemOfRecord != c.ControlSource.SystemOfRecord ||
-		next.LedgerSource.SystemOfRecord != c.LedgerSource.SystemOfRecord {
+		next.LedgerSource.SystemOfRecord != c.LedgerSource.SystemOfRecord ||
+		!sameFeeds(c.ControlSource.Feeds, next.ControlSource.Feeds) || !sameFeeds(c.LedgerSource.Feeds, next.LedgerSource.Feeds) {
 		return fmt.Errorf("renewal_scope_changed")
 	}
 	if next.ValidFrom.Before(c.ValidFrom) || next.ValidFrom.After(c.RetainUntil) {
 		return fmt.Errorf("renewal_custody_window_invalid")
 	}
 	return next.ValidateAt(next.ValidFrom)
+}
+
+func sameFeeds(a, b []Feed) bool {
+	compare := func(a, b Feed) int {
+		if order := cmp.Compare(a.SourceID, b.SourceID); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.Format, b.Format)
+	}
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.SortFunc(a, compare)
+	slices.SortFunc(b, compare)
+	return slices.Equal(a, b)
 }
 
 type ExportHeader struct {
@@ -143,9 +164,11 @@ type ControlExport struct {
 
 type ControlRow struct {
 	SourceRecord
-	Approval    string `json:"approval"`
-	Readback    string `json:"readback"`
-	ReadbackRef string `json:"readback_ref,omitempty"`
+	Approval    string          `json:"approval"`
+	Readback    string          `json:"readback"`
+	ReadbackRef string          `json:"readback_ref,omitempty"`
+	CRMReview   *CRMReviewInput `json:"crm_review,omitempty"`
+	Captures    []PilotCapture  `json:"captures,omitempty"`
 }
 
 type LedgerExport struct {
@@ -155,8 +178,9 @@ type LedgerExport struct {
 
 type LedgerRow struct {
 	SourceRecord
-	Effect     string `json:"effect"`
-	OutcomeRef string `json:"outcome_ref,omitempty"`
+	Effect     string         `json:"effect"`
+	OutcomeRef string         `json:"outcome_ref,omitempty"`
+	Captures   []PilotCapture `json:"captures,omitempty"`
 }
 
 type Cohort struct {
@@ -218,10 +242,10 @@ type FieldEvidence struct {
 
 type matchedPair struct {
 	CasePair
-	root       string
-	changedAt  time.Time
-	controlRef string
-	ledgerRef  string
+	root      string
+	changedAt time.Time
+	control   ControlRow
+	ledger    LedgerRow
 }
 
 func (e FieldEvidence) Validate(c FieldContract, freeze Freeze) error {
@@ -286,7 +310,7 @@ func (e FieldEvidence) match(c FieldContract, freeze Freeze) (map[string]matched
 		if right.OccurredAt.After(changedAt) {
 			changedAt = right.OccurredAt
 		}
-		matched[p.CaseID] = matchedPair{p, label.RootCauseID, changedAt, left.EvidenceRef, right.EvidenceRef}
+		matched[p.CaseID] = matchedPair{p, label.RootCauseID, changedAt, left, right}
 	}
 	return matched, nil
 }

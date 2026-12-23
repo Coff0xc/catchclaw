@@ -8,19 +8,21 @@ import (
 	"os"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/pilot"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/review"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
-	const usage = "pilot-report field admit|freeze|report --contract PATH [--renewal PATH] [--bundle DIR]"
+	const usage = "pilot-report field admit|freeze|receipt|report --contract PATH [--renewal PATH] [--bundle DIR] [--case ID]"
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(diagnostics, usage)
 		return flag.ErrHelp
 	}
 	stage := args[0]
-	if stage != "admit" && stage != "freeze" && stage != "report" {
+	if stage != "admit" && stage != "freeze" && stage != "receipt" && stage != "report" {
 		return fmt.Errorf("usage: %s", usage)
 	}
 	fs := flag.NewFlagSet("pilot-report field "+stage, flag.ContinueOnError)
@@ -32,13 +34,14 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 		return nil
 	})
 	bundlePath := fs.String("bundle", "", "local directory holding the scoped pilot documents")
+	caseID := fs.String("case", "", "frozen cohort case for an independent CRM receipt")
 	requireReady := fs.Bool("require-ready", false, "fail after writing the report when field requirements remain open")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 || *contractPath == "" || stage != "admit" && *bundlePath == "" ||
 		stage == "admit" && *bundlePath != "" || stage != "report" && *requireReady ||
-		stage == "freeze" && len(renewals) > 0 {
+		stage == "freeze" && len(renewals) > 0 || (stage == "receipt") != (*caseID != "") {
 		return fmt.Errorf("usage: %s", usage)
 	}
 
@@ -73,7 +76,22 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 		return enc.Encode(frozen)
 	}
 
-	result, err := fieldReport(root, authorization, frozen, now)
+	material, recorded, err := readFrozenField(root, authorization.original, frozen, now)
+	if err != nil {
+		return err
+	}
+	if stage == "receipt" {
+		receipt, err := material.CRMReceipt(authorization.original, recorded, *caseID)
+		if err != nil {
+			return err
+		}
+		build, err := review.CurrentBuild(buildinfo.Version)
+		if err != nil {
+			return err
+		}
+		return enc.Encode(fieldReceiptArtifact{receipt, authorization.active.AuthorizationRef, authorization.activeDigest, build})
+	}
+	result, err := fieldReport(root, authorization, material, recorded, now)
 	if err != nil {
 		return err
 	}
@@ -84,6 +102,13 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 		return fmt.Errorf("field_acceptance_requirements_open")
 	}
 	return nil
+}
+
+type fieldReceiptArtifact struct {
+	pilot.FieldReceipt
+	AuthorizationRef    string       `json:"authorization_ref"`
+	AuthorizationDigest string       `json:"authorization_digest"`
+	Build               review.Build `json:"build"`
 }
 
 type fieldAuthorization struct {
@@ -125,25 +150,30 @@ func readFieldContract(path string) (pilot.FieldContract, string, error) {
 	return contract, digest, err
 }
 
-func fieldReport(root *os.Root, authorization fieldAuthorization, expected pilot.Freeze, now time.Time) (pilot.FieldReport, error) {
+func readFrozenField(root *os.Root, contract pilot.FieldContract, expected pilot.Freeze, now time.Time) (pilot.FieldEvidence, pilot.Freeze, error) {
 	var recorded pilot.Freeze
 	if _, err := readFieldDocument(root, "freeze.json", &recorded); err != nil {
-		return pilot.FieldReport{}, err
+		return pilot.FieldEvidence{}, recorded, err
 	}
 	if recorded.FrozenAt.IsZero() || recorded.FrozenAt.After(now) {
-		return pilot.FieldReport{}, fmt.Errorf("freeze_time_invalid")
+		return pilot.FieldEvidence{}, recorded, fmt.Errorf("freeze_time_invalid")
 	}
-	if err := authorization.original.ValidateAt(recorded.FrozenAt); err != nil {
-		return pilot.FieldReport{}, err
+	if err := contract.ValidateAt(recorded.FrozenAt); err != nil {
+		return pilot.FieldEvidence{}, recorded, err
 	}
 	expected.FrozenAt = recorded.FrozenAt
 	material, err := loadFieldEvidence(root, &expected)
 	if err != nil {
-		return pilot.FieldReport{}, err
+		return material, recorded, err
 	}
 	if recorded != expected {
-		return pilot.FieldReport{}, fmt.Errorf("frozen_pilot_inputs_changed")
+		return material, recorded, fmt.Errorf("frozen_pilot_inputs_changed")
 	}
+	return material, recorded, nil
+}
+
+func fieldReport(root *os.Root, authorization fieldAuthorization, material pilot.FieldEvidence,
+	recorded pilot.Freeze, now time.Time) (pilot.FieldReport, error) {
 	var measurements pilot.FieldMeasurements
 	if _, err := readFieldDocument(root, "measurements.json", &measurements); err != nil {
 		return pilot.FieldReport{}, err

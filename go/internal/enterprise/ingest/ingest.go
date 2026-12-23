@@ -1,4 +1,4 @@
-// Package ingest normalizes authorized synthetic exports without contacting their sources.
+// Package ingest normalizes operator-authorized exports without contacting their sources.
 package ingest
 
 import (
@@ -134,6 +134,10 @@ func (p Policy) Authorize(sourceID, destinationRegion string) (Route, error) {
 	if p.DataClass != "synthetic" || p.Purpose != "risk_assessment" {
 		return Route{}, failure("use_denied", "the local import supports synthetic risk assessment data")
 	}
+	return p.registeredRoute(sourceID, destinationRegion)
+}
+
+func (p Policy) registeredRoute(sourceID, destinationRegion string) (Route, error) {
 	if destinationRegion != p.Region {
 		return Route{}, failure("region_denied", "destination region is outside the configured route")
 	}
@@ -151,6 +155,27 @@ func (p Policy) Authorize(sourceID, destinationRegion string) (Route, error) {
 		return Route{}, failure("source_denied", "source is not registered")
 	}
 	return Route{p.TenantID, p.Region, p.DataClass, p.Purpose, *selected}, nil
+}
+
+const ReadOnlyPilotPurpose = "read_only_pilot"
+
+// NormalizePilotExport is used with registrations from the independent pilot
+// contract. The returned evidence stays in memory for offline CRM verification.
+func NormalizePilotExport(p Policy, sourceID string, data []byte, availableAt time.Time) (Batch, error) {
+	if p.Schema != PolicySchema || !present(p.TenantID) || !present(p.Region) ||
+		p.Purpose != ReadOnlyPilotPurpose || (p.DataClass != "field" && p.DataClass != "synthetic") {
+		return Batch{}, failure("use_denied", "read-only pilot scope is required")
+	}
+	route, err := p.registeredRoute(sourceID, p.Region)
+	if err != nil {
+		return Batch{}, err
+	}
+	switch route.source.Schema {
+	case DirectorySchema, TasksSchema, PermissionsSchema, ToolCallsSchema, ApprovalsSchema, BusinessSchema:
+		return Normalize(route, data, availableAt)
+	default:
+		return Batch{}, failure("source_denied", "format is outside the read-only CRM pilot")
+	}
 }
 
 type Page struct {

@@ -24,7 +24,9 @@
       "available_at": null,
       "approval": "",
       "readback": "",
-      "readback_ref": ""
+      "readback_ref": "",
+      "crm_review": null,
+      "captures": []
     }
   ]
 }

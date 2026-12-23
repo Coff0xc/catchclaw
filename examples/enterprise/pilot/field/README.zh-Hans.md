@@ -20,12 +20,12 @@
 
 构建时从仓库 `go` 目录运行 `go build -trimpath -o pilot-report ./cmd/pilot-report`。Windows 可使用 `-o pilot-report.exe`。将构建及回退版本放入获准的本地工作区。以下命令中 `$pilot` 是可执行文件的路径，`$bundle` 是客户材料目录，`$contract` 是独立保管的授权文件。输出写入同一获准区域，使用 UTF-8。
 
-[离线工作流](https://github.com/Coff0xc/catchclaw/actions/workflows/offline-review.yml)保留 `field-pilot-kit` 制品 7 天，包含 Linux 和 Windows amd64 可执行文件、模板、校验和及合成演练报告。Linux 下载后用 `chmod +x pilot-report-linux-amd64` 恢复执行权限。
+[离线工作流](https://github.com/Coff0xc/catchclaw/actions/workflows/offline-review.yml)保留 `field-pilot-kit` 制品 7 天，包含 Linux 和 Windows amd64 可执行文件、模板、校验和、合成配对报告及原生 CRM 回执。Linux 下载后用 `chmod +x pilot-report-linux-amd64` 恢复执行权限。
 
 1. 客户授权人填写 [contract.json](contract.json) 并通过获准渠道给受权操作员。操作员核对源审批、撤权状态和 S2 证据，再运行 `"$pilot" field admit --contract "$contract"`。退出码 0 表示契约检查通过，独立授权人负责确认引用对应有效证据。暂停或撤权时停止读取、撤销导出权限，记录审计及保全或清理决定。
 2. 分别从两路来源导出并填好 [control-export.json](control-export.json) 与 [ledger-export.json](ledger-export.json)。复制 [pairs.json](pairs.json) 和 [labels.json](labels.json) 到同一目录。时间填带 UTC 标记的 RFC 3339。业务和安全分别填受影响对象、真实业务效果、正常依赖、缺项和是否可关单的引用。分歧填写 `disagreement_ref` 和 `adjudication_ref`，由独立第三人裁定。先确定交叉次序和每对截止点，再由受权人独立封存标签及原导出。
 3. 在新批次目录运行 `"$pilot" field freeze --contract "$contract" --bundle "$bundle" > "$bundle/freeze.json"`，确认退出码为 0 并把成功输出与独立冻结凭据一起保存。将输出中的 `freeze_digest` 原样复制到 [measurements.json](measurements.json) 和 [watch.json](watch.json)。冻结覆盖授权文档、标注、配对表及两路导出。补证要保留原轮次，经独立复核另开批次，并继续按原根因去重。
-4. 两组人员分别使用冻结的范围与可用时点做复核，完成后更新 `measurements.json`。从实际关单起跟踪两路证据，按下方方法持续更新 `watch.json`。每次进度生成一份新报告并保存历史版本。
+4. 两组人员分别使用冻结的范围与可用时点做复核。按下方方法生成 CatchClaw 回执，完成后更新 `measurements.json`。从实际关单起跟踪两路证据，持续更新 `watch.json`。每次进度生成一份新报告并保存历史版本。
 
 ~~~sh
 "$pilot" field report --contract "$contract" --bundle "$bundle" > "$bundle/report.json"
@@ -34,7 +34,7 @@
 
 `--require-ready` 保留报告，并在准入后仍有验收缺项时返回非零。完整现场材料的状态是 `ready_for_independent_review`，由客户审批人根据源审计和复核记录验收。空白模板等待填写。工作区回退可关闭试点工具并恢复原独立人工流程，同时封存报告和证据，由客户根据留存或保全规则处置。
 
-同范围续授权时保管原契约和原冻结文件。受权方签发带独立 `authorization_ref` 的新契约，将前一份授权填入 `renews_authorization_ref`。运行 `admit` 和 `report` 时用 `--contract` 指向原契约，并按授权顺序追加 `--renewal PATH`。最新授权须有效，且生效时刻须位于前一份授权的留存窗口内。报告会记录当前授权，沿用原冻结及已采集观测。撤权时停止读取。
+同范围续授权时保管原契约和原冻结文件。受权方签发带独立 `authorization_ref` 的新契约，将前一份授权填入 `renews_authorization_ref`。运行 `admit`、`receipt` 和 `report` 时用 `--contract` 指向原契约，并按授权顺序追加 `--renewal PATH`。最新授权须有效，且生效时刻须位于前一份授权的留存窗口内。报告会记录当前授权，沿用原冻结及已采集观测。撤权时停止读取。
 
 ## 两路导出如何对齐
 
@@ -44,11 +44,25 @@
 
 两边的 `evidence_ref` 分别定位各自持有的原件或缺证审计记录。缺失与冲突填 `coverage: "incomplete"` 或 `"conflicting"`，需要进一步核对时使用 `unknown`。模板的目标版本用来对齐同一个变更，实际部署版本从回读证据确认。以同一日志转存出的两份文件代替独立来源会使试点材料失效。业务效果来源无法取得时，交付权限与证据缺口报告，保留现场验收。
 
+## 生成可独立复算的 CRM 回执
+
+首条现场流程采用共享 CRM 的直接读写绑定复核。两侧保管人在契约的 `feeds` 中登记各自获准的来源身份。控制侧登记目录、任务授权、生效权限、工具调用和审批事件。独立业务侧登记业务终态。原始数据留在客户获准环境，由保管人按契约映射为原生允许字段。
+
+每个变更的控制侧 `crm_review` 按 [CRM 输入模板](crm-review-input.json)填写。它包含资源及部署的绑定模板、修复前时点、复核时点、探针对象白名单、真实变更与审批引用、执行人及实际绑定的变更集合。`object_ref` 对应该 CRM 资源，单次探针的具体对象由白名单约束。
+
+两侧各自在变更行的 `captures` 中放入 `available_at`、该侧 `evidence_ref` 以及 `export`。其中 `export` 是该来源已获准的原生版本化 JSON 对象，`source_id` 与该侧契约登记相符。控制侧提供修复前目录、授权和权限，以及修复后回读、工具和审批证据。业务侧为同一变更、版本及探针提供独立终态。参考[合成 CRM 文件](https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise/crm)及其 `verification` 目录。
+
+~~~sh
+"$pilot" field receipt --contract "$contract" --bundle "$bundle" --case F01 > "$bundle/F01-receipt.json"
+~~~
+
+工具使用冻结的来源重新计算修复前状态与计划，核对实际绑定，再用 W13 检查生效版本及正反探针。缺证、采样不全、部分生效、业务回归和已知的更新版本都会保留在回执内。客户人员负责实际变更和关单。独立复核人在同范围重新运行相同命令，可用 `observation.receipt_ref` 核对结果。构建和当前授权随回执记录。
+
 ## 填写 20 组配对记录
 
 [配对表](pairs.json)预排了 20 个槽位和两种先后顺序，[标注表](labels.json)预排了权限收紧、正常依赖、补证、复发、重复尝试和部分生效六类。真实样本可调整分布，达到 20 个不同原根因并覆盖六类。冻结的 `known_at` 同时适用于两种方法。复发样本在 `prior_closure` 中填原始关单时刻、版本和收据，即使当前仍为重开状态也继续跟踪原窗口。既有流程和 CatchClaw 的已获准输入、基线版本、规则版本及原始回执由客户工作区保管。
 
-`measurements.json` 每个槽位最多两行，`method` 分别为 `existing_process` 和 `catchclaw`。两名独立复核人从各自原始回执填写以下字段。现场平台的原始字段如何映射到获准的产品证据，由客户来源保管人和接入负责人一起核验。当前命令负责核对与比较这些观测记录，原始客户导出交给独立现场契约和客户批准的取证流程。
+`measurements.json` 每个槽位最多两行，`method` 分别为 `existing_process` 和 `catchclaw`。两名独立复核人从各自原始回执填写以下字段。产品侧直接复制回执的 `observation`，补齐独立复核人、计时、人工投入和实际关单信息。比较时工具从冻结材料重新生成该产品回执，核对摘要、结论、原因与证据，并核对复核人与变更执行人分离。
 
 | 每行必须可追溯的内容 | 字段 |
 |---|---|
@@ -90,4 +104,4 @@
 
 现场退出要求至少 20 组完整根因配对，处理周期配对降幅中位数至少 30%，调查复核人分钟至少 50%。关键漏判、缺证误放行、误关和正常业务意外严重回归各为零。覆盖全部已关单根因的 30 天证据，报告接入维护后的净工时。关键失败时恢复人工复核，接入成本抵消收益时记录缩小范围的决定。精度或跨平台声明使用独立分层留出集。
 
-在仓库 `go` 目录运行 `go test -v -count=1 ./cmd/pilot-report -run '^TestField'` 可执行完整合成演练。合成演练用虚拟计时和观察区间验证计算及缺证处理，现场验收保持待办。真实场地的地区、合同、流程与数据由上表的负责人提供。
+在仓库 `go` 目录运行 `go test -v -count=1 ./cmd/pilot-report -run '^TestField'` 可执行合成演练。20 组原生 CRM 回执由两侧合成导出求值得到，覆盖版本回读、缺账本、重复尝试、部分生效和正常路径回归。工时和 30 天区间使用演练时钟。现场验收由上表的负责人提供真实材料后继续。
