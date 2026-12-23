@@ -197,6 +197,28 @@ jobs:
             .[0].messages[0].text != .[1].messages[0].text
           ' "$work/en.json" "$work/zh-Hans.json"
 
+      - name: Offline enterprise import smoke
+        run: |
+          set -euo pipefail
+          examples=../examples/enterprise/crm
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$work/out"
+          cp "$examples/import-policy.json" "$work/policy.json"
+          for attempt in imported replayed; do
+            ./catchclaw risk import --policy "$work/policy.json" --source directory \
+              --region eu-demo --input "$examples/directory.json" |
+              jq -e --arg status "$attempt" '.status == $status and .completeness == "complete" and .observations == 3'
+          done
+          jq '.tenant_id = "other-demo"' "$examples/directory.json" > "$work/other.json"
+          if ./catchclaw risk import --policy "$work/policy.json" --source directory \
+              --region eu-demo --input "$work/other.json" 2>"$work/error"; then
+            echo "wrong tenant was accepted"
+            exit 1
+          fi
+          grep -q tenant_mismatch "$work/error"
+          test "$(find "$work/out" -type f | wc -l)" -eq 1
+
       - name: Cross-compile
         run: |
           set -euo pipefail
