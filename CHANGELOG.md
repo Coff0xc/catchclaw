@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Offline risk assessment compares synthetic approved tasks with effective permissions and identifies conditional approval differences.
 - Offline risk inventory queries expose Agent deployments and ownership at a selected time.
 - Acceptance runs can export per-claim semantic fingerprints for offline comparison with another completed run.
 - Strict release authorization that binds active signer roles, the compiled plan and actual overlay, the approved policy and baseline, and the normalized candidate evidence. Acceptance commands can export separate language-independent decision facts.
