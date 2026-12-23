@@ -86,22 +86,7 @@ func runRiskVerify(args []string, output, diagnostics io.Writer) error {
 	}) {
 		return errors.New("closing requires a cutoff that includes newer imported configuration evidence")
 	}
-	if err := reproducePlan(plan, history[baseline].After, query, policy, batches); err != nil {
-		return err
-	}
-	catalog, err := inventory.At(query, policy.Sources, batches)
-	if err != nil {
-		return err
-	}
-	config, err := exposure.Assess(context.Background(), catalog, policy.Sources, batches, nil)
-	if err != nil {
-		return err
-	}
-	activity, err := verification.Correlate(catalog, config, policy.Sources, batches)
-	if err != nil {
-		return err
-	}
-	record, err := verification.Evaluate(plan, change, state.Cases[current], catalog, config, activity, batches)
+	record, err := evaluateRiskVerification(plan, change, history[baseline].After, state.Cases[current], query, policy, batches)
 	if err != nil {
 		return err
 	}
@@ -116,6 +101,26 @@ func runRiskVerify(args []string, output, diagnostics io.Writer) error {
 		fmt.Fprintln(diagnostics, "verification event committed; derived snapshot unavailable")
 	}
 	return json.NewEncoder(output).Encode(record)
+}
+
+func evaluateRiskVerification(plan remediation.Plan, change verification.ChangeReceipt, baseline, current risk.Case, query inventory.Query,
+	policy ingest.Policy, batches []ingest.Batch) (verification.Record, error) {
+	if err := reproducePlan(plan, baseline, query, policy, batches); err != nil {
+		return verification.Record{}, err
+	}
+	catalog, err := inventory.At(query, policy.Sources, batches)
+	if err != nil {
+		return verification.Record{}, err
+	}
+	config, err := exposure.Assess(context.Background(), catalog, policy.Sources, batches, nil)
+	if err != nil {
+		return verification.Record{}, err
+	}
+	activity, err := verification.Correlate(catalog, config, policy.Sources, batches)
+	if err != nil {
+		return verification.Record{}, err
+	}
+	return verification.Evaluate(plan, change, current, catalog, config, activity, batches)
 }
 
 func readRiskDocument(path string, target any) error {

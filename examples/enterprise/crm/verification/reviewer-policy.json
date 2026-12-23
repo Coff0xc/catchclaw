@@ -1,0 +1,19 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "purpose": "risk_assessment",
+  "data_class": "synthetic",
+  "output_dir": "reviewer-out",
+  "sources": [
+    {"source_id": "directory", "schema": "catchclaw.agent-directory-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}},
+    {"source_id": "approved-tasks", "schema": "catchclaw.task-authorization-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}},
+    {"source_id": "effective-permissions", "schema": "catchclaw.effective-permissions-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}},
+    {"source_id": "tool-calls", "schema": "catchclaw.otel-tool-calls-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}},
+    {"source_id": "approvals", "schema": "catchclaw.approval-events-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}},
+    {"source_id": "business-outcomes", "schema": "catchclaw.business-outcomes-export/v1", "scope": {"environment": "prod-sim", "connector": "crm-shared"}}
+  ],
+  "verification_reviewers": [
+    {"scope": {"environment": "prod-sim", "connector": "crm-shared"}, "reviewer_ref": "reviewer:crm-independent"}
+  ]
+}

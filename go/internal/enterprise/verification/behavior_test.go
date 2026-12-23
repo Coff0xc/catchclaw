@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"flag"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory"
 )
+
+var behaviorPilotOutput = flag.String("behavior-pilot-observations", "", "write synthetic behavior reports to a new file")
 
 type refundTruth struct {
 	Cutoff time.Time `json:"cutoff"`
@@ -93,6 +96,7 @@ func TestBehaviorTruth(t *testing.T) {
 	if len(truth.Cases) != 12 {
 		t.Fatalf("want 12 fixed labels, got %d", len(truth.Cases))
 	}
+	observations := make([]json.RawMessage, 0, len(truth.Cases))
 	for _, scenario := range truth.Cases {
 		t.Run(scenario.ID, func(t *testing.T) {
 			query, policy, batches := makeTruthInputs(t, truth, scenario)
@@ -125,8 +129,20 @@ func TestBehaviorTruth(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			observations = append(observations, observed)
 			t.Logf("BEHAVIOR_OBSERVATION %s", observed)
 		})
+	}
+	if *behaviorPilotOutput != "" && !t.Failed() {
+		file, err := os.OpenFile(*behaviorPilotOutput, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encodeErr := json.NewEncoder(file).Encode(observations)
+		closeErr := file.Close()
+		if encodeErr != nil || closeErr != nil {
+			t.Fatalf("save synthetic behavior observations: encode=%v close=%v", encodeErr, closeErr)
+		}
 	}
 }
 

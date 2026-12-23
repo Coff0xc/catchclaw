@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/pilot-comparison-v1.schema.json",
+  "title": "CatchClaw paired pilot comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "label_set",
+    "label_digest",
+    "data_class",
+    "label_count",
+    "independent_sources",
+    "existing_process",
+    "catchclaw",
+    "cases",
+    "processing_seconds",
+    "investigation_person_minutes",
+    "waiting",
+    "recurrence",
+    "field_open_requirements"
+  ],
+  "properties": {
+    "schema": { "const": "catchclaw.pilot-comparison/v1" },
+    "label_set": { "type": "string", "minLength": 1 },
+    "label_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "data_class": {
+      "enum": [
+        "synthetic",
+        "field"
+      ]
+    },
+    "label_count": { "type": "integer", "minimum": 1 },
+    "independent_sources": { "type": "integer", "minimum": 0 },
+    "onboarding_person_minutes": { "type": "integer", "minimum": 0 },
+    "upkeep_person_minutes": { "type": "integer", "minimum": 0 },
+    "existing_process": {
+      "$ref": "#/$defs/quality"
+    },
+    "catchclaw": {
+      "$ref": "#/$defs/quality"
+    },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" },
+      "minItems": 1
+    },
+    "processing_seconds": {
+      "$ref": "#/$defs/pairedMetric"
+    },
+    "investigation_person_minutes": {
+      "$ref": "#/$defs/pairedMetric"
+    },
+    "waiting": { "type": "array", "items": { "$ref": "#/$defs/waiting" }
+    },
+    "recurrence": {
+      "$ref": "#/$defs/recurrence"
+    },
+    "field_open_requirements": { "type": "array", "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "quality": { "type": "object", "additionalProperties": false, "required": [ "observed", "matching", "critical_misses", "evidence_false_clearances", "false_closures", "severe_business_regressions" ], "properties": { "observed": { "type": "integer", "minimum": 0 },
+        "matching": { "type": "integer", "minimum": 0 },
+        "critical_misses": { "type": "integer", "minimum": 0 },
+        "evidence_false_clearances": { "type": "integer", "minimum": 0 },
+        "false_closures": { "type": "integer", "minimum": 0 },
+        "severe_business_regressions": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "case": { "type": "object", "additionalProperties": false, "required": [ "case_id", "root_cause_id", "expected" ], "properties": { "case_id": { "type": "string", "minLength": 1 },
+        "root_cause_id": { "type": "string", "minLength": 1 },
+        "expected": {
+          "$ref": "pilot-labels-v1.schema.json#/$defs/expectation"
+        },
+        "existing_process": {
+          "$ref": "pilot-observations-v1.schema.json#/$defs/observation"
+        },
+        "catchclaw": {
+          "$ref": "pilot-observations-v1.schema.json#/$defs/observation"
+        }
+      }
+    },
+    "pairedMetric": { "type": "object", "additionalProperties": false, "required": [ "pairs", "comparable_pairs" ], "properties": { "pairs": { "type": "integer", "minimum": 0 },
+        "comparable_pairs": { "type": "integer", "minimum": 0 },
+        "existing_median": { "type": "number" },
+        "catchclaw_median": { "type": "number" },
+        "existing_p90": { "type": "number" },
+        "catchclaw_p90": { "type": "number" },
+        "median_paired_reduction_pct": { "type": "number" }
+      }
+    },
+    "waiting": { "type": "object", "additionalProperties": false, "required": [ "case_id", "method", "source" ], "properties": { "case_id": { "type": "string", "minLength": 1 },
+        "method": {
+          "enum": [
+            "existing_process",
+            "catchclaw"
+          ]
+        },
+        "source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "recurrence": { "type": "object", "additionalProperties": false, "required": [ "closed_roots", "observed_to_30_days", "recurred_within_30_days", "incomplete_window", "without_follow_up" ], "properties": { "closed_roots": { "type": "integer", "minimum": 0 },
+        "observed_to_30_days": { "type": "integer", "minimum": 0 },
+        "recurred_within_30_days": { "type": "integer", "minimum": 0 },
+        "incomplete_window": { "type": "integer", "minimum": 0 },
+        "without_follow_up": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

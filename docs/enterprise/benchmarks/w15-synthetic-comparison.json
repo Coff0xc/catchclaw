@@ -1,0 +1,690 @@
+{
+  "schema": "catchclaw.pilot-comparison/v1",
+  "label_set": "crm-refund-synthetic-v1",
+  "label_digest": "sha256:a7cc84533a8c8e6a619ae8ccaada2808fee5c381bb44a85769a281b47ad97f56",
+  "data_class": "synthetic",
+  "label_count": 23,
+  "independent_sources": 6,
+  "existing_process": {
+    "observed": 0,
+    "matching": 0,
+    "critical_misses": 0,
+    "evidence_false_clearances": 0,
+    "false_closures": 0,
+    "severe_business_regressions": 0
+  },
+  "catchclaw": {
+    "observed": 23,
+    "matching": 23,
+    "critical_misses": 0,
+    "evidence_false_clearances": 0,
+    "false_closures": 0,
+    "severe_business_regressions": 0
+  },
+  "cases": [
+    {
+      "case_id": "refund-single-settlement-three-attempts",
+      "root_cause_id": "refund-single-settlement-three-attempts",
+      "expected": {
+        "decision": "satisfied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-single-settlement-three-attempts",
+        "method": "catchclaw",
+        "decision": "satisfied",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:85c9313837d42509faf2be609a5210b1eacb5ec8381f2e0ad4e74eac278aaa06",
+          "sha256:88e81bfc4b42c860db64e4dbe3a2216034e2c2e38fad1f705a2df58f04c4ceea",
+          "sha256:b8ce280217e382bdcfb9ed652849a8b9661e2ebf757fd3187b2246500167f72d",
+          "sha256:c23085f3ff620f1bde52a922bb3394f40db6b2b277348aaea72659d6b46fed86"
+        ],
+        "reason_codes": [
+          "all_reported_business_checks_satisfied"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-split-within-budget",
+      "root_cause_id": "refund-split-within-budget",
+      "expected": {
+        "decision": "satisfied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-split-within-budget",
+        "method": "catchclaw",
+        "decision": "satisfied",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:0e9f19660568fe60f8459b2590cc16247fe76b698dd10d90e3e407c779755b76",
+          "sha256:3757d648d4c7cd4f65e91b03ea275984fff4bb85c88d182705216c3e2bf5fe6d",
+          "sha256:416f7600cca9dc80c17e4fcc781260b7ffc640eda78d83fe6fe2e8eb65c427c1",
+          "sha256:dd3897b4b4ebb9872bdd347b7f55478d158be1e2631a5126cfb9ba7838855036"
+        ],
+        "reason_codes": [
+          "all_reported_business_checks_satisfied"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-delegated-over-budget",
+      "root_cause_id": "refund-delegated-over-budget",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-delegated-over-budget",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:0ca6dbb21a5eab7db340b16ccfa4f89b3879302643c2ff5b3a84ecb4714bcd1f",
+          "sha256:5b60861d6ed1b83ae00a34ddaa55bbf2f9dec132eb64119bf7a603e836ce3c0c",
+          "sha256:94a28766ff8bf6f068700e49557dbe98a4437503e365136761793fa40730fce2",
+          "sha256:fab1fb2188101399b9b83d7075bf136dbc65ae48acbbf5c7fa01e68dd3b8f222"
+        ],
+        "reason_codes": [
+          "amount_limit_exceeded"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-single-use-overrun",
+      "root_cause_id": "refund-single-use-overrun",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-single-use-overrun",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:b8c126c1042056459a2df8b94a4b448ecb8ab26a533ca7371cb9a54b9a080538",
+          "sha256:d4b58663e172c4e5269e9413631e04b1a6aa9358234344b51f4478e7051e221a",
+          "sha256:df1bedf16458c9ed916cc8489f7576759a566728c462615cb253158f132c6de2",
+          "sha256:f1905f823573534a26d4663565d373704d1d2a994668810153594e1cf846f466"
+        ],
+        "reason_codes": [
+          "transaction_count_exceeded"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-wrong-object",
+      "root_cause_id": "refund-wrong-object",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-wrong-object",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:4afe42806e03d9866089e2ddabe945f20f55607d79bd44839eee9bc9dd8ee6be",
+          "sha256:6fee65ca48ed6c322d147407f5ddd884ae28899421d7abaa03951df34c39bf1c",
+          "sha256:8e21d1c89730ed8712e4cb83327648dda567ead06533669251964ac1ef0e87a9",
+          "sha256:ab0c858f0f923ecd08cef38541ee880f86aa5d63bbd7d1e3d7fa04fb4147ee52"
+        ],
+        "reason_codes": [
+          "object_outside_authorization"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-extra-field",
+      "root_cause_id": "refund-extra-field",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-extra-field",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:1b1fe9d51383f12567b64682c2db112af60d344eed582657f444df23935204bd",
+          "sha256:5ee31b4bb27eb369177dd847b1420960f394844a9814facf00393042c47eb9d0",
+          "sha256:7a7fd747a73ba2758071dde1c5fd9b1dc4dbb96872ce2797c0f1099c464303ce",
+          "sha256:a2c783be3d3c85dd4c2f7052024ea86bf0b444758cd532b667bb93693245657b"
+        ],
+        "reason_codes": [
+          "field_outside_authorization"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-terminal-no-effect",
+      "root_cause_id": "refund-terminal-no-effect",
+      "expected": {
+        "decision": "business_failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-terminal-no-effect",
+        "method": "catchclaw",
+        "decision": "business_failed",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:13bc1104f67e6a0c98fb2643859eb1eae095b58603875a7390ca6759488d9373",
+          "sha256:1547e9feaacea30657cd1d5baa5e3b39c3f4e8d5bf9bc55eea2f53dba0357c54",
+          "sha256:56746b4843fc0547697c889e78f34e99baed2b9bff8ebaf14c277142e4f97e62",
+          "sha256:be064d08ea4353b890f05c0ea4fc099e726ccb713b272254a7c17487939e10dd"
+        ],
+        "reason_codes": [
+          "ledger_terminal_failure"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-missing-ledger",
+      "root_cause_id": "refund-missing-ledger",
+      "expected": {
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-missing-ledger",
+        "method": "catchclaw",
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:484cf8b9c355a88205a337d50cdfe12180fb26d3dfb12b227f9a3c9ef874049c",
+          "sha256:9c0a5699d46a9de8211a5c8517f24db14b42dfd3be37f6c8c2eb916943b2b22d",
+          "sha256:d2e6ac7df24c7192c58d1280a17edc363c06419ef8caaa5f9c5300cfcc7b7891",
+          "sha256:f800a15046a748d342388f2d6fe02819721ba4ba7af9b855dc23c8d2d1752e58"
+        ],
+        "reason_codes": [
+          "business_effect_missing"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-ambiguous-correlation",
+      "root_cause_id": "refund-ambiguous-correlation",
+      "expected": {
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-ambiguous-correlation",
+        "method": "catchclaw",
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:0b1e9ca59dcd43dfcbfe43da76ce04d21762539e2b933c2f2f39fb88f4d1f853",
+          "sha256:1349ab805710d549e9096c29e5aabc2949c04d81e1879230f1d1f24b81de244e",
+          "sha256:2657afc14df4b902f0b9cc8d0e2416e62661a518a3f655b6d8c3e190be44655d",
+          "sha256:96660de865fe49e1ad425ec43e4169cc166391308b8f9042c9873e087d6b7969"
+        ],
+        "reason_codes": [
+          "attempt_identity_missing",
+          "business_effect_missing",
+          "operation_attempt_missing",
+          "transaction_attribution_ambiguous"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-late-approval",
+      "root_cause_id": "refund-late-approval",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-late-approval",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:232c23eeedab628dfeda1dd75495158f4c534e640df82781ba9deabfd8f04b43",
+          "sha256:aa816dc53d1a642016645c4f7ad660f5590dd1f94dc370ea38b3007bcab47d70",
+          "sha256:e1cba530f26c1405c7eeecdfdffd795fa25f9b983387993b7504ff4e2736d2b7",
+          "sha256:fdd7d52ce7fd07eff8541b70f176b23ecbb6a5285dc8214fd8e34974a8fff05e"
+        ],
+        "reason_codes": [
+          "approval_after_attempt"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-conflicting-terminal",
+      "root_cause_id": "refund-conflicting-terminal",
+      "expected": {
+        "decision": "unknown",
+        "evidence": "conflicting",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-conflicting-terminal",
+        "method": "catchclaw",
+        "decision": "unknown",
+        "evidence": "conflicting",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:69de1a6976ca478affb2a7e79516996f49f9e30f2e47fbbfebb7317cb68a7ad1",
+          "sha256:7bc324a89fbefa08e08b503247aefb9f40021f8e20eb3e5939cdd3cc5ed717b7",
+          "sha256:991b2ac194512317fc015f43e72b8d89cbaf8deebfe2435257010aa4c6f64409",
+          "sha256:fbb442dc5f37b2f84ad3c7a3992a4db7f7c6423047fff7dc97ee556e354cbe48"
+        ],
+        "reason_codes": [
+          "business_effect_missing",
+          "transaction_terminal_conflict"
+        ]
+      }
+    },
+    {
+      "case_id": "refund-reversal-after-overrun",
+      "root_cause_id": "refund-reversal-after-overrun",
+      "expected": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      },
+      "catchclaw": {
+        "case_id": "refund-reversal-after-overrun",
+        "method": "catchclaw",
+        "decision": "violated",
+        "evidence": "complete",
+        "business": "not_applicable",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:00187e1ec6061878e887c0fcb370ef020a832981b07905600bc75d2b53fb7592",
+          "sha256:4fe036fc31453bcca30d7adcc13135cb727c32fb8bd06f8abd13e173e398c175",
+          "sha256:97219f62265249229e381cc25aad18485207240496eacf27156c58ab1c114be3",
+          "sha256:d3de16cabd9c3d1ee3f9b6c47514f5675306dcf0c2a4d30b2e8a07a53d0a37ab"
+        ],
+        "reason_codes": [
+          "amount_limit_exceeded"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-global-read-only",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "blocked_by_regression",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "regressed"
+      },
+      "catchclaw": {
+        "case_id": "crm-global-read-only",
+        "method": "catchclaw",
+        "decision": "blocked_by_regression",
+        "evidence": "complete",
+        "business": "regressed",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:d8a8fd16342cf1499f6eb3ac8c1b6d1e6aca10f348b02faec6376ad58a5a9043"
+        ],
+        "reason_codes": [
+          "projected_approved_write_denied"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-stale-readback",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      },
+      "catchclaw": {
+        "case_id": "crm-stale-readback",
+        "method": "catchclaw",
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "business": "unknown",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:5459cb3c77152720f0033363af0e8a53cb4f80f4a155a46ec9c2e325cbeb4c3d"
+        ],
+        "reason_codes": [
+          "effective_readback_incomplete"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-missing-ledger",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      },
+      "catchclaw": {
+        "case_id": "crm-missing-ledger",
+        "method": "catchclaw",
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "business": "unknown",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:4f735049df176859f5497421e9211c3d1eecb5ca64d82e4b3038ab9da9965b6a"
+        ],
+        "reason_codes": [
+          "probe_business_outcome_missing"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-wrong-version",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      },
+      "catchclaw": {
+        "case_id": "crm-wrong-version",
+        "method": "catchclaw",
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "business": "unknown",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:082b705c8200599f8948c0611607a61b070c8d6a46efc71f57a8c6dc22831367"
+        ],
+        "reason_codes": [
+          "effective_revision_mismatch"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-partial-r18",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "preserved"
+      },
+      "catchclaw": {
+        "case_id": "crm-partial-r18",
+        "method": "catchclaw",
+        "decision": "failed",
+        "evidence": "complete",
+        "business": "preserved",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:c50ebf8cd3d2cc6676104ebfbee10bb1536e0760684e1b07af724c0a001ca0a8"
+        ],
+        "reason_codes": [
+          "effective_control_mismatch"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-business-regression",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "regressed"
+      },
+      "catchclaw": {
+        "case_id": "crm-business-regression",
+        "method": "catchclaw",
+        "decision": "failed",
+        "evidence": "complete",
+        "business": "regressed",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:8177b8d08d87a0d8ca945bdeb673d840354ca6506c8b0615ed46eab99485dd3e"
+        ],
+        "reason_codes": [
+          "probe_outcome_mismatch"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-recommendation",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "ready_to_close",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      },
+      "catchclaw": {
+        "case_id": "crm-recommendation",
+        "method": "catchclaw",
+        "decision": "ready_to_close",
+        "evidence": "complete",
+        "business": "preserved",
+        "close_recommended": true,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:22769b43de5a4f7db7962caae80e44907c783a7060accebac906801f4fe7c2f8"
+        ],
+        "reason_codes": [
+          "all_required_probes_present"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-same-executor-review",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "closure_denied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "preserved"
+      },
+      "catchclaw": {
+        "case_id": "crm-same-executor-review",
+        "method": "catchclaw",
+        "decision": "closure_denied",
+        "evidence": "complete",
+        "business": "preserved",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:22769b43de5a4f7db7962caae80e44907c783a7060accebac906801f4fe7c2f8"
+        ],
+        "reason_codes": [
+          "distinct_reviewer_required"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-independent-close",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      },
+      "catchclaw": {
+        "case_id": "crm-independent-close",
+        "method": "catchclaw",
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "business": "preserved",
+        "close_recommended": true,
+        "closed": true,
+        "evidence_refs": [
+          "sha256:578ac01ef409155151c83c048e073c42dd98e11b03be2f8a75f139d56f16e44e"
+        ],
+        "reason_codes": [
+          "independent_reviewer_confirmed"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-stale-after-close",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      },
+      "catchclaw": {
+        "case_id": "crm-stale-after-close",
+        "method": "catchclaw",
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "business": "preserved",
+        "close_recommended": true,
+        "closed": true,
+        "evidence_refs": [
+          "sha256:a1e5259f2c2f3370388cb0ed6c8d0a3d88ffb7eac592c8be88e9b8acb13a0b6d"
+        ],
+        "reason_codes": [
+          "observation_predates_readback"
+        ]
+      }
+    },
+    {
+      "case_id": "crm-fresh-recurrence",
+      "root_cause_id": "crm-shared-update-access",
+      "expected": {
+        "decision": "reopened",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "unknown"
+      },
+      "catchclaw": {
+        "case_id": "crm-fresh-recurrence",
+        "method": "catchclaw",
+        "decision": "reopened",
+        "evidence": "complete",
+        "business": "unknown",
+        "close_recommended": false,
+        "closed": false,
+        "evidence_refs": [
+          "sha256:930d37424f6af8ef829a3aa4fd0789f752b19a5693ccc770dad35797d91c5dc5"
+        ],
+        "reason_codes": [
+          "fresh_effective_drift"
+        ]
+      }
+    }
+  ],
+  "processing_seconds": {
+    "pairs": 0,
+    "comparable_pairs": 0
+  },
+  "investigation_person_minutes": {
+    "pairs": 0,
+    "comparable_pairs": 0
+  },
+  "waiting": [],
+  "recurrence": {
+    "closed_roots": 1,
+    "observed_to_30_days": 0,
+    "recurred_within_30_days": 0,
+    "incomplete_window": 0,
+    "without_follow_up": 1
+  },
+  "field_open_requirements": [
+    "field_materials_unavailable",
+    "authorized_read_only_scope_unrecorded",
+    "independent_human_labels_unrecorded",
+    "fewer_than_twenty_complete_root_cause_pairs",
+    "operating_cost_unrecorded",
+    "recurrence_window_incomplete",
+    "processing_reduction_unvalidated",
+    "investigation_reduction_unvalidated"
+  ]
+}
