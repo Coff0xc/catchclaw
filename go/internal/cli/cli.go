@@ -116,7 +116,7 @@ See LEGAL.md and LICENSE. This is not legal advice.
 Commands:
   accept     Build, inspect, sign, and gate AI security acceptance profiles
   localize   Render decision facts in a supported display language
-  risk       Import authorized synthetic risk evidence
+  risk       Import and assess offline enterprise evidence
   scan       Full security scan (DAG orchestrated)
   exploit    Run specific exploit chains
   chain      Run multi-stage attack chains only (state-passing)

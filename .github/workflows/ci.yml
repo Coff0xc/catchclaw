@@ -223,6 +223,17 @@ jobs:
           fi
           grep -q tenant_mismatch "$work/error"
           test "$(find "$work/out" -type f | wc -l)" -eq 1
+          for pair in approved-tasks:tasks effective-permissions:permissions; do
+            ./catchclaw risk import --policy "$work/policy.json" --source "${pair%:*}" \
+              --region eu-demo --input "$examples/${pair#*:}.json"
+          done
+          ./catchclaw risk assess --policy "$work/policy.json" --region eu-demo \
+            --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z |
+            jq -e '
+              ([.decisions[] | select(.state == "excessive") | .deployment_id] | sort) == ["analytics-01","support-01"] and
+              any(.decisions[]; .deployment_id == "aftersales-01" and .operation == "update" and
+                .state == "preserved" and .effective_requires_approval == true)
+            '
 
       - name: Cross-compile
         run: |
