@@ -68,10 +68,11 @@ type Case struct {
 }
 
 type VerificationProgress struct {
-	RecordRef string    `json:"record_ref"`
-	PlanRef   string    `json:"plan_ref"`
-	Decision  string    `json:"decision"`
-	At        time.Time `json:"at"`
+	RecordRef  string     `json:"record_ref"`
+	PlanRef    string     `json:"plan_ref"`
+	Decision   string     `json:"decision"`
+	At         time.Time  `json:"at"`
+	ReadbackAt *time.Time `json:"readback_at,omitempty"`
 }
 
 func (c Case) RoundNumber() uint64 {
@@ -129,11 +130,11 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 			return nil, fmt.Errorf("catalog contains a case outside the current scope or lifecycle")
 		}
 		if old.State == "verified_closed" {
-			if old.Verification == nil {
+			if old.Verification == nil || old.Verification.ReadbackAt == nil {
 				return nil, fmt.Errorf("closed case lacks a verification record reference")
 			}
 			cases[old.ID] = old
-			closedAt[old.ID] = old.Verification.At
+			closedAt[old.ID] = *old.Verification.ReadbackAt
 			continue
 		}
 		old.Affected = slices.Clone(old.Affected)

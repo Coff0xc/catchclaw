@@ -170,7 +170,8 @@ func (c checks) probe(requirement remediation.Check, approval string) ProbeCheck
 			return item
 		}
 	}
-	if !approvalMatches(approval, row) || (approval == "absent" && !c.approvalWindowCovers(*row.CallStartedAt)) {
+	if !approvalMatches(approval, row) || (approval == "absent" && !c.approvalWindowCovers(*row.CallStartedAt)) ||
+		(approval != "absent" && approval != "not_applicable" && (row.ApprovalDecidedAt == nil || row.ApprovalDecidedAt.Before(c.change.ExecutedAt))) {
 		item.Reason = "probe_approval_scenario_unproven"
 		return item
 	}

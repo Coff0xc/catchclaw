@@ -21,7 +21,7 @@ func TestNegativeProbeWithBusinessCommitBlocksClosure(t *testing.T) {
 	c := checks{plan: remediation.Plan{Template: remediation.Template{Resource: "crm:account", Targets: []remediation.Target{{DeploymentID: "support", Release: "r17"}}}},
 		change: change, config: exposure.Report{Decisions: []exposure.Decision{{DeploymentID: "support", Resource: "crm:account", Operation: "read", ApprovedTasks: []string{"task:read"}}}},
 		migrated: map[string]bool{"support": true}, readbackAt: &readback, rows: map[string]ActivityResult{
-			id: {Link: "observed_tool_call", Call: &call, CallStartedAt: &start, Approval: Claim{State: "valid"}, Sequence: Claim{State: "before_call"},
+			id: {Link: "observed_tool_call", Call: &call, CallStartedAt: &start, ApprovalDecidedAt: &readback, Approval: Claim{State: "valid"}, Sequence: Claim{State: "before_call"},
 				Business: Claim{State: "committed", Evidence: []string{"ledger-observation"}}, businessProbe: &probe},
 		}}
 	result := c.probe(requirement, "valid")
