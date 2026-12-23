@@ -156,7 +156,7 @@ func (o *Overlay) Apply(inventory *Inventory) (*Subject, error) {
 		}
 	}
 	for _, entry := range o.Components {
-		if entry.Match != "" || !hasComponent(components, entry.BOMRef) {
+		if entry.Match != "" || hasComponent(components, entry.BOMRef) {
 			continue
 		}
 		// An overlay entry with no BOM counterpart is a declared blind spot: keep
