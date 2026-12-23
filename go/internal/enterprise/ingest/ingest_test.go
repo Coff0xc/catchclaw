@@ -223,9 +223,14 @@ func TestPublishConcurrentReplaysAndConflict(t *testing.T) {
 			created++
 		}
 	}
-	files, err := os.ReadDir(root.Name())
+	files, err := packetEntries(root)
 	if err != nil || len(files) != 1 || created != 1 {
 		t.Fatalf("created %d, files %v, err %v", created, files, err)
+	}
+	policy := importPolicy(t)
+	batches, selection, err := LoadPacketsAt(root, policy, policy.Region, route.source.Scope, importTime, true)
+	if err != nil || selection.Mode != "indexed" || len(batches) != 1 {
+		t.Fatalf("parallel import lost index coverage: %+v, %v", selection, err)
 	}
 	changed := changeExport(t, input, func(m map[string]any) { m["cursor"] = "r18" })
 	batch, err := Normalize(route, changed, importTime)

@@ -243,7 +243,12 @@ func (f historyFixture) benchmark(b *testing.B, name, cutoff string) {
 		var load, compute, encode time.Duration
 		for b.Loop() {
 			start := time.Now()
-			query, policy, batches, err := flags.load()
+			query, policy, root, err := flags.open(true)
+			if err != nil {
+				b.Fatal(err)
+			}
+			batches, _, err := ingest.LoadPacketsAt(root, policy, query.Region, query.Scope, query.At, true)
+			_ = root.Close()
 			if err != nil {
 				b.Fatal(err)
 			}
