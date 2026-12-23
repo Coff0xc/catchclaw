@@ -12,6 +12,8 @@ A shared MCP service has a vendor advisory. Two company deployments are running 
 
 Open the [browser case viewer file](examples/enterprise/workbench/demo.html) on GitHub, choose **Download raw file**, then open the downloaded HTML file to explore this case and two others. The viewer works offline with the included sample data.
 
+[Run the local Web workbench](examples/enterprise/workbench/README.md) to search the actual Go reports, inspect each case and review changes and follow-up results.
+
 | Question | What you can see today |
 |---|---|
 | Did the agent do more than it was approved to do? | Trace a refund from approval and tool calls to the ledger. The sample shows two ¥60 refunds under a ¥100 approval. [Refund example](examples/enterprise/behavior/README.md) |
