@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/activity-correlation-v1.schema.json",
+  "title": "CatchClaw synthetic activity correlation v1",
+  "type": "object",
+  "required": ["schema", "mode", "tenant_id", "region", "scope", "at", "effective_configuration", "coverage", "activity"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "catchclaw.activity-correlation/v1" },
+    "mode": { "const": "synthetic_reported" },
+    "tenant_id": { "$ref": "#/$defs/text" },
+    "region": { "$ref": "#/$defs/text" },
+    "scope": {
+      "type": "object", "required": ["environment", "connector"], "maxProperties": 2,
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "at": { "$ref": "#/$defs/time" },
+    "effective_configuration": {
+      "type": "object", "required": ["format", "state"], "additionalProperties": false,
+      "properties": {
+        "format": { "const": "catchclaw.effective-permissions-export/v1" },
+        "state": { "$ref": "#/$defs/text" },
+        "source_id": { "$ref": "#/$defs/text" },
+        "source_revision": { "$ref": "#/$defs/text" },
+        "run_id": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "coverage": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "$ref": "#/$defs/coverage" }
+    },
+    "activity": { "type": "array", "items": { "$ref": "#/$defs/activity" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "time": { "type": "string", "format": "date-time" },
+    "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/hash" } },
+    "coverage": {
+      "type": "object", "required": ["format", "state"], "additionalProperties": false,
+      "properties": {
+        "format": { "enum": ["catchclaw.otel-tool-calls-export/v1", "catchclaw.approval-events-export/v1", "catchclaw.business-outcomes-export/v1"] },
+        "source_id": { "$ref": "#/$defs/text" },
+        "state": { "enum": ["not_configured", "ambiguous_source", "not_connected", "reported", "limited"] },
+        "sampling": { "enum": ["all", "sampled", "unknown"] },
+        "source_run_refs": { "$ref": "#/$defs/refs" }
+      }
+    },
+    "claim": {
+      "type": "object", "required": ["state", "reason_code"], "additionalProperties": false,
+      "properties": {
+        "state": { "$ref": "#/$defs/text" },
+        "reason_code": { "$ref": "#/$defs/text" },
+        "observation_refs": { "$ref": "#/$defs/refs" }
+      }
+    },
+    "call": {
+      "type": "object", "additionalProperties": false,
+      "required": ["deployment_id", "actor_ref", "task_id", "resource", "object_ref", "operation", "trace_id", "span_id", "gen_ai.operation.name"],
+      "properties": {
+        "deployment_id": { "$ref": "#/$defs/text" },
+        "actor_ref": { "$ref": "#/$defs/text" },
+        "task_id": { "$ref": "#/$defs/text" },
+        "resource": { "$ref": "#/$defs/text" },
+        "object_ref": { "$ref": "#/$defs/text" },
+        "operation": { "$ref": "#/$defs/text" },
+        "trace_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "span_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "gen_ai.operation.name": { "const": "execute_tool" },
+        "gen_ai.tool.call.id": { "$ref": "#/$defs/text" },
+        "correlation_id": { "$ref": "#/$defs/text" }
+      }
+    },
+    "activity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["link_state", "configuration", "approval", "sequence", "business"],
+      "properties": {
+        "correlation_id": { "$ref": "#/$defs/text" },
+        "link_state": { "enum": ["observed_tool_call", "missing_correlation_id", "missing_tool_call", "ambiguous_tool_calls"] },
+        "call": { "$ref": "#/$defs/call" },
+        "call_started_at": { "$ref": "#/$defs/time" },
+        "approval_decided_at": { "$ref": "#/$defs/time" },
+        "approver_ref": { "$ref": "#/$defs/text" },
+        "business_observed_at": { "$ref": "#/$defs/time" },
+        "tool_observation_refs": { "$ref": "#/$defs/refs" },
+        "configuration": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["required", "not_required", "unknown"] } } },
+        "approval": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["valid", "invalid", "unknown"] } } },
+        "sequence": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["before_call", "after_call", "indeterminate", "unknown"] } } },
+        "business": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["committed", "no_effect", "multiple_commits", "conflict", "reported_unlinked", "unknown"] } } }
+      }
+    }
+  }
+}

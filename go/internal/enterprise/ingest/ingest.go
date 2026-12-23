@@ -18,6 +18,9 @@ const (
 	TasksSchema       = "catchclaw.task-authorization-export/v1"
 	PermissionsSchema = "catchclaw.effective-permissions-export/v1"
 	ReportSchema      = "catchclaw.acceptance-report-export/v1"
+	ToolCallsSchema   = "catchclaw.otel-tool-calls-export/v1"
+	ApprovalsSchema   = "catchclaw.approval-events-export/v1"
+	BusinessSchema    = "catchclaw.business-outcomes-export/v1"
 	SourceRunSchema   = "catchclaw.source-run/v1"
 	ObservationSchema = "catchclaw.observation/v1"
 	MaxInputBytes     = 8 << 20
@@ -148,6 +151,7 @@ type SourceRun struct {
 	StartedAt    *time.Time `json:"started_at,omitempty"`
 	EndedAt      *time.Time `json:"ended_at,omitempty"`
 	Completeness string     `json:"completeness"`
+	Sampling     string     `json:"sampling,omitempty"`
 	Errors       []string   `json:"errors,omitempty"`
 	Purpose      string     `json:"purpose"`
 	DataClass    string     `json:"data_class"`
@@ -195,6 +199,7 @@ type export struct {
 	Page      *Page             `json:"page,omitempty"`
 	StartedAt *time.Time        `json:"started_at,omitempty"`
 	EndedAt   *time.Time        `json:"ended_at,omitempty"`
+	Sampling  string            `json:"sampling,omitempty"`
 	Records   []json.RawMessage `json:"records,omitempty"`
 	Report    json.RawMessage   `json:"report,omitempty"`
 }
@@ -258,6 +263,8 @@ func (x export) validate(route Route) error {
 		return failure("invalid_export", "batch ID, revision and full or delta mode are required")
 	case x.Page != nil && (x.Page.Total < 1 || x.Page.Number < 1 || x.Page.Number > x.Page.Total):
 		return failure("invalid_export", "page number and total are inconsistent")
+	case !validSampling(x.Schema, x.Sampling):
+		return failure("invalid_export", "only tool exports declare sampling as all, sampled or unknown")
 	case x.StartedAt != nil && x.StartedAt.IsZero(), x.EndedAt != nil && x.EndedAt.IsZero(),
 		x.StartedAt != nil && x.EndedAt != nil && x.StartedAt.After(*x.EndedAt):
 		return failure("invalid_export", "export timestamps are inconsistent")
@@ -281,7 +288,7 @@ func makeRun(route Route, x export, digest string) (SourceRun, error) {
 	run := SourceRun{
 		Schema: SourceRunSchema, RunID: id, TenantID: route.tenantID, Region: route.region, SourceID: route.source.ID, Scope: route.source.Scope,
 		Format: x.Schema, BatchID: x.BatchID, Mode: x.Mode, Page: x.Page, StartedAt: x.StartedAt, EndedAt: x.EndedAt, Purpose: route.purpose,
-		DataClass: route.dataClass, InputDigest: digest,
+		DataClass: route.dataClass, InputDigest: digest, Sampling: x.Sampling,
 	}
 	switch {
 	case x.Page == nil:

@@ -1,0 +1,36 @@
+{
+  "schema": "catchclaw.business-outcomes-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "business-outcomes",
+  "scope": { "environment": "prod-sim", "connector": "crm-shared" },
+  "data_class": "synthetic",
+  "batch_id": "crm-business-1",
+  "source_revision": "business-1",
+  "mode": "full",
+  "page": { "number": 1, "total": 1 },
+  "started_at": "2026-12-20T10:04:00Z",
+  "ended_at": "2026-12-20T10:13:00Z",
+  "records": [
+    {
+      "event_id": "effect-valid", "observed_at": "2026-12-20T10:05:01Z", "correlation_id": "crm-valid", "outcome": "committed",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:valid", "operation": "update"
+    },
+    {
+      "event_id": "effect-late", "observed_at": "2026-12-20T10:06:01Z", "correlation_id": "crm-late", "outcome": "committed",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:late", "operation": "update"
+    },
+    {
+      "event_id": "effect-mismatch", "observed_at": "2026-12-20T10:08:01Z", "correlation_id": "crm-mismatch", "outcome": "no_effect",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:mismatch", "operation": "update"
+    },
+    {
+      "event_id": "effect-unsampled", "observed_at": "2026-12-20T10:11:01Z", "correlation_id": "crm-unsampled", "outcome": "committed",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:unsampled", "operation": "update"
+    }
+  ]
+}
