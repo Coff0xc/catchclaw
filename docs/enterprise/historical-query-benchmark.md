@@ -14,6 +14,17 @@ The `command` sub-benchmark measures the risk CLI entry point, including argumen
 
 Preserve raw output and Go version for each revision. Compare medians of the five samples for each sub-benchmark. The fixed-output SHA-256 and byte length should agree before and after optimization. Link recording and benchmark inputs to [Issue #54](https://github.com/Coff0xc/catchclaw/issues/54) and [Roadmap #28](https://github.com/Coff0xc/catchclaw/issues/28).
 
+## Fresh-process corpus
+
+From the Go module, materialize the fixed historical query inputs in a new directory.
+
+```powershell
+$env:CATCHCLAW_W26_CORPUS_DIR = Join-Path $env:TEMP ('w26-history-' + [Guid]::NewGuid().ToString('N'))
+go test ./internal/cli -run '^TestPrepareHistoricalQueryCorpus$' -count 1 -v
+```
+
+The directory must be new. The test retains the import policy, immutable packets, derived index and `corpus.json` with logical byte sizes and the source packet set digest. Build each revision with `go build -trimpath` and run its executable in a new process. Use the same generated policy on each run and set the query cutoff to `2026-12-20T10:14:00Z` for the `eu-demo` / `prod-sim` / `crm-shared` scope. Alternate revisions. Time process start through redirected output and exit, record bytes and SHA-256 for each result, and record disk page cache conditions.
+
 ## Run, compare and recover
 
 After importing the synthetic CRM sources, run the historical query from the fixture directory.
