@@ -1,0 +1,113 @@
+name: Independent offline review
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'go/internal/enterprise/**'
+      - 'go/internal/cli/risk*'
+      - 'examples/enterprise/**'
+      - 'schemas/**'
+      - '.github/workflows/offline-review.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'go/internal/enterprise/**'
+      - 'go/internal/cli/risk*'
+      - 'examples/enterprise/**'
+      - 'schemas/**'
+      - '.github/workflows/offline-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Build archive and exercise legacy rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/catchclaw-review"
+          mkdir "$stage" "$stage/legacy"
+          (cd go && CGO_ENABLED=0 go build -trimpath -o "$stage/catchclaw" .)
+          git archive deb306bc9aba01714281263159dab5ef50fd49f2 go | tar -x -C "$stage/legacy"
+          (cd "$stage/legacy/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/legacy/catchclaw" .)
+          sudo unshare --net bash examples/enterprise/crm/verification/pack-review.sh "$stage/catchclaw" "$stage/crm-review.zip"
+          sudo unshare --net bash examples/enterprise/crm/verification/legacy-replay.sh "$stage/catchclaw" "$stage/legacy/catchclaw"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: offline-review-material
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/catchclaw-review/catchclaw
+            ${{ runner.temp }}/catchclaw-review/crm-review.zip
+
+  review:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        reviewer: [a, b]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: offline-review-material
+          path: review-input
+      - name: Recompute in an isolated network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x review-input/catchclaw
+          mkdir review-result
+          cat /proc/sys/kernel/random/boot_id > review-result/boot-id.txt
+          sudo unshare --net -- ./review-input/catchclaw risk review replay --bundle review-input/crm-review.zip \
+            --policy examples/enterprise/crm/import-policy.json --require-match > review-result/crm.json
+          jq -e '.build_matches and .state == "matched" and .computed.decision == "ready_to_close" and
+            (.computed.readback | length) == 3 and (.computed.probes | length) == 12' review-result/crm.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: offline-review-result-${{ matrix.reviewer }}
+          path: review-result
+          retention-days: 7
+          if-no-files-found: error
+
+  compare:
+    needs: review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: offline-review-result-*
+          path: review-results
+      - name: Compare independent results and runner identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          left=review-results/offline-review-result-a
+          right=review-results/offline-review-result-b
+          test -s "$left/boot-id.txt" && test -s "$right/boot-id.txt"
+          if cmp -s "$left/boot-id.txt" "$right/boot-id.txt"; then
+            printf '%s\n' 'Reviewers must run on different boot instances.' >&2
+            exit 1
+          fi
+          cmp "$left/crm.json" "$right/crm.json"
+          sha256sum "$left/crm.json" "$right/crm.json"
