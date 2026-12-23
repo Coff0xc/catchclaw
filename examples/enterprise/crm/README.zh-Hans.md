@@ -17,3 +17,16 @@ catchclaw risk show --policy import-policy.json --region eu-demo --environment p
 再次执行相同的评估命令可复核幂等性。一个成功发布的事件段包含本次更新的全部事件。未发布的临时文件会被忽略，已发布事件可恢复台账。断流或范围缩小会保留原风险单和证据引用，并提示补证。发布后的事件段出现损坏时，命令会报错并保留日志。
 
 可使用 [风险单](../../../schemas/risk-case-v1.schema.json)、[案件事件](../../../schemas/case-event-v1.schema.json)和[台账](../../../schemas/case-ledger-v1.schema.json)的版本化格式做离线复核。英文说明包含完整的导入与恢复边界。[English guide](README.md)
+
+## 预演修复
+
+记录评估后，从机器视图取得案件 ID，再生成修复草稿。
+
+~~~sh
+case_id=$(catchclaw risk show --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared | jq -er '.cases[0].case_id')
+catchclaw risk plan --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z --case "$case_id" --template binding-template.json
+~~~
+
+[变更计划](../../../schemas/change-plan-v1.schema.json)比较两种方案下的预期、现状和预演结果。全局收紧会阻断售后获批更新。按任务拆分只修改客服和分析的绑定引用，三个部署的九项模拟检查均满足业务预期。
+
+示例模板描述合成环境中的直接授权和已存在的只读绑定。草稿绑定案件、观测来源、生效权限修订和目标版本。输入变化或评审期限届满时重新规划。`ready_for_review` 表示预演结果可供评审，实际批准、执行和生效复核分别需要对应证据。

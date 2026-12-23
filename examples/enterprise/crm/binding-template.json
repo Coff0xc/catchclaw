@@ -1,0 +1,21 @@
+{
+  "schema": "catchclaw.read-only-binding-template/v1",
+  "scope": {
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "expected_effective_revision": "r17",
+  "binding_coverage": "complete_direct_only",
+  "resource": "crm:account",
+  "shared_binding": "crm:shared-update",
+  "read_only_binding": "crm:read-only",
+  "targets": [
+    { "deployment_id": "support-01", "release": "r17" },
+    { "deployment_id": "analytics-01", "release": "r17" },
+    { "deployment_id": "aftersales-01", "release": "r17" }
+  ],
+  "review_role": "team:crm-change-review",
+  "review_expires_at": "2026-12-20T10:15:00Z"
+}
