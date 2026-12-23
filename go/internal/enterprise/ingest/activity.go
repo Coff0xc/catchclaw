@@ -57,7 +57,7 @@ func toolCallRecords(x export) ([]record, error) {
 	}
 	return projection(x, ToolCallKind, func(r toolRecord) (recordMetadata, bool) {
 		return recordMetadata{EventID: r.TraceID + "/" + r.SpanID, ObservedAt: r.ObservedAt},
-			r.Activity.valid() && r.SpanOperation == "execute_tool" && validID(r.TraceID, 32) && validID(r.SpanID, 16) &&
+			r.valid() && r.SpanOperation == "execute_tool" && validID(r.TraceID, 32) && validID(r.SpanID, 16) &&
 				(r.CorrelationID == "" || present(r.CorrelationID)) && (r.ModelCallID == "" || present(r.ModelCallID))
 	})
 }
@@ -69,7 +69,7 @@ func approvalRecords(x export) ([]record, error) {
 	}
 	return projection(x, ApprovalKind, func(r approvalRecord) (recordMetadata, bool) {
 		validExpiry := r.ExpiresAt != nil && !r.ExpiresAt.IsZero() && (r.ObservedAt == nil || r.ExpiresAt.After(*r.ObservedAt))
-		return r.recordMetadata, r.Activity.valid() && present(r.EventID) && present(r.CorrelationID) && present(r.ApproverRef) &&
+		return r.recordMetadata, r.valid() && present(r.EventID) && present(r.CorrelationID) && present(r.ApproverRef) &&
 			((r.Decision == "approved" && validExpiry) || (r.Decision == "denied" && r.ExpiresAt == nil))
 	})
 }
@@ -80,7 +80,7 @@ func businessRecords(x export) ([]record, error) {
 		BusinessOutcome
 	}
 	return projection(x, BusinessKind, func(r businessRecord) (recordMetadata, bool) {
-		return r.recordMetadata, r.Activity.valid() && present(r.EventID) && present(r.CorrelationID) &&
+		return r.recordMetadata, r.valid() && present(r.EventID) && present(r.CorrelationID) &&
 			(r.Outcome == "committed" || r.Outcome == "no_effect")
 	})
 }
