@@ -32,8 +32,29 @@ time stays absent.
 A single declared page can be complete. Missing page metadata gives `unknown`
 and a batch that declares multiple pages gives `partial`. Neither state publishes
 a cursor. `delta` describes delivery mode. Even a complete delta is not an
-inventory snapshot. Reconciliation across pages and runs, deletion inference,
-and cases belong to the later inventory and ledger work packages.
+inventory snapshot. Full reconciliation across pages, deletion inference from omission, and cases are later work packages.
+
+## Query the deployment directory
+
+After importing the directory, select an observation cutoff and the registered
+scope. The output conforms to the [asset snapshot schema](../../../schemas/asset-snapshot-v1.schema.json).
+
+~~~sh
+catchclaw risk inventory --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:02:00Z
+~~~
+
+The same registered directory can supply historical revisions. Use
+`trusted_aliases` on an authorized directory record to link alternate external
+IDs, `owner_status: "departed"` to make ownership unclaimed, and `valid_to`
+for an explicit retirement time. Observation time opens the validity interval.
+Matching an alias to multiple deployments lists the conflicting identities.
+Deployments with unknown observation time contribute a coverage gap. Each
+registered directory reports its own denominator when its latest visible
+snapshot is full and complete. Missing and partial sources have distinct states.
+
+Use `--overlay-out NEW_FILE` to project the active identities into an acceptance
+Overlay. The projection contains directory identity properties only. The import
+policy and local packet directory remain operator-managed.
 
 The importer rejects unknown formats, sources, tenants and cross-region
 destinations before publishing a packet. The evidence bridge retains the

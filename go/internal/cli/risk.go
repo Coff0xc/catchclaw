@@ -14,16 +14,25 @@ import (
 )
 
 func runRisk(args []string, output, diagnostics io.Writer) error {
-	if len(args) == 0 || args[0] != "import" {
-		return errors.New("usage: catchclaw risk import --policy FILE --source ID --region REGION --input FILE")
+	if len(args) > 0 {
+		switch args[0] {
+		case "import":
+			return runRiskImport(args[1:], output, diagnostics)
+		case "inventory":
+			return runRiskInventory(args[1:], output, diagnostics)
+		}
 	}
+	return errors.New("usage: catchclaw risk <import|inventory> [flags]")
+}
+
+func runRiskImport(args []string, output, diagnostics io.Writer) error {
 	set := flag.NewFlagSet("risk import", flag.ContinueOnError)
 	set.SetOutput(diagnostics)
 	policyPath := set.String("policy", "", "Operator-managed import policy")
 	source := set.String("source", "", "Registered source ID")
 	region := set.String("region", "", "Authorized destination region")
 	input := set.String("input", "", "Local synthetic export")
-	if err := set.Parse(args[1:]); err != nil {
+	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
@@ -52,11 +61,7 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 	if err != nil {
 		return err
 	}
-	dir := policy.OutputDir
-	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(filepath.Dir(*policyPath), dir)
-	}
-	root, err := os.OpenRoot(dir)
+	root, err := openRiskOutput(*policyPath, policy)
 	if err != nil {
 		return fmt.Errorf("open configured output directory: %w", err)
 	}
@@ -76,6 +81,14 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 		Packet       string `json:"packet"`
 		Observations int    `json:"observations"`
 	}{batch.Run.RunID, batch.Run.Completeness, status, file, len(batch.Observations)})
+}
+
+func openRiskOutput(policyPath string, policy ingest.Policy) (*os.Root, error) {
+	dir := policy.OutputDir
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(filepath.Dir(policyPath), dir)
+	}
+	return os.OpenRoot(dir)
 }
 
 func readRiskFile(name string) ([]byte, error) {
