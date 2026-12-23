@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/case-event-v1.schema.json",
+  "title": "CatchClaw case event v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant_id",
+    "case_id",
+    "seq",
+    "expected_revision",
+    "event_id",
+    "actor",
+    "reason_code",
+    "at",
+    "after_ref",
+    "correlation_id",
+    "after"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catchclaw.case-event/v1"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expected_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "actor": {
+      "const": "local_assessor"
+    },
+    "reason_code": {
+      "enum": [
+        "opened",
+        "reassessed"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "before_ref": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "after_ref": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "after": {
+      "$ref": "risk-case-v1.schema.json"
+    }
+  },
+  "additionalProperties": false
+}

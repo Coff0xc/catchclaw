@@ -83,10 +83,15 @@ jobs:
         run: |
           set -euo pipefail
           cp ../LICENSE ../LEGAL.md .
+          mkdir -p examples/enterprise/crm schemas
+          for file in README.md README.zh-Hans.md import-policy.json directory.json tasks.json permissions.json acceptance.json; do
+            cp "../examples/enterprise/crm/$file" "examples/enterprise/crm/$file"
+          done
+          cp ../schemas/*.schema.json schemas/
           if [ "${{ matrix.goos }}" = "windows" ]; then
-            zip "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md
+            zip -r "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md examples schemas
           else
-            tar czf "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md
+            tar czf "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md examples schemas
           fi
 
       - name: Upload artifact

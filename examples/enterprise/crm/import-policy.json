@@ -38,5 +38,14 @@
         "connector": "crm-shared"
       }
     }
+  ],
+  "case_owners": [
+    {
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "crm-shared"
+      },
+      "owner_ref": "team:crm-connectors"
+    }
   ]
 }

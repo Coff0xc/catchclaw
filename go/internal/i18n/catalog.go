@@ -51,6 +51,25 @@ var contracts = map[string]contract{
 		reasonCode: "RELEASE_BLOCKER",
 		strings:    []string{"rule", "claim_id", "severity"},
 	},
+	"risk.ledger.open": {
+		reasonCode: "OPEN_CASES",
+		plural:     "count",
+	},
+	"risk.case.affected": {
+		reasonCode: "AFFECTED_DEPLOYMENTS",
+		plural:     "count",
+		strings:    []string{"case_id"},
+	},
+	"risk.case.protected": {
+		reasonCode: "PROTECTED_DEPENDENCIES",
+		plural:     "count",
+		strings:    []string{"case_id"},
+	},
+	"risk.case.review": {
+		reasonCode: "NEEDS_EVIDENCE",
+		plural:     "count",
+		strings:    []string{"case_id"},
+	},
 	"verification.missing_effective_state": {
 		reasonCode: "MISSING_EFFECTIVE_STATE",
 		strings:    []string{"deployment_id"},
