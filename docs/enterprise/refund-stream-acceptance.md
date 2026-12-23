@@ -22,7 +22,7 @@
 ```sh
 export CATCHCLAW_REFUND_FANOUT_DIR=/path/to/new-fanout-dir
 export CATCHCLAW_REFUND_SCALE_DIR=/path/to/new-scale-dir
-go test -count=1 -v ./internal/cli -run '^TestMeasureRefundStream(Scale|Fanout)$'
+go test -timeout=0 -count=1 -v ./internal/cli -run '^TestMeasureRefundStream(Scale|Fanout)$'
 ```
 
 高包数试验的 3,000 条未来账本观测在两种布局分别封装为 5 包和 3,000 包。两边都保留同一份七源退款样例。旧包索引和新事件索引使用已打开的本地库，交替运行五轮，计入报告求值、JSON 编码和结果一致性检查。导入在计时外。
@@ -37,5 +37,13 @@ go test -count=1 -v ./internal/cli -run '^TestMeasureRefundStream(Scale|Fanout)$
 规模式样由 10,000 个合成退款任务生成，每个根因 100 条业务观测，包含委托任务、批准、操作、尝试和独立交易。另有共享配置基线。先核对首批的全量回放，再用 20 并发读同一已填充库，确定序列选取已知根任务。每线程读取 25 次，计入 #52 求值、首屏 50 条证据和 JSON 编码。另记录重新打开后的首次查询。已填充库沿用操作系统缓存，测试期没有并发写入。
 
 规模准备以一组最多 20 份源导出提交事务。在相同目录设置 `CATCHCLAW_REFUND_SCALE_RESUME=1` 可以从同一确定语料续跑。原有导出的摘要相同时沿用持久事实。组内发生批次身份冲突时整组回滚，检查点沿用上一笔成功事务。
+
+复测读取时，将 `CATCHCLAW_REFUND_SCALE_DB` 指向已有的 `refund.db`，将 `CATCHCLAW_REFUND_SCALE_SAMPLES` 指向新的 JSON 文件，再运行 `go test -timeout=0 -count=1 -v ./internal/cli -run '^TestRemeasureRefundStreamReads$'`。测量存储介质差异时可以复制已关闭的库，再对副本运行同样的只读命令。设置 `CATCHCLAW_REFUND_SCALE_INSPECT_DIR` 为数据库所在目录后，`TestInspectRefundStreamCorpus` 会独立计数并统计序列化观测大小。
+
+## 百万事件基准
+
+同一台 Windows amd64 主机使用 i7-11800H、约 16 GB 内存、Go 1.27.3、`GOMAXPROCS=16`。按固定序列读取 500 个任务首屏，每次都校验本任务的 100 条业务观测、32 笔交易、3,200 分累计金额和 50 条首屏证据。重新打开后先查一个任务，接着串行预热 20 个任务，再发起并发采样。操作系统文件缓存未清空。
+
+机械盘上，参考实现 `1e9e768` 的 500 次查询均符合结果断言，首次打开并查询耗时 944.390 ms，并发中位数 3,854.896 ms、P95 63,535.535 ms、最大 95,778.791 ms，未达到 #28 的 100 ms 目标。平均每次分配 5,507,627 字节，续跑进程的峰值采样驻留内存为 2,364,567,552 字节，包含入库。数据库为 3,221,225,472 字节，语料摘要为 `c25e7657bd6787542cbcff976468051f85cdf1c2cbb884bb47911b3f397b28c0`。续跑验证了已有的 206,809 条观测并继续写入，耗时 630.845 秒。原始数据见 [Windows 测试日志](benchmarks/refund-stream-windows.txt)和 [500 个机械盘读延迟](benchmarks/refund-stream-million-latency-ns.json)。
 
 当前入口用于单租户合成研发验收。客户 #43 实测、持续吞吐和生产判定沿用路线的阶段条件。

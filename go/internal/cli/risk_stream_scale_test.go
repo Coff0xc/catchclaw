@@ -119,7 +119,32 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("os=%s arch=%s go=%s gomaxprocs=%d roots=%d config_observations=%d business_observations=%d replayed_observations=%d corpus_sha256=%s database_bytes=%d setup_ms=%.3f",
+		runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.GOMAXPROCS(0), roots, config, business, replayed,
+		hex.EncodeToString(digest.Sum(nil)), info.Size(), ms(setup))
+	measureRefundStreamReads(t, path, filepath.Join(dir, "latency-ns.json"), policy, roots)
+}
 
+// TestRemeasureRefundStreamReads reuses the original million-event database
+// without writing to it or regenerating any source exports.
+func TestRemeasureRefundStreamReads(t *testing.T) {
+	path := os.Getenv("CATCHCLAW_REFUND_SCALE_DB")
+	if path == "" {
+		t.Skip("set CATCHCLAW_REFUND_SCALE_DB to the populated million-event database")
+	}
+	samples := os.Getenv("CATCHCLAW_REFUND_SCALE_SAMPLES")
+	if samples == "" || filepath.Ext(samples) != ".json" {
+		t.Fatal("set CATCHCLAW_REFUND_SCALE_SAMPLES to a new JSON sample file")
+	}
+	if _, err := os.Lstat(samples); !os.IsNotExist(err) {
+		t.Fatalf("sample file must not exist: %s (%v)", samples, err)
+	}
+	_, policy := readRefundPolicy(t)
+	measureRefundStreamReads(t, path, samples, policy, 10000)
+}
+
+func measureRefundStreamReads(t *testing.T, path, samplePath string, policy ingest.Policy, roots int) {
+	t.Helper()
 	reopenStart := time.Now()
 	reader, err := stream.Open(path, policy, refundScope, true)
 	if err != nil {
@@ -148,6 +173,7 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := time.Since(reopenStart)
+	t.Logf("reopen_first_ms=%.3f", ms(first))
 	const workers, perWorker = 20, 25
 	for i := 0; i < workers; i++ {
 		if err := query(scaleTask((17 + i*7919) % roots)); err != nil {
@@ -180,8 +206,10 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 		}()
 	}
 	ready.Wait()
+	wall := time.Now()
 	close(start)
 	done.Wait()
+	queryWall := time.Since(wall)
 	runtime.ReadMemStats(&memAfter)
 	for _, err := range errs {
 		if err != nil {
@@ -192,15 +220,12 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "latency-ns.json"), append(samples, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(samplePath, append(samples, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	slices.Sort(elapsed)
-	t.Logf("os=%s arch=%s go=%s gomaxprocs=%d roots=%d config_observations=%d business_observations=%d replayed_observations=%d corpus_sha256=%s database_bytes=%d setup_ms=%.3f reopen_first_ms=%.3f",
-		runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.GOMAXPROCS(0), roots, config, business, replayed,
-		hex.EncodeToString(digest.Sum(nil)), info.Size(), ms(setup), ms(first))
-	t.Logf("readers=%d samples=%d max_refs=50 median_ms=%.3f p95_ms=%.3f max_ms=%.3f mean_alloc_bytes=%d",
-		workers, len(elapsed), ms(elapsed[len(elapsed)/2]), ms(elapsed[95*len(elapsed)/100-1]), ms(elapsed[len(elapsed)-1]),
+	t.Logf("readers=%d samples=%d max_refs=50 query_wall_ms=%.3f median_ms=%.3f p95_ms=%.3f max_ms=%.3f mean_alloc_bytes=%d",
+		workers, len(elapsed), ms(queryWall), ms(elapsed[len(elapsed)/2]), ms(elapsed[95*len(elapsed)/100-1]), ms(elapsed[len(elapsed)-1]),
 		(memAfter.TotalAlloc-memBefore.TotalAlloc)/uint64(len(elapsed)))
 }
 

@@ -8,6 +8,8 @@ The labels were fixed from the roadmap before the evaluator was implemented. The
 
 ## Run the delegated refund sample
 
+Use the [synthetic refund stream](stream.md) to follow the same task as sources arrive, resume from a committed checkpoint, and compare each result with full replay.
+
 From a scratch copy of `demo/`, prepare the isolated packet directory and import seven independently registered exports with the local binary.
 
 ~~~sh

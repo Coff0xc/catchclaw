@@ -33,10 +33,12 @@ func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, c
 	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
 	var result Snapshot
 	err := s.db.View(func(tx *bolt.Tx) error {
-		selected, positions, err := visibleRuns(ctx, tx, knownAt)
+		generation := tx.Bucket(metaBucket).Sequence()
+		visible, err := s.visibleRuns(ctx, tx, generation, knownAt)
 		if err != nil {
 			return err
 		}
+		selected, positions := slices.Clone(visible.batches), visible.positions
 		gaps, err := activeGaps(tx, at, knownAt)
 		if err != nil {
 			return err
@@ -80,7 +82,7 @@ func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, c
 		if len(gaps) != 0 && decision == "satisfied" {
 			decision = "unknown"
 		}
-		result = Snapshot{tx.Bucket(metaBucket).Sequence(), decision, gaps, report, count, compare}
+		result = Snapshot{generation, decision, gaps, report, count, compare}
 		return nil
 	})
 	if err != nil {
@@ -89,17 +91,32 @@ func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, c
 	return result, nil
 }
 
-func visibleRuns(ctx context.Context, tx *bolt.Tx, knownAt time.Time) ([]ingest.Batch, map[runKey]int, error) {
-	batches := []ingest.Batch{}
-	positions := map[runKey]int{}
+type runSnapshot struct {
+	generation uint64
+	cutoff     [12]byte
+	batches    []ingest.Batch
+	positions  map[runKey]int
+}
+
+// The cache contains one immutable run directory, keyed by the exact read
+// transaction generation and knowledge cutoff. Observations and coverage
+// signals are still read from the transaction for each query.
+func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time) (*runSnapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	cutoff := sortableTime(knownAt)
+	if cached := s.visible.Load(); cached != nil && cached.generation == generation && cached.cutoff == cutoff {
+		return cached, nil
+	}
+	visible := &runSnapshot{generation: generation, cutoff: cutoff, positions: make(map[runKey]int)}
 	runs, clock := tx.Bucket(runsBucket), tx.Bucket(timeBucket).Cursor()
 	for key, _ := clock.First(); key != nil; key, _ = clock.Next() {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if len(key) != len(cutoff)+len(runKey{}) {
-			return nil, nil, fmt.Errorf("malformed stream clock entry")
+			return nil, fmt.Errorf("malformed stream clock entry")
 		}
 		if bytes.Compare(key[:len(cutoff)], cutoff[:]) > 0 {
 			break
@@ -108,12 +125,13 @@ func visibleRuns(ctx context.Context, tx *bolt.Tx, knownAt time.Time) ([]ingest.
 		copy(id[:], key[len(cutoff):])
 		var run ingest.SourceRun
 		if err := json.Unmarshal(runs.Get(id[:]), &run); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		positions[id] = len(batches)
-		batches = append(batches, ingest.Batch{Run: run})
+		visible.positions[id] = len(visible.batches)
+		visible.batches = append(visible.batches, ingest.Batch{Run: run})
 	}
-	return batches, positions, nil
+	s.visible.Store(visible)
+	return visible, nil
 }
 
 func loadReplay(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, positions map[runKey]int, all bool) error {

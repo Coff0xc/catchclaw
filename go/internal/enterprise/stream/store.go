@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -27,9 +28,10 @@ var (
 )
 
 type Store struct {
-	db     *bolt.DB
-	policy ingest.Policy
-	scope  ingest.Scope
+	db      *bolt.DB
+	policy  ingest.Policy
+	scope   ingest.Scope
+	visible atomic.Pointer[runSnapshot]
 }
 
 func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) (*Store, error) {
