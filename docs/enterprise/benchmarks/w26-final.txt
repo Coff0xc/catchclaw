@@ -1,0 +1,72 @@
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRiskHistory
+    risk_history_bench_test.go:197: historical output: sha256:975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246 (2512 bytes)
+BenchmarkRiskHistory/1/fixed/command
+BenchmarkRiskHistory/1/fixed/command-16         	      85	   2725658 ns/op	  690524 B/op	    7056 allocs/op
+BenchmarkRiskHistory/1/fixed/command-16         	      86	   2657434 ns/op	  687990 B/op	    7053 allocs/op
+BenchmarkRiskHistory/1/fixed/command-16         	      93	   2754296 ns/op	  697093 B/op	    7059 allocs/op
+BenchmarkRiskHistory/1/fixed/command-16         	      85	   2838916 ns/op	  691929 B/op	    7054 allocs/op
+BenchmarkRiskHistory/1/fixed/command-16         	      90	   2656157 ns/op	  688922 B/op	    7053 allocs/op
+BenchmarkRiskHistory/1/fixed/phases
+BenchmarkRiskHistory/1/fixed/phases-16          	      86	   2740358 ns/op	    111076 correlate-ns/op	     11720 encode-ns/op	   2611838 load-ns/op	  694797 B/op	    7033 allocs/op
+BenchmarkRiskHistory/1/fixed/phases-16          	      90	   2695299 ns/op	    127069 correlate-ns/op	      5854 encode-ns/op	   2562611 load-ns/op	  691440 B/op	    7026 allocs/op
+BenchmarkRiskHistory/1/fixed/phases-16          	      94	   2695557 ns/op	    134922 correlate-ns/op	         0 encode-ns/op	   2560386 load-ns/op	  692190 B/op	    7032 allocs/op
+BenchmarkRiskHistory/1/fixed/phases-16          	      87	   2732895 ns/op	    123743 correlate-ns/op	     23066 encode-ns/op	   2583503 load-ns/op	  690624 B/op	    7026 allocs/op
+BenchmarkRiskHistory/1/fixed/phases-16          	      88	   2746019 ns/op	    116986 correlate-ns/op	     11552 encode-ns/op	   2626014 load-ns/op	  690073 B/op	    7027 allocs/op
+BenchmarkRiskHistory/1000/fixed/command
+BenchmarkRiskHistory/1000/fixed/command-16      	      88	   3146077 ns/op	  773957 B/op	    7921 allocs/op
+BenchmarkRiskHistory/1000/fixed/command-16      	      80	   3205098 ns/op	  771630 B/op	    7914 allocs/op
+BenchmarkRiskHistory/1000/fixed/command-16      	      80	   3074282 ns/op	  770254 B/op	    7915 allocs/op
+BenchmarkRiskHistory/1000/fixed/command-16      	      92	   3033771 ns/op	  773269 B/op	    7917 allocs/op
+BenchmarkRiskHistory/1000/fixed/command-16      	      91	   3065845 ns/op	  773413 B/op	    7917 allocs/op
+BenchmarkRiskHistory/1000/fixed/phases
+BenchmarkRiskHistory/1000/fixed/phases-16       	      76	   3061566 ns/op	    120264 correlate-ns/op	     20364 encode-ns/op	   2913818 load-ns/op	  772496 B/op	    7894 allocs/op
+BenchmarkRiskHistory/1000/fixed/phases-16       	      90	   3048884 ns/op	    140060 correlate-ns/op	      5806 encode-ns/op	   2907128 load-ns/op	  774139 B/op	    7897 allocs/op
+BenchmarkRiskHistory/1000/fixed/phases-16       	      73	   3125171 ns/op	    220862 correlate-ns/op	      7567 encode-ns/op	   2894634 load-ns/op	  769026 B/op	    7888 allocs/op
+BenchmarkRiskHistory/1000/fixed/phases-16       	      70	   3091130 ns/op	    103590 correlate-ns/op	     14253 encode-ns/op	   2980473 load-ns/op	  769349 B/op	    7896 allocs/op
+BenchmarkRiskHistory/1000/fixed/phases-16       	      79	   3012913 ns/op	    121824 correlate-ns/op	     12468 encode-ns/op	   2875696 load-ns/op	  766237 B/op	    7880 allocs/op
+BenchmarkRiskHistory/10000/fixed/command
+BenchmarkRiskHistory/10000/fixed/command-16     	      63	   3481005 ns/op	  851305 B/op	    8785 allocs/op
+BenchmarkRiskHistory/10000/fixed/command-16     	      79	   3483737 ns/op	  850330 B/op	    8780 allocs/op
+BenchmarkRiskHistory/10000/fixed/command-16     	      76	   3442421 ns/op	  849756 B/op	    8782 allocs/op
+BenchmarkRiskHistory/10000/fixed/command-16     	      66	   3468898 ns/op	  844901 B/op	    8779 allocs/op
+BenchmarkRiskHistory/10000/fixed/command-16     	      64	   3527539 ns/op	  854116 B/op	    8788 allocs/op
+BenchmarkRiskHistory/10000/fixed/phases
+BenchmarkRiskHistory/10000/fixed/phases-16      	      79	   3525144 ns/op	    141165 correlate-ns/op	     44496 encode-ns/op	   3338271 load-ns/op	  849172 B/op	    8756 allocs/op
+BenchmarkRiskHistory/10000/fixed/phases-16      	      79	   3478084 ns/op	    134838 correlate-ns/op	     19414 encode-ns/op	   3313378 load-ns/op	  849950 B/op	    8756 allocs/op
+BenchmarkRiskHistory/10000/fixed/phases-16      	      78	   3501853 ns/op	    143772 correlate-ns/op	     12931 encode-ns/op	   3344422 load-ns/op	  849722 B/op	    8754 allocs/op
+BenchmarkRiskHistory/10000/fixed/phases-16      	      73	   3605684 ns/op	    147908 correlate-ns/op	     14911 encode-ns/op	   3447842 load-ns/op	  848467 B/op	    8756 allocs/op
+BenchmarkRiskHistory/10000/fixed/phases-16      	      64	   3583102 ns/op	    135552 correlate-ns/op	     24103 encode-ns/op	   3425408 load-ns/op	  849178 B/op	    8755 allocs/op
+    risk_history_bench_test.go:209: full output: sha256:5da0caf37d5a18513bcf9c15d0281a2f75be2bb3b1931826681b3824285be382 (14531503 bytes)
+BenchmarkRiskHistory/10000/full/command
+BenchmarkRiskHistory/10000/full/command-16      	       1	 795446700 ns/op	760947656 B/op	 6174275 allocs/op
+BenchmarkRiskHistory/10000/full/command-16      	       1	 796972600 ns/op	760941168 B/op	 6174262 allocs/op
+BenchmarkRiskHistory/10000/full/command-16      	       1	 800499200 ns/op	760956360 B/op	 6174303 allocs/op
+BenchmarkRiskHistory/10000/full/command-16      	       1	 806036300 ns/op	760959344 B/op	 6174309 allocs/op
+BenchmarkRiskHistory/10000/full/command-16      	       1	 790736300 ns/op	760954624 B/op	 6174319 allocs/op
+BenchmarkRiskHistory/10000/full/phases
+BenchmarkRiskHistory/10000/full/phases-16       	       1	 794742800 ns/op	  82802200 correlate-ns/op	  48506800 encode-ns/op	 664502800 load-ns/op	760944288 B/op	 6174257 allocs/op
+BenchmarkRiskHistory/10000/full/phases-16       	       1	 786784100 ns/op	  81864300 correlate-ns/op	  46247800 encode-ns/op	 658765400 load-ns/op	760951648 B/op	 6174260 allocs/op
+BenchmarkRiskHistory/10000/full/phases-16       	       1	 786577500 ns/op	  81133500 correlate-ns/op	  47329300 encode-ns/op	 658162600 load-ns/op	760958712 B/op	 6174297 allocs/op
+BenchmarkRiskHistory/10000/full/phases-16       	       1	 791421200 ns/op	  85466800 correlate-ns/op	  48374900 encode-ns/op	 657360700 load-ns/op	760949992 B/op	 6174282 allocs/op
+BenchmarkRiskHistory/10000/full/phases-16       	       1	 778797600 ns/op	  78281300 correlate-ns/op	  46992300 encode-ns/op	 653227200 load-ns/op	760959888 B/op	 6174280 allocs/op
+    risk_history_bench_test.go:217: late output: sha256:a045c5e098e83f3c2f54b38ad2bf86dd1357ae1245c86aa6e8f3a77ca5d95d19 (14531613 bytes)
+BenchmarkRiskHistory/10000/late/command
+BenchmarkRiskHistory/10000/late/command-16      	       1	 799202400 ns/op	761020696 B/op	 6175010 allocs/op
+BenchmarkRiskHistory/10000/late/command-16      	       1	 790062100 ns/op	761020392 B/op	 6175002 allocs/op
+BenchmarkRiskHistory/10000/late/command-16      	       1	 792752800 ns/op	761014800 B/op	 6174985 allocs/op
+BenchmarkRiskHistory/10000/late/command-16      	       1	 791895200 ns/op	761023008 B/op	 6175021 allocs/op
+BenchmarkRiskHistory/10000/late/command-16      	       1	 814015700 ns/op	761020208 B/op	 6175002 allocs/op
+BenchmarkRiskHistory/10000/late/phases
+BenchmarkRiskHistory/10000/late/phases-16       	       1	 823654500 ns/op	  83349600 correlate-ns/op	  45025600 encode-ns/op	 695826200 load-ns/op	761015608 B/op	 6174964 allocs/op
+BenchmarkRiskHistory/10000/late/phases-16       	       1	 828364300 ns/op	  80497600 correlate-ns/op	  56884300 encode-ns/op	 691240300 load-ns/op	761031680 B/op	 6175021 allocs/op
+BenchmarkRiskHistory/10000/late/phases-16       	       1	 796587400 ns/op	  86433100 correlate-ns/op	  49534200 encode-ns/op	 660491500 load-ns/op	761039384 B/op	 6175031 allocs/op
+BenchmarkRiskHistory/10000/late/phases-16       	       1	 808348500 ns/op	  82146200 correlate-ns/op	  48737800 encode-ns/op	 677747200 load-ns/op	761029256 B/op	 6175009 allocs/op
+BenchmarkRiskHistory/10000/late/phases-16       	       1	 800773100 ns/op	  79746400 correlate-ns/op	  45714600 encode-ns/op	 674937800 load-ns/op	761021632 B/op	 6174995 allocs/op
+PASS
+peak_working_set_bytes=198606848 (whole process, includes fixture setup)
+go version go1.27.3 windows/amd64
+git_head=19bced9fdf2941f36fe5b7a2c25f3625c0f77a73

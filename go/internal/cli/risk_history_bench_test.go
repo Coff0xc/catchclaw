@@ -49,8 +49,12 @@ type historyFixture struct {
 
 func newHistoryFixture(tb testing.TB) historyFixture {
 	tb.Helper()
+	return newHistoryFixtureIn(tb, tb.TempDir())
+}
+
+func newHistoryFixtureIn(tb testing.TB, base string) historyFixture {
+	tb.Helper()
 	demo := filepath.Join("..", "..", "..", "examples", "enterprise", "crm")
-	base := tb.TempDir()
 	policyPath := filepath.Join(base, "policy.json")
 	policyBytes, err := os.ReadFile(filepath.Join(demo, "import-policy.json"))
 	if err != nil {
@@ -243,7 +247,12 @@ func (f historyFixture) benchmark(b *testing.B, name, cutoff string) {
 		var load, compute, encode time.Duration
 		for b.Loop() {
 			start := time.Now()
-			query, policy, batches, err := flags.load()
+			query, policy, root, err := flags.open(true)
+			if err != nil {
+				b.Fatal(err)
+			}
+			batches, _, err := ingest.LoadPacketsAt(root, policy, query.Region, query.Scope, query.At, true)
+			_ = root.Close()
 			if err != nil {
 				b.Fatal(err)
 			}

@@ -1,0 +1,14 @@
+query: risk correlate --policy <same store>/policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:14:00Z
+baseline=448fc61753e48a6adbe982e2cf4b09bd39545bd4 final=19bced9fdf2941f36fe5b7a2c25f3625c0f77a73 measure=process-start-through-output disk-cache=uncontrolled
+{"packet_set_digest":"sha256:429c8ef64321149f1475a718fedeecfd3512657ccdafe33c7dee1b53460c6af5","packets":12,"packet_bytes":35055631,"index_bytes":12227,"observations":30013,"mean_compact_observation_bytes":896.3842334988171,"max_compact_observation_bytes":949}
+go version go1.27.3 windows/amd64
+{"version":"baseline","run":1,"elapsed_ms":806.533,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"final","run":1,"elapsed_ms":199.199,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"baseline","run":2,"elapsed_ms":721.463,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"final","run":2,"elapsed_ms":64.329,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"baseline","run":3,"elapsed_ms":714.567,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"final","run":3,"elapsed_ms":59.073,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"baseline","run":4,"elapsed_ms":714.857,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"final","run":4,"elapsed_ms":59.385,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"baseline","run":5,"elapsed_ms":718.974,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
+{"version":"final","run":5,"elapsed_ms":60.518,"bytes":2512,"stdout_sha256":"975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246"}
