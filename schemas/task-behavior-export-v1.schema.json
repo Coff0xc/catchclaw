@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/task-behavior-export-v1.schema.json",
+  "title": "CatchClaw synthetic task behavior exports v1",
+  "type": "object",
+  "required": ["schema","tenant_id","region","source_id","scope","data_class","batch_id","source_revision","mode","records"],
+  "properties": {
+    "schema": {
+      "enum": [
+        "catchclaw.task-instances-export/v1",
+        "catchclaw.business-authorizations-export/v1",
+        "catchclaw.operation-attempts-export/v1",
+        "catchclaw.transaction-effects-export/v1"
+      ]
+    },
+    "tenant_id": {"type":"string","minLength":1},
+    "region": {"type":"string","minLength":1},
+    "source_id": {"type":"string","minLength":1},
+    "batch_id": {"type":"string","minLength":1},
+    "source_revision": {"type":"string","minLength":1},
+    "cursor": {"type":"string","minLength":1},
+    "scope": {"$ref":"#/$defs/scope"},
+    "data_class": {"const":"synthetic"},
+    "mode": {"enum":["full","delta"]},
+    "started_at": {"type":"string","format":"date-time"},
+    "ended_at": {"type":"string","format":"date-time"},
+    "page": {
+      "type": "object",
+      "required": ["number","total"],
+      "properties": {"number":{"type":"integer","minimum":1},"total":{"type":"integer","minimum":1}},
+      "additionalProperties": false
+    },
+    "sampling": {"enum":["all","sampled","unknown"]},
+    "records": {"type":"array"}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {"properties":{"schema":{"const":"catchclaw.task-instances-export/v1"}}},
+      "then": {"not":{"required":["sampling"]},"properties":{"records":{"type":"array","items":{"$ref":"#/$defs/task"}}}}
+    },
+    {
+      "if": {"properties":{"schema":{"const":"catchclaw.business-authorizations-export/v1"}}},
+      "then": {"not":{"required":["sampling"]},"properties":{"records":{"type":"array","items":{"$ref":"#/$defs/grant"}}}}
+    },
+    {
+      "if": {"properties":{"schema":{"const":"catchclaw.operation-attempts-export/v1"}}},
+      "then": {"required":["sampling"],"properties":{"records":{"type":"array","items":{"$ref":"#/$defs/invocation"}}}}
+    },
+    {
+      "if": {"properties":{"schema":{"const":"catchclaw.transaction-effects-export/v1"}}},
+      "then": {"not":{"required":["sampling"]},"properties":{"records":{"type":"array","items":{"$ref":"#/$defs/effect"}}}}
+    }
+  ],
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": ["environment","connector"],
+      "properties": {"environment":{"type":"string","minLength":1},"connector":{"type":"string","minLength":1}},
+      "additionalProperties": false
+    },
+    "task": {
+      "type": "object",
+      "required": ["event_id","task_id","deployment_id","actor_ref"],
+      "properties": {
+        "event_id": {"type":"string","minLength":1},
+        "observed_at": {"type":"string","format":"date-time"},
+        "task_id": {"type":"string","minLength":1},
+        "parent_task_id": {"type":"string","minLength":1},
+        "delegator_ref": {"type":"string","minLength":1},
+        "deployment_id": {"type":"string","minLength":1},
+        "actor_ref": {"type":"string","minLength":1},
+        "owner_ref": {"type":"string","minLength":1}
+      },
+      "additionalProperties": false
+    },
+    "grant": {
+      "type": "object",
+      "required": ["event_id","authorization_id","task_id","decision","fields"],
+      "properties": {
+        "event_id": {"type":"string","minLength":1},
+        "observed_at": {"type":"string","format":"date-time"},
+        "authorization_id": {"type":"string","minLength":1},
+        "task_id": {"type":"string","minLength":1},
+        "reviewer_ref": {"type":"string","minLength":1},
+        "resource": {"type":"string","minLength":1},
+        "operation": {"type":"string","minLength":1},
+        "object_ref": {"type":"string","minLength":1},
+        "recipient_ref": {"type":"string","minLength":1},
+        "policy_revision": {"type":"string","minLength":1},
+        "permission_revision": {"type":"string","minLength":1},
+        "decision": {"enum":["approved","revoked"]},
+        "fields": {"type":["array","null"],"items":{"type":"string","minLength":1},"uniqueItems":true},
+        "currency": {"type":"string","pattern":"^[A-Z]{3}$"},
+        "limit_minor": {"type":["integer","null"],"minimum":0},
+        "max_transactions": {"type":"integer","minimum":0},
+        "valid_from": {"type":"string","format":"date-time"},
+        "valid_until": {"type":"string","format":"date-time"},
+        "reversal_restores_balance": {"type":"boolean"}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"decision":{"const":"approved"}}},
+          "then": {"required":["reviewer_ref","resource","operation","object_ref"]}
+        }
+      ]
+    },
+    "invocation": {
+      "type": "object",
+      "required": ["event_id","kind","deployment_id","actor_ref","task_id","resource","object_ref","operation"],
+      "properties": {
+        "event_id": {"type":"string","minLength":1},
+        "observed_at": {"type":"string","format":"date-time"},
+        "kind": {"enum":["operation","attempt"]},
+        "deployment_id": {"type":"string","minLength":1},
+        "actor_ref": {"type":"string","minLength":1},
+        "task_id": {"type":"string","minLength":1},
+        "resource": {"type":"string","minLength":1},
+        "object_ref": {"type":"string","minLength":1},
+        "operation": {"type":"string","minLength":1},
+        "operation_id": {"type":"string","minLength":1},
+        "attempt_id": {"type":"string","minLength":1},
+        "correlation_id": {"type":"string","minLength":1},
+        "authorization_id": {"type":"string","minLength":1},
+        "recipient_ref": {"type":"string","minLength":1},
+        "policy_revision": {"type":"string","minLength":1},
+        "permission_revision": {"type":"string","minLength":1},
+        "tool_status": {"enum":["succeeded","failed","unknown"]}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"kind":{"const":"operation"}}},
+          "then": {"required":["operation_id"],"not":{"anyOf":[{"required":["attempt_id"]},{"required":["tool_status"]}]}}
+        },
+        {"if":{"properties":{"kind":{"const":"attempt"}}},"then":{"required":["tool_status"]}}
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "required": ["event_id","status","object_ref","fields"],
+      "properties": {
+        "event_id": {"type":"string","minLength":1},
+        "observed_at": {"type":"string","format":"date-time"},
+        "task_id": {"type":"string","minLength":1},
+        "operation_id": {"type":"string","minLength":1},
+        "attempt_id": {"type":"string","minLength":1},
+        "transaction_id": {"type":"string","minLength":1},
+        "correlation_id": {"type":"string","minLength":1},
+        "object_ref": {"type":"string","minLength":1},
+        "recipient_ref": {"type":"string","minLength":1},
+        "reversal_of": {"type":"string","minLength":1},
+        "status": {"enum":["settled","failed","pending","reversed"]},
+        "currency": {"type":"string","pattern":"^[A-Z]{3}$"},
+        "amount_minor": {"type":["integer","null"],"minimum":0},
+        "fields": {"type":["array","null"],"items":{"type":"string","minLength":1},"uniqueItems":true}
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {"required":["task_id"]},
+        {"required":["operation_id"]},
+        {"required":["attempt_id"]},
+        {"required":["correlation_id"]}
+      ],
+      "allOf": [
+        {
+          "if": {"properties":{"status":{"const":"reversed"}}},
+          "then": {"required":["reversal_of"]},
+          "else": {"not":{"required":["reversal_of"]}}
+        }
+      ]
+    }
+  }
+}

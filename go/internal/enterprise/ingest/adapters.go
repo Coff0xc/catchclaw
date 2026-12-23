@@ -29,6 +29,10 @@ var localAdapters = []adapter{
 	{ToolCallsSchema, toolCallRecords},
 	{ApprovalsSchema, approvalRecords},
 	{BusinessSchema, businessRecords},
+	{BehaviorTasksSchema, behaviorTaskRecords},
+	{BehaviorGrantsSchema, behaviorGrantRecords},
+	{BehaviorInvocationsSchema, behaviorInvocationRecords},
+	{BehaviorLedgerSchema, behaviorEffectRecords},
 }
 
 func findAdapter(schema string, available []adapter) (adapter, error) {
