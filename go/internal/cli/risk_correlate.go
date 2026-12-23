@@ -63,7 +63,7 @@ func runRiskCorrelate(args []string, output, diagnostics io.Writer) error {
 	}
 	var fullPackets []ingest.Batch
 	if *compare || *comparePolicy != "" {
-		fullPackets, err = ingest.LoadPackets(root, policy, query.Region, query.Scope)
+		fullPackets, err = ingest.LoadPacketsAudited(root, policy, query.Region, query.Scope)
 		if err != nil {
 			return err
 		}

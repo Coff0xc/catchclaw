@@ -1,6 +1,6 @@
 # Historical correlation benchmark
 
-From the Go module, run:
+Run this benchmark from the Go module.
 
 ```text
 go test ./internal/cli -run '^$' -bench '^BenchmarkRiskHistory$' -benchtime 200ms -count 5 -benchmem -v
@@ -16,7 +16,7 @@ Preserve raw output and Go version for each revision. Compare medians of the fiv
 
 ## Run, compare and recover
 
-After importing the synthetic CRM sources, run a historical query from the fixture directory:
+After importing the synthetic CRM sources, run the historical query from the fixture directory.
 
 ```text
 catchclaw risk correlate --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:15:00Z --history-stats --compare-full
@@ -29,4 +29,4 @@ The default reader uses derived entries when they match the present source packe
 - Add `--compare-full` during rollout to compare coverage, effective configuration and every activity row, including reasons and evidence references. The diagnostics identify the first changed field or activity position. A mismatch returns the full reference report and discards reused rows for that scope.
 - Use `--compare-policy alternate.json` to apply two policies to the same authorized packet set. Stderr includes the shared input reference, the two policy references and the first differing field. An alternate policy that no longer authorizes a packet produces an explicit error instead of evaluating its facts.
 
-The index and reused rows are local, derived files. Source packets are committed first, remain immutable and retain their v1 layout. A missing entry, changed packet metadata, revoked registration or interrupted publication takes the full replay path. The reader checks candidate payload digests. Skipped packets use local file metadata as a change signal, so use full replay to inspect every payload if the store may have been modified outside the importer. A missing or corrupt derived file can be rebuilt without changing source bytes.
+The index and reused rows are local, derived files. Source packets are committed first, remain immutable and retain their v1 layout. A missing entry, changed packet metadata, revoked registration or interrupted publication takes the full replay path. The reader checks candidate payload digests. Skipped packets use local file metadata as a change signal. For a store that may have been modified outside the importer, `--compare-full` also audits all source payloads against any intact prior digest. A missing or corrupt derived file can be rebuilt without changing source bytes.

@@ -21,6 +21,8 @@ const (
 	maxIndexEntryBytes = 256 << 10
 )
 
+var errPacketStampChanged = errors.New("source packet metadata changed")
+
 type packetIndexEntry struct {
 	Schema      string    `json:"schema"`
 	EntryDigest string    `json:"entry_digest,omitempty"`
@@ -71,6 +73,11 @@ func LoadPacketsAt(root *os.Root, policy Policy, region string, scope Scope, at 
 	for _, file := range entries {
 		meta, err := readPacketIndex(root, file)
 		if err != nil {
+			if errors.Is(err, errPacketStampChanged) {
+				if err := checkPacketPayload(root, file.Name(), meta.Digest, policy, region); err != nil {
+					return nil, PacketSelection{}, err
+				}
+			}
 			return full("index_incomplete")
 		}
 		if err := validatePacketRun(meta.Name, meta.Run, policy, region); err != nil {
@@ -94,15 +101,54 @@ func LoadPacketsAt(root *os.Root, policy Policy, region string, scope Scope, at 
 		if err != nil {
 			return nil, stats, fmt.Errorf("read packet %s: %w", meta.Name, err)
 		}
-		if !meta.matches(info) || !sameRun(meta.Run, batch.Run) {
-			return full("index_packet_changed")
-		}
 		if evidence.HashBytes(data) != meta.Digest {
 			return nil, stats, failure("invalid_packet", "packet differs from its immutable payload digest: "+meta.Name)
+		}
+		if !meta.matches(info) || !sameRun(meta.Run, batch.Run) {
+			return full("index_packet_changed")
 		}
 		batches = append(batches, batch)
 	}
 	return batches, stats, nil
+}
+
+func checkPacketPayload(root *os.Root, name, digest string, policy Policy, region string) error {
+	_, data, _, err := readPacketFile(root, name, policy, region)
+	if err != nil {
+		return fmt.Errorf("read changed packet %s: %w", name, err)
+	}
+	if evidence.HashBytes(data) != digest {
+		return failure("invalid_packet", "packet differs from its immutable payload digest: "+name)
+	}
+	return nil
+}
+
+// LoadPacketsAudited performs full replay and checks intact prior payload
+// digests even for packets outside the query scope or cutoff.
+func LoadPacketsAudited(root *os.Root, policy Policy, region string, scope Scope) ([]Batch, error) {
+	if region != policy.Region || !scope.valid() {
+		return nil, failure("region_denied", "the configured region and a valid scope are required")
+	}
+	entries, err := packetEntries(root)
+	if err != nil {
+		return nil, err
+	}
+	batches := make([]Batch, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		batch, data, _, err := readPacketFile(root, name, policy, region)
+		if err != nil {
+			return nil, fmt.Errorf("read audited packet %s: %w", name, err)
+		}
+		prior, indexErr := readPacketIndex(root, entry)
+		if (indexErr == nil || errors.Is(indexErr, errPacketStampChanged)) && evidence.HashBytes(data) != prior.Digest {
+			return nil, failure("invalid_packet", "packet differs from its immutable payload digest: "+name)
+		}
+		if batch.Run.Scope == scope {
+			batches = append(batches, batch)
+		}
+	}
+	return batches, nil
 }
 
 // RebuildPacketIndex derives an index from authorized source packets. Missing
@@ -122,6 +168,10 @@ func RebuildPacketIndex(root *os.Root, policy Policy, region string) (int, error
 		batch, data, info, err := readPacketFile(root, name, policy, region)
 		if err != nil {
 			return 0, fmt.Errorf("read packet %s: %w", name, err)
+		}
+		previous, indexErr := readPacketIndex(root, entry)
+		if (indexErr == nil || errors.Is(indexErr, errPacketStampChanged)) && evidence.HashBytes(data) != previous.Digest {
+			return 0, failure("invalid_packet", "packet differs from its immutable payload digest: "+name)
 		}
 		if err := writePacketIndex(root, name, batch, data, info); err != nil {
 			return 0, err
@@ -224,7 +274,7 @@ func readPacketIndex(root *os.Root, file os.DirEntry) (packetIndexEntry, error) 
 		return entry, err
 	}
 	if !entry.matches(info) {
-		return entry, failure("index_stale", "source packet metadata changed")
+		return entry, errPacketStampChanged
 	}
 	return entry, nil
 }

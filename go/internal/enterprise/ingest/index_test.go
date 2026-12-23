@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -94,10 +95,29 @@ func TestHistoricalIndexRecoversInterruptedAndDamagedWrites(t *testing.T) {
 		t.Fatalf("retry did not repair index sidecar: %+v, %v", stats, err)
 	}
 
-	if err := os.WriteFile(filepath.Join(root.Name(), name), []byte("damaged source"), 0o600); err != nil {
+	path := filepath.Join(root.Name(), name)
+	original, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := bytes.Replace(payload, []byte("account:valid"), []byte("account:wrong"), 1)
+	if bytes.Equal(damaged, payload) {
+		t.Fatal("fixture does not contain the expected mutable bytes")
+	}
+	if err := os.WriteFile(path, damaged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, at, original.ModTime().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err = LoadPacketsAt(root, policy, policy.Region, indexScope, at, true)
+	requireFailure(t, err, "invalid_packet")
+	if err := os.Chtimes(path, at, original.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	_, err = LoadPacketsAudited(root, policy, policy.Region, indexScope)
+	requireFailure(t, err, "invalid_packet")
+	_, err = RebuildPacketIndex(root, policy, policy.Region)
 	requireFailure(t, err, "invalid_packet")
 }
 
