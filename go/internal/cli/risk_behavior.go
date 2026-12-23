@@ -73,7 +73,7 @@ func runRiskBehavior(args []string, output, diagnostics io.Writer) error {
 		}
 		if field != "" {
 			report = full
-			selection.Mode, selection.Reason = "full", "query_mismatch_at_"+field
+			selectFullAfterMismatch(root, policy, query.Scope, cutoff, field, &selection, fullPackets)
 		}
 	}
 	if *stats || *compare {

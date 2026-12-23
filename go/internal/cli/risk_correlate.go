@@ -8,7 +8,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -79,7 +81,7 @@ func runRiskCorrelate(args []string, output, diagnostics io.Writer) error {
 		}
 		if field != "" {
 			report = full
-			selection.Mode, selection.Reason = "full", "query_mismatch_at_"+field
+			selectFullAfterMismatch(root, policy, query.Scope, query.At, field, &selection, fullPackets)
 			if reuse != nil {
 				if err := reuse.Discard(); err != nil {
 					return fmt.Errorf("discard mismatched activity rows: %w", err)
@@ -110,6 +112,16 @@ func runRiskCorrelate(args []string, output, diagnostics io.Writer) error {
 		}
 	}
 	return json.NewEncoder(output).Encode(report)
+}
+
+func selectFullAfterMismatch(root *os.Root, policy ingest.Policy, scope ingest.Scope, at time.Time, field string, selection *ingest.PacketSelection, replay []ingest.Batch) {
+	reason := "query_mismatch_at_" + field
+	if selection.Mode == "indexed" {
+		if err := ingest.QuarantinePacketIndex(root, policy, scope, at, field, *selection, replay); err != nil {
+			reason += "_quarantine_write_failed"
+		}
+	}
+	selection.Mode, selection.Reason = "full", reason
 }
 
 func compareRiskActivityPolicies(query inventory.Query, policy ingest.Policy, batches []ingest.Batch, alternatePath string, diagnostics io.Writer) error {

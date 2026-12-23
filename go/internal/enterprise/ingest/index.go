@@ -60,6 +60,13 @@ func LoadPacketsAt(root *os.Root, policy Policy, region string, scope Scope, at 
 	if !indexed || at.IsZero() {
 		return full("index_disabled_or_no_cutoff")
 	}
+	quarantined, err := indexQuarantined(root, policy, scope)
+	if err != nil {
+		return full("index_state_unavailable")
+	}
+	if quarantined {
+		return full("index_quarantined")
+	}
 
 	indexSize, err := countIndexedPackets(root)
 	if err != nil {
@@ -179,6 +186,9 @@ func RebuildPacketIndex(root *os.Root, policy Policy, region string) (int, error
 		present[name] = true
 	}
 	if err := trimIndex(root, present); err != nil {
+		return 0, err
+	}
+	if err := clearIndexQuarantine(root, policy); err != nil {
 		return 0, err
 	}
 	return len(entries), nil
