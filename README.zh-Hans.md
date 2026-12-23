@@ -1,0 +1,21 @@
+# CatchClaw
+
+**帮企业发现 AI Agent 的风险，查清影响了谁，并在修复后确认业务还能正常跑。**
+
+平台团队能查到哪些部署需要处理，安全团队能看到结论依据，业务团队能核实真实结果和修复后的影响。每条结论都能追到原始记录。证据不够时先挂起，风险再次出现时重开原案件。
+
+[English](README.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28) · [企业技术计划](docs/enterprise/README.md)
+
+## 先看一个具体问题
+
+同一个 MCP 服务有两个部署，厂商公告指出当前版本受影响。其中一个部署升级后，实际运行版本和业务验证都通过了。另一个还在用旧版本，风险仍然存在。后来已升级的部署回退，CatchClaw 重新打开原案件，保留第一次发现和修复时的证据。
+
+把[浏览器案例演示](examples/enterprise/workbench/demo.html)保存为 HTML 文件后双击打开。在 GitHub 文件页可以选择 **Download raw file**。演示包含供应链、公网入口和退款三个案例，可以直接查看结论、证据和复核结果。
+
+| 你要回答的问题 | 可复跑样例 |
+|---|---|
+| Agent 真的按批准范围执行了吗？ | 一次获批 100 元的退款，两次各退 60 元。关联审批、调用与实际到账，定位超额的交易。[退款](examples/enterprise/behavior/README.md) |
+| 哪个 Agent API 或 MCP 入口意外公开了？ | 对比资产登记、网关配置和独立的外部观测，找到受影响的入口及责任人。[公网入口](examples/enterprise/perimeter/README.zh-Hans.md) |
+| 厂商公告影响了哪些模型、MCP 服务或插件？ | 核对实际部署版本，区分受影响、待核和已验证修复。[供应链](examples/enterprise/supply/README.zh-Hans.md) |
+
+目前企业场景通过本地 Go CLI 只读导入数据，可用合成样例复跑。真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
