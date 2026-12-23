@@ -12,10 +12,12 @@
 
 把[浏览器案例演示](examples/enterprise/workbench/demo.html)保存为 HTML 文件后双击打开。在 GitHub 文件页可以选择 **Download raw file**。演示包含供应链、公网入口和退款三个案例，可以直接查看结论、证据和复核结果。
 
+[启动本地 Web 工作台](examples/enterprise/workbench/README.zh-Hans.md)，可以在真实 Go 合成报告中搜索风险、查看案件和跟进修复复核。
+
 | 你要回答的问题 | 可复跑样例 |
 |---|---|
 | Agent 真的按批准范围执行了吗？ | 一次获批 100 元的退款，两次各退 60 元。关联审批、调用与实际到账，定位超额的交易。[退款](examples/enterprise/behavior/README.md) |
 | 哪个 Agent API 或 MCP 入口意外公开了？ | 对比资产登记、网关配置和独立的外部观测，找到受影响的入口及责任人。[公网入口](examples/enterprise/perimeter/README.zh-Hans.md) |
 | 厂商公告影响了哪些模型、MCP 服务或插件？ | 核对实际部署版本，区分受影响、待核和已验证修复。[供应链](examples/enterprise/supply/README.zh-Hans.md) |
 
-目前企业场景通过本地 Go CLI 只读导入数据，可用合成样例复跑。真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
+Go CLI 负责只读导入和报告复算，Web 工作台负责查阅案件与修复证据。当前使用合成样例验收，真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。

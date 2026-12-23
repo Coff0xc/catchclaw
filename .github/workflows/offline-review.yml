@@ -167,7 +167,10 @@ jobs:
           "${offline[@]}" ./review-input/catchclaw risk workbench --reports workbench-input --check > review-result/workbench.json
           jq -e '.mode == "synthetic" and (.cases | length) == 14 and
             ([.cases[] | select(.decision == "reopened")] | length) == 2 and
-            ([.cases[] | select(.kind == "behavior" and .decision == "violated")] | length) == 1' review-result/workbench.json
+            ([.cases[] | select(.kind == "behavior" and .decision == "violated")] | length) == 1 and
+            any(.cases[]; .kind == "supply" and .subject == "mcp-live" and
+              .events[0].review.close_recommended == false and
+              any(.events[]; .review.close_recommended == true))' review-result/workbench.json
           output="$PWD/review-result/native-field-crm.json"
           (
             cd go/cmd/pilot-report
