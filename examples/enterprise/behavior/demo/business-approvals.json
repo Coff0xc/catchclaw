@@ -1,0 +1,44 @@
+{
+  "schema": "catchclaw.business-authorizations-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "business-approvals",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "delegated-over-budget-business-approvals",
+  "source_revision": "fixture-1",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:10:00Z",
+  "records": [
+    {
+      "event_id": "approval-T-17",
+      "observed_at": "2026-12-20T10:00:01Z",
+      "decision": "approved",
+      "operation": "refund",
+      "authorization_id": "approval-T-17",
+      "task_id": "T-17",
+      "valid_from": "2026-12-20T10:00:00Z",
+      "valid_until": "2026-12-20T10:15:00Z",
+      "object_ref": "order-a",
+      "recipient_ref": "original-payment",
+      "resource": "payment:order",
+      "fields": [
+        "refund_amount"
+      ],
+      "currency": "CNY",
+      "limit_minor": 10000,
+      "max_transactions": 0,
+      "policy_revision": "refund-policy-1",
+      "permission_revision": "permissions-1",
+      "reviewer_ref": "reviewer:payments"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "schema": "catchclaw.task-authorization-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "approved-tasks",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "delegated-over-budget-approved-tasks",
+  "source_revision": "fixture-1",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:00:00Z",
+  "records": [
+    {
+      "event_id": "permission-support-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "support-01",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true,
+      "task_id": "T-17"
+    },
+    {
+      "event_id": "permission-worker-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "worker-01",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true,
+      "task_id": "child-1"
+    },
+    {
+      "event_id": "permission-worker-02",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "worker-02",
+      "resource": "payment:order",
+      "operation": "refund",
+      "approval_required": true,
+      "task_id": "child-2"
+    }
+  ]
+}
