@@ -13,9 +13,8 @@ trap 'rm -rf -- "$work"' EXIT
 cd "$repo/go"
 GOPROXY=off GOSUMDB=off go test ./internal/cli -run '^TestSyntheticPilotCRM$' -count=1 \
   -args -crm-pilot-observations="$work/crm.json"
-GOPROXY=off GOSUMDB=off go test -json ./internal/enterprise/verification -run '^TestBehaviorTruth$' -count=1 > "$work/refund.log"
-jq -s '[.[] | select(.Action == "output") | .Output |
-  select(contains("BEHAVIOR_OBSERVATION ")) | split("BEHAVIOR_OBSERVATION ")[1] | fromjson]' "$work/refund.log" > "$work/refund.json"
+GOPROXY=off GOSUMDB=off go test ./internal/enterprise/verification -run '^TestBehaviorTruth$' -count=1 \
+  -args -behavior-pilot-observations="$work/refund.json"
 jq --slurpfile refund "$work/refund.json" '
   def level($report):
     if any($report.findings[]; .evidence == "conflicted") then "conflicting"

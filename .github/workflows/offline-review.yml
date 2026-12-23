@@ -47,9 +47,10 @@ jobs:
           (cd go && CGO_ENABLED=0 go build -trimpath -o "$stage/catchclaw" .)
           git archive deb306bc9aba01714281263159dab5ef50fd49f2 go | tar -x -C "$stage/legacy"
           (cd "$stage/legacy/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/legacy/catchclaw" .)
-          sudo unshare --net bash examples/enterprise/crm/verification/pack-review.sh "$stage/catchclaw" "$stage/crm-review.zip"
-          sudo unshare --net bash examples/enterprise/behavior/pack-review.sh "$stage/catchclaw" "$stage/refund-review.zip"
-          sudo unshare --net bash examples/enterprise/crm/verification/legacy-replay.sh "$stage/catchclaw" "$stage/legacy/catchclaw"
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          "${offline[@]}" bash examples/enterprise/crm/verification/pack-review.sh "$stage/catchclaw" "$stage/crm-review.zip"
+          "${offline[@]}" bash examples/enterprise/behavior/pack-review.sh "$stage/catchclaw" "$stage/refund-review.zip"
+          "${offline[@]}" bash examples/enterprise/crm/verification/legacy-replay.sh "$stage/catchclaw" "$stage/legacy/catchclaw"
           bash examples/enterprise/pilot/run-synthetic.sh "$stage/synthetic-comparison.json"
       - uses: actions/upload-artifact@v7
         with:
@@ -83,11 +84,12 @@ jobs:
           chmod +x review-input/catchclaw
           mkdir review-result
           cat /proc/sys/kernel/random/boot_id > review-result/boot-id.txt
-          sudo unshare --net -- ./review-input/catchclaw risk review replay --bundle review-input/crm-review.zip \
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          "${offline[@]}" ./review-input/catchclaw risk review replay --bundle review-input/crm-review.zip \
             --policy examples/enterprise/crm/verification/reviewer-policy.json --require-match > review-result/crm.json
           jq -e '.build_matches and .state == "matched" and .computed.decision == "ready_to_close" and
             (.computed.readback | length) == 3 and (.computed.probes | length) == 12' review-result/crm.json
-          sudo unshare --net -- ./review-input/catchclaw risk review replay --bundle review-input/refund-review.zip \
+          "${offline[@]}" ./review-input/catchclaw risk review replay --bundle review-input/refund-review.zip \
             --policy examples/enterprise/behavior/reviewer-policy.json --require-match > review-result/refund.json
           jq -e '.build_matches and .state == "matched" and .computed.decision == "violated" and
             .computed.transaction_count == 2 and .computed.gross_minor == 12000 and .computed.historical_excess_minor == 2000' review-result/refund.json
