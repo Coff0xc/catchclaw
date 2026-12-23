@@ -19,6 +19,10 @@ type Evaluation struct {
 // receipt per claim. It never fails because evidence is absent: absent evidence
 // is a finding, not an error.
 func Evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Registry, opts Options) (*Evaluation, error) {
+	return evaluate(ctx, plan, index, registry, opts, nil)
+}
+
+func evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Registry, opts Options, record claimRecorder) (*Evaluation, error) {
 	if plan == nil {
 		return nil, fmt.Errorf("%w: plan is required", ErrPlan)
 	}
@@ -36,7 +40,7 @@ func Evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 	}
 	evaluation := &Evaluation{}
 	for _, claim := range plan.Claims {
-		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts)
+		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts, record)
 		if err != nil {
 			return nil, err
 		}
@@ -47,7 +51,7 @@ func Evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 	return evaluation, nil
 }
 
-func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIndex, registry *Registry, opts Options) (Receipt, []string, error) {
+func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIndex, registry *Registry, opts Options, record claimRecorder) (Receipt, []string, error) {
 	receipt := Receipt{
 		Schema:       ReceiptSchema,
 		ClaimID:      claim.ID,
@@ -192,6 +196,11 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 		return receipt, warnings, err
 	}
 	receipt.ReceiptHash = hash
+	if record != nil {
+		if err := record(claim, view, receipt); err != nil {
+			return receipt, warnings, err
+		}
+	}
 	return receipt, warnings, nil
 }
 
