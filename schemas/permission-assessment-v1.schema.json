@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/permission-assessment-v1.schema.json",
+  "title": "CatchClaw permission assessment v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "tenant_id",
+    "region",
+    "scope",
+    "at",
+    "approved",
+    "effective",
+    "inventory_coverage",
+    "decisions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catchclaw.permission-assessment/v1"
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "environment",
+        "connector"
+      ],
+      "properties": {
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "approved": {
+      "type": "object",
+      "required": [
+        "format",
+        "state"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "partial",
+            "failed",
+            "unknown",
+            "delta",
+            "collection_time_unknown",
+            "not_connected",
+            "not_configured",
+            "ambiguous_source",
+            "ambiguous_snapshot",
+            "mixed_revision"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "effective": {
+      "type": "object",
+      "required": [
+        "format",
+        "state"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_id": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "partial",
+            "failed",
+            "unknown",
+            "delta",
+            "collection_time_unknown",
+            "not_connected",
+            "not_configured",
+            "ambiguous_source",
+            "ambiguous_snapshot",
+            "mixed_revision"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "inventory_coverage": {
+      "$ref": "asset-snapshot-v1.schema.json#/properties/coverage"
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "observation_id",
+          "deployment_ref",
+          "reason_code"
+        ],
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "deployment_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason_code": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "deployment_key",
+          "deployment_id",
+          "state",
+          "reason_code"
+        ],
+        "properties": {
+          "deployment_key": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "deployment_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "excessive",
+              "required_missing",
+              "preserved",
+              "unknown"
+            ]
+          },
+          "reason_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved_requires_approval": {
+            "type": "boolean"
+          },
+          "effective_requires_approval": {
+            "type": "boolean"
+          },
+          "approved_tasks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "observation_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
