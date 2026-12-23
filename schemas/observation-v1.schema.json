@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/observation-v1.schema.json",
+  "title": "CatchClaw observation v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "observation_id",
+    "source_run_id",
+    "source_revision",
+    "ingested_at",
+    "scope",
+    "kind",
+    "facts",
+    "redaction",
+    "lineage"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catchclaw.observation/v1"
+    },
+    "observation_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "source_run_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "external_event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "environment",
+        "connector"
+      ],
+      "properties": {
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "kind": {
+      "enum": [
+        "deployment",
+        "task_authorization",
+        "effective_permission",
+        "acceptance_evidence"
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "redaction": {
+      "const": "allowlisted_fields"
+    },
+    "lineage": {
+      "type": "object",
+      "required": [
+        "format",
+        "identity",
+        "trust"
+      ],
+      "properties": {
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identity": {
+          "enum": [
+            "external",
+            "content"
+          ]
+        },
+        "trust": {
+          "const": "reported"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "lineage": {
+            "properties": {
+              "identity": {
+                "const": "external"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "external_event_id"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "external_event_id"
+          ]
+        }
+      }
+    }
+  ]
+}

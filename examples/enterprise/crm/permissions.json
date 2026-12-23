@@ -1,0 +1,71 @@
+{
+  "schema": "catchclaw.effective-permissions-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "effective-permissions",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "effective-permissions-r17",
+  "source_revision": "r17",
+  "mode": "full",
+  "cursor": "r17",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:01:00Z",
+  "records": [
+    {
+      "event_id": "grant-support-01read",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "support-01",
+      "resource": "crm:account",
+      "operation": "read",
+      "approval_required": false
+    },
+    {
+      "event_id": "grant-support-01update",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "support-01",
+      "resource": "crm:account",
+      "operation": "update",
+      "approval_required": false
+    },
+    {
+      "event_id": "grant-analytics-01read",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "analytics-01",
+      "resource": "crm:account",
+      "operation": "read",
+      "approval_required": false
+    },
+    {
+      "event_id": "grant-analytics-01update",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "analytics-01",
+      "resource": "crm:account",
+      "operation": "update",
+      "approval_required": false
+    },
+    {
+      "event_id": "grant-aftersales-01read",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "aftersales-01",
+      "resource": "crm:account",
+      "operation": "read",
+      "approval_required": false
+    },
+    {
+      "event_id": "grant-aftersales-01update",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "aftersales-01",
+      "resource": "crm:account",
+      "operation": "update",
+      "approval_required": true
+    }
+  ]
+}
