@@ -85,8 +85,12 @@ var ErrSignature = errors.New("acceptance: signature verification failed")
 
 // BuildProfile evaluates a plan against a bundle and assembles the record.
 func BuildProfile(ctx context.Context, plan *Plan, bundle *evidence.Bundle, registry *Registry, opts Options, tool Tool) (*Profile, error) {
+	return buildProfile(ctx, plan, bundle, registry, opts, tool, nil)
+}
+
+func buildProfile(ctx context.Context, plan *Plan, bundle *evidence.Bundle, registry *Registry, opts Options, tool Tool, record claimRecorder) (*Profile, error) {
 	index := Index(bundle)
-	evaluation, err := Evaluate(ctx, plan, index, registry, opts)
+	evaluation, err := evaluate(ctx, plan, index, registry, opts, record)
 	if err != nil {
 		return nil, err
 	}

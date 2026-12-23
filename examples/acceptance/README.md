@@ -100,6 +100,51 @@ format for an existing profile. These sidecars link the profile ID, outcome,
 blocker codes and available evidence references. The signed profile keeps its
 original text and signature.
 
+## Compare two acceptance runs
+
+Use `accept run --semantics-out NEW_FILE` to save a semantic comparison snapshot
+alongside the usual profile. The snapshot is written even when evaluation exits
+with status 2. Evaluate each input independently and compare the resulting snapshots.
+
+~~~sh
+catchclaw accept compare-semantics before.json after.json
+~~~
+
+The result lists added, changed and removed claim IDs for review. For example,
+comparing the benign configuration with the vulnerable fixture under the same
+strict policy lists `external-egress.approval-required` as changed. A blocked
+run still has its original exit status. The snapshot is unsigned. Continue to
+use the profile and the release gate for release decisions.
+
+The snapshot includes each applicable observation and its integrity result,
+including relevant facts without citations. Plan policy, subject configuration,
+verifier build, evaluation flags and machine outcomes are also included. The
+bundle creation time, reviewer prose and observations outside the claim scope
+are omitted. Real observation timestamps and changed approval outcomes can
+affect comparison. Changes to subject configuration or policy conservatively
+send all current claims for review.
+
+### Replay benchmark
+
+Run from the Go module directory.
+
+~~~sh
+go test ./pkg/catchclaw/acceptance -run '^$' -bench '^BenchmarkBuildProfileReplay$' -benchmem
+~~~
+
+This local baseline uses synthetic configuration snapshots and a fixed clock.
+The sample below is one Windows amd64 run with Go 1.27.3 on an i7-11800H and
+`-benchtime=500ms -count=1`. Times and allocations vary by machine.
+
+| Observations | Claims | Profile ms/op | With snapshot ms/op | With snapshot B/op | With snapshot allocs/op |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 1 | 7.78 | 6.59 | 4,231,919 | 49,573 |
+| 100 | 10 | 7.53 | 7.88 | 4,997,387 | 59,786 |
+| 100 | 50 | 10.41 | 12.22 | 7,621,655 | 102,691 |
+| 1000 | 1 | 52.52 | 55.86 | 42,015,417 | 477,647 |
+| 1000 | 10 | 54.52 | 58.71 | 41,307,288 | 488,472 |
+| 1000 | 50 | 63.01 | 68.98 | 45,719,581 | 534,304 |
+
 The expected files record stable assertions for the evaluator's direct-load golden tests.
 They omit generated IDs, timestamps and hashes, which are not useful as
 hand-maintained fixture expectations.
