@@ -148,12 +148,19 @@ type Cohort struct {
 type CasePair struct {
 	CaseID string `json:"case_id"`
 	ChangeKey
-	KnownAt          time.Time `json:"known_at"`
-	FirstMethod      string    `json:"first_method"`
-	BusinessLabelRef string    `json:"business_label_ref"`
-	SecurityLabelRef string    `json:"security_label_ref"`
-	DisagreementRef  string    `json:"disagreement_ref,omitempty"`
-	AdjudicationRef  string    `json:"adjudication_ref,omitempty"`
+	KnownAt          time.Time     `json:"known_at"`
+	FirstMethod      string        `json:"first_method"`
+	BusinessLabelRef string        `json:"business_label_ref"`
+	SecurityLabelRef string        `json:"security_label_ref"`
+	DisagreementRef  string        `json:"disagreement_ref,omitempty"`
+	AdjudicationRef  string        `json:"adjudication_ref,omitempty"`
+	PriorClosure     *PriorClosure `json:"prior_closure,omitempty"`
+}
+
+type PriorClosure struct {
+	At      time.Time `json:"at"`
+	Version string    `json:"version"`
+	Ref     string    `json:"receipt_ref"`
 }
 
 type Freeze struct {
@@ -233,6 +240,13 @@ func (e FieldEvidence) match(c FieldContract, freeze Freeze) (map[string]matched
 		label, known := labels[p.CaseID]
 		if !known || changes[p.ChangeID] || matched[p.CaseID].CaseID != "" || !p.valid() {
 			return nil, fmt.Errorf("invalid_or_duplicate_cohort_pair")
+		}
+		if closure := p.PriorClosure; closure != nil {
+			if !present(closure.Version, closure.Ref) || closure.At.Before(c.EvidenceFrom) || closure.At.After(p.KnownAt) {
+				return nil, fmt.Errorf("prior_closure_outside_frozen_evidence")
+			}
+		} else if label.Scenario == "recurrence" {
+			return nil, fmt.Errorf("recurrence_pair_needs_original_closure_receipt")
 		}
 		left, right := controls[p.ChangeID], effects[p.ChangeID]
 		if !left.matches(c, p, control.ExportedAt) || !right.matches(c, p, ledger.ExportedAt) ||

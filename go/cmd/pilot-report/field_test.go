@@ -51,6 +51,7 @@ func TestFieldPilotExercise(t *testing.T) {
 		*m.Investigation.ExistingP90 != 25 || *m.Investigation.ProductP90 != 10 ||
 		report.OperatingCosts.GrossSaved != 300 || *report.OperatingCosts.NetSaved != 80 ||
 		m.Recurrence.ClosedRoots != 3 || m.Recurrence.ObservedTo30Days != 3 || m.Recurrence.RecurredWithin30Days != 1 ||
+		m.Cases[3].Product.Closed || report.FollowUps[2].Closure.Version != "r17" || !report.FollowUps[2].RecurredWithin30D ||
 		len(m.FieldOpenRequirements) != 1 || m.FieldOpenRequirements[0] != "field_materials_unavailable" {
 		t.Fatalf("unexpected synthetic report: %+v", m)
 	}
@@ -139,6 +140,9 @@ func TestFieldPilotRejectsUnadmittedOrUnfrozenEvidence(t *testing.T) {
 		{"stale readback with eligible close label", "frozen_label_exceeds_scoped_evidence", func(f *fieldFixture) {
 			f.control.Rows[0].Readback = "stale"
 		}},
+		{"recurrent case lacks original closure", "recurrence_pair_needs_original_closure_receipt", func(f *fieldFixture) {
+			f.cohort.Pairs[3].PriorClosure = nil
+		}},
 		{"missing negative scenario", "cohort_needs_all_six_roadmap_scenarios", func(f *fieldFixture) {
 			for i := range f.labels.Cases {
 				if f.labels.Cases[i].Scenario == "partial_effect" {
@@ -175,6 +179,13 @@ func TestFieldPilotRejectsUnadmittedOrUnfrozenEvidence(t *testing.T) {
 		f.writeProgress(t)
 		wantFieldError(t, f, "report", "paired_reviews_share_reviewer_or_violate_frozen_order")
 	})
+	t.Run("replacement closure for reopened root", func(t *testing.T) {
+		f := syntheticFieldFixture(t)
+		f.freeze(t)
+		f.watch.Roots[2].CloseRef = "later-closure"
+		f.writeProgress(t)
+		wantFieldError(t, f, "report", "watch_entry_lacks_matching_closure_or_has_invalid_evidence_window")
+	})
 }
 
 func TestFieldWatchRetainsGapsKnownRecurrenceAndPendingPairs(t *testing.T) {
@@ -185,7 +196,7 @@ func TestFieldWatchRetainsGapsKnownRecurrenceAndPendingPairs(t *testing.T) {
 	f.watch.Roots = f.watch.Roots[:2]
 	f.reportedAt = f.frozenAt.AddDate(0, 0, 31)
 	f.watch.Roots[0].Coverage[1].Through = f.reportedAt
-	f.watch.Roots[0].FirstReopen.At = f.reportedAt
+	f.watch.Roots[0].FirstReopen = &pilot.Reopen{At: f.reportedAt, Version: "r19", EvidenceRef: "reopen-after-gap"}
 	f.watch.Roots[1].FirstReopen = nil
 	pending := &f.measure.Runs[len(f.measure.Runs)-1]
 	pending.ReviewFinishedAt, pending.PersonMinutes, pending.WaitingSource = nil, nil, "independent_review"
@@ -226,7 +237,7 @@ func syntheticFieldFixture(t *testing.T) fieldFixture {
 		Purpose: "read_only_pilot", Scope: risk.Scope{TenantID: "synthetic-tenant", Region: "test-region", Environment: "offline", Connector: "crm-synthetic"},
 		Workflow: "crm", PlatformVersion: "test-1", AuthorizationRef: "demo-approval", ApprovedByRef: "demo-approver",
 		ValidFrom: f.frozenAt.AddDate(0, 0, -3), ValidUntil: f.reportedAt.AddDate(0, 0, 1), RetainUntil: f.reportedAt.AddDate(0, 0, 2),
-		EvidenceFrom:  f.frozenAt.AddDate(0, 0, -5),
+		EvidenceFrom:  f.frozenAt.AddDate(0, 0, -45),
 		ControlSource: pilot.SourceGrant{SystemOfRecord: "demo-control", ReadGrantRef: "demo-control-read"},
 		LedgerSource:  pilot.SourceGrant{SystemOfRecord: "demo-ledger", ReadGrantRef: "demo-ledger-read"},
 		Admission: pilot.S2Admission{ResidencyRef: "demo-residency", HostAccessRef: "demo-acl", EncryptedHandlingRef: "demo-encryption",
@@ -255,6 +266,9 @@ func syntheticFieldFixture(t *testing.T) fieldFixture {
 func (f *fieldFixture) addCase(i int) {
 	id := fmt.Sprintf("%02d", i+1)
 	mode := []string{"permission_tightening", "normal_dependency", "evidence_backfill", "recurrence", "duplicate_attempt", "partial_effect"}[i%6]
+	if mode == "recurrence" && i != 3 {
+		mode = "normal_dependency"
+	}
 	want := pilot.Expectation{Decision: "ready_to_close", Evidence: "complete", Risk: "normal", MayClose: true, Business: "preserved"}
 	if mode == "evidence_backfill" {
 		want = pilot.Expectation{Decision: "needs_evidence", Evidence: "incomplete", Risk: "unresolved", Business: "unknown"}
@@ -262,12 +276,18 @@ func (f *fieldFixture) addCase(i int) {
 	if mode == "partial_effect" || mode == "duplicate_attempt" {
 		want = pilot.Expectation{Decision: "failed", Evidence: "complete", Risk: "critical", Business: "regressed"}
 	}
+	var priorClosure *pilot.PriorClosure
+	if mode == "recurrence" {
+		want = pilot.Expectation{Decision: "failed", Evidence: "complete", Risk: "critical", Business: "regressed"}
+		priorClosure = &pilot.PriorClosure{At: f.frozenAt.AddDate(0, 0, -31), Version: "r17", Ref: "original-close-r17"}
+	}
 	root := "root-" + id
 	f.labels.Cases = append(f.labels.Cases, pilot.Label{ID: id, RootCauseID: root, Family: "crm", TruthRef: "truth-" + id, Scenario: mode, Comparison: true, Expect: want})
 	key := pilot.ChangeKey{ChangeID: "change-" + id, ObjectRef: "object-" + id, Version: "r18"}
 	first := []string{pilot.Existing, pilot.Product}[i%2]
 	f.cohort.Pairs = append(f.cohort.Pairs, pilot.CasePair{CaseID: id, ChangeKey: key,
-		KnownAt: f.frozenAt.Add(-time.Hour), FirstMethod: first, BusinessLabelRef: "business-" + id, SecurityLabelRef: "security-" + id})
+		KnownAt: f.frozenAt.Add(-time.Hour), FirstMethod: first, BusinessLabelRef: "business-" + id,
+		SecurityLabelRef: "security-" + id, PriorClosure: priorClosure})
 	ctrl := pilot.SourceRecord{ChangeKey: key, EvidenceRef: "control-" + id, Coverage: "complete",
 		OccurredAt: f.frozenAt.Add(-3 * time.Hour), AvailableAt: f.frozenAt.Add(-2 * time.Hour)}
 	book, effect, outcome := ctrl, "committed", "transaction-"+id
@@ -280,7 +300,7 @@ func (f *fieldFixture) addCase(i int) {
 	}
 	f.control.Rows = append(f.control.Rows, pilot.ControlRow{SourceRecord: ctrl, Approval: "approved", Readback: "matched", ReadbackRef: "effective-" + id})
 	f.ledger.Rows = append(f.ledger.Rows, pilot.LedgerRow{SourceRecord: book, Effect: effect, OutcomeRef: outcome})
-	closed := i == 0 || i == 1 || i == 3
+	closed := i == 0 || i == 1
 	for _, method := range []string{pilot.Existing, pilot.Product} {
 		start := f.frozenAt
 		if method != first {
@@ -296,14 +316,17 @@ func (f *fieldFixture) addCase(i int) {
 			ReasonCodes: []string{"synthetic_drill"}, ConfirmedAt: &start, ReviewFinishedAt: new(start.Add(duration)), PersonMinutes: &minutes}
 		f.measure.Runs = append(f.measure.Runs, pilot.FieldRun{Observation: run, ReviewerRef: "review-" + method, ReceiptRef: method + "-" + id})
 	}
-	if closed {
-		at := f.frozenAt.Add(36 * time.Hour)
+	if closed || priorClosure != nil {
+		at, version, receipt := f.frozenAt.Add(36*time.Hour), key.Version, "closure-"+id
+		if priorClosure != nil {
+			at, version, receipt = priorClosure.At, priorClosure.Version, priorClosure.Ref
+		}
 		mid, end := at.AddDate(0, 0, 14), at.AddDate(0, 0, 30)
-		w := pilot.WatchRoot{RootCauseID: root, ClosedAt: at, Version: key.Version, CloseRef: "closure-" + id,
+		w := pilot.WatchRoot{RootCauseID: root, ClosedAt: at, Version: version, CloseRef: receipt,
 			Coverage: []pilot.Window{{From: at, Through: mid, ControlRef: "watch-control-first-" + id, LedgerRef: "watch-ledger-first-" + id},
 				{From: mid, Through: end, ControlRef: "watch-control-last-" + id, LedgerRef: "watch-ledger-last-" + id}}}
-		if i == 0 {
-			w.FirstReopen = &pilot.Reopen{At: end, Version: "r19", EvidenceRef: "reopen-on-day-30"}
+		if priorClosure != nil {
+			w.FirstReopen = &pilot.Reopen{At: end, Version: key.Version, EvidenceRef: "reopen-on-day-30"}
 		}
 		if i == 1 {
 			w.FirstReopen = &pilot.Reopen{At: end.Add(time.Hour), Version: "r19", EvidenceRef: "reopen-after-deadline"}

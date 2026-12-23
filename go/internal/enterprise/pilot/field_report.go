@@ -170,8 +170,10 @@ func (e FieldEvidence) auditPairs(matched map[string]matchedPair, receipts map[s
 				return nil, nil, fmt.Errorf("paired_reviews_share_reviewer_or_violate_frozen_order")
 			}
 		}
-		if product.Closed {
-			closed[pair.root] = closedRoot{pair.Version, pair.changedAt}
+		if original := pair.PriorClosure; original != nil {
+			closed[pair.root] = closedRoot{version: original.Version, original: original}
+		} else if product.Closed {
+			closed[pair.root] = closedRoot{version: pair.Version, changedAt: pair.changedAt}
 		}
 		audit = append(audit, PairAudit{p, pair.root, pair.controlRef, pair.ledgerRef,
 			existing.ReceiptRef, existing.ReviewerRef, product.ReceiptRef, product.ReviewerRef})
