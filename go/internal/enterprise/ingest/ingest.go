@@ -45,15 +45,30 @@ type Source struct {
 	Scope  Scope  `json:"scope"`
 }
 
+type CaseOwner struct {
+	Scope    Scope  `json:"scope"`
+	OwnerRef string `json:"owner_ref"`
+}
+
+func (p Policy) CaseOwnerFor(scope Scope) string {
+	for _, entry := range p.CaseOwners {
+		if entry.Scope == scope {
+			return entry.OwnerRef
+		}
+	}
+	return ""
+}
+
 // Policy is provided by the local operator. Import records cannot set its scope.
 type Policy struct {
-	Schema    string   `json:"schema"`
-	TenantID  string   `json:"tenant_id"`
-	Region    string   `json:"region"`
-	Purpose   string   `json:"purpose"`
-	DataClass string   `json:"data_class"`
-	OutputDir string   `json:"output_dir"`
-	Sources   []Source `json:"sources"`
+	Schema     string      `json:"schema"`
+	TenantID   string      `json:"tenant_id"`
+	Region     string      `json:"region"`
+	Purpose    string      `json:"purpose"`
+	DataClass  string      `json:"data_class"`
+	OutputDir  string      `json:"output_dir"`
+	Sources    []Source    `json:"sources"`
+	CaseOwners []CaseOwner `json:"case_owners,omitempty"`
 }
 
 func ParsePolicy(data []byte) (Policy, error) {
@@ -70,6 +85,13 @@ func ParsePolicy(data []byte) (Policy, error) {
 			return p, failure("invalid_policy", "sources require unique IDs, a format, environment and connector")
 		}
 		seen[source.ID] = true
+	}
+	owners := make(map[Scope]bool, len(p.CaseOwners))
+	for _, entry := range p.CaseOwners {
+		if !entry.Scope.valid() || !present(entry.OwnerRef) || owners[entry.Scope] {
+			return p, failure("invalid_policy", "case owners require unique scopes and nonempty owner references")
+		}
+		owners[entry.Scope] = true
 	}
 	return p, nil
 }

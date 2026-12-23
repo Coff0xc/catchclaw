@@ -17,7 +17,7 @@ import (
 	"golang.org/x/text/message"
 )
 
-const CatalogVersion = "s0-1"
+const CatalogVersion = "s1-1"
 
 //go:embed locales/*/messages.json
 var resources embed.FS
@@ -50,6 +50,25 @@ var contracts = map[string]contract{
 	"decision.blocker": {
 		reasonCode: "RELEASE_BLOCKER",
 		strings:    []string{"rule", "claim_id", "severity"},
+	},
+	"risk.ledger.open": {
+		reasonCode: "OPEN_CASES",
+		plural:     "count",
+	},
+	"risk.case.affected": {
+		reasonCode: "AFFECTED_DEPLOYMENTS",
+		plural:     "count",
+		strings:    []string{"case_id"},
+	},
+	"risk.case.protected": {
+		reasonCode: "PROTECTED_DEPENDENCIES",
+		plural:     "count",
+		strings:    []string{"case_id"},
+	},
+	"risk.case.review": {
+		reasonCode: "NEEDS_EVIDENCE",
+		plural:     "count",
+		strings:    []string{"case_id"},
 	},
 	"verification.missing_effective_state": {
 		reasonCode: "MISSING_EFFECTIVE_STATE",

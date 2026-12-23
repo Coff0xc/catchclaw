@@ -8,6 +8,18 @@
     },
     "verification.missing_effective_state": {
       "other": "部署 {deployment_id} 缺少 {count} 条实际生效状态的观测。"
+    },
+    "risk.ledger.open": {
+      "other": "{count} 张未关闭的风险单"
+    },
+    "risk.case.affected": {
+      "other": "风险单 {case_id} 涉及 {count} 个部署"
+    },
+    "risk.case.protected": {
+      "other": "风险单 {case_id} 有 {count} 个应保护的依赖"
+    },
+    "risk.case.review": {
+      "other": "风险单 {case_id} 需要补齐 {count} 个部署的证据"
     }
   },
   "outcomes": {

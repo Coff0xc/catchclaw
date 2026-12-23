@@ -32,7 +32,7 @@ time stays absent.
 A single declared page can be complete. Missing page metadata gives `unknown`
 and a batch that declares multiple pages gives `partial`. Neither state publishes
 a cursor. `delta` describes delivery mode. Even a complete delta is not an
-inventory snapshot. Full reconciliation across pages, deletion inference from omission, and cases are later work packages.
+inventory snapshot. Full reconciliation across pages and deletion inference from omission are later work packages.
 
 ## Query the deployment directory
 
@@ -78,6 +78,46 @@ unknown. A later incomplete run supersedes older coverage claims. Observations
 without a matching current directory revision are flagged for investigation.
 The report describes configured permissions and approved tasks. Actual activity
 requires runtime evidence. Use the findings to review the current configuration.
+
+## Record and review the first risk case
+
+[简体中文演示](README.zh-Hans.md)
+
+After importing the directory, approved tasks, and effective permissions, record
+the assessment against the chosen cutoff and display its case ledger.
+
+~~~sh
+catchclaw risk assess --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z --record
+catchclaw risk show --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --lang en
+~~~
+
+The [case](../../../schemas/risk-case-v1.schema.json) groups the two excessive CRM
+updates under a scoped action and control. It retains the individual evidence
+references and owners, the protected after-sales approval flow, and the
+operator-configured connector owner. A distinct action or cause has its own
+case. Missing sources and narrowed scope keep historical cases open and show a
+review reason. A favorable reassessment still needs independent verification.
+
+The [ledger](../../../schemas/case-ledger-v1.schema.json) stores [case events](../../../schemas/case-event-v1.schema.json)
+in atomically published, ordered segments. Repeating an unchanged assessment
+at the same cutoff reuses the current generation. A concurrent writer with an
+older generation can retry from fresh inputs. Following process interruption,
+`risk show` rebuilds from the finalized segments. Derived snapshots can be
+recreated. A malformed finalized segment reports a recovery error. Preserve the
+original event files for investigation and restore a verified backup before
+resuming writes. Keep the ledger and its backups in the approved region.
+
+To see the same cases in Simplified Chinese, use `--lang zh-Hans`. Omit
+`--lang` for the versioned machine view. These outputs contain identifiers,
+reason codes and evidence references for review. Activity and source payloads
+remain in their originating evidence records.
+
+The release packaging workflow includes this synthetic demonstration, its
+languages and the schemas in the platform archives. Verify the archive digest
+against the separately approved release manifest and unpack it into a new
+version directory. Retain the prior verified archive. The shipped executable
+and fixture can be used without fetching dependencies or contacting cloud
+services.
 
 The importer rejects unknown formats, sources, tenants and cross-region
 destinations before publishing a packet. The evidence bridge retains the

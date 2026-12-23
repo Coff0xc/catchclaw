@@ -1,0 +1,19 @@
+# CRM 风险单离线演示
+
+使用与二进制同版本的示例和 Schema。将发行包解压到一个新的版本目录，按组织批准的渠道核对发行包的 SHA-256 校验值，并保留上一份已验证安装。示例数据是合成数据。命令在本地读取文件，按独立导入策略校验租户和区域，使用支持硬链接的本地目录。
+
+在 `examples/enterprise/crm` 下新建 `out` 目录。将 `catchclaw` 指向本地已验证的二进制，然后按顺序运行。
+
+~~~sh
+catchclaw risk import --policy import-policy.json --source directory --region eu-demo --input directory.json
+catchclaw risk import --policy import-policy.json --source approved-tasks --region eu-demo --input tasks.json
+catchclaw risk import --policy import-policy.json --source effective-permissions --region eu-demo --input permissions.json
+catchclaw risk assess --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z --record
+catchclaw risk show --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --lang zh-Hans
+~~~
+
+预期显示一张未关闭的风险单，负责人为 `team:crm-connectors`，有两个受影响部署和一个应保护依赖。支持和分析 Agent 的更新权限超出批准用途，售后 Agent 的审批写入保留为正常依赖。将 `--lang` 改成 `en` 可查看英文摘要，省略该参数可查看同一份机器记录。
+
+再次执行相同的评估命令可复核幂等性。一个成功发布的事件段包含本次更新的全部事件。未发布的临时文件会被忽略，已发布事件可恢复台账。断流或范围缩小会保留原风险单和证据引用，并提示补证。发布后的事件段出现损坏时，命令会报错并保留日志。
+
+可使用 [风险单](../../../schemas/risk-case-v1.schema.json)、[案件事件](../../../schemas/case-event-v1.schema.json)和[台账](../../../schemas/case-ledger-v1.schema.json)的版本化格式做离线复核。英文说明包含完整的导入与恢复边界。[English guide](README.md)

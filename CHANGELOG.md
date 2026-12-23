@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Group synthetic permission findings into local risk cases with an idempotent event ledger and English and Simplified Chinese summaries.
 - Offline risk assessment compares synthetic approved tasks with effective permissions and identifies conditional approval differences.
 - Offline risk inventory queries expose Agent deployments and ownership at a selected time.
 - Acceptance runs can export per-claim semantic fingerprints for offline comparison with another completed run.
