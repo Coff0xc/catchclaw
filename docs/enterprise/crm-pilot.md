@@ -2,7 +2,7 @@
 
 [计划首页](README.md) · [W08 识别](delivery.md#w08) · [W11 预演](delivery.md#w11) · [W13 复核](delivery.md#w13) · [风险 R-C2](risks.md#area-c)
 
-本页是开发测试规格。第一节记录既有样例的实测差异，后续内容使用自造数据，描述未来要实现的行为。示例路径、命令和 HTTP 接口只有在对应工作包完成后才能作为产品用法。
+本页保留早期测试规格和扩展用例。当前[离线演示](../../examples/enterprise/crm/README.zh-Hans.md)使用合成数据，预演比较全局收紧与拆分绑定两种方案，现状作为对照。后续退款、字段变化和独立试点按[主计划](README.md#cases)验收。
 
 <a id="s0"></a>
 
@@ -17,7 +17,7 @@
 | contradicted | conflicted / violated，挂起 | conflicted / violated，挂起 | 2 |
 | statistical | supported / satisfied，有条件接受 | supported / satisfied，有条件接受 | 0 |
 
-[导入器](../../go/pkg/catchclaw/acceptance/adapters.go) 降低未受信文件声明的 local / derived 等级。[CI](../../.github/workflows/ci.yml) 原先把良性文件视为本地采集，在签名前就会中断。W01 要保留上述外部输入的负向断言，加一个由受控代码读取合成配置、锁定内容并直接求值的本地成功样例，覆盖签署、受信验签和 gate。配置样例只能证明审批配置已打开。审批存在、审批有效和调用先后关系由 W12 另测。
+[导入器](../../go/pkg/catchclaw/acceptance/adapters.go) 按受控策略核定来源信任。[CI](../../.github/workflows/ci.yml) 已分别断言四种外部输入，[本地配置测试](../../go/pkg/catchclaw/acceptance/examples_test.go#L130-L203) 覆盖直接求值、签署、验签和门禁。配置样例只能证明审批设置。[W12 回归测试](../../go/internal/cli/risk_correlate_test.go) 另行核对审批记录、审批有效性和调用顺序。
 
 ## S1　明确业务意图与实际授权
 

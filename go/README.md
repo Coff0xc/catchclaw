@@ -27,7 +27,7 @@ The public acceptance packages cover evidence envelopes and bundles, claim compi
 
 ### Acceptance workflow
 
-For planned changes to the Go architecture and enterprise workflows, see the [engineering overview](../docs/enterprise/README.en.md) and [中文架构与数据契约](../docs/enterprise/architecture.md).
+The [offline risk workflow](../examples/enterprise/crm/README.md) uses synthetic CRM exports. For the next changes to activity correlation, query performance and independent verification, see the [engineering overview](../docs/enterprise/README.en.md) and [中文完整规划](../docs/enterprise/README.md).
 
 ~~~bash
 catchclaw accept init --bom examples/acceptance/bom.cdx.json \

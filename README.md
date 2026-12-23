@@ -41,7 +41,7 @@
 
 The supported Go source is in the go/ directory (v7.4.0). Localized READMEs may lag. This file describes the current product.
 
-The [enterprise AI agent security plan](docs/enterprise/README.en.md) ([中文技术开发计划](docs/enterprise/README.md)) covers future work on agent inventory, risk identification, assisted remediation and independent verification across regions and languages. The [7.x acceptance design](docs/2026-final-product-positioning.md) remains available for background.
+The [offline CRM example](examples/enterprise/crm/README.md) uses synthetic data to check permissions, preview changes and verify business outcomes. The [agent behavior roadmap](docs/enterprise/README.en.md) ([中文完整规划](docs/enterprise/README.md)) covers transaction matching, historical queries and independent review. Track work in [#28](https://github.com/Coff0xc/catchclaw/issues/28). The [7.x acceptance design](docs/2026-final-product-positioning.md) provides background.
 
 ---
 
