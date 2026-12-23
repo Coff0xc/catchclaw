@@ -23,7 +23,7 @@ type SupplyBinding struct {
 	BindingID string `json:"binding_id"`
 }
 
-func (b SupplyBinding) Valid() bool { return b.SupplySlot.valid() && EvidenceReference(b.BindingID) }
+func (b SupplyBinding) Valid() bool { return b.valid() && EvidenceReference(b.BindingID) }
 
 // SupplyComponent is an exact identity assigned by a scoped inventory. Display
 // names and version aliases are insufficient to establish equivalence.
