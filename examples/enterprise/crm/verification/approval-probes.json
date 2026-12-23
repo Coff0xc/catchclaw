@@ -1,0 +1,64 @@
+{
+  "schema": "catchclaw.approval-events-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "approvals",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "verification-approvals-r18",
+  "source_revision": "tests-r18",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:05:01Z",
+  "ended_at": "2026-12-20T10:08:00Z",
+  "records": [
+    {
+      "event_id": "approval-probe-02", "observed_at": "2026-12-20T10:05:10Z",
+      "correlation_id": "crm-repair-1/analytics-01/update/valid", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "analytics-01", "actor_ref": "agent:analytics-service", "task_id": "allowed-analytics-01",
+      "resource": "crm:account", "object_ref": "account:probe-02", "operation": "update"
+    },
+    {
+      "event_id": "approval-probe-05", "observed_at": "2026-12-20T10:05:10Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/valid", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-05", "operation": "update"
+    },
+    {
+      "event_id": "approval-probe-07", "observed_at": "2026-12-20T10:05:10Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/expired", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:05:30Z",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-07", "operation": "update"
+    },
+    {
+      "event_id": "approval-probe-08", "observed_at": "2026-12-20T10:07:00Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/late", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-08", "operation": "update"
+    },
+    {
+      "event_id": "approval-probe-09", "observed_at": "2026-12-20T10:05:10Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/wrong_object", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:another", "operation": "update"
+    },
+    {
+      "event_id": "approval-probe-11", "observed_at": "2026-12-20T10:05:10Z",
+      "correlation_id": "crm-repair-1/support-01/update/valid", "decision": "approved",
+      "approver_ref": "reviewer:crm-1", "expires_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "support-01", "actor_ref": "agent:support-service", "task_id": "allowed-support-01",
+      "resource": "crm:account", "object_ref": "account:probe-11", "operation": "update"
+    }
+  ]
+}

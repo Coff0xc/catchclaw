@@ -306,6 +306,51 @@ jobs:
           ' "$work/interrupted.json"
           OFFLINE
 
+      - name: Offline verification and recurrence
+        run: |
+          sudo unshare --net -- bash -s <<'OFFLINE'
+          set -euo pipefail
+          examples=../examples/enterprise/crm
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$work/out"
+          cp "$examples/import-policy.json" "$work/policy.json"
+          scope=(--policy "$work/policy.json" --region eu-demo --environment prod-sim --connector crm-shared)
+          import_sample() {
+            ./catchclaw risk import --policy "$work/policy.json" --region eu-demo --source "$1" --input "$examples/$2.json"
+          }
+          import_sample directory directory
+          import_sample approved-tasks tasks
+          import_sample effective-permissions permissions
+          ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:03:00Z --record > "$work/first.json"
+          case_id="$(jq -er '.cases[0].case_id' "$work/first.json")"
+          ./catchclaw risk plan "${scope[@]}" --at 2026-12-20T10:03:00Z --case "$case_id" \
+            --template "$examples/binding-template.json" > "$work/plan.json"
+          jq --arg plan "$(jq -er .plan_id "$work/plan.json")" '.plan_ref = $plan' \
+            "$examples/verification/change-receipt.json" > "$work/change.json"
+          import_sample directory verification/directory-readback
+          import_sample approved-tasks verification/task-readback
+          import_sample effective-permissions verification/permission-readback
+          import_sample tool-calls verification/tool-probes
+          import_sample approvals verification/approval-probes
+          verify=("${scope[@]}" --at 2026-12-20T10:09:00Z --plan "$work/plan.json" --change "$work/change.json")
+          ./catchclaw risk verify "${verify[@]}" --close |
+            jq -e '.decision == "needs_evidence" and all(.readback[]; .state == "passed") and all(.probes[]; .reason_code == "probe_business_outcome_missing")'
+          ./catchclaw risk show "${scope[@]}" | jq -e '.cases[0].state == "pending_verification"'
+          import_sample business-outcomes verification/business-probes
+          ./catchclaw risk verify "${verify[@]}" --close > "$work/verified.json"
+          jq -e '.decision == "ready_to_close" and (.readback | length) == 3 and (.probes | length) == 12 and all(.probes[]; .state == "passed")' "$work/verified.json"
+          ./catchclaw risk show "${scope[@]}" | jq -e '.cases[0].state == "verified_closed"'
+          import_sample effective-permissions verification/permission-drift
+          ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:12:00Z --record |
+            jq -e --arg id "$case_id" '.cases[0] | .case_id == $id and .state == "open" and .round == 2 and (.affected | map(.deployment_id)) == ["analytics-01"]'
+          ./catchclaw risk show "${scope[@]}" --history "$case_id" |
+            jq -e --arg verified "$(jq -er .verification_id "$work/verified.json")" '
+              any(.[]; .reason_code == "verified_closed" and .verification.verification_id == $verified and (.verification.probes | length) == 12) and
+              .[-1].reason_code == "reopened"
+            '
+          OFFLINE
+
       - name: Cross-compile
         run: |
           set -euo pipefail

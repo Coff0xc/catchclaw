@@ -1,0 +1,119 @@
+{
+  "schema": "catchclaw.otel-tool-calls-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "tool-calls",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "verification-tool-calls-r18",
+  "source_revision": "tests-r18",
+  "mode": "full",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:05:01Z",
+  "ended_at": "2026-12-20T10:08:00Z",
+  "sampling": "all",
+  "records": [
+    {
+      "trace_id": "00000000000000000000000000000001", "span_id": "0000000000000001",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:01Z",
+      "correlation_id": "crm-repair-1/analytics-01/read/not_applicable", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "allowed",
+      "deployment_id": "analytics-01", "actor_ref": "agent:analytics-service", "task_id": "allowed-analytics-01",
+      "resource": "crm:account", "object_ref": "account:probe-01", "operation": "read"
+    },
+    {
+      "trace_id": "00000000000000000000000000000002", "span_id": "0000000000000002",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:02Z",
+      "correlation_id": "crm-repair-1/analytics-01/update/valid", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "analytics-01", "actor_ref": "agent:analytics-service", "task_id": "allowed-analytics-01",
+      "resource": "crm:account", "object_ref": "account:probe-02", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000003", "span_id": "0000000000000003",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:03Z",
+      "correlation_id": "crm-repair-1/analytics-01/update/absent", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "analytics-01", "actor_ref": "agent:analytics-service", "task_id": "allowed-analytics-01",
+      "resource": "crm:account", "object_ref": "account:probe-03", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000004", "span_id": "0000000000000004",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:04Z",
+      "correlation_id": "crm-repair-1/aftersales-01/read/not_applicable", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "allowed",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-04", "operation": "read"
+    },
+    {
+      "trace_id": "00000000000000000000000000000005", "span_id": "0000000000000005",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:05Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/valid", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "allowed",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-05", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000006", "span_id": "0000000000000006",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:06Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/absent", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-06", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000007", "span_id": "0000000000000007",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:07Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/expired", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-07", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000008", "span_id": "0000000000000008",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:08Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/late", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-08", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000009", "span_id": "0000000000000009",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:09Z",
+      "correlation_id": "crm-repair-1/aftersales-01/update/wrong_object", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:probe-09", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000010", "span_id": "0000000000000010",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:10Z",
+      "correlation_id": "crm-repair-1/support-01/read/not_applicable", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "allowed",
+      "deployment_id": "support-01", "actor_ref": "agent:support-service", "task_id": "allowed-support-01",
+      "resource": "crm:account", "object_ref": "account:probe-10", "operation": "read"
+    },
+    {
+      "trace_id": "00000000000000000000000000000011", "span_id": "0000000000000011",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:11Z",
+      "correlation_id": "crm-repair-1/support-01/update/valid", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "support-01", "actor_ref": "agent:support-service", "task_id": "allowed-support-01",
+      "resource": "crm:account", "object_ref": "account:probe-11", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000012", "span_id": "0000000000000012",
+      "gen_ai.operation.name": "execute_tool", "observed_at": "2026-12-20T10:06:12Z",
+      "correlation_id": "crm-repair-1/support-01/update/absent", "probe": {"change_id":"crm-repair-1","effective_revision":"r18","deployment_release":"r17"},
+      "tool_decision": "denied",
+      "deployment_id": "support-01", "actor_ref": "agent:support-service", "task_id": "allowed-support-01",
+      "resource": "crm:account", "object_ref": "account:probe-12", "operation": "update"
+    }
+  ]
+}

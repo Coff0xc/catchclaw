@@ -159,8 +159,12 @@ func TestPublishedLedgerContracts(t *testing.T) {
 		{"case-event-v1.schema.json", "expected_revision", record.Events[0]},
 		{"case-ledger-v1.schema.json", "generation", snapshot},
 	}
+	files := []string{"verification-record-v1.schema.json"}
 	for _, item := range documents {
-		schema, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "schemas", item.file))
+		files = append(files, item.file)
+	}
+	for _, file := range files {
+		schema, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "schemas", file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -168,7 +172,7 @@ func TestPublishedLedgerContracts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := compiler.AddResource(base+item.file, parsed); err != nil {
+		if err := compiler.AddResource(base+file, parsed); err != nil {
 			t.Fatal(err)
 		}
 	}

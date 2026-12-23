@@ -81,7 +81,7 @@ func Preview(template Template, c risk.Case, catalog inventory.Snapshot, report 
 }
 
 func checkPreconditions(t Template, c risk.Case, catalog inventory.Snapshot, report exposure.Report, owner string) error {
-	if c.Scope != t.Scope || c.Schema != risk.CaseSchema || c.State != "open" || c.Revision == 0 || c.Cause != "outside_approved_tasks" {
+	if c.Scope != t.Scope || c.Schema != risk.CaseSchema || (c.State != "open" && c.State != "pending_verification") || c.Revision == 0 || c.Cause != "outside_approved_tasks" {
 		return fmt.Errorf("template requires an open out-of-task permission case in the same scope")
 	}
 	action, err := risk.ActionRef(c.Scope, t.Resource, "update")

@@ -48,21 +48,38 @@ type Item struct {
 }
 
 type Case struct {
-	Schema         string    `json:"schema"`
-	Scope          Scope     `json:"scope"`
-	ID             string    `json:"case_id"`
-	Revision       uint64    `json:"revision"`
-	ControlID      string    `json:"control_id"`
-	CauseRef       string    `json:"cause_ref"`
-	Cause          string    `json:"cause_code"`
-	ActionRef      string    `json:"action_ref"`
-	OwnerRef       string    `json:"owner_ref,omitempty"`
-	State          string    `json:"state"`
-	Priority       string    `json:"priority"`
-	ReviewPriority string    `json:"review_priority"`
-	OpenedAt       time.Time `json:"opened_at"`
-	Affected       []Item    `json:"affected"`
-	Protected      []Item    `json:"protected"`
+	Schema         string                `json:"schema"`
+	Scope          Scope                 `json:"scope"`
+	ID             string                `json:"case_id"`
+	Revision       uint64                `json:"revision"`
+	ControlID      string                `json:"control_id"`
+	CauseRef       string                `json:"cause_ref"`
+	Cause          string                `json:"cause_code"`
+	ActionRef      string                `json:"action_ref"`
+	OwnerRef       string                `json:"owner_ref,omitempty"`
+	State          string                `json:"state"`
+	Priority       string                `json:"priority"`
+	ReviewPriority string                `json:"review_priority"`
+	OpenedAt       time.Time             `json:"opened_at"`
+	Affected       []Item                `json:"affected"`
+	Protected      []Item                `json:"protected"`
+	Round          uint64                `json:"round,omitempty"`
+	Verification   *VerificationProgress `json:"verification,omitempty"`
+}
+
+type VerificationProgress struct {
+	RecordRef  string     `json:"record_ref"`
+	PlanRef    string     `json:"plan_ref"`
+	Decision   string     `json:"decision"`
+	At         time.Time  `json:"at"`
+	ReadbackAt *time.Time `json:"readback_at,omitempty"`
+}
+
+func (c Case) RoundNumber() uint64 {
+	if c.Round == 0 {
+		return 1
+	}
+	return c.Round
 }
 
 type decisionKey struct{ deployment, action string }
@@ -107,9 +124,18 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 	}
 
 	cases := make(map[string]Case, len(previous))
+	closedAt := map[string]time.Time{}
 	for _, old := range previous {
-		if old.Scope != scope || old.Schema != CaseSchema || old.State != "open" {
-			return nil, fmt.Errorf("catalog contains a case outside the current open scope")
+		if old.Scope != scope || old.Schema != CaseSchema || (old.State != "open" && old.State != "pending_verification" && old.State != "verified_closed") {
+			return nil, fmt.Errorf("catalog contains a case outside the current scope or lifecycle")
+		}
+		if old.State == "verified_closed" {
+			if old.Verification == nil || old.Verification.ReadbackAt == nil {
+				return nil, fmt.Errorf("closed case lacks a verification record reference")
+			}
+			cases[old.ID] = old
+			closedAt[old.ID] = *old.Verification.ReadbackAt
+			continue
 		}
 		old.Affected = slices.Clone(old.Affected)
 		old.Protected = slices.Clone(old.Protected)
@@ -160,10 +186,18 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 		if err != nil {
 			return nil, err
 		}
+		if closed, found := closedAt[id]; found && (d.EffectiveObservedAt == nil || !d.EffectiveObservedAt.After(closed)) {
+			continue
+		}
 		c, exists := cases[id]
 		if !exists {
 			c = Case{Schema: CaseSchema, Scope: scope, ID: id, ControlID: control, CauseRef: cause, Cause: d.Reason,
 				ActionRef: key.action, OwnerRef: owner, State: "open", Priority: "p2", OpenedAt: report.At.UTC()}
+		}
+		if c.State == "verified_closed" {
+			c.Round = c.RoundNumber() + 1
+			c.State, c.Verification, c.OwnerRef = "open", nil, owner
+			c.Affected, c.Protected = nil, nil
 		}
 		item, err := findingItem(d, deployment, key.action, report, impact)
 		if err != nil {
@@ -175,6 +209,10 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 
 	out := make([]Case, 0, len(cases))
 	for _, c := range cases {
+		if c.State == "verified_closed" {
+			out = append(out, c)
+			continue
+		}
 		c.ReviewPriority = "standard"
 		for _, p := range protected[c.ActionRef] {
 			c.Protected = put(c.Protected, p)

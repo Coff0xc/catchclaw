@@ -131,6 +131,9 @@ func (table *authorizationTable) addFact(catalog inventory.Snapshot, o ingest.Ob
 		existing.ambiguous = true
 	}
 	existing.ids = append(existing.ids, o.ID)
+	if existing.observedAt == nil || o.ObservedAt.After(*existing.observedAt) {
+		existing.observedAt = o.ObservedAt
+	}
 	if fact.TaskID != "" {
 		existing.tasks = append(existing.tasks, fact.TaskID)
 	}

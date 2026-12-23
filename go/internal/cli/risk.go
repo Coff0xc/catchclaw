@@ -28,9 +28,11 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 			return runRiskPlan(args[1:], output, diagnostics)
 		case "correlate":
 			return runRiskCorrelate(args[1:], output, diagnostics)
+		case "verify":
+			return runRiskVerify(args[1:], output, diagnostics)
 		}
 	}
-	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate> [flags]")
+	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|verify> [flags]")
 }
 
 func runRiskImport(args []string, output, diagnostics io.Writer) error {

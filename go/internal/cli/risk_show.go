@@ -18,6 +18,7 @@ func runRiskShow(args []string, output, diagnostics io.Writer) error {
 	set.SetOutput(diagnostics)
 	flags := addRiskScopeFlags(set)
 	lang := set.String("lang", "", "Display language, for example en or zh-Hans")
+	historyID := set.String("history", "", "Show the immutable event history for a case ID")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -35,6 +36,16 @@ func runRiskShow(args []string, output, diagnostics io.Writer) error {
 	book, err := ledger.Open(root, risk.ScopeFor(query))
 	if err != nil {
 		return err
+	}
+	if *historyID != "" {
+		if *lang != "" {
+			return errors.New("case history is available as machine-readable JSON")
+		}
+		_, history, err := book.History(*historyID)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(output).Encode(history)
 	}
 	state, err := book.Load()
 	if err != nil {
@@ -72,10 +83,19 @@ func renderCases(lang string, state ledger.State, out, diagnostics io.Writer) er
 		_, err = fmt.Fprintln(out, display.Text)
 		return err
 	}
-	if err := render("risk.ledger.open", "OPEN_CASES", "", len(state.Cases)); err != nil {
+	open := 0
+	for _, c := range state.Cases {
+		if c.State != "verified_closed" {
+			open++
+		}
+	}
+	if err := render("risk.ledger.open", "OPEN_CASES", "", open); err != nil {
 		return err
 	}
 	for _, c := range state.Cases {
+		if c.State == "verified_closed" {
+			continue
+		}
 		if err := render("risk.case.affected", "AFFECTED_DEPLOYMENTS", c.ID, len(c.Affected)); err != nil {
 			return err
 		}
