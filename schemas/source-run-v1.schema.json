@@ -3,6 +3,12 @@
   "$id": "https://catchclaw.dev/schemas/source-run-v1.schema.json",
   "title": "CatchClaw source run v1",
   "type": "object",
+  "if": {
+    "required": ["format"],
+    "properties": { "format": { "const": "catchclaw.otel-tool-calls-export/v1" } }
+  },
+  "then": { "required": ["sampling"] },
+  "else": { "properties": { "sampling": false } },
   "required": [
     "schema",
     "run_id",
@@ -107,6 +113,9 @@
         "failed",
         "unknown"
       ]
+    },
+    "sampling": {
+      "enum": ["all", "sampled", "unknown"]
     },
     "errors": {
       "type": "array",

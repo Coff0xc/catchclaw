@@ -30,3 +30,18 @@ catchclaw risk plan --policy import-policy.json --region eu-demo --environment p
 [变更计划](../../../schemas/change-plan-v1.schema.json)比较两种方案下的预期、现状和预演结果。全局收紧会阻断售后获批更新。按任务拆分只修改客服和分析的绑定引用，三个部署的九项模拟检查均满足业务预期。
 
 示例模板描述合成环境中的直接授权和已存在的只读绑定。草稿绑定案件、观测来源、生效权限修订和目标版本。输入变化或评审期限届满时重新规划。`ready_for_review` 表示预演结果可供评审，实际批准、执行和生效复核分别需要对应证据。
+
+## 关联审批、工具调用和 CRM 业务结果
+
+导入目录、任务授权和生效权限后，再导入三个独立的合成来源。
+
+~~~sh
+catchclaw risk import --policy import-policy.json --region eu-demo --source tool-calls --input tool-calls.json
+catchclaw risk import --policy import-policy.json --region eu-demo --source approvals --input approvals.json
+catchclaw risk import --policy import-policy.json --region eu-demo --source business-outcomes --input business-outcomes.json
+catchclaw risk correlate --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:15:00Z
+~~~
+
+[关联报告](../../../schemas/activity-correlation-v1.schema.json)分别展示查询时点的审批配置、审批是否匹配且有效、批准与调用的先后，以及业务账本记录的结果。样例比较先批后写、先写后批、批准对象不匹配、调用缺少关联键、获批调用缺少账本记录。第六项保留了有账本写入但缺少工具轨迹的案例，并显示轨迹来源经过采样。`no_effect` 来自匹配账本的明确记录。
+
+工具文件采用 [OpenTelemetry `execute_tool` span](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md) 的字段投影，`observed_at` 表示调用开始时间。Trace ID 和 Span ID 用于去重，应用生成的 `correlation_id` 用于跨来源匹配。审批、工具和账本需要对应同一部署、主体、任务、资源、对象和操作。使用不透明的引用标识，导入契约仅接受列出的字段。报告保留独立来源的证据引用和关联缺口。

@@ -235,7 +235,7 @@ jobs:
                 .state == "preserved" and .effective_requires_approval == true)
             '
 
-      - name: Offline enterprise case and remediation preview
+      - name: Offline enterprise case, remediation and activity evidence
         run: |
           sudo unshare --net -- bash -s <<'OFFLINE'
           set -euo pipefail
@@ -272,6 +272,21 @@ jobs:
               (.binding_changes | map(.deployment_id)) == ["analytics-01", "support-01"] and
               (.checks | length) == 9 and all(.checks[]; .expected == .projected))
           ' "$work/plan.json"
+          for input in tool-calls approvals business-outcomes; do
+            ./catchclaw risk import --policy "$work/policy.json" --region eu-demo --source "$input" --input "$examples/$input.json"
+          done
+          ./catchclaw risk correlate "${scope[@]}" --at 2026-12-20T10:15:00Z > "$work/activity.json"
+          jq -e '
+            .mode == "synthetic_reported" and .coverage[0].sampling == "sampled" and (.activity | length) == 6 and
+            any(.activity[]; .correlation_id == "crm-valid" and .configuration.state == "required" and
+              .approval.state == "valid" and .sequence.state == "before_call" and .business.state == "committed") and
+            any(.activity[]; .correlation_id == "crm-late" and .configuration.state == "required" and
+              .approval.reason_code == "approval_after_call" and .sequence.state == "after_call" and .business.state == "committed") and
+            any(.activity[]; .correlation_id == "crm-mismatch" and .approval.reason_code == "approval_object_mismatch" and .business.state == "no_effect") and
+            any(.activity[]; .link_state == "missing_correlation_id" and .approval.state == "unknown" and .business.state == "unknown") and
+            any(.activity[]; .correlation_id == "crm-no-ledger" and .approval.state == "valid" and .business.reason_code == "business_outcome_missing") and
+            any(.activity[]; .correlation_id == "crm-unsampled" and .link_state == "missing_tool_call" and .business.reason_code == "unlinked_business_commit")
+          ' "$work/activity.json"
           rm -- "$work"/out/ledger-*-snapshot-1.json
           printf '{' > "$work/out/ledger-interrupted-pending-demo"
           ./catchclaw risk show "${scope[@]}" > "$work/recovered.json"

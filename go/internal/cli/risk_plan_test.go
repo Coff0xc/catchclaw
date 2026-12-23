@@ -70,7 +70,7 @@ func TestRiskPlanPreviewsScopedCRMRepair(t *testing.T) {
 	if err := json.Unmarshal(raw, &plan); err != nil {
 		t.Fatal(err)
 	}
-	validatePlanSchema(t, read(filepath.Join(repo, "schemas", "change-plan-v1.schema.json")), raw)
+	validateRiskSchema(t, "change-plan-v1.schema.json", raw)
 	if plan.CaseID != caseID || plan.CaseRevision != state.Cases[0].Revision || plan.Mode != "synthetic_simulation" ||
 		plan.Effective.SourceRevision != "r17" || len(plan.Alternatives) != 2 {
 		t.Fatalf("wrong plan preconditions: %s", raw)
@@ -127,9 +127,13 @@ func TestRiskPlanPreviewsScopedCRMRepair(t *testing.T) {
 	assertRejected("2026-12-20T10:06:00Z", templatePath, "replan: effective permission revision changed")
 }
 
-func validatePlanSchema(t *testing.T, schema, plan []byte) {
+func validateRiskSchema(t *testing.T, file string, data []byte) {
 	t.Helper()
-	const schemaURL = "https://catchclaw.dev/schemas/change-plan-v1.schema.json"
+	schemaURL := "https://catchclaw.dev/schemas/" + file
+	schema, err := os.ReadFile(filepath.Join("..", "..", "..", "schemas", file))
+	if err != nil {
+		t.Fatal(err)
+	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
@@ -143,7 +147,7 @@ func validatePlanSchema(t *testing.T, schema, plan []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(plan))
+	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
