@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - AI-Infra-Guard Agent Scan integration attribution: **Based on Tencent Zhuque Lab AI-Infra-Guard** ([upstream project](https://github.com/Tencent/AI-Infra-Guard)).
 
 ### Changed
+- The offline risk importer writes versioned source runs and observations from synthetic CRM and evidence exports.
 - Minimum Go version raised to 1.26 (`coder/websocket` v1.8.16); documentation and build metadata updated to match `go/go.mod`.
 - SPDX 2.3 JSON now imports using the standard version and package URL fields. Unsupported inventory versions report the recognized range.
 - The `localize` command renders decision facts offline in English and Simplified Chinese. CI tests both views and the nine published acceptance JSON Schemas.

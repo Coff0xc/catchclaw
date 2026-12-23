@@ -1,0 +1,42 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "purpose": "risk_assessment",
+  "data_class": "synthetic",
+  "output_dir": "out",
+  "sources": [
+    {
+      "source_id": "directory",
+      "schema": "catchclaw.agent-directory-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "crm-shared"
+      }
+    },
+    {
+      "source_id": "approved-tasks",
+      "schema": "catchclaw.task-authorization-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "crm-shared"
+      }
+    },
+    {
+      "source_id": "effective-permissions",
+      "schema": "catchclaw.effective-permissions-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "crm-shared"
+      }
+    },
+    {
+      "source_id": "acceptance",
+      "schema": "catchclaw.acceptance-report-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "crm-shared"
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schema": "catchclaw.agent-directory-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "directory",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "data_class": "synthetic",
+  "batch_id": "directory-r17",
+  "source_revision": "r17",
+  "mode": "full",
+  "cursor": "r17",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "started_at": "2026-12-20T10:00:00Z",
+  "ended_at": "2026-12-20T10:01:00Z",
+  "records": [
+    {
+      "event_id": "dir-support-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "support-01",
+      "asset_ref": "agent:support",
+      "owner_ref": "team:support",
+      "release": "r17"
+    },
+    {
+      "event_id": "dir-analytics-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "analytics-01",
+      "asset_ref": "agent:analytics",
+      "owner_ref": "team:analytics",
+      "release": "r17"
+    },
+    {
+      "event_id": "dir-aftersales-01",
+      "observed_at": "2026-12-20T10:00:00Z",
+      "deployment_id": "aftersales-01",
+      "asset_ref": "agent:aftersales",
+      "owner_ref": "team:aftersales",
+      "release": "r17"
+    }
+  ]
+}
