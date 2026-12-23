@@ -46,6 +46,7 @@ jobs:
           set -euo pipefail
           stage="$RUNNER_TEMP/catchclaw-review"
           mkdir "$stage" "$stage/legacy"
+          (cd go && go mod download)
           (cd go && CGO_ENABLED=0 go build -trimpath -o "$stage/catchclaw" .)
           git archive deb306bc9aba01714281263159dab5ef50fd49f2 go | tar -x -C "$stage/legacy"
           (cd "$stage/legacy/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/legacy/catchclaw" .)
