@@ -20,4 +20,4 @@
 | 哪个 Agent API 或 MCP 入口意外公开了？ | 对比资产登记、网关配置和独立的外部观测，找到受影响的入口及责任人。[公网入口](examples/enterprise/perimeter/README.zh-Hans.md) |
 | 厂商公告影响了哪些模型、MCP 服务或插件？ | 核对实际部署版本，区分受影响、待核和已验证修复。[供应链](examples/enterprise/supply/README.zh-Hans.md) |
 
-目前企业场景通过本地 Go CLI 只读导入数据，可用合成样例复跑。真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
+Go CLI 负责只读导入和报告复算，Web 工作台负责查阅案件与修复证据。当前使用合成样例验收，真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
