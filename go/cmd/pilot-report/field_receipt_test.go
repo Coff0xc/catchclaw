@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +94,45 @@ func TestFieldNativeReceiptUsesIndependentAuthorization(t *testing.T) {
 	}
 	// A hand-entered product result in the field comparison must use the generated native receipt.
 	wantFieldError(t, f, "report", "product_observation_does_not_match_independent_receipt")
+}
+
+func TestFieldNativeReceiptReplaysUnderSameScopeRenewal(t *testing.T) {
+	f := nativeFieldFixture(t, "synthetic")
+	f.contract.ValidUntil = f.frozenAt.AddDate(0, 0, 16)
+	f.contract.RetainUntil = f.frozenAt.AddDate(0, 0, 20)
+	f.writeInputs(t)
+	f.freeze(t)
+	beforeExpiry := f
+	beforeExpiry.reportedAt = f.frozenAt.Add(time.Hour)
+	original := nativeReceipt(t, beforeExpiry, "01")
+
+	renewal := f.contract
+	renewal.RenewsRef, renewal.AuthorizationRef = f.contract.AuthorizationRef, "demo-crm-renewal"
+	renewal.ValidFrom = f.frozenAt.AddDate(0, 0, 17)
+	renewal.ValidUntil = f.reportedAt.AddDate(0, 0, 1)
+	renewal.RetainUntil = renewal.ValidUntil.AddDate(0, 0, 2)
+	renewal.ControlSource.Feeds = slices.Clone(renewal.ControlSource.Feeds)
+	slices.Reverse(renewal.ControlSource.Feeds)
+	path := filepath.Join(t.TempDir(), "renewal.json")
+	writePilotFile(t, path, renewal)
+	args := append(f.args("receipt"), "--case", "01", "--renewal", path)
+	var data bytes.Buffer
+	if err := runField(args, &data, io.Discard, f.reportedAt); err != nil {
+		t.Fatal(err)
+	}
+	var continued fieldReceiptArtifact
+	if err := json.Unmarshal(data.Bytes(), &continued); err != nil {
+		t.Fatal(err)
+	}
+	if continued.AuthorizationRef != renewal.AuthorizationRef ||
+		continued.Observation.ReceiptRef != original.Observation.ReceiptRef {
+		t.Fatalf("renewal lost the receipt or active approval: %+v", continued)
+	}
+	renewal.ControlSource.Feeds[0].SourceID = "different-control-feed"
+	writePilotFile(t, path, renewal)
+	if err := runField(args, io.Discard, io.Discard, f.reportedAt); err == nil || !strings.Contains(err.Error(), "renewal_scope_changed") {
+		t.Fatalf("renewal accepted unauthorized replacement feed: %v", err)
+	}
 }
 
 func TestFieldNativeReceiptRejectsForeignOrLateMaterial(t *testing.T) {
