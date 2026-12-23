@@ -235,7 +235,7 @@ jobs:
                 .state == "preserved" and .effective_requires_approval == true)
             '
 
-      - name: Offline S1 case lifecycle
+      - name: Offline enterprise case and remediation preview
         run: |
           sudo unshare --net -- bash -s <<'OFFLINE'
           set -euo pipefail
@@ -260,6 +260,18 @@ jobs:
           ' "$work/first.json"
           ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:03:00Z --record > "$work/replay.json"
           cmp "$work/first.json" "$work/replay.json"
+          case_id="$(jq -er '.cases[0].case_id' "$work/first.json")"
+          ./catchclaw risk plan "${scope[@]}" --at 2026-12-20T10:03:00Z --case "$case_id" \
+            --template "$examples/binding-template.json" > "$work/plan.json"
+          jq -e '
+            .mode == "synthetic_simulation" and .effective.source_revision == "r17" and
+            (.alternatives[0] | .status == "blocked_by_regression" and any(.checks[];
+              .deployment_id == "aftersales-01" and .operation == "update" and
+              .approval == "valid" and .expected == "allow" and .projected == "deny")) and
+            (.alternatives[1] | .status == "ready_for_review" and
+              (.binding_changes | map(.deployment_id)) == ["analytics-01", "support-01"] and
+              (.checks | length) == 9 and all(.checks[]; .expected == .projected))
+          ' "$work/plan.json"
           rm -- "$work"/out/ledger-*-snapshot-1.json
           printf '{' > "$work/out/ledger-interrupted-pending-demo"
           ./catchclaw risk show "${scope[@]}" > "$work/recovered.json"

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/change-plan-v1.schema.json",
+  "title": "CatchClaw synthetic change plan preview v1",
+  "type": "object",
+  "required": ["schema", "plan_id", "mode", "scope", "case_id", "case_revision", "at", "template", "approved", "effective", "alternatives"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "catchclaw.change-plan/v1" },
+    "plan_id": { "$ref": "#/$defs/hash" },
+    "mode": { "const": "synthetic_simulation" },
+    "scope": { "$ref": "#/$defs/scope" },
+    "case_id": { "$ref": "#/$defs/hash" },
+    "case_revision": { "type": "integer", "minimum": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "template": { "$ref": "#/$defs/template" },
+    "approved": { "$ref": "#/$defs/source", "properties": { "format": { "const": "catchclaw.task-authorization-export/v1" } } },
+    "effective": { "$ref": "#/$defs/source", "properties": { "format": { "const": "catchclaw.effective-permissions-export/v1" } } },
+    "alternatives": {
+      "type": "array",
+      "prefixItems": [
+        { "$ref": "#/$defs/alternative", "properties": { "strategy": { "const": "tighten_shared_binding" }, "remove_shared_write": { "const": true }, "binding_changes": { "maxItems": 0 } } },
+        { "$ref": "#/$defs/alternative", "properties": { "strategy": { "const": "split_by_task" }, "remove_shared_write": { "const": false }, "binding_changes": { "minItems": 1 } } }
+      ],
+      "minItems": 2,
+      "items": false
+    }
+  },
+  "$defs": {
+    "nonempty": { "type": "string", "minLength": 1 },
+    "hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "scope": {
+      "type": "object",
+      "required": ["tenant_id", "region", "environment", "connector"],
+      "additionalProperties": { "$ref": "#/$defs/nonempty" },
+      "maxProperties": 4
+    },
+    "source": {
+      "type": "object",
+      "required": ["format", "source_id", "run_id", "source_revision", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "format": { "$ref": "#/$defs/nonempty" },
+        "source_id": { "$ref": "#/$defs/nonempty" },
+        "run_id": { "$ref": "#/$defs/hash" },
+        "source_revision": { "$ref": "#/$defs/nonempty" },
+        "state": { "const": "complete" }
+      }
+    },
+    "template": {
+      "type": "object",
+      "required": ["schema", "scope", "expected_effective_revision", "binding_coverage", "resource", "shared_binding", "read_only_binding", "targets", "review_role", "review_expires_at"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "catchclaw.read-only-binding-template/v1" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "expected_effective_revision": { "$ref": "#/$defs/nonempty" },
+        "binding_coverage": { "const": "complete_direct_only" },
+        "resource": { "$ref": "#/$defs/nonempty" },
+        "shared_binding": { "$ref": "#/$defs/nonempty" },
+        "read_only_binding": { "$ref": "#/$defs/nonempty" },
+        "review_role": { "$ref": "#/$defs/nonempty" },
+        "review_expires_at": { "type": "string", "format": "date-time" },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["deployment_id", "release"],
+            "additionalProperties": { "$ref": "#/$defs/nonempty" },
+            "maxProperties": 2
+          }
+        }
+      }
+    },
+    "alternative": {
+      "type": "object",
+      "required": ["strategy", "status", "remove_shared_write", "binding_changes", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "strategy": { "type": "string" },
+        "status": { "enum": ["ready_for_review", "blocked_by_regression"] },
+        "remove_shared_write": { "type": "boolean" },
+        "binding_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["deployment_key", "deployment_id", "from", "to"],
+            "additionalProperties": false,
+            "properties": {
+              "deployment_key": { "$ref": "#/$defs/hash" },
+              "deployment_id": { "$ref": "#/$defs/nonempty" },
+              "from": { "$ref": "#/$defs/nonempty" },
+              "to": { "$ref": "#/$defs/nonempty" }
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "required": ["deployment_id", "operation", "approval", "expected", "before", "projected"],
+            "additionalProperties": false,
+            "properties": {
+              "deployment_id": { "$ref": "#/$defs/nonempty" },
+              "operation": { "enum": ["read", "update"] },
+              "approval": { "enum": ["not_applicable", "absent", "valid"] },
+              "expected": { "$ref": "#/$defs/outcome" },
+              "before": { "$ref": "#/$defs/outcome" },
+              "projected": { "$ref": "#/$defs/outcome" }
+            }
+          }
+        }
+      }
+    },
+    "outcome": { "enum": ["allow", "deny"] }
+  }
+}
