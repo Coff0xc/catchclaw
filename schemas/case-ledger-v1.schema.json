@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/case-ledger-v1.schema.json",
+  "title": "CatchClaw case ledger v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "scope",
+    "generation",
+    "cases"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catchclaw.case-ledger/v1"
+    },
+    "scope": {
+      "$ref": "risk-case-v1.schema.json#/$defs/scope"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "assessment_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "head_ref": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "risk-case-v1.schema.json"
+      }
+    }
+  },
+  "additionalProperties": false
+}

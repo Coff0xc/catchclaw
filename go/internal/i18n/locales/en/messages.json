@@ -9,6 +9,22 @@
     "verification.missing_effective_state": {
       "one": "Deployment {deployment_id} is missing {count} effective-state observation.",
       "other": "Deployment {deployment_id} is missing {count} effective-state observations."
+    },
+    "risk.ledger.open": {
+      "one": "{count} open risk case",
+      "other": "{count} open risk cases"
+    },
+    "risk.case.affected": {
+      "one": "Case {case_id} affects {count} deployment",
+      "other": "Case {case_id} affects {count} deployments"
+    },
+    "risk.case.protected": {
+      "one": "Case {case_id} has {count} protected dependency",
+      "other": "Case {case_id} has {count} protected dependencies"
+    },
+    "risk.case.review": {
+      "one": "Case {case_id} needs evidence for {count} deployment",
+      "other": "Case {case_id} needs evidence for {count} deployments"
     }
   },
   "outcomes": {

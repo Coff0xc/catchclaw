@@ -235,6 +235,50 @@ jobs:
                 .state == "preserved" and .effective_requires_approval == true)
             '
 
+      - name: Offline S1 case lifecycle
+        run: |
+          sudo unshare --net -- bash -s <<'OFFLINE'
+          set -euo pipefail
+          examples=../examples/enterprise/crm
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir "$work/out"
+          cp "$examples/import-policy.json" "$work/policy.json"
+          task_packet=""
+          for pair in directory:directory approved-tasks:tasks effective-permissions:permissions; do
+            name="${pair%:*}"
+            packet="$(./catchclaw risk import --policy "$work/policy.json" --source "$name" --region eu-demo --input "$examples/${pair#*:}.json" | jq -er .packet)"
+            if [ "$name" = approved-tasks ]; then task_packet="$packet"; fi
+          done
+          scope=(--policy "$work/policy.json" --region eu-demo --environment prod-sim --connector crm-shared)
+          ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:03:00Z --record > "$work/first.json"
+          jq -e '
+            .generation == 1 and (.cases | length) == 1 and
+            (.cases[0].affected | map(.deployment_id) | sort) == ["analytics-01","support-01"] and
+            (.cases[0].protected | map(.deployment_id)) == ["aftersales-01"] and
+            .cases[0].owner_ref == "team:crm-connectors"
+          ' "$work/first.json"
+          ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:03:00Z --record > "$work/replay.json"
+          cmp "$work/first.json" "$work/replay.json"
+          rm -- "$work"/out/ledger-*-snapshot-1.json
+          printf '{' > "$work/out/ledger-interrupted-pending-demo"
+          ./catchclaw risk show "${scope[@]}" > "$work/recovered.json"
+          cmp "$work/first.json" "$work/recovered.json"
+          ./catchclaw risk show "${scope[@]}" --lang en > "$work/en.txt"
+          ./catchclaw risk show "${scope[@]}" --lang zh-Hans > "$work/zh.txt"
+          grep -Fx '1 open risk case' "$work/en.txt"
+          grep -Fx '1 张未关闭的风险单' "$work/zh.txt"
+          if grep -q 'crm:account' "$work/recovered.json"; then exit 1; fi
+          test -n "$task_packet"
+          mv -- "$work/out/$task_packet" "$work/held-tasks.json"
+          ./catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:04:00Z --record > "$work/interrupted.json"
+          jq -e --slurpfile first "$work/first.json" '
+            .generation == 2 and (.cases | length) == 1 and
+            .cases[0].case_id == $first[0].cases[0].case_id and .cases[0].state == "open" and
+            all(.cases[0].affected[]; .state == "needs_evidence" and .review_reason == "approved_tasks_unknown")
+          ' "$work/interrupted.json"
+          OFFLINE
+
       - name: Cross-compile
         run: |
           set -euo pipefail
