@@ -37,6 +37,21 @@
         "environment": "prod-sim",
         "connector": "crm-shared"
       }
+    },
+    {
+      "source_id": "tool-calls",
+      "schema": "catchclaw.otel-tool-calls-export/v1",
+      "scope": { "environment": "prod-sim", "connector": "crm-shared" }
+    },
+    {
+      "source_id": "approvals",
+      "schema": "catchclaw.approval-events-export/v1",
+      "scope": { "environment": "prod-sim", "connector": "crm-shared" }
+    },
+    {
+      "source_id": "business-outcomes",
+      "schema": "catchclaw.business-outcomes-export/v1",
+      "scope": { "environment": "prod-sim", "connector": "crm-shared" }
     }
   ],
   "case_owners": [

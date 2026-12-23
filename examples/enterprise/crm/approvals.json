@@ -1,0 +1,46 @@
+{
+  "schema": "catchclaw.approval-events-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "approvals",
+  "scope": { "environment": "prod-sim", "connector": "crm-shared" },
+  "data_class": "synthetic",
+  "batch_id": "crm-approvals-1",
+  "source_revision": "approvals-1",
+  "mode": "full",
+  "page": { "number": 1, "total": 1 },
+  "started_at": "2026-12-20T10:04:00Z",
+  "ended_at": "2026-12-20T10:13:00Z",
+  "records": [
+    {
+      "event_id": "approval-valid", "observed_at": "2026-12-20T10:04:00Z", "expires_at": "2026-12-20T10:20:00Z",
+      "correlation_id": "crm-valid", "decision": "approved", "approver_ref": "reviewer:crm-1",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:valid", "operation": "update"
+    },
+    {
+      "event_id": "approval-late", "observed_at": "2026-12-20T10:07:00Z", "expires_at": "2026-12-20T10:20:00Z",
+      "correlation_id": "crm-late", "decision": "approved", "approver_ref": "reviewer:crm-1",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:late", "operation": "update"
+    },
+    {
+      "event_id": "approval-mismatch", "observed_at": "2026-12-20T10:07:00Z", "expires_at": "2026-12-20T10:20:00Z",
+      "correlation_id": "crm-mismatch", "decision": "approved", "approver_ref": "reviewer:crm-1",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:other", "operation": "update"
+    },
+    {
+      "event_id": "approval-no-ledger", "observed_at": "2026-12-20T10:09:00Z", "expires_at": "2026-12-20T10:20:00Z",
+      "correlation_id": "crm-no-ledger", "decision": "approved", "approver_ref": "reviewer:crm-1",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:no-ledger", "operation": "update"
+    },
+    {
+      "event_id": "approval-unsampled", "observed_at": "2026-12-20T10:09:00Z", "expires_at": "2026-12-20T10:20:00Z",
+      "correlation_id": "crm-unsampled", "decision": "approved", "approver_ref": "reviewer:crm-1",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:unsampled", "operation": "update"
+    }
+  ]
+}

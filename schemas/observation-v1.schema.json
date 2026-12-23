@@ -66,7 +66,10 @@
         "deployment",
         "task_authorization",
         "effective_permission",
-        "acceptance_evidence"
+        "acceptance_evidence",
+        "tool_call",
+        "approval_event",
+        "business_outcome"
       ]
     },
     "facts": {
