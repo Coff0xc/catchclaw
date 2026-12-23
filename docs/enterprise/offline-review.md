@@ -2,6 +2,8 @@
 
 The [W15 roadmap](https://github.com/Coff0xc/catchclaw/issues/43) separates synthetic replay from an authorized customer pilot. The ZIP contract contains normalized, scoped evidence. The importing and reviewing policy files remain local to their operators. A manifest records the cutoff, build and executable digest, rule set, disclosure authority, recipient, retention deadline, source registrations, allowed run references, member digests, and English and Simplified Chinese summaries. [Manifest schema](../../schemas/offline-review-v1.schema.json) · [Disclosure schema](../../schemas/review-disclosure-v1.schema.json)
 
+For authorized field preparation use the [read-only pilot kit](../../examples/enterprise/pilot/field/README.md) to check admission, freeze paired source exports and evaluate observation receipts. [简体中文](../../examples/enterprise/pilot/field/README.zh-Hans.md)
+
 ## Run the CRM example
 
 Use Bash with `jq` and a build from the same revision as the examples. The sample uses synthetic evidence and a temporary import directory. Run these commands from the repository root.

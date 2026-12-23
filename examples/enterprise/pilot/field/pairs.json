@@ -1,0 +1,31 @@
+{
+  "schema": "catchclaw.pilot-cohort/v1",
+  "pilot_id": "",
+  "label_set": "",
+  "business_labeler_ref": "",
+  "security_labeler_ref": "",
+  "adjudicator_ref": "",
+  "label_approval_ref": "",
+  "pairs": [
+    {"case_id":"F01","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F02","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F03","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F04","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F05","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F06","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F07","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F08","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F09","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F10","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F11","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F12","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F13","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F14","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F15","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F16","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F17","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F18","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F19","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"existing_process","business_label_ref":"","security_label_ref":""},
+    {"case_id":"F20","change_id":"","object_ref":"","change_version":"","known_at":null,"first_method":"catchclaw","business_label_ref":"","security_label_ref":""}
+  ]
+}

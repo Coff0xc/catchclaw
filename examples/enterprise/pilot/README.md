@@ -1,5 +1,7 @@
 # W15 试点标注与配对对照
 
+现场只读试点使用[可执行交付包](field/README.zh-Hans.md)，其中包含 S2 准入契约、两路导出、20 组配对采集表、30 天随访和退出检查。[English](field/README.md)
+
 [冻结标注](labels-v1.json)含 23 组合成预期，包括 #52 的 12 组退款行为和共享 CRM 的 11 组变更。退款标注按用例 ID 引用 #52 的独立真值。CRM 单轮复核检查三个部署及十二项正反探针，覆盖版本失配、部分生效、缺账本、业务受损、独立关单和同根因复发。合成行用于产品回归，现场处理周期和投入由独立观测记录。[Issue #43](https://github.com/Coff0xc/catchclaw/issues/43) · [路线图及试点退出条件](https://github.com/Coff0xc/catchclaw/issues/28)
 
 ## 运行合成对照

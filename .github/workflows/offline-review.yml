@@ -6,6 +6,7 @@ on:
     paths:
       - 'go/internal/enterprise/**'
       - 'go/internal/cli/risk*'
+      - 'go/cmd/pilot-report/**'
       - 'examples/enterprise/**'
       - 'schemas/**'
       - '.github/workflows/offline-review.yml'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'go/internal/enterprise/**'
       - 'go/internal/cli/risk*'
+      - 'go/cmd/pilot-report/**'
       - 'examples/enterprise/**'
       - 'schemas/**'
       - '.github/workflows/offline-review.yml'
@@ -52,6 +54,35 @@ jobs:
           "${offline[@]}" bash examples/enterprise/behavior/pack-review.sh "$stage/catchclaw" "$stage/refund-review.zip"
           "${offline[@]}" bash examples/enterprise/crm/verification/legacy-replay.sh "$stage/catchclaw" "$stage/legacy/catchclaw"
           bash examples/enterprise/pilot/run-synthetic.sh "$stage/synthetic-comparison.json"
+      - name: Rehearse the field kit offline and build its executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit="$RUNNER_TEMP/catchclaw-field-kit"
+          mkdir "$kit"
+          cp -R examples/enterprise/pilot/field/. "$kit/"
+          (
+            cd go
+            go test -c -o "$RUNNER_TEMP/field-rehearsal.test" ./cmd/pilot-report
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-linux-amd64" ./cmd/pilot-report
+            CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-windows-amd64.exe" ./cmd/pilot-report
+          )
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          (
+            cd go/cmd/pilot-report
+            "${offline[@]}" "$RUNNER_TEMP/field-rehearsal.test" -test.v -test.run '^TestField' \
+              -field-rehearsal-out "$kit/synthetic-rehearsal.json"
+          )
+          jq -e '.status == "synthetic" and .comparison.processing_seconds.comparable_pairs == 20 and
+            .comparison.catchclaw.matching == 20 and .comparison.recurrence.observed_to_30_days == 3 and
+            .comparison.field_open_requirements == ["field_materials_unavailable"]' "$kit/synthetic-rehearsal.json"
+          (cd "$kit" && sha256sum ./*.json pilot-report-linux-amd64 pilot-report-windows-amd64.exe > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: field-pilot-kit
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/catchclaw-field-kit
       - uses: actions/upload-artifact@v7
         with:
           name: offline-review-material

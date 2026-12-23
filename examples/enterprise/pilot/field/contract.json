@@ -1,0 +1,38 @@
+{
+  "schema": "catchclaw.pilot-read-only-contract/v1",
+  "pilot_id": "",
+  "data_class": "field",
+  "purpose": "read_only_pilot",
+  "scope": {
+    "tenant_id": "",
+    "region": "",
+    "environment": "",
+    "connector": ""
+  },
+  "workflow": "",
+  "platform_version": "",
+  "authorization_ref": "",
+  "approved_by_ref": "",
+  "valid_from": null,
+  "valid_until": null,
+  "retain_until": null,
+  "evidence_from": null,
+  "control_source": {
+    "system_of_record": "",
+    "read_grant_ref": ""
+  },
+  "ledger_source": {
+    "system_of_record": "",
+    "read_grant_ref": ""
+  },
+  "admission": {
+    "residency_ref": "",
+    "host_access_ref": "",
+    "encrypted_handling_ref": "",
+    "export_allowlist_ref": "",
+    "retention_cleanup_ref": "",
+    "tested_rollback_ref": "",
+    "source_independence_ref": "",
+    "customer_conditions_ref": ""
+  }
+}
