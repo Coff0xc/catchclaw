@@ -1,0 +1,118 @@
+{
+  "schema": "catchclaw.supply-inventory-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "dependency-inventory"
+  },
+  "data_class": "synthetic",
+  "source_id": "inventory",
+  "batch_id": "initial-inventory",
+  "source_revision": "baseline",
+  "mode": "full",
+  "started_at": "2026-12-20T12:00:00Z",
+  "ended_at": "2026-12-20T12:00:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "inventory-model-live",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "model-live",
+      "dependency_id": "primary",
+      "binding_id": "model-live-v1",
+      "component_kind": "model",
+      "publisher_ref": "aurora",
+      "product_ref": "aurora-model",
+      "origin_ref": "registry-a",
+      "owner_ref": "owner-model-live"
+    },
+    {
+      "event_id": "inventory-mcp-live",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "mcp-live",
+      "dependency_id": "primary",
+      "binding_id": "mcp-live-v1",
+      "component_kind": "mcp_service",
+      "publisher_ref": "cirrus",
+      "product_ref": "catalog-mcp",
+      "origin_ref": "registry-b",
+      "owner_ref": "owner-mcp-live"
+    },
+    {
+      "event_id": "inventory-mcp-secondary",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "mcp-secondary",
+      "dependency_id": "primary",
+      "binding_id": "mcp-secondary-v1",
+      "component_kind": "mcp_service",
+      "publisher_ref": "cirrus",
+      "product_ref": "catalog-mcp",
+      "origin_ref": "registry-b",
+      "owner_ref": "owner-mcp-secondary"
+    },
+    {
+      "event_id": "inventory-plugin-live",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "plugin-live",
+      "dependency_id": "primary",
+      "binding_id": "plugin-live-v1",
+      "component_kind": "plugin",
+      "publisher_ref": "delta",
+      "product_ref": "reporting-plugin",
+      "origin_ref": "registry-c",
+      "owner_ref": "owner-plugin-live"
+    },
+    {
+      "event_id": "inventory-mcp-unknown",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "mcp-unknown",
+      "dependency_id": "primary",
+      "binding_id": "mcp-unknown-v1",
+      "component_kind": "mcp_service",
+      "publisher_ref": "cirrus",
+      "product_ref": "catalog-mcp",
+      "origin_ref": "registry-b",
+      "owner_ref": "owner-mcp-unknown"
+    },
+    {
+      "event_id": "inventory-plugin-unlisted",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "plugin-unlisted",
+      "dependency_id": "primary",
+      "binding_id": "plugin-unlisted-v1",
+      "component_kind": "plugin",
+      "publisher_ref": "delta",
+      "product_ref": "reporting-plugin",
+      "origin_ref": "registry-c",
+      "owner_ref": "owner-plugin-unlisted"
+    },
+    {
+      "event_id": "inventory-plugin-other",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "plugin-other",
+      "dependency_id": "primary",
+      "binding_id": "plugin-other-v1",
+      "component_kind": "plugin",
+      "publisher_ref": "independent",
+      "product_ref": "reporting-plugin",
+      "origin_ref": "registry-d",
+      "owner_ref": "owner-plugin-other"
+    },
+    {
+      "event_id": "inventory-plugin-clean",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "deployment_id": "plugin-clean",
+      "dependency_id": "primary",
+      "binding_id": "plugin-clean-v1",
+      "component_kind": "plugin",
+      "publisher_ref": "delta",
+      "product_ref": "reporting-plugin",
+      "origin_ref": "registry-c",
+      "owner_ref": "owner-plugin-clean"
+    }
+  ]
+}

@@ -23,10 +23,10 @@ type IngressBinding struct {
 }
 
 func (b IngressBinding) Valid() bool {
-	return IngressReference(b.EndpointID) && IngressReference(b.BindingID) && IngressReference(b.RouteRef)
+	return EvidenceReference(b.EndpointID) && EvidenceReference(b.BindingID) && EvidenceReference(b.RouteRef)
 }
 
-func IngressReference(s string) bool {
+func EvidenceReference(s string) bool {
 	return s != "" && len(s) <= 128 && strings.IndexFunc(s, func(r rune) bool {
 		return !strings.ContainsRune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:", r)
 	}) == -1
@@ -43,7 +43,7 @@ type IngressAsset struct {
 
 func (a IngressAsset) Valid() bool {
 	return a.IngressBinding.Valid() && (a.Protocol == "agent_api" || a.Protocol == "mcp") &&
-		IngressReference(a.DeploymentID) && IngressReference(a.AssetRef) && IngressReference(a.OwnerRef) && ingressVisibility(a.ExpectedVisibility)
+		EvidenceReference(a.DeploymentID) && EvidenceReference(a.AssetRef) && EvidenceReference(a.OwnerRef) && ingressVisibility(a.ExpectedVisibility)
 }
 
 type IngressGateway struct {
@@ -54,7 +54,7 @@ type IngressGateway struct {
 }
 
 func (g IngressGateway) Valid() bool {
-	return g.IngressBinding.Valid() && IngressReference(g.EffectiveRevision) && ingressVisibility(g.Visibility) && ingressAuthentication(g.Authentication)
+	return g.IngressBinding.Valid() && EvidenceReference(g.EffectiveRevision) && ingressVisibility(g.Visibility) && ingressAuthentication(g.Authentication)
 }
 
 type IngressObserver struct {
@@ -73,7 +73,7 @@ type IngressCanary struct {
 }
 
 func (c IngressCanary) Valid() bool {
-	return c.IngressBinding.Valid() && IngressReference(c.EffectiveRevision) &&
+	return c.IngressBinding.Valid() && EvidenceReference(c.EffectiveRevision) &&
 		(c.Profile == "authorized" || c.Profile == "unauthorized") &&
 		(c.Outcome == "allowed" || c.Outcome == "denied" || c.Outcome == "unknown")
 }
@@ -89,19 +89,19 @@ func ingressAuthentication(v string) bool {
 	return v == "required" || v == "optional" || v == "none" || v == "unknown"
 }
 
-func ingressProjection[T any](x export, kind string, unpack func(T) (recordMetadata, bool)) ([]record, error) {
+func snapshotProjection[T any](x export, kind string, unpack func(T) (recordMetadata, bool)) ([]record, error) {
 	if x.StartedAt == nil || x.EndedAt == nil {
-		return nil, failure("invalid_export", "ingress exports require a collection window")
+		return nil, failure("invalid_export", "snapshot exports require a collection window")
 	}
 	return projection(x, kind, func(v T) (recordMetadata, bool) {
 		meta, valid := unpack(v)
-		return meta, valid && IngressReference(meta.EventID) && meta.ObservedAt != nil &&
+		return meta, valid && EvidenceReference(meta.EventID) && meta.ObservedAt != nil &&
 			!meta.ObservedAt.Before(*x.StartedAt) && !meta.ObservedAt.After(*x.EndedAt)
 	})
 }
 
 func ingressAssetRecords(x export) ([]record, error) {
-	return ingressProjection(x, IngressAssetKind, func(v struct {
+	return snapshotProjection(x, IngressAssetKind, func(v struct {
 		recordMetadata
 		IngressAsset
 	}) (recordMetadata, bool) {
@@ -110,7 +110,7 @@ func ingressAssetRecords(x export) ([]record, error) {
 }
 
 func ingressGatewayRecords(x export) ([]record, error) {
-	return ingressProjection(x, IngressGatewayKind, func(v struct {
+	return snapshotProjection(x, IngressGatewayKind, func(v struct {
 		recordMetadata
 		IngressGateway
 	}) (recordMetadata, bool) {
@@ -119,7 +119,7 @@ func ingressGatewayRecords(x export) ([]record, error) {
 }
 
 func ingressObserverRecords(x export) ([]record, error) {
-	return ingressProjection(x, IngressObserverKind, func(v struct {
+	return snapshotProjection(x, IngressObserverKind, func(v struct {
 		recordMetadata
 		IngressObserver
 	}) (recordMetadata, bool) {
@@ -128,7 +128,7 @@ func ingressObserverRecords(x export) ([]record, error) {
 }
 
 func ingressCanaryRecords(x export) ([]record, error) {
-	return ingressProjection(x, IngressCanaryKind, func(v struct {
+	return snapshotProjection(x, IngressCanaryKind, func(v struct {
 		recordMetadata
 		IngressCanary
 	}) (recordMetadata, bool) {

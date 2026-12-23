@@ -10,6 +10,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/perimeter"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 )
 
 type perimeterFlags struct {
@@ -28,16 +29,20 @@ func addPerimeterFlags(set *flag.FlagSet) *perimeterFlags {
 }
 
 func (f *perimeterFlags) load() (perimeter.Query, ingest.Policy, []ingest.Batch, error) {
-	var q perimeter.Query
-	q.Endpoint, q.MaxAge = f.endpoint, f.maxAge
-	if f.known != "" {
-		known, err := time.Parse(time.RFC3339, f.known)
+	q, policy, packets, err := loadRiskSnapshot(f.scope, f.known, f.maxAge)
+	return perimeter.Query{Query: q.Query, KnownAt: q.KnownAt, MaxAge: q.MaxAge, Endpoint: f.endpoint}, policy, packets, err
+}
+
+func loadRiskSnapshot(scope *riskQueryFlags, known string, age time.Duration) (sourceview.Query, ingest.Policy, []ingest.Batch, error) {
+	q := sourceview.Query{MaxAge: age}
+	if known != "" {
+		at, err := time.Parse(time.RFC3339, known)
 		if err != nil {
 			return q, ingest.Policy{}, nil, fmt.Errorf("parse --known-at: %w", err)
 		}
-		q.KnownAt = known
+		q.KnownAt = at
 	}
-	query, policy, root, err := f.scope.open(true)
+	query, policy, root, err := scope.open(true)
 	q.Query = query
 	if err != nil {
 		return q, policy, nil, err

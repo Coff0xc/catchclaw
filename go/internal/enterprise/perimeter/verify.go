@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -52,8 +53,8 @@ type Checkpoints struct {
 
 func Verify(q Query, points Checkpoints, change Change, policy ingest.Policy, batches []ingest.Batch) (Verification, error) {
 	if change.Schema != IngressChangeSchema || change.TenantID != q.TenantID || change.Region != q.Region || change.Scope != q.Scope ||
-		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.Valid() || !ingest.IngressReference(change.ExpectedRevision) ||
-		!ingest.IngressReference(change.ChangeRef) || points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) ||
+		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.Valid() || !ingest.EvidenceReference(change.ExpectedRevision) ||
+		!ingest.EvidenceReference(change.ChangeRef) || points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) ||
 		points.BeforeKnownAt.After(change.AppliedAt) || !change.AppliedAt.Before(q.At) ||
 		(!points.FollowAt.IsZero() && !q.At.Before(points.FollowAt)) || (points.FollowAt.IsZero() && !points.FollowKnownAt.IsZero()) {
 		return Verification{}, fmt.Errorf("verification requires the scoped change and ordered baseline, readback and optional follow-up cutoffs")
@@ -72,7 +73,7 @@ func Verify(q Query, points Checkpoints, change Change, policy ingest.Policy, ba
 	if err != nil {
 		return Verification{}, err
 	}
-	business, err := readSource[ingest.IngressCanary](q, policy, batches, "business", ingest.IngressCanarySchema, ingest.IngressCanaryKind)
+	business, err := sourceview.Read[ingest.IngressCanary](q.snapshot(), policy, batches, "business", ingest.IngressCanarySchema, ingest.IngressCanaryKind)
 	if err != nil {
 		return Verification{}, err
 	}
@@ -85,7 +86,7 @@ func Verify(q Query, points Checkpoints, change Change, policy ingest.Policy, ba
 		return Verification{}, err
 	}
 	out := Verification{Schema: "catchclaw.ingress-verification/v1", CaseID: id, Change: change,
-		Baseline: baseline, Readback: readback, BusinessSource: business.coverage,
+		Baseline: baseline, Readback: readback, BusinessSource: business.Coverage,
 		BusinessChecks: []Check{businessCheck(change, business, "authorized", "allowed"), businessCheck(change, business, "unauthorized", "denied")}}
 	out.Decision, out.Reason = out.evaluate()
 	if out.Decision == "ready_to_close" && !points.FollowAt.IsZero() {
@@ -125,7 +126,7 @@ func (v Verification) evaluate() (decision, reason string) {
 		return "failed", "risk_persists_after_change"
 	case readback.Decision != "expected":
 		return "needs_evidence", "post_change_controls_unreconciled"
-	case !independent(append(slices.Clone(v.Readback.Coverage), v.BusinessSource)):
+	case !sourceview.Independent(append(slices.Clone(v.Readback.Coverage), v.BusinessSource)):
 		return "needs_evidence", "business_source_not_independent"
 	}
 	for _, check := range v.BusinessChecks {
@@ -161,25 +162,25 @@ func freshReadback(f Finding, cutoff time.Time) bool {
 	return true
 }
 
-func businessCheck(change Change, view sourceView[ingest.IngressCanary], profile, expected string) Check {
+func businessCheck(change Change, view sourceview.Snapshot[ingest.IngressCanary], profile, expected string) Check {
 	check := Check{Profile: profile, Expected: expected, State: "needs_evidence"}
-	if check.Reason = missing(view.coverage, ""); check.Reason != "" {
+	if check.Reason = missing(view.Coverage, ""); check.Reason != "" {
 		return check
 	}
-	for _, row := range view.rows {
-		if row.fact.IngressBinding != change.IngressBinding || row.fact.Profile != profile {
+	for _, row := range view.Rows {
+		if row.Fact.IngressBinding != change.IngressBinding || row.Fact.Profile != profile {
 			continue
 		}
 		if check.Evidence != nil {
 			return Check{Profile: profile, Expected: expected, State: "needs_evidence", Reason: "business_check_ambiguous"}
 		}
-		check.Evidence, check.Outcome = &row.proof, row.fact.Outcome
+		check.Evidence, check.Outcome = &row.Proof, row.Fact.Outcome
 		check.Reason = "business_result_unconfirmed"
-		if !row.proof.ObservedAt.After(change.AppliedAt) || row.fact.EffectiveRevision != change.ExpectedRevision {
+		if !row.Proof.ObservedAt.After(change.AppliedAt) || row.Fact.EffectiveRevision != change.ExpectedRevision {
 			check.Reason = "business_cutoff_or_revision_mismatch"
 			continue
 		}
-		switch row.fact.Outcome {
+		switch row.Fact.Outcome {
 		case expected:
 			check.State, check.Reason = "passed", "business_result_matches"
 		case "unknown":
