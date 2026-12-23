@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -24,6 +25,8 @@ type reviewReplayResult struct {
 	Scope           risk.Scope        `json:"scope"`
 	ManifestRef     string            `json:"manifest_ref"`
 	At              time.Time         `json:"at"`
+	TaskID          string            `json:"task_id,omitempty"`
+	KnownAt         *time.Time        `json:"known_at,omitempty"`
 	State           string            `json:"state"`
 	Reason          string            `json:"reason_code"`
 	BuildMatch      bool              `json:"build_matches"`
@@ -76,7 +79,7 @@ func runRiskReviewReplay(args []string, output, diagnostics io.Writer) error {
 
 func replayReviewArchive(archive review.Archive, policy ingest.Policy) (reviewReplayResult, error) {
 	manifest := archive.Manifest
-	if !slices.Equal(manifest.RuleSets, []string{verification.RecordSchema}) {
+	if !slices.Equal(manifest.RuleSets, reviewRuleSets(manifest.TaskID)) {
 		return reviewReplayResult{}, fmt.Errorf("offline review rule set is unavailable in this build")
 	}
 	build, err := review.CurrentBuild(Version)
@@ -84,9 +87,14 @@ func replayReviewArchive(archive review.Archive, policy ingest.Policy) (reviewRe
 		return reviewReplayResult{}, err
 	}
 	result := reviewReplayResult{Schema: "catchclaw.offline-review-result/v1", Scope: manifest.Scope, ManifestRef: archive.Ref, At: manifest.At,
+		TaskID: manifest.TaskID, KnownAt: manifest.KnownAt,
 		BuildMatch: build.Executable == manifest.Build.Executable, VerifiedMembers: archive.Verified, MissingMembers: archive.Missing,
 		State: "partial", Reason: "required_evidence_missing"}
-	if slices.ContainsFunc(archive.Missing, func(name string) bool { return name != review.CRMResultFile }) {
+	expectedName := review.CRMResultFile
+	if manifest.TaskID != "" {
+		expectedName = review.BehaviorResultFile
+	}
+	if slices.ContainsFunc(archive.Missing, func(name string) bool { return name != expectedName }) {
 		result.Summary = reviewSummary(result.State)
 		return result, nil
 	}
@@ -96,29 +104,21 @@ func replayReviewArchive(archive review.Archive, policy ingest.Policy) (reviewRe
 	if err != nil {
 		return result, err
 	}
-	var material reviewCase
-	if err := ingest.DecodeDocument(archive.Members[review.CaseFile], &material); err != nil {
-		return result, err
+	var computed any
+	if manifest.TaskID == "" {
+		computed, err = replayCRM(archive, query, policy, batches)
+	} else {
+		computed, err = verification.AnalyzeBehavior(context.Background(), query, reviewSourceCutoff(manifest), manifest.TaskID, policy, batches)
 	}
-	if material.Baseline.Scope != manifest.Scope || material.Baseline.ID != material.Plan.CaseID || material.Baseline.Revision != material.Plan.CaseRevision {
-		return result, fmt.Errorf("review case is outside its archived plan or scope")
-	}
-	if material.Change.ExecutorRef == manifest.Disclosure.RecipientRef {
-		return result, fmt.Errorf("the change executor cannot be the independent review recipient")
-	}
-	record, err := evaluateRiskVerification(material.Plan, material.Change, material.Baseline, material.Baseline, query, policy, batches)
 	if err != nil {
 		return result, err
 	}
-	if err := record.Validate(); err != nil {
-		return result, err
-	}
-	result.Computed, err = evidence.CanonicalValue(record)
+	result.Computed, err = evidence.CanonicalValue(computed)
 	if err != nil {
 		return result, err
 	}
 	result.ResultRef = evidence.HashBytes(result.Computed)
-	if data := archive.Members[review.CRMResultFile]; len(data) > 0 {
+	if data := archive.Members[expectedName]; len(data) > 0 {
 		expected, err := evidence.Canonical(data)
 		if err != nil {
 			return result, fmt.Errorf("invalid recorded review result: %w", err)
@@ -132,6 +132,25 @@ func replayReviewArchive(archive review.Archive, policy ingest.Policy) (reviewRe
 	}
 	result.Summary = reviewSummary(result.State)
 	return result, nil
+}
+
+func replayCRM(archive review.Archive, query inventory.Query, policy ingest.Policy, batches []ingest.Batch) (verification.Record, error) {
+	manifest := archive.Manifest
+	var material reviewCase
+	if err := ingest.DecodeDocument(archive.Members[review.CaseFile], &material); err != nil {
+		return verification.Record{}, err
+	}
+	if material.Baseline.Scope != manifest.Scope || material.Baseline.ID != material.Plan.CaseID || material.Baseline.Revision != material.Plan.CaseRevision {
+		return verification.Record{}, fmt.Errorf("review case is outside its archived plan or scope")
+	}
+	if material.Change.ExecutorRef == manifest.Disclosure.RecipientRef {
+		return verification.Record{}, fmt.Errorf("the change executor cannot be the independent review recipient")
+	}
+	record, err := evaluateRiskVerification(material.Plan, material.Change, material.Baseline, material.Baseline, query, policy, batches)
+	if err != nil {
+		return verification.Record{}, err
+	}
+	return record, record.Validate()
 }
 
 func replayPackets(archive review.Archive, policy ingest.Policy, query inventory.Query) ([]ingest.Batch, error) {
@@ -168,7 +187,8 @@ func replayPackets(archive review.Archive, policy ingest.Policy, query inventory
 	}
 	for _, batch := range batches {
 		entry := packets[batch.Run.RunID]
-		if entry.SourceID != batch.Run.SourceID || !crmEvidenceFormat(batch.Run.Format) || !ingest.VisibleAt(batch.Run, query.At) {
+		manifest := archive.Manifest
+		if entry.SourceID != batch.Run.SourceID || !reviewEvidenceFormat(manifest.TaskID, batch.Run.Format) || !ingest.VisibleAt(batch.Run, reviewSourceCutoff(manifest)) {
 			return nil, fmt.Errorf("review packet differs from its declared source or cutoff")
 		}
 	}
