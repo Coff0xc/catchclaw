@@ -17,7 +17,7 @@ func verifyApproval(call observation[ingest.ToolCall], candidates []observation[
 	observed := candidates[0]
 	value := observed.value
 	switch {
-	case value.Activity.ObjectRef != call.value.Activity.ObjectRef:
+	case value.ObjectRef != call.value.ObjectRef:
 		approval.State, approval.Reason = "invalid", "approval_object_mismatch"
 	case value.Activity != call.value.Activity:
 		approval.State, approval.Reason = "invalid", "approval_scope_mismatch"
