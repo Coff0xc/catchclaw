@@ -17,7 +17,7 @@ import (
 	"golang.org/x/text/message"
 )
 
-const CatalogVersion = "s0-1"
+const CatalogVersion = "s1-1"
 
 //go:embed locales/*/messages.json
 var resources embed.FS
