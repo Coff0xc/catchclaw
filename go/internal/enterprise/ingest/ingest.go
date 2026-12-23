@@ -103,7 +103,7 @@ func ParsePolicy(data []byte) (Policy, error) {
 		if !present(source.ID) || !present(source.Schema) || !source.Scope.valid() || seen[source.ID] {
 			return p, failure("invalid_policy", "sources require unique IDs, a format, environment and connector")
 		}
-		if source.AuthorityRef != "" && !IngressReference(source.AuthorityRef) {
+		if source.AuthorityRef != "" && !EvidenceReference(source.AuthorityRef) {
 			return p, failure("invalid_policy", "source authority must be an opaque identifier")
 		}
 		seen[source.ID] = true

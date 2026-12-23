@@ -1,0 +1,37 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "data_class": "synthetic",
+  "purpose": "risk_assessment",
+  "output_dir": "packets",
+  "sources": [
+    {
+      "source_id": "inventory",
+      "schema": "catchclaw.supply-inventory-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "dependency-inventory"
+      },
+      "authority_ref": "asset-team"
+    },
+    {
+      "source_id": "runtime",
+      "schema": "catchclaw.supply-runtime-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "dependency-inventory"
+      },
+      "authority_ref": "platform-team"
+    },
+    {
+      "source_id": "advisory",
+      "schema": "catchclaw.supply-advisory-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "dependency-inventory"
+      },
+      "authority_ref": "vendor-assurance"
+    }
+  ]
+}

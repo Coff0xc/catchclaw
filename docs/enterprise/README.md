@@ -6,6 +6,8 @@
 
 [公网 Agent API 与 MCP 入口风险样例](../../examples/enterprise/perimeter/README.zh-Hans.md)
 
+[第三方模型、MCP 服务和插件供应链样例](../../examples/enterprise/supply/README.zh-Hans.md)
+
 **文档状态**　后续开发的主计划，基于 [b6313cf](https://github.com/Coff0xc/catchclaw/tree/b6313cf1a1154eba88572062a5abbf28b21a1d30)，2026-12-22。现有 Go 代码标示 7.4.0。下文用阶段号表达计划，版本号、时间、支持平台和服务承诺均须经实际交付确认。
 
 **产品目标**　帮助全球企业持续识别自建、托管和员工使用的 AI Agent，查清它们能访问什么、做过什么、影响了哪些业务，协助责任人修复，并独立验证风险是否消除。新的工作单位是一张有负责人、影响范围和复测证据的风险处置单。发布验收继续作为独立能力和修复验证内核。

@@ -85,7 +85,7 @@ jobs:
           jq -e '.data_class == "synthetic" and .observation.close_recommended and
             (.verification.readback | length) == 3 and (.verification.probes | length) == 12' "$kit/synthetic-crm-receipt.json"
           (cd "$kit" && sha256sum ./*.json pilot-report-linux-amd64 pilot-report-windows-amd64.exe > SHA256SUMS)
-      - name: Verify refund and external ingress evidence offline
+      - name: Verify refund, ingress and supplier evidence offline
         shell: bash
         run: |
           set -euo pipefail
@@ -94,7 +94,7 @@ jobs:
           offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
           (
             cd go/internal/cli
-            "${offline[@]}" "$binary" -test.v -test.run '^Test(RefundStream|RiskStream|RiskPerimeter)'
+            "${offline[@]}" "$binary" -test.v -test.run '^Test(RefundStream|RiskStream|RiskPerimeter|RiskSupply)'
           )
       - uses: actions/upload-artifact@v7
         with:

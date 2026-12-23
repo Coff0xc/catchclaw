@@ -8,6 +8,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 )
 
 type Query struct {
@@ -45,47 +46,47 @@ func Discover(q Query, policy ingest.Policy, batches []ingest.Batch) (Report, er
 	}
 	if q.At.IsZero() || q.KnownAt.Before(q.At) || q.MaxAge < time.Millisecond || q.TenantID == "" || q.TenantID != policy.TenantID ||
 		q.Region == "" || q.Region != policy.Region || q.Scope.Environment == "" || q.Scope.Connector == "" ||
-		policy.DataClass != "synthetic" || policy.Purpose != "risk_assessment" || q.Endpoint != "" && !ingest.IngressReference(q.Endpoint) {
+		policy.DataClass != "synthetic" || policy.Purpose != "risk_assessment" || q.Endpoint != "" && !ingest.EvidenceReference(q.Endpoint) {
 		return Report{}, fmt.Errorf("authorized synthetic ingress scope, ordered cutoffs and positive evidence age are required")
 	}
 	q.At, q.KnownAt = q.At.UTC(), q.KnownAt.UTC()
-	assets, err := readSource[ingest.IngressAsset](q, policy, batches, "asset", ingest.IngressAssetsSchema, ingest.IngressAssetKind)
+	assets, err := sourceview.Read[ingest.IngressAsset](q.snapshot(), policy, batches, "asset", ingest.IngressAssetsSchema, ingest.IngressAssetKind)
 	if err != nil {
 		return Report{}, err
 	}
-	gateways, err := readSource[ingest.IngressGateway](q, policy, batches, "gateway", ingest.IngressGatewaySchema, ingest.IngressGatewayKind)
+	gateways, err := sourceview.Read[ingest.IngressGateway](q.snapshot(), policy, batches, "gateway", ingest.IngressGatewaySchema, ingest.IngressGatewayKind)
 	if err != nil {
 		return Report{}, err
 	}
-	observers, err := readSource[ingest.IngressObserver](q, policy, batches, "external", ingest.IngressObserverSchema, ingest.IngressObserverKind)
+	observers, err := sourceview.Read[ingest.IngressObserver](q.snapshot(), policy, batches, "external", ingest.IngressObserverSchema, ingest.IngressObserverKind)
 	if err != nil {
 		return Report{}, err
 	}
-	coverage := []Coverage{assets.coverage, gateways.coverage, observers.coverage}
+	coverage := []Coverage{assets.Coverage, gateways.Coverage, observers.Coverage}
 	report := Report{Schema: "catchclaw.ingress-risk/v1", TenantID: q.TenantID, Region: q.Region, Scope: q.Scope,
 		At: q.At, KnownAt: q.KnownAt, MaxAgeMS: q.MaxAge.Milliseconds(), Coverage: coverage, Findings: []Finding{}}
 	var ids []string
 	if q.Endpoint != "" {
 		ids = []string{q.Endpoint}
 	} else {
-		for _, row := range assets.rows {
-			ids = append(ids, row.fact.EndpointID)
+		for _, row := range assets.Rows {
+			ids = append(ids, row.Fact.EndpointID)
 		}
 		slices.Sort(ids)
 		ids = slices.Compact(ids)
 	}
-	separate := independent(coverage)
+	separate := sourceview.Independent(coverage)
 	for _, id := range ids {
 		f := Finding{EndpointID: id, Decision: "needs_evidence", Reasons: []string{}, Evidence: []Citation{}}
-		asset, why := byEndpoint(assets.rows, id, func(v ingest.IngressAsset) ingest.IngressBinding { return v.IngressBinding })
+		asset, why := byEndpoint(assets.Rows, id, func(v ingest.IngressAsset) ingest.IngressBinding { return v.IngressBinding })
 		if why != "" {
-			f.Reasons = []string{missing(assets.coverage, why)}
+			f.Reasons = []string{missing(assets.Coverage, why)}
 		} else {
-			gateway, gWhy := byEndpoint(gateways.rows, id, func(v ingest.IngressGateway) ingest.IngressBinding { return v.IngressBinding })
-			external, eWhy := byEndpoint(observers.rows, id, func(v ingest.IngressObserver) ingest.IngressBinding { return v.IngressBinding })
-			f.Asset, f.Evidence = &asset.fact, append(f.Evidence, asset.proof)
-			addGate(&f, gateway, missing(gateways.coverage, gWhy))
-			addExternal(&f, external, missing(observers.coverage, eWhy))
+			gateway, gWhy := byEndpoint(gateways.Rows, id, func(v ingest.IngressGateway) ingest.IngressBinding { return v.IngressBinding })
+			external, eWhy := byEndpoint(observers.Rows, id, func(v ingest.IngressObserver) ingest.IngressBinding { return v.IngressBinding })
+			f.Asset, f.Evidence = &asset.Fact, append(f.Evidence, asset.Proof)
+			addGate(&f, gateway, missing(gateways.Coverage, gWhy))
+			addExternal(&f, external, missing(observers.Coverage, eWhy))
 			if !separate {
 				f.Reasons = append(f.Reasons, "sources_not_independent")
 			}
@@ -108,28 +109,28 @@ func missing(coverage Coverage, why string) string {
 	return ""
 }
 
-func addGate(f *Finding, row sourced[ingest.IngressGateway], why string) {
+func addGate(f *Finding, row sourceview.Row[ingest.IngressGateway], why string) {
 	if why != "" {
 		f.Reasons = append(f.Reasons, why)
 		return
 	}
-	if row.fact.IngressBinding != f.Asset.IngressBinding {
+	if row.Fact.IngressBinding != f.Asset.IngressBinding {
 		f.Reasons = append(f.Reasons, "gateway_binding_mismatch")
 		return
 	}
-	f.Gateway, f.Evidence = &row.fact, append(f.Evidence, row.proof)
+	f.Gateway, f.Evidence = &row.Fact, append(f.Evidence, row.Proof)
 }
 
-func addExternal(f *Finding, row sourced[ingest.IngressObserver], why string) {
+func addExternal(f *Finding, row sourceview.Row[ingest.IngressObserver], why string) {
 	if why != "" {
 		f.Reasons = append(f.Reasons, why)
 		return
 	}
-	if row.fact.IngressBinding != f.Asset.IngressBinding {
+	if row.Fact.IngressBinding != f.Asset.IngressBinding {
 		f.Reasons = append(f.Reasons, "external_binding_mismatch")
 		return
 	}
-	f.External, f.Evidence = &row.fact, append(f.Evidence, row.proof)
+	f.External, f.Evidence = &row.Fact, append(f.Evidence, row.Proof)
 }
 
 func (f *Finding) assess() {

@@ -37,6 +37,9 @@ var localAdapters = []adapter{
 	{IngressGatewaySchema, ingressGatewayRecords},
 	{IngressObserverSchema, ingressObserverRecords},
 	{IngressCanarySchema, ingressCanaryRecords},
+	{SupplyInventorySchema, supplyInventoryRecords},
+	{SupplyRuntimeSchema, supplyRuntimeRecords},
+	{SupplyAdvisorySchema, supplyAdvisoryRecords},
 }
 
 func findAdapter(schema string, available []adapter) (adapter, error) {
