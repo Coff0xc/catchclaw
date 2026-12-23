@@ -6,9 +6,11 @@ const (
 	IngressAssetsSchema   = "catchclaw.ingress-assets-export/v1"
 	IngressGatewaySchema  = "catchclaw.ingress-gateway-export/v1"
 	IngressObserverSchema = "catchclaw.ingress-observer-export/v1"
+	IngressCanarySchema   = "catchclaw.ingress-canary-export/v1"
 	IngressAssetKind      = "ingress_asset"
 	IngressGatewayKind    = "ingress_gateway"
 	IngressObserverKind   = "ingress_observation"
+	IngressCanaryKind     = "ingress_canary"
 )
 
 // IngressBinding identifies one enterprise-owned incarnation of a route. The
@@ -61,6 +63,21 @@ type IngressObserver struct {
 	Authentication string `json:"authentication"`
 }
 
+// IngressCanary describes an already recorded business check without its
+// request, credentials or payload.
+type IngressCanary struct {
+	IngressBinding
+	EffectiveRevision string `json:"effective_revision"`
+	Profile           string `json:"profile"`
+	Outcome           string `json:"outcome"`
+}
+
+func (c IngressCanary) Valid() bool {
+	return c.IngressBinding.Valid() && IngressReference(c.EffectiveRevision) &&
+		(c.Profile == "authorized" || c.Profile == "unauthorized") &&
+		(c.Outcome == "allowed" || c.Outcome == "denied" || c.Outcome == "unknown")
+}
+
 func (o IngressObserver) Valid() bool {
 	return o.IngressBinding.Valid() && (ingressVisibility(o.Visibility) || o.Visibility == "unknown") &&
 		ingressAuthentication(o.Authentication) && (o.Visibility == "public" || o.Authentication == "unknown")
@@ -105,6 +122,15 @@ func ingressObserverRecords(x export) ([]record, error) {
 	return ingressProjection(x, IngressObserverKind, func(v struct {
 		recordMetadata
 		IngressObserver
+	}) (recordMetadata, bool) {
+		return v.recordMetadata, v.Valid()
+	})
+}
+
+func ingressCanaryRecords(x export) ([]record, error) {
+	return ingressProjection(x, IngressCanaryKind, func(v struct {
+		recordMetadata
+		IngressCanary
 	}) (recordMetadata, bool) {
 		return v.recordMetadata, v.Valid()
 	})

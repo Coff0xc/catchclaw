@@ -1,0 +1,15 @@
+{
+  "schema": "catchclaw.ingress-change/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "endpoint_id": "agent-admin",
+  "binding_id": "agent-admin-binding-v1",
+  "route_ref": "agent-admin.entry.example",
+  "change_ref": "change-agent-admin-v2",
+  "expected_revision": "gateway-v2",
+  "applied_at": "2026-12-20T12:10:00Z"
+}
