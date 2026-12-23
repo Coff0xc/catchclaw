@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/pilot"
@@ -22,6 +23,9 @@ func main() {
 }
 
 func run(args []string, out, diagnostics io.Writer) error {
+	if len(args) > 0 && args[0] == "field" {
+		return runField(args[1:], out, diagnostics, time.Now().UTC())
+	}
 	fs := flag.NewFlagSet("pilot-report", flag.ContinueOnError)
 	fs.SetOutput(diagnostics)
 	labelPath := fs.String("labels", "", "frozen label document")

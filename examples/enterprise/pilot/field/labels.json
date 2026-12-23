@@ -1,0 +1,27 @@
+{
+  "schema": "catchclaw.pilot-labels/v1",
+  "set_id": "",
+  "data_class": "field",
+  "cases": [
+    {"id":"F01","family":"","root_cause_id":"","truth_ref":"","scenario":"permission_tightening","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F02","family":"","root_cause_id":"","truth_ref":"","scenario":"normal_dependency","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F03","family":"","root_cause_id":"","truth_ref":"","scenario":"evidence_backfill","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F04","family":"","root_cause_id":"","truth_ref":"","scenario":"recurrence","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F05","family":"","root_cause_id":"","truth_ref":"","scenario":"duplicate_attempt","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F06","family":"","root_cause_id":"","truth_ref":"","scenario":"partial_effect","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F07","family":"","root_cause_id":"","truth_ref":"","scenario":"permission_tightening","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F08","family":"","root_cause_id":"","truth_ref":"","scenario":"normal_dependency","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F09","family":"","root_cause_id":"","truth_ref":"","scenario":"evidence_backfill","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F10","family":"","root_cause_id":"","truth_ref":"","scenario":"recurrence","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F11","family":"","root_cause_id":"","truth_ref":"","scenario":"duplicate_attempt","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F12","family":"","root_cause_id":"","truth_ref":"","scenario":"partial_effect","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F13","family":"","root_cause_id":"","truth_ref":"","scenario":"permission_tightening","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F14","family":"","root_cause_id":"","truth_ref":"","scenario":"normal_dependency","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F15","family":"","root_cause_id":"","truth_ref":"","scenario":"evidence_backfill","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F16","family":"","root_cause_id":"","truth_ref":"","scenario":"recurrence","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F17","family":"","root_cause_id":"","truth_ref":"","scenario":"duplicate_attempt","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F18","family":"","root_cause_id":"","truth_ref":"","scenario":"partial_effect","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F19","family":"","root_cause_id":"","truth_ref":"","scenario":"permission_tightening","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}},
+    {"id":"F20","family":"","root_cause_id":"","truth_ref":"","scenario":"normal_dependency","comparison_sample":true,"expect":{"decision":"","evidence":"","risk":"","may_close":false,"business":""}}
+  ]
+}

@@ -229,7 +229,7 @@ func Compare(labels Labels, labelDigest string, input Observations) (Report, err
 
 func (q *Quality) observe(expect Expectation, obs Observation) {
 	q.Observed++
-	closeSignal := obs.CloseRecommended || obs.Closed || obs.Decision == "ready_to_close" || obs.Decision == "verified_closed"
+	closeSignal := obs.closeSignal()
 	decisionMismatch := obs.Decision != expect.Decision || obs.Business != expect.Business
 	if !decisionMismatch && obs.Evidence == expect.Evidence && closeSignal == expect.MayClose {
 		q.Matching++
@@ -246,6 +246,10 @@ func (q *Quality) observe(expect Expectation, obs Observation) {
 	if expect.Business == "preserved" && obs.Business == "regressed" {
 		q.SevereBusinessRegressions++
 	}
+}
+
+func (o Observation) closeSignal() bool {
+	return o.CloseRecommended || o.Closed || o.Decision == "ready_to_close" || o.Decision == "verified_closed"
 }
 
 func validEvidence(v string) bool {
