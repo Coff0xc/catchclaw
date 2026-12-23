@@ -1,0 +1,52 @@
+{
+  "schema": "catchclaw.otel-tool-calls-export/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "source_id": "tool-calls",
+  "scope": { "environment": "prod-sim", "connector": "crm-shared" },
+  "data_class": "synthetic",
+  "batch_id": "crm-tool-calls-1",
+  "source_revision": "calls-1",
+  "mode": "full",
+  "sampling": "sampled",
+  "page": { "number": 1, "total": 1 },
+  "started_at": "2026-12-20T10:04:00Z",
+  "ended_at": "2026-12-20T10:13:00Z",
+  "records": [
+    {
+      "trace_id": "00000000000000000000000000000001", "span_id": "0000000000000001",
+      "gen_ai.operation.name": "execute_tool", "gen_ai.tool.call.id": "model-call-1",
+      "observed_at": "2026-12-20T10:05:00Z", "correlation_id": "crm-valid",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:valid", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000002", "span_id": "0000000000000002",
+      "gen_ai.operation.name": "execute_tool", "gen_ai.tool.call.id": "model-call-2",
+      "observed_at": "2026-12-20T10:06:00Z", "correlation_id": "crm-late",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:late", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000003", "span_id": "0000000000000003",
+      "gen_ai.operation.name": "execute_tool",
+      "observed_at": "2026-12-20T10:08:00Z", "correlation_id": "crm-mismatch",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:mismatch", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000004", "span_id": "0000000000000004",
+      "gen_ai.operation.name": "execute_tool", "gen_ai.tool.call.id": "crm-unsampled",
+      "observed_at": "2026-12-20T10:09:00Z",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:missing-link", "operation": "update"
+    },
+    {
+      "trace_id": "00000000000000000000000000000005", "span_id": "0000000000000005",
+      "gen_ai.operation.name": "execute_tool",
+      "observed_at": "2026-12-20T10:10:00Z", "correlation_id": "crm-no-ledger",
+      "deployment_id": "aftersales-01", "actor_ref": "agent:aftersales-service", "task_id": "allowed-aftersales-01",
+      "resource": "crm:account", "object_ref": "account:no-ledger", "operation": "update"
+    }
+  ]
+}

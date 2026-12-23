@@ -144,3 +144,39 @@ for the entire synthetic scope. The preview binds the draft to the case,
 observation runs, effective revision and target releases. Replan after changes
 to those inputs or expiry of the review window. `ready_for_review` is a simulated
 result. Approval, execution and live verification require their own evidence.
+
+## Correlate approval, tool call and CRM outcome
+
+After importing the directory, tasks and permissions, add the three independent
+activity exports and choose a cutoff after their collections.
+
+~~~sh
+catchclaw risk import --policy import-policy.json --region eu-demo --source tool-calls --input tool-calls.json
+catchclaw risk import --policy import-policy.json --region eu-demo --source approvals --input approvals.json
+catchclaw risk import --policy import-policy.json --region eu-demo --source business-outcomes --input business-outcomes.json
+catchclaw risk correlate --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:15:00Z
+~~~
+
+The [activity report](../../../schemas/activity-correlation-v1.schema.json)
+shows configuration at the query cutoff alongside approval validity, the order
+of approval and invocation, and the business ledger outcome. The CRM cases
+include a prior approval with one commit, an after-the-fact approval with a
+commit, a different approved object, a tool call without a correlation key,
+and an approved invocation with no matching ledger entry. A sixth row retains
+an independently reported commit with a missing span and sampled telemetry.
+An explicit `no_effect` comes from a matching ledger entry.
+
+The tool export is a local allowlisted projection of an [OpenTelemetry
+`execute_tool` span](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md).
+Its `observed_at` is the span start. The trace and span IDs deduplicate calls.
+An application-supplied `correlation_id` joins the tool, approval and ledger.
+The optional model-supplied call ID is diagnostic metadata. Use opaque references
+for actors, objects and tasks. Tool arguments, results and business payloads are
+outside the export contract.
+
+The synthetic approval source supplies the decision, reviewer and expiry. A
+matched grant must cover the same deployment, actor, task, resource, object and
+operation. Approval time must precede invocation, with expiry strictly later
+than invocation. Outcome records use the same scope and a recorded time at or
+after invocation. Claims remain reported evidence for review. Sampling limits,
+missing records and unresolved links remain visible in the report.

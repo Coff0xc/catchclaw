@@ -81,7 +81,7 @@ func readPacket(root *os.Root, name string, policy Policy, region string) (Batch
 		return batch, failure("invalid_packet", "packet scope does not match the current source registration")
 	}
 	if !evidence.IsHash(run.RunID) || !evidence.IsHash(run.InputDigest) || name != "run-"+strings.TrimPrefix(run.RunID, evidence.HashPrefix)+".json" ||
-		!present(run.BatchID) || (run.Mode != "full" && run.Mode != "delta") || batch.Observations == nil {
+		!present(run.BatchID) || (run.Mode != "full" && run.Mode != "delta") || batch.Observations == nil || !validSampling(run.Format, run.Sampling) {
 		return batch, failure("invalid_packet", "packet header is invalid")
 	}
 	switch run.Completeness {
