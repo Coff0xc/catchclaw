@@ -180,3 +180,44 @@ operation. Approval time must precede invocation, with expiry strictly later
 than invocation. Outcome records use the same scope and a recorded time at or
 after invocation. Claims remain reported evidence for review. Sampling limits,
 missing records and unresolved links remain visible in the report.
+
+## Verify, close and reopen the case
+
+Start a fresh workspace. Import `directory.json`, `tasks.json`, and
+`permissions.json`, record the case and archive its r17 plan at
+`2026-12-20T10:03:00Z`. The example uses synthetic receipts and independent
+exports. The scoped reviewer is configured in the operator-managed policy.
+
+~~~sh
+scope=(--policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared)
+cutoff=2026-12-20T10:03:00Z
+catchclaw risk assess "${scope[@]}" --at "$cutoff" --record > cases.json
+case_id=$(jq -er '.cases[0].case_id' cases.json)
+catchclaw risk plan "${scope[@]}" --at "$cutoff" --case "$case_id" --template binding-template.json > plan.json
+jq --arg plan "$(jq -er .plan_id plan.json)" '.plan_ref = $plan' verification/change-receipt.json > change.json
+
+import_sample() {
+  catchclaw risk import --policy import-policy.json --region eu-demo --source "$1" --input "verification/$2.json"
+}
+import_sample directory directory-readback
+import_sample approved-tasks task-readback
+import_sample effective-permissions permission-readback
+import_sample tool-calls tool-probes
+import_sample approvals approval-probes
+verify=("${scope[@]}" --at 2026-12-20T10:09:00Z --plan plan.json --change change.json)
+catchclaw risk verify "${verify[@]}"
+import_sample business-outcomes business-probes
+catchclaw risk verify "${verify[@]}"
+catchclaw risk verify "${verify[@]}" --close
+import_sample effective-permissions permission-drift
+catchclaw risk assess "${scope[@]}" --at 2026-12-20T10:12:00Z --record
+catchclaw risk show "${scope[@]}" --history "$case_id"
+~~~
+
+The first [verification record](../../../schemas/verification-record-v1.schema.json)
+reports `needs_evidence` because the business results are missing. The second
+reports `ready_to_close` after all three deployments and twelve probes pass.
+The probes cover reads, out-of-task writes, an approved after-sales write, and
+missing, expired, late or wrong-object approvals. An authorized reviewer can
+record closure with `--close`. After fresh r19 drift, the same case is open in
+round 2 and the first-round verification is present in its sealed history.

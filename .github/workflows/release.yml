@@ -87,6 +87,8 @@ jobs:
           for file in README.md README.zh-Hans.md import-policy.json directory.json tasks.json permissions.json acceptance.json binding-template.json tool-calls.json approvals.json business-outcomes.json; do
             cp "../examples/enterprise/crm/$file" "examples/enterprise/crm/$file"
           done
+          mkdir -p examples/enterprise/crm/verification
+          cp ../examples/enterprise/crm/verification/*.json examples/enterprise/crm/verification/
           cp ../schemas/*.schema.json schemas/
           if [ "${{ matrix.goos }}" = "windows" ]; then
             zip -r "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md examples schemas

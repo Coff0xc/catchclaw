@@ -1,0 +1,14 @@
+{
+  "schema": "catchclaw.change-receipt/v1",
+  "scope": {
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "plan_ref": "bind-to-your-plan",
+  "change_id": "crm-repair-1",
+  "effective_revision": "r18",
+  "executed_at": "2026-12-20T10:04:00Z",
+  "executor_ref": "executor:crm-change"
+}

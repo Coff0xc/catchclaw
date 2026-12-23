@@ -54,6 +54,12 @@
       "scope": { "environment": "prod-sim", "connector": "crm-shared" }
     }
   ],
+  "verification_reviewers": [
+    {
+      "scope": { "environment": "prod-sim", "connector": "crm-shared" },
+      "reviewer_ref": "reviewer:crm-independent"
+    }
+  ],
   "case_owners": [
     {
       "scope": {

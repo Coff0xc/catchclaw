@@ -52,16 +52,17 @@ func (LocalMatcher) Compare(_ context.Context, check ConditionCheck) (Relation, 
 }
 
 type Decision struct {
-	DeploymentKey             string   `json:"deployment_key"`
-	DeploymentID              string   `json:"deployment_id"`
-	Resource                  string   `json:"resource,omitempty"`
-	Operation                 string   `json:"operation,omitempty"`
-	State                     string   `json:"state"`
-	Reason                    string   `json:"reason_code"`
-	ApprovedRequiresApproval  *bool    `json:"approved_requires_approval,omitempty"`
-	EffectiveRequiresApproval *bool    `json:"effective_requires_approval,omitempty"`
-	ApprovedTasks             []string `json:"approved_tasks,omitempty"`
-	ObservationIDs            []string `json:"observation_ids,omitempty"`
+	DeploymentKey             string     `json:"deployment_key"`
+	DeploymentID              string     `json:"deployment_id"`
+	Resource                  string     `json:"resource,omitempty"`
+	Operation                 string     `json:"operation,omitempty"`
+	State                     string     `json:"state"`
+	Reason                    string     `json:"reason_code"`
+	ApprovedRequiresApproval  *bool      `json:"approved_requires_approval,omitempty"`
+	EffectiveRequiresApproval *bool      `json:"effective_requires_approval,omitempty"`
+	EffectiveObservedAt       *time.Time `json:"-"`
+	ApprovedTasks             []string   `json:"approved_tasks,omitempty"`
+	ObservationIDs            []string   `json:"observation_ids,omitempty"`
 }
 
 type TableStatus struct {
@@ -131,6 +132,7 @@ type grant struct {
 	approval   *bool
 	ids, tasks []string
 	ambiguous  bool
+	observedAt *time.Time
 }
 
 type authorizationTable struct {
@@ -182,6 +184,7 @@ func compareActions(ctx context.Context, catalog inventory.Snapshot, d Decision,
 		entry.ObservationIDs = sortedUnique(append(slices.Clone(desired.ids), actual.ids...))
 		entry.ApprovedRequiresApproval = desired.approval
 		entry.EffectiveRequiresApproval = actual.approval
+		entry.EffectiveObservedAt = actual.observedAt
 		switch {
 		case hasApproved && (desired.ambiguous || desired.approval == nil), hasEffective && (actual.ambiguous || actual.approval == nil):
 			entry.Reason = "authorization_condition_unknown"

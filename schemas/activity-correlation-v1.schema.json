@@ -68,7 +68,12 @@
         "span_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "gen_ai.operation.name": { "const": "execute_tool" },
         "gen_ai.tool.call.id": { "$ref": "#/$defs/text" },
-        "correlation_id": { "$ref": "#/$defs/text" }
+        "correlation_id": { "$ref": "#/$defs/text" },
+        "tool_decision": { "enum": ["allowed", "denied"] },
+        "probe": {
+          "type": "object", "required": ["change_id", "effective_revision", "deployment_release"],
+          "additionalProperties": { "$ref": "#/$defs/text" }, "maxProperties": 3
+        }
       }
     },
     "activity": {
@@ -86,7 +91,7 @@
         "configuration": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["required", "not_required", "unknown"] } } },
         "approval": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["valid", "invalid", "unknown"] } } },
         "sequence": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["before_call", "after_call", "indeterminate", "unknown"] } } },
-        "business": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["committed", "no_effect", "multiple_commits", "conflict", "reported_unlinked", "unknown"] } } }
+        "business": { "$ref": "#/$defs/claim", "properties": { "state": { "enum": ["committed", "completed_read", "no_effect", "multiple_commits", "conflict", "reported_unlinked", "unknown"] } } }
       }
     }
   }

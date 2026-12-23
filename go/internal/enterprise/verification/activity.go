@@ -32,6 +32,7 @@ type ActivityResult struct {
 	Approval           Claim            `json:"approval"`
 	Sequence           Claim            `json:"sequence"`
 	Business           Claim            `json:"business"`
+	businessProbe      *ingest.ProbeBinding
 }
 
 type ActivityReport struct {
@@ -119,6 +120,7 @@ func correlateOne(id string, g *correlation, settings func(ingest.Activity) Clai
 	if len(g.outcomes) == 1 {
 		result.BusinessObservedAt = g.outcomes[0].at
 	}
+	result.businessProbe = commonBusinessProbe(g.outcomes)
 	switch len(g.calls) {
 	case 0:
 		result.Link = "missing_tool_call"
@@ -149,6 +151,19 @@ func correlateOne(id string, g *correlation, settings func(ingest.Activity) Clai
 	return result
 }
 
+func commonBusinessProbe(events []observation[ingest.BusinessOutcome]) *ingest.ProbeBinding {
+	if len(events) == 0 || events[0].value.Probe == nil {
+		return nil
+	}
+	probe := events[0].value.Probe
+	for _, event := range events[1:] {
+		if event.value.Probe == nil || *event.value.Probe != *probe {
+			return nil
+		}
+	}
+	return probe
+}
+
 func verifyBusiness(call observation[ingest.ToolCall], events []observation[ingest.BusinessOutcome]) Claim {
 	claim := Claim{State: "unknown", Reason: "business_outcome_missing", Evidence: references(events)}
 	if len(events) == 0 {
@@ -165,7 +180,7 @@ func verifyBusiness(call observation[ingest.ToolCall], events []observation[inge
 			return Claim{State: "conflict", Reason: "business_outcome_before_call", Evidence: claim.Evidence}
 		case event.value.Outcome == "committed":
 			commits++
-		case event.value.Outcome != "no_effect":
+		case event.value.Outcome != "no_effect" && event.value.Outcome != "completed_read":
 			return Claim{State: "unknown", Reason: "business_outcome_unrecognized", Evidence: claim.Evidence}
 		}
 	}
@@ -176,6 +191,8 @@ func verifyBusiness(call observation[ingest.ToolCall], events []observation[inge
 		claim.State, claim.Reason = "conflict", "ambiguous_business_outcomes"
 	case commits == 1:
 		claim.State, claim.Reason = "committed", "business_commit_reported"
+	case events[0].value.Outcome == "completed_read":
+		claim.State, claim.Reason = "completed_read", "business_read_reported"
 	default:
 		claim.State, claim.Reason = "no_effect", "business_no_effect_reported"
 	}
