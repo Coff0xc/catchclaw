@@ -76,8 +76,8 @@ The local comparison uses exact resource and operation values and the
 source, ambiguous deployment reference, or absent deployment task table as
 unknown. A later incomplete run supersedes older coverage claims. Observations
 without a matching current directory revision are flagged for investigation.
-The report describes configured permissions and approved tasks. It does not
-infer activity or issue a production change.
+The report describes configured permissions and approved tasks. Actual activity
+requires runtime evidence. Use the findings to review the current configuration.
 
 The importer rejects unknown formats, sources, tenants and cross-region
 destinations before publishing a packet. The evidence bridge retains the

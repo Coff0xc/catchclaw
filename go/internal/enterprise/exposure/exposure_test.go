@@ -267,3 +267,19 @@ func TestUnsupportedResourcePatternStaysUnknown(t *testing.T) {
 		t.Fatalf("unsupported scope produced %+v", result)
 	}
 }
+
+func TestNarrowerConditionalGrantLeavesRequiredGap(t *testing.T) {
+	pilot := crm(t)
+	pilot.batches[2] = pilot.importWith(t, "effective-permissions", "permissions.json", func(x map[string]any) {
+		for _, raw := range x["records"].([]any) {
+			record := raw.(map[string]any)
+			if record["deployment_id"] == "support-01" && record["operation"] == "read" {
+				record["approval_required"] = true
+			}
+		}
+	})
+	result := find(t, pilot.assess(t, nil), "support-01", "read")
+	if result.State != "required_missing" || result.Reason != "effective_condition_narrower" {
+		t.Fatalf("narrower effective scope produced %+v", result)
+	}
+}
