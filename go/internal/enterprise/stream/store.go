@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -27,9 +28,10 @@ var (
 )
 
 type Store struct {
-	db     *bolt.DB
-	policy ingest.Policy
-	scope  ingest.Scope
+	db      *bolt.DB
+	policy  ingest.Policy
+	scope   ingest.Scope
+	visible atomic.Pointer[runSnapshot]
 }
 
 func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) (*Store, error) {
@@ -109,67 +111,101 @@ type Commit struct {
 // Append validates an authorized native export before indexing the observations.
 // A committed generation contains both the replay data and its event indexes.
 func (s *Store) Append(source string, raw []byte, receivedAt time.Time) (Commit, error) {
-	route, err := s.policy.Authorize(source, s.policy.Region)
+	commits, err := s.AppendBatch([]Export{{Source: source, Data: raw}}, receivedAt)
 	if err != nil {
 		return Commit{}, err
 	}
-	batch, err := ingest.Normalize(route, raw, receivedAt)
+	return commits[0], nil
+}
+
+type Export struct {
+	Source string
+	Data   []byte
+}
+
+// AppendBatch amortizes the durable commit over several exports. It preserves
+// their individual source identities and publishes no progress on a failed batch.
+func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, error) {
+	batches := make([]ingest.Batch, 0, len(exports))
+	for _, item := range exports {
+		route, err := s.policy.Authorize(item.Source, s.policy.Region)
+		if err != nil {
+			return nil, err
+		}
+		batch, err := ingest.Normalize(route, item.Data, receivedAt)
+		if err != nil {
+			return nil, err
+		}
+		if batch.Run.Scope != s.scope || !supported(batch.Run.Format) {
+			return nil, fmt.Errorf("export is outside this refund feed")
+		}
+		batches = append(batches, batch)
+	}
+	results := make([]Commit, 0, len(batches))
+	err := s.db.Update(func(tx *bolt.Tx) error {
+		for _, batch := range batches {
+			result, err := persistRun(tx, batch)
+			if err != nil {
+				return err
+			}
+			results = append(results, result)
+		}
+		return nil
+	})
 	if err != nil {
-		return Commit{}, err
+		return nil, err
 	}
-	if batch.Run.Scope != s.scope || !supported(batch.Run.Format) {
-		return Commit{}, fmt.Errorf("export is outside this refund feed")
-	}
+	return results, nil
+}
+
+func persistRun(tx *bolt.Tx, batch ingest.Batch) (Commit, error) {
 	var key runKey
 	if _, err := hex.Decode(key[:], []byte(batch.Run.RunID[len(evidence.HashPrefix):])); err != nil {
 		return Commit{}, err
 	}
 	result := Commit{SourceRunRef: batch.Run.RunID}
-	err = s.db.Update(func(tx *bolt.Tx) error {
-		meta, runs := tx.Bucket(metaBucket), tx.Bucket(runsBucket)
-		if old := runs.Get(key[:]); old != nil {
-			var run ingest.SourceRun
-			if err := json.Unmarshal(old, &run); err != nil {
-				return err
-			}
-			if run.InputDigest != batch.Run.InputDigest {
-				return fmt.Errorf("same stream batch and page carry different evidence")
-			}
-			result.Generation, result.Replayed = meta.Sequence(), true
-			return nil
+	meta, runs := tx.Bucket(metaBucket), tx.Bucket(runsBucket)
+	if old := runs.Get(key[:]); old != nil {
+		var run ingest.SourceRun
+		if err := json.Unmarshal(old, &run); err != nil {
+			return Commit{}, err
 		}
-		if err := putJSON(runs, key[:], batch.Run); err != nil {
-			return err
+		if run.InputDigest != batch.Run.InputDigest {
+			return Commit{}, fmt.Errorf("same stream batch and page carry different evidence")
 		}
-		when := sortableTime(availableAt(batch.Run))
-		if err := tx.Bucket(timeBucket).Put(append(when[:], key[:]...), nil); err != nil {
-			return err
+		result.Generation, result.Replayed = meta.Sequence(), true
+		return result, nil
+	}
+	if err := putJSON(runs, key[:], batch.Run); err != nil {
+		return Commit{}, err
+	}
+	when := sortableTime(availableAt(batch.Run))
+	if err := tx.Bucket(timeBucket).Put(append(when[:], key[:]...), nil); err != nil {
+		return Commit{}, err
+	}
+	facts, joins := tx.Bucket(factBucket), tx.Bucket(joinBucket)
+	for i, observation := range batch.Observations {
+		var record factKey
+		copy(record[:], key[:])
+		binary.BigEndian.PutUint64(record[len(key):], uint64(i))
+		if err := putJSON(facts, record[:], observation); err != nil {
+			return Commit{}, err
 		}
-		facts, joins := tx.Bucket(factBucket), tx.Bucket(joinBucket)
-		for i, observation := range batch.Observations {
-			var record factKey
-			copy(record[:], key[:])
-			binary.BigEndian.PutUint64(record[len(key):], uint64(i))
-			if err := putJSON(facts, record[:], observation); err != nil {
-				return err
-			}
-			keys, err := relationships(observation)
-			if err != nil {
-				return err
-			}
-			for _, field := range keys {
-				if err := joins.Put(append(field[:], record[:]...), nil); err != nil {
-					return err
-				}
+		keys, err := relationships(observation)
+		if err != nil {
+			return Commit{}, err
+		}
+		for _, field := range keys {
+			if err := joins.Put(append(field[:], record[:]...), nil); err != nil {
+				return Commit{}, err
 			}
 		}
-		result.Observations = len(batch.Observations)
-		result.Generation, err = meta.NextSequence()
-		return err
-	})
+	}
+	generation, err := meta.NextSequence()
 	if err != nil {
 		return Commit{}, err
 	}
+	result.Generation, result.Observations = generation, len(batch.Observations)
 	return result, nil
 }
 

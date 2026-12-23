@@ -1,0 +1,60 @@
+Windows 11 Pro build 26200, amd64, Go 1.27.3, GOMAXPROCS=16
+Intel Core i7-11800H, RAM 16948453376 bytes
+HDD WDC WD10SPZX-22Z10T1 | NVMe SSSTC CL4-8D512
+HDD build 1e9e768fa741595981fea36ba0a8f15dec3c5610
+Reference read-only build: 1e9e768 with measurement-only extraction; cached build e431155a61b555257d445fdc0bec6b2c08bff16a
+Identical 3221225472-byte completed database copied with robocopy /J
+Initial copy from HDD: 347.060 s; fresh reference and cached copies from the same NVMe database
+Read-only trials use one reopened query, 20 serial warmups, and 20 concurrent readers with 25 queries each
+Windows file cache was not flushed; new copies use new files and separate processes
+Trial stderr was empty; all 500 assertions passed per trial
+
+initial_copy [raw samples: 500; recomputed p95_ns=152085600]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=109.006
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=2437.202 median_ms=85.690 p95_ms=152.086 max_ms=242.256 mean_alloc_bytes=5540788
+--- PASS: TestRemeasureRefundStreamReads (9.32s)
+PASS
+
+warmed_cached [raw samples: 500; recomputed p95_ns=42621400]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=12.883
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=777.431 median_ms=29.247 p95_ms=42.621 max_ms=77.976 mean_alloc_bytes=4888150
+--- PASS: TestRemeasureRefundStreamReads (1.13s)
+PASS
+peak_sampled_working_set_bytes=616853504
+
+warmed_reference [raw samples: 500; recomputed p95_ns=41903400]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=10.798
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=841.559 median_ms=32.108 p95_ms=41.903 max_ms=50.304 mean_alloc_bytes=5527322
+--- PASS: TestRemeasureRefundStreamReads (1.28s)
+PASS
+
+warmed_cached_rss [raw samples: 500; recomputed p95_ns=35588300]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=11.933
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=694.354 median_ms=26.234 p95_ms=35.588 max_ms=48.011 mean_alloc_bytes=4904586
+--- PASS: TestRemeasureRefundStreamReads (1.07s)
+PASS
+
+fresh_reference [raw samples: 500; recomputed p95_ns=191768400]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=122.234
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=2919.124 median_ms=93.423 p95_ms=191.768 max_ms=441.739 mean_alloc_bytes=5549991
+--- PASS: TestRemeasureRefundStreamReads (4.62s)
+PASS
+reference-fresh unbuffered_copy_seconds=8.9831492 peak_sampled_working_set_bytes=597712896
+
+fresh_cached [raw samples: 500; recomputed p95_ns=136634300]
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=125.234
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=2539.539 median_ms=96.310 p95_ms=136.634 max_ms=181.245 mean_alloc_bytes=4926478
+--- PASS: TestRemeasureRefundStreamReads (4.03s)
+PASS
+cached-fresh unbuffered_copy_seconds=14.3568036 peak_sampled_working_set_bytes=596996096
+
+=== RUN   TestInspectRefundStreamCorpus
+    risk_stream_scale_test.go:260: normalized_records=1000009 serialized_observation_bytes=986506362 mean_observation_bytes=986.50 max_observation_bytes=1064
+--- PASS: TestInspectRefundStreamCorpus (9.02s)
+PASS
