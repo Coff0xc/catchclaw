@@ -64,17 +64,22 @@ func TestFieldPilotExercise(t *testing.T) {
 		m.Product.Matching, m.Processing.ComparablePairs, *m.Processing.MedianReductionPct, *m.Investigation.MedianReductionPct,
 		*report.OperatingCosts.NetSaved, m.Recurrence.ObservedTo30Days, m.Recurrence.RecurredWithin30Days)
 	if *fieldRehearsalOut != "" {
-		dst, err := os.OpenFile(*fieldRehearsalOut, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		encoder := json.NewEncoder(dst)
-		encoder.SetIndent("", "  ")
-		writeErr := encoder.Encode(report)
-		closeErr := dst.Close()
-		if writeErr != nil || closeErr != nil {
-			t.Fatalf("save rehearsal: write %v, close %v", writeErr, closeErr)
-		}
+		writeNewPilotProof(t, *fieldRehearsalOut, report)
+	}
+}
+
+func writeNewPilotProof(t *testing.T, path string, value any) {
+	t.Helper()
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoder := json.NewEncoder(dst)
+	encoder.SetIndent("", "  ")
+	writeErr := encoder.Encode(value)
+	closeErr := dst.Close()
+	if writeErr != nil || closeErr != nil {
+		t.Fatalf("save rehearsal: write %v, close %v", writeErr, closeErr)
 	}
 }
 
@@ -89,6 +94,7 @@ func TestFieldTemplates(t *testing.T) {
 		{"contract.json", &pilot.FieldContract{}}, {"control-export.json", &pilot.ControlExport{}},
 		{"ledger-export.json", &pilot.LedgerExport{}}, {"pairs.json", &cohort},
 		{"labels.json", &labels}, {"measurements.json", &pilot.FieldMeasurements{}}, {"watch.json", &pilot.FieldWatch{}},
+		{"crm-review-input.json", &pilot.CRMReviewInput{}},
 	} {
 		if _, err := readDocument(filepath.Join(dir, doc.name), doc.value); err != nil {
 			t.Fatalf("read template %s: %v", doc.name, err)
@@ -317,8 +323,12 @@ func TestFieldReportExposesFalseClearanceAndOperatingCost(t *testing.T) {
 
 func syntheticFieldFixture(t *testing.T) fieldFixture {
 	t.Helper()
-	f := fieldFixture{bundle: t.TempDir(), policy: filepath.Join(t.TempDir(), "contract.json"),
-		frozenAt: time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)}
+	return syntheticFieldFixtureAt(t, time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC))
+}
+
+func syntheticFieldFixtureAt(t *testing.T, frozenAt time.Time) fieldFixture {
+	t.Helper()
+	f := fieldFixture{bundle: t.TempDir(), policy: filepath.Join(t.TempDir(), "contract.json"), frozenAt: frozenAt}
 	f.reportedAt = f.frozenAt.AddDate(0, 0, 36)
 	f.contract = pilot.FieldContract{Schema: pilot.FieldContractSchema, PilotID: "synthetic-w15-field", DataClass: "synthetic",
 		Purpose: "read_only_pilot", Scope: risk.Scope{TenantID: "synthetic-tenant", Region: "test-region", Environment: "offline", Connector: "crm-synthetic"},

@@ -1,0 +1,25 @@
+{
+  "binding_template": {
+    "schema": "catchclaw.read-only-binding-template/v1",
+    "scope": { "tenant_id": "", "region": "", "environment": "", "connector": "" },
+    "expected_effective_revision": "",
+    "binding_coverage": "complete_direct_only",
+    "resource": "",
+    "shared_binding": "",
+    "read_only_binding": "",
+    "targets": [{ "deployment_id": "", "release": "" }],
+    "review_role": "",
+    "review_expires_at": null
+  },
+  "baseline_at": null,
+  "verify_at": null,
+  "owner_ref": "",
+  "probe_objects": [],
+  "recorded_change": {
+    "executed_at": null,
+    "executor_ref": "",
+    "change_receipt_ref": "",
+    "approval_ref": "",
+    "applied_bindings": [{ "deployment_id": "", "from": "", "to": "" }]
+  }
+}

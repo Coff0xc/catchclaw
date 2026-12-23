@@ -23,7 +23,8 @@
       "occurred_at": null,
       "available_at": null,
       "effect": "",
-      "outcome_ref": ""
+      "outcome_ref": "",
+      "captures": []
     }
   ]
 }

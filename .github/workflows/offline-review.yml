@@ -59,23 +59,30 @@ jobs:
         run: |
           set -euo pipefail
           kit="$RUNNER_TEMP/catchclaw-field-kit"
+          stage="$RUNNER_TEMP/catchclaw-review"
           mkdir "$kit"
           cp -R examples/enterprise/pilot/field/. "$kit/"
           (
             cd go
-            go test -c -o "$RUNNER_TEMP/field-rehearsal.test" ./cmd/pilot-report
+            go test -c -o "$stage/field-rehearsal.test" ./cmd/pilot-report
             CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-linux-amd64" ./cmd/pilot-report
             CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-windows-amd64.exe" ./cmd/pilot-report
           )
           offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
           (
             cd go/cmd/pilot-report
-            "${offline[@]}" "$RUNNER_TEMP/field-rehearsal.test" -test.v -test.run '^TestField' \
-              -field-rehearsal-out "$kit/synthetic-rehearsal.json"
+            "${offline[@]}" "$stage/field-rehearsal.test" -test.v -test.run '^TestField' \
+              -field-rehearsal-out "$kit/synthetic-rehearsal.json" \
+              -field-native-receipt-out "$kit/synthetic-crm-receipt.json" \
+              -field-native-comparison-out "$kit/synthetic-crm-comparison.json"
           )
           jq -e '.status == "synthetic" and .comparison.processing_seconds.comparable_pairs == 20 and
             .comparison.catchclaw.matching == 20 and .comparison.recurrence.observed_to_30_days == 3 and
             .comparison.field_open_requirements == ["field_materials_unavailable"]' "$kit/synthetic-rehearsal.json"
+          jq -e '.status == "synthetic" and .comparison.catchclaw.matching == 20 and
+            .comparison.processing_seconds.comparable_pairs == 20' "$kit/synthetic-crm-comparison.json"
+          jq -e '.data_class == "synthetic" and .observation.close_recommended and
+            (.verification.readback | length) == 3 and (.verification.probes | length) == 12' "$kit/synthetic-crm-receipt.json"
           (cd "$kit" && sha256sum ./*.json pilot-report-linux-amd64 pilot-report-windows-amd64.exe > SHA256SUMS)
       - uses: actions/upload-artifact@v7
         with:
@@ -90,6 +97,7 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/catchclaw-review/catchclaw
+            ${{ runner.temp }}/catchclaw-review/field-rehearsal.test
             ${{ runner.temp }}/catchclaw-review/crm-review.zip
             ${{ runner.temp }}/catchclaw-review/refund-review.zip
             ${{ runner.temp }}/catchclaw-review/synthetic-comparison.json
@@ -112,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x review-input/catchclaw
+          chmod +x review-input/catchclaw review-input/field-rehearsal.test
           mkdir review-result
           cat /proc/sys/kernel/random/boot_id > review-result/boot-id.txt
           offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
@@ -124,6 +132,12 @@ jobs:
             --policy examples/enterprise/behavior/reviewer-policy.json --require-match > review-result/refund.json
           jq -e '.build_matches and .state == "matched" and .computed.decision == "violated" and
             .computed.transaction_count == 2 and .computed.gross_minor == 12000 and .computed.historical_excess_minor == 2000' review-result/refund.json
+          output="$PWD/review-result/native-field-crm.json"
+          (
+            cd go/cmd/pilot-report
+            "${offline[@]}" ../../../review-input/field-rehearsal.test -test.run '^TestFieldNativeCRMReceipts$' \
+              -field-native-receipt-out "$output"
+          )
       - uses: actions/upload-artifact@v7
         with:
           name: offline-review-result-${{ matrix.reviewer }}
@@ -152,4 +166,6 @@ jobs:
           fi
           cmp "$left/crm.json" "$right/crm.json"
           cmp "$left/refund.json" "$right/refund.json"
-          sha256sum "$left/crm.json" "$right/crm.json" "$left/refund.json" "$right/refund.json"
+          cmp "$left/native-field-crm.json" "$right/native-field-crm.json"
+          sha256sum "$left/crm.json" "$right/crm.json" "$left/refund.json" "$right/refund.json" \
+            "$left/native-field-crm.json" "$right/native-field-crm.json"

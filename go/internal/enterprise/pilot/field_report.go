@@ -95,6 +95,15 @@ func (e FieldEvidence) CompareField(c FieldContract, authorizationRef string, fr
 			receiptRefs[run.ReceiptRef] || receipts[run.CaseID][run.Method].ReceiptRef != "" {
 			return FieldReport{}, fmt.Errorf("observation_missing_independent_receipt_or_outside_frozen_pair")
 		}
+		if run.Method == Product && (c.DataClass == "field" || pair.control.CRMReview != nil) {
+			receipt, err := e.crmReceipt(c, frozen, pair)
+			if err != nil {
+				return FieldReport{}, err
+			}
+			if !receipt.Observation.matches(run) || receipt.RecordedChange != nil && run.ReviewerRef == receipt.RecordedChange.ExecutorRef {
+				return FieldReport{}, fmt.Errorf("product_observation_does_not_match_independent_receipt")
+			}
+		}
 		if receipts[run.CaseID] == nil {
 			receipts[run.CaseID] = make(map[string]FieldRun, 2)
 		}
@@ -154,7 +163,7 @@ func (r FieldRun) valid(pair matchedPair, frozenAt, now time.Time) bool {
 		r.ConfirmedAt != nil && !r.ConfirmedAt.Before(frozenAt) && !r.ConfirmedAt.After(now) &&
 		(r.ReviewFinishedAt == nil && !r.Closed && present(r.WaitingSource) ||
 			r.ReviewFinishedAt != nil && !r.ReviewFinishedAt.After(now)) &&
-		slices.Contains(r.EvidenceRefs, pair.controlRef) && slices.Contains(r.EvidenceRefs, pair.ledgerRef)
+		slices.Contains(r.EvidenceRefs, pair.control.EvidenceRef) && slices.Contains(r.EvidenceRefs, pair.ledger.EvidenceRef)
 }
 
 func (e FieldEvidence) auditPairs(matched map[string]matchedPair, receipts map[string]map[string]FieldRun) ([]PairAudit, map[string]closedRoot, error) {
@@ -177,7 +186,7 @@ func (e FieldEvidence) auditPairs(matched map[string]matchedPair, receipts map[s
 		} else if existing.Closed || product.Closed {
 			closed[pair.root] = closedRoot{version: pair.Version, changedAt: pair.changedAt}
 		}
-		audit = append(audit, PairAudit{p, pair.root, pair.controlRef, pair.ledgerRef,
+		audit = append(audit, PairAudit{p, pair.root, pair.control.EvidenceRef, pair.ledger.EvidenceRef,
 			existing.ReceiptRef, existing.ReviewerRef, product.ReceiptRef, product.ReviewerRef})
 	}
 	return audit, closed, nil

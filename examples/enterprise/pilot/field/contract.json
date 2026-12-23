@@ -19,11 +19,21 @@
   "evidence_from": null,
   "control_source": {
     "system_of_record": "",
-    "read_grant_ref": ""
+    "read_grant_ref": "",
+    "feeds": [
+      { "source_id": "", "format": "catchclaw.agent-directory-export/v1" },
+      { "source_id": "", "format": "catchclaw.task-authorization-export/v1" },
+      { "source_id": "", "format": "catchclaw.effective-permissions-export/v1" },
+      { "source_id": "", "format": "catchclaw.otel-tool-calls-export/v1" },
+      { "source_id": "", "format": "catchclaw.approval-events-export/v1" }
+    ]
   },
   "ledger_source": {
     "system_of_record": "",
-    "read_grant_ref": ""
+    "read_grant_ref": "",
+    "feeds": [
+      { "source_id": "", "format": "catchclaw.business-outcomes-export/v1" }
+    ]
   },
   "admission": {
     "residency_ref": "",

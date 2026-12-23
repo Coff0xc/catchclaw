@@ -59,8 +59,8 @@ type ProbeCheck struct {
 	Claim
 }
 
-// Evaluate independently checks the effective snapshot and the results of
-// version-bound synthetic probes. The plan must be recomputed from its baseline.
+// Evaluate independently checks the effective snapshot and the observed results
+// of version-bound probes. The plan must be recomputed from its baseline.
 func Evaluate(plan remediation.Plan, change ChangeReceipt, c risk.Case, catalog inventory.Snapshot, config exposure.Report, activity ActivityReport, batches []ingest.Batch) (Record, error) {
 	if change.Schema != "catchclaw.change-receipt/v1" || change.Scope != c.Scope || change.PlanRef != plan.ID ||
 		strings.TrimSpace(change.ExecutorRef) == "" || strings.TrimSpace(change.ChangeID) == "" || strings.TrimSpace(change.EffectiveRevision) == "" ||

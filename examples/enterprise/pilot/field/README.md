@@ -20,12 +20,12 @@ Keep private material in the approved region and controlled workspace. Use opaqu
 
 From the repository's `go` directory, build with `go build -trimpath -o pilot-report ./cmd/pilot-report` or use `-o pilot-report.exe` on Windows. Put the executable and rollback build in the approved local environment. Use `$pilot` for its path, `$contract` for the independently managed authorization file and `$bundle` for a fresh customer bundle directory. Save all JSON as UTF-8.
 
-The [offline workflow](https://github.com/Coff0xc/catchclaw/actions/workflows/offline-review.yml) publishes a seven-day `field-pilot-kit` artifact with Linux and Windows amd64 executables, templates, checksums and the synthetic rehearsal report. On Linux, give the downloaded executable permission to run with `chmod +x pilot-report-linux-amd64`.
+The [offline workflow](https://github.com/Coff0xc/catchclaw/actions/workflows/offline-review.yml) publishes a seven-day `field-pilot-kit` artifact with Linux and Windows amd64 executables, templates, checksums, the synthetic paired reports and a native CRM receipt. On Linux, give the downloaded executable permission to run with `chmod +x pilot-report-linux-amd64`.
 
 1. Review the actual S2 evidence and revocation status, then run the admission check. A successful check confirms that the supplied contract is complete and active. The owner's approval and the source evidence substantiate the authorization.
 2. Copy the two [control](control-export.json) and [ledger](ledger-export.json) export templates and the [pairs](pairs.json) and [labels](labels.json) workbooks to the bundle directory. Complete them with approved records and get the label decisions attested before running either review method.
 3. Freeze the inputs with the command below. Preserve the successful `freeze.json` and its independent approval record. Copy its `freeze_digest` into [measurements.json](measurements.json) and [watch.json](watch.json). Start a separately attested cohort for corrected evidence and preserve the prior freeze and original root IDs.
-4. Collect each method's receipt independently and append the customer watch records. Save a fresh report at every review. The exit check writes the report before returning a failing status when requirements remain open.
+4. Generate CatchClaw receipts from frozen CRM evidence and collect each method's receipt independently. Append the customer watch records and save a fresh report at every review. The exit check writes the report before returning a failing status when requirements remain open.
 
 ~~~sh
 "$pilot" field admit --contract "$contract"
@@ -34,7 +34,7 @@ The [offline workflow](https://github.com/Coff0xc/catchclaw/actions/workflows/of
 "$pilot" field report --contract "$contract" --bundle "$bundle" --require-ready > "$bundle/exit-review.json"
 ~~~
 
-For a same-scope renewal, retain the original contract and freeze. The authorization owner supplies a new contract with a distinct `authorization_ref` and the previous grant's reference in `renews_authorization_ref`. Pass the original as `--contract` and each independently retained renewal as `--renewal PATH` in order to `admit` and `report`. The latest grant must be active and start within the preceding grant's retention window. Continued custody and any renewed source grant remain subject to approval. The report identifies the current approval while retaining its original freeze and observations.
+For a same-scope renewal, retain the original contract and freeze. The authorization owner supplies a new contract with a distinct `authorization_ref` and the previous grant's reference in `renews_authorization_ref`. Pass the original as `--contract` and each independently retained renewal as `--renewal PATH` in order to `admit`, `receipt` and `report`. The latest grant must be active and start within the preceding grant's retention window. Continued custody and any renewed source grant remain subject to approval. The report identifies the current approval while retaining its original freeze and observations.
 
 At revocation or end of authorized custody, the customer operator stops the trial, revokes the export grants and records the custody decision. Roll back to the approved manual workflow and retain evidence within the customer's approved policy.
 
@@ -46,11 +46,23 @@ Both sides produce one minimized row per change keyed by `change_id`, `object_re
 - Business owners export final effects using `committed`, `no_effect`, `partial`, `reversed` or `unknown`. Their evidence supports the transaction IDs, duplicate attempts, reversals and confirmed absence of effects where applicable.
 - For missing or conflicting facts use `incomplete` or `conflicting` coverage and reference the authorized source's gap record. A reliable effect source is required for the field trial's business conclusions.
 
+## Generate an independently replayable CRM receipt
+
+The first field workflow checks the shared CRM direct read and update bindings. Register each approved feed in its source grant. The control custodian registers directory, task authorization, effective permissions, tool calls and approval events. The separate ledger custodian registers business outcomes.
+
+Set `crm_review` on each control row using the [CRM input template](crm-review-input.json). Supply the scoped binding template, baseline and verification times, approved probe objects, actual change and approval receipts, executor, and applied binding changes. Set the paired `object_ref` to the CRM resource. Place each minimized, versioned source object under `captures[].export`, with its own `available_at` and `evidence_ref`. The control side provides the before and after configuration and probe evidence. The ledger side provides the independently observed outcomes for that change, version and probe. [Synthetic CRM source examples](https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise/crm)
+
+~~~sh
+"$pilot" field receipt --contract "$contract" --bundle "$bundle" --case F01 > "$bundle/F01-receipt.json"
+~~~
+
+The receipt recomputes the earlier plan, compares the applied bindings and evaluates the post-change effective version and required probes using the existing W13 evaluator. It preserves evidence gaps and known regressions. Customer operators carry out changes and closure in their own systems. An independent reviewer reruns the same frozen case and checks `observation.receipt_ref`. Build identity and the current authorization accompany the result.
+
 ## Collect the paired reviews
 
 The templates allocate 20 slots in alternating review order across permission tightening, normal dependencies, evidence backfill, recurrence, duplicate attempts and partial effects. Assign one comparison per root cause and keep all six scenarios represented. Freeze the common evidence cutoff for each pair. For a recurrence sample, capture the original closure timestamp, version and receipt in `prior_closure` so the root can still be followed while it is open again. When labels disagree record both the disagreement and the adjudication references.
 
-For each case and method, record the reviewer and receipt, product or baseline decision, evidence state, business state, closure recommendation, actual customer closure, reason codes and both source references. The authorized reviewer records `confirmed_at` when the method receives the confirmed case and `review_finished_at` when independent review finishes. Include evidence assembly, investigation, backfill and false-positive review in `person_minutes`. Record `waiting_source` for an unfinished review. Log one-time onboarding and ongoing upkeep for the same measurement window. The kit consumes the observation receipts from the authorized customer workflow. The customer and integration owner verify the actual platform's field mapping and the product evidence used in each run.
+For the CatchClaw arm, copy the receipt's `observation` and add the independent reviewer, timing, effort and actual closure fields. The comparison regenerates the native receipt and checks the decision, reasons, evidence and reviewer independence from the change executor. For both arms, record `confirmed_at` when the method receives the confirmed case and `review_finished_at` when independent review finishes. Include evidence assembly, investigation, backfill and false-positive review in `person_minutes`. Record `waiting_source` for an unfinished review. Log one-time onboarding and ongoing upkeep for the same measurement window.
 
 ## Follow the original root for 30 days
 
@@ -62,4 +74,4 @@ The report distinguishes a pending window, a coverage gap and a missing record. 
 
 The exit report includes the complete paired root count, median and P90 for each method, median paired percentage reduction, waiting sources, four quality failure counts, net observed effort after onboarding and upkeep, and recurrence coverage. The field thresholds are 20 complete root pairs, a 30% median processing-cycle reduction, a 50% median investigation-effort reduction and zero critical misses, evidence false clearances, false closures and unexpected severe business regressions on the labeled set. A quality failure returns the workflow to independent manual review. Offset savings calls for a recorded scope decision. The field status `ready_for_independent_review` prepares the evidence for a customer decision.
 
-Run `go test -v -count=1 ./cmd/pilot-report -run '^TestField'` from the `go` directory for the synthetic rehearsal with simulated time and results. This exercises admission, freezing, all 20 paired slots and the 30-day boundary, including incomplete records. A separate holdout is required for precision claims.
+Run `go test -v -count=1 ./cmd/pilot-report -run '^TestField'` from the `go` directory. The native rehearsal evaluates 20 paired CRM cases from synthetic source records, including missing evidence, duplicate attempts, partial changes and business regressions. Timing and watch windows use a rehearsal clock. A separate holdout is required for precision claims.
