@@ -222,7 +222,7 @@ jobs:
             exit 1
           fi
           grep -q tenant_mismatch "$work/error"
-          test "$(find "$work/out" -type f | wc -l)" -eq 1
+          test "$(find "$work/out" -maxdepth 1 -type f -name 'run-*.json' | wc -l)" -eq 1
           for pair in approved-tasks:tasks effective-permissions:permissions; do
             ./catchclaw risk import --policy "$work/policy.json" --source "${pair%:*}" \
               --region eu-demo --input "$examples/${pair#*:}.json"

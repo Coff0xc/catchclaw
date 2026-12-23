@@ -23,6 +23,11 @@ func Publish(root *os.Root, batch Batch) (name string, replayed bool, err error)
 		return "", false, failure("invalid_context", "missing normalized run identity")
 	}
 	name = "run-" + strings.TrimPrefix(batch.Run.RunID, evidence.HashPrefix) + ".json"
+	defer func() {
+		if err == nil {
+			indexPublishedPacket(root, name, batch)
+		}
+	}()
 	if found, err := checkExisting(root, name, batch); found || err != nil {
 		return name, found, err
 	}
