@@ -30,13 +30,15 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 			return runRiskCorrelate(args[1:], output, diagnostics)
 		case "behavior":
 			return runRiskBehavior(args[1:], output, diagnostics)
+		case "stream":
+			return runRefundStream(args[1:], output, diagnostics)
 		case "verify":
 			return runRiskVerify(args[1:], output, diagnostics)
 		case "review":
 			return runRiskReview(args[1:], output, diagnostics)
 		}
 	}
-	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|behavior|verify|review> [flags]")
+	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|behavior|stream|verify|review> [flags]")
 }
 
 func runRiskImport(args []string, output, diagnostics io.Writer) error {
