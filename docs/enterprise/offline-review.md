@@ -9,8 +9,10 @@ Use Bash with `jq` and a build from the same revision as the examples. The sampl
 ```sh
 bash examples/enterprise/crm/verification/pack-review.sh /path/to/catchclaw crm-review.zip
 /path/to/catchclaw risk review replay --bundle crm-review.zip \
-  --policy examples/enterprise/crm/import-policy.json --require-match
+  --policy examples/enterprise/crm/verification/reviewer-policy.json --require-match
 ```
+
+For the delegated refund scenario, run `bash examples/enterprise/behavior/pack-review.sh /path/to/catchclaw refund-review.zip` and replay with `--bundle refund-review.zip --policy examples/enterprise/behavior/reviewer-policy.json --require-match`. The task package uses a distinct scope and freezes the #52 task ID, event and collection cutoffs, and rule revision. For both packages, use verified operator-managed copies of the reviewer policies.
 
 For an independent reviewer, configure a separate operator policy with the required source IDs and formats in the exact tenant, region, environment and connector. The named recipient occupies the scoped `verification_reviewers` role. Confirm the independent source permissions and retention window before sharing the ZIP. The example policy demonstrates the shape. Keep archive, backup and result access in the authorized region, record recipients and disposal dates, and remove their copies when custody ends. Temporary replay material is removed at process exit. CI retains synthetic artifacts for seven days.
 
@@ -20,7 +22,7 @@ The replay recalculates the archived plan and post-change checks in a temporary 
 
 ## Check compatibility and rollback
 
-Use the [legacy comparison](../../examples/enterprise/crm/verification/legacy-replay.sh) with the W13 baseline (`deb306b`) and current executable. It imports prior v1 packets with W13, runs the same correlation query with the previous and current builds, and switches back to W13 on the same packet directory. The three reports must match byte for byte. The standalone [offline workflow](../../.github/workflows/offline-review.yml) also builds one archive, recomputes it on two Linux runners with isolated network namespaces, checks that their boot IDs differ and compares the complete results.
+Use the [legacy comparison](../../examples/enterprise/crm/verification/legacy-replay.sh) with the W13 baseline (`deb306b`) and current executable. It imports prior v1 packets with W13, runs the same correlation query with the previous and current builds, and switches back to W13 on the same packet directory. The three reports must match byte for byte. The standalone [offline workflow](../../.github/workflows/offline-review.yml) builds both archives, recomputes them on two Linux runners with isolated network namespaces, checks that their boot IDs differ and compares the complete results. It also publishes the 23-case [synthetic comparison](../../examples/enterprise/pilot/README.md).
 
 Preserve previous artifacts and evidence. When a newer component is unavailable, use the previous tested v1 workflow for old-format inputs and the indexed-query rollback option documented for W26. The review archive remains available to a build supporting its recorded rule set. New rule sets and result differences require explicit independent review before trusting the result.
 

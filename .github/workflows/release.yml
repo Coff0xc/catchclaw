@@ -89,6 +89,11 @@ jobs:
           done
           mkdir -p examples/enterprise/crm/verification
           cp ../examples/enterprise/crm/verification/*.json examples/enterprise/crm/verification/
+          cp ../examples/enterprise/crm/verification/*.sh examples/enterprise/crm/verification/
+          mkdir -p examples/enterprise/behavior/demo examples/enterprise/pilot
+          cp ../examples/enterprise/behavior/*.json ../examples/enterprise/behavior/*.sh ../examples/enterprise/behavior/README.md examples/enterprise/behavior/
+          cp ../examples/enterprise/behavior/demo/*.json examples/enterprise/behavior/demo/
+          cp ../examples/enterprise/pilot/labels-v1.json ../examples/enterprise/pilot/README.md examples/enterprise/pilot/
           cp ../schemas/*.schema.json schemas/
           if [ "${{ matrix.goos }}" = "windows" ]; then
             zip -r "${{ matrix.archive }}" "${{ matrix.artifact }}" LICENSE LEGAL.md examples schemas
