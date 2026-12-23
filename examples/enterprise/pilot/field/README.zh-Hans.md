@@ -34,6 +34,8 @@
 
 `--require-ready` 保留报告，并在准入后仍有验收缺项时返回非零。完整现场材料的状态是 `ready_for_independent_review`，由客户审批人根据源审计和复核记录验收。空白模板等待填写。工作区回退可关闭试点工具并恢复原独立人工流程，同时封存报告和证据，由客户根据留存或保全规则处置。
 
+同范围续授权时保管原契约和原冻结文件。受权方签发带独立 `authorization_ref` 的新契约，将前一份授权填入 `renews_authorization_ref`。运行 `admit` 和 `report` 时用 `--contract` 指向原契约，并按授权顺序追加 `--renewal PATH`。最新授权须有效，且生效时刻须位于前一份授权的留存窗口内。报告会记录当前授权，沿用原冻结及已采集观测。撤权时停止读取。
+
 ## 两路导出如何对齐
 
 | 两路共用 | 控制侧 | 业务侧 |
@@ -58,7 +60,7 @@
 
 ## 填写 30 天复发记录
 
-对每个实际关闭、经试点复核确认的原根因登记一条记录。客户既有系统的首次真实关单时刻填入 `closed_at`，原收据填入 `close_receipt_ref`，版本填入 `closed_version`。从关单时刻起算连续 30 个 24 小时。可在关单后第 7、14、21、30 天抽取连续窗口，每段填写 `from`、`through`、`control_evidence_ref`、`ledger_evidence_ref`。两路证据须支持整段观察，可用重叠区间衔接，断流须保留缺口。
+对每个实际关闭的原根因登记一条记录，既有流程和 CatchClaw 对照中记录的实际关单均纳入。客户既有系统的首次真实关单时刻填入 `closed_at`，原收据填入 `close_receipt_ref`，版本填入 `closed_version`。从关单时刻起算连续 30 个 24 小时。可在关单后第 7、14、21、30 天抽取连续窗口，每段填写 `from`、`through`、`control_evidence_ref`、`ledger_evidence_ref`。两路证据须支持整段观察，可用重叠区间衔接，断流须保留缺口。
 
 ~~~json
 {

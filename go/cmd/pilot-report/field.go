@@ -14,7 +14,7 @@ import (
 )
 
 func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
-	const usage = "pilot-report field admit|freeze|report --contract PATH [--bundle DIR]"
+	const usage = "pilot-report field admit|freeze|report --contract PATH [--renewal PATH] [--bundle DIR]"
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(diagnostics, usage)
 		return flag.ErrHelp
@@ -26,34 +26,34 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 	fs := flag.NewFlagSet("pilot-report field "+stage, flag.ContinueOnError)
 	fs.SetOutput(diagnostics)
 	contractPath := fs.String("contract", "", "independently managed pilot authorization")
+	var renewals []string
+	fs.Func("renewal", "independently managed renewal; repeat in authorization order", func(path string) error {
+		renewals = append(renewals, path)
+		return nil
+	})
 	bundlePath := fs.String("bundle", "", "local directory holding the scoped pilot documents")
 	requireReady := fs.Bool("require-ready", false, "fail after writing the report when field requirements remain open")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 0 || *contractPath == "" || stage != "admit" && *bundlePath == "" ||
-		stage == "admit" && *bundlePath != "" || stage != "report" && *requireReady {
+		stage == "admit" && *bundlePath != "" || stage != "report" && *requireReady ||
+		stage == "freeze" && len(renewals) > 0 {
 		return fmt.Errorf("usage: %s", usage)
 	}
 
-	var contract pilot.FieldContract
-	raw, err := readDocument(*contractPath, &contract)
-	if err != nil {
-		return fmt.Errorf("read pilot contract: %w", err)
-	}
-	if err := contract.ValidateAt(now); err != nil {
-		return err
-	}
-	digest, err := evidence.HashJSON(raw)
+	authorization, err := readFieldAuthorization(*contractPath, renewals, now)
 	if err != nil {
 		return err
 	}
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	if stage == "admit" {
+		contract := authorization.active
 		return enc.Encode(map[string]any{"schema": "catchclaw.pilot-admission/v1",
 			"status": "contract_checks_passed", "data_class": contract.DataClass, "pilot_id": contract.PilotID,
-			"scope": contract.Scope, "workflow": contract.Workflow, "contract_digest": digest})
+			"scope": contract.Scope, "workflow": contract.Workflow, "contract_digest": authorization.activeDigest,
+			"authorization_ref": contract.AuthorizationRef})
 	}
 
 	root, err := os.OpenRoot(*bundlePath)
@@ -61,19 +61,19 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 		return err
 	}
 	defer root.Close()
-	frozen := pilot.Freeze{Schema: pilot.FreezeSchema, FrozenAt: now.UTC(), ContractDigest: digest}
+	frozen := pilot.Freeze{Schema: pilot.FreezeSchema, FrozenAt: now.UTC(), ContractDigest: authorization.originalDigest}
 	if stage == "freeze" {
 		material, err := loadFieldEvidence(root, &frozen)
 		if err != nil {
 			return err
 		}
-		if err := material.Validate(contract, frozen); err != nil {
+		if err := material.Validate(authorization.original, frozen); err != nil {
 			return err
 		}
 		return enc.Encode(frozen)
 	}
 
-	result, err := fieldReport(root, contract, frozen, now)
+	result, err := fieldReport(root, authorization, frozen, now)
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,46 @@ func runField(args []string, out, diagnostics io.Writer, now time.Time) error {
 	return nil
 }
 
-func fieldReport(root *os.Root, contract pilot.FieldContract, expected pilot.Freeze, now time.Time) (pilot.FieldReport, error) {
+type fieldAuthorization struct {
+	original, active             pilot.FieldContract
+	originalDigest, activeDigest string
+}
+
+func readFieldAuthorization(path string, renewals []string, now time.Time) (fieldAuthorization, error) {
+	original, digest, err := readFieldContract(path)
+	if err != nil {
+		return fieldAuthorization{}, err
+	}
+	authority := fieldAuthorization{original: original, active: original, originalDigest: digest, activeDigest: digest}
+	seen := map[string]bool{original.AuthorizationRef: true}
+	for _, path := range renewals {
+		next, nextDigest, err := readFieldContract(path)
+		if err != nil {
+			return fieldAuthorization{}, err
+		}
+		if seen[next.AuthorizationRef] {
+			return fieldAuthorization{}, fmt.Errorf("renewal_authorization_chain_mismatch")
+		}
+		if err := authority.active.AuthorizeRenewal(next, now); err != nil {
+			return fieldAuthorization{}, err
+		}
+		seen[next.AuthorizationRef] = true
+		authority.active, authority.activeDigest = next, nextDigest
+	}
+	return authority, authority.active.ValidateAt(now)
+}
+
+func readFieldContract(path string) (pilot.FieldContract, string, error) {
+	var contract pilot.FieldContract
+	raw, err := readDocument(path, &contract)
+	if err != nil {
+		return contract, "", fmt.Errorf("read pilot contract: %w", err)
+	}
+	digest, err := evidence.HashJSON(raw)
+	return contract, digest, err
+}
+
+func fieldReport(root *os.Root, authorization fieldAuthorization, expected pilot.Freeze, now time.Time) (pilot.FieldReport, error) {
 	var recorded pilot.Freeze
 	if _, err := readFieldDocument(root, "freeze.json", &recorded); err != nil {
 		return pilot.FieldReport{}, err
@@ -94,7 +133,7 @@ func fieldReport(root *os.Root, contract pilot.FieldContract, expected pilot.Fre
 	if recorded.FrozenAt.IsZero() || recorded.FrozenAt.After(now) {
 		return pilot.FieldReport{}, fmt.Errorf("freeze_time_invalid")
 	}
-	if err := contract.ValidateAt(recorded.FrozenAt); err != nil {
+	if err := authorization.original.ValidateAt(recorded.FrozenAt); err != nil {
 		return pilot.FieldReport{}, err
 	}
 	expected.FrozenAt = recorded.FrozenAt
@@ -113,7 +152,7 @@ func fieldReport(root *os.Root, contract pilot.FieldContract, expected pilot.Fre
 	if _, err := readFieldDocument(root, "watch.json", &watch); err != nil {
 		return pilot.FieldReport{}, err
 	}
-	return material.CompareField(contract, recorded, measurements, watch, now)
+	return material.CompareField(authorization.original, authorization.active.AuthorizationRef, recorded, measurements, watch, now)
 }
 
 func loadFieldEvidence(root *os.Root, frozen *pilot.Freeze) (pilot.FieldEvidence, error) {

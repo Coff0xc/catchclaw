@@ -214,6 +214,93 @@ func TestFieldWatchRetainsGapsKnownRecurrenceAndPendingPairs(t *testing.T) {
 	wantFieldError(t, f, "report", "watch_entry_lacks_matching_closure_or_has_invalid_evidence_window")
 }
 
+func TestFieldWatchUsesActualClosuresInEitherArm(t *testing.T) {
+	f := syntheticFieldFixture(t)
+	f.freeze(t)
+	f.measure.Runs[12].Closed = true // Only the existing process records the closure of root-07.
+	f.writeProgress(t)
+	result := f.report(t)
+	if r := result.Comparison.Recurrence; r.ClosedRoots != 4 || r.WithoutFollowUp != 1 ||
+		result.FollowUps[3].RootCauseID != "root-07" || result.FollowUps[3].State != "missing" {
+		t.Fatalf("missing customer closure or follow-up: %+v", r)
+	}
+	watch := f.watch.Roots[0]
+	watch.RootCauseID, watch.CloseRef = "root-07", "baseline-customer-closure-07"
+	f.watch.Roots = append(f.watch.Roots, watch)
+	f.writeProgress(t)
+	if r := f.report(t).Comparison.Recurrence; r.ClosedRoots != 4 || r.WithoutFollowUp != 0 || r.ObservedTo30Days != 4 {
+		t.Fatalf("existing-process closure was not followed: %+v", r)
+	}
+}
+
+func TestFieldRenewalPreservesOriginalFreezeAndFollowUps(t *testing.T) {
+	f := syntheticFieldFixture(t)
+	f.contract.ValidUntil = f.frozenAt.AddDate(0, 0, 12)
+	f.contract.RetainUntil = f.frozenAt.AddDate(0, 0, 16)
+	writePilotFile(t, f.policy, f.contract)
+	f.freeze(t)
+	wantFieldError(t, f, "report", "read_only_authorization_inactive")
+
+	first := f.contract
+	first.RenewsRef, first.AuthorizationRef = f.contract.AuthorizationRef, "renewal-1"
+	first.ValidFrom = f.frozenAt.AddDate(0, 0, 14)
+	first.ValidUntil, first.RetainUntil = f.frozenAt.AddDate(0, 0, 24), f.frozenAt.AddDate(0, 0, 28)
+	first.ControlSource.ReadGrantRef = "rotated-read-grant"
+	second := first
+	second.RenewsRef, second.AuthorizationRef = first.AuthorizationRef, "renewal-2"
+	second.ValidFrom = f.frozenAt.AddDate(0, 0, 24)
+	second.ValidUntil = f.reportedAt.AddDate(0, 0, 7)
+	second.RetainUntil = second.ValidUntil.AddDate(0, 0, 2)
+	firstPath := filepath.Join(t.TempDir(), "renewal-1.json")
+	secondPath := filepath.Join(t.TempDir(), "renewal-2.json")
+	writePilotFile(t, firstPath, first)
+	writePilotFile(t, secondPath, second)
+
+	args := append(f.args("report"), "--renewal", firstPath, "--renewal", secondPath)
+	var out bytes.Buffer
+	if err := runField(args, &out, io.Discard, f.reportedAt); err != nil {
+		t.Fatal(err)
+	}
+	var report pilot.FieldReport
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.AuthorizationRef != second.AuthorizationRef || report.FreezeDigest != f.measure.FreezeDigest ||
+		report.Comparison.Processing.ComparablePairs != 20 || report.Comparison.Recurrence.ObservedTo30Days != 3 {
+		t.Fatalf("renewal did not preserve frozen results: %+v", report)
+	}
+
+	for _, tc := range []struct {
+		name, code string
+		alter      func(*pilot.FieldContract)
+	}{
+		{"wrong predecessor", "renewal_authorization_chain_mismatch", func(c *pilot.FieldContract) { c.RenewsRef = "unrelated" }},
+		{"new region", "renewal_scope_changed", func(c *pilot.FieldContract) { c.Scope.Region = "another-region" }},
+		{"source change", "renewal_scope_changed", func(c *pilot.FieldContract) { c.LedgerSource.SystemOfRecord = "unrelated-ledger" }},
+		{"custody gap", "renewal_custody_window_invalid", func(c *pilot.FieldContract) {
+			c.ValidFrom = first.RetainUntil.Add(time.Second)
+		}},
+		{"active renewal revoked", "read_only_authorization_inactive", func(c *pilot.FieldContract) {
+			c.RevokedAt = new(f.reportedAt.Add(-time.Hour))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rejected := second
+			tc.alter(&rejected)
+			writePilotFile(t, secondPath, rejected)
+			if err := runField(args, io.Discard, io.Discard, f.reportedAt); err == nil || !strings.Contains(err.Error(), tc.code) {
+				t.Fatalf("got %v, want %s", err, tc.code)
+			}
+		})
+	}
+	writePilotFile(t, secondPath, second)
+	f.contract.RevokedAt = new(f.frozenAt.Add(time.Hour))
+	writePilotFile(t, f.policy, f.contract)
+	if err := runField(args, io.Discard, io.Discard, f.reportedAt); err == nil || !strings.Contains(err.Error(), "read_only_authorization_inactive") {
+		t.Fatalf("renewal accepted a revoked original grant: %v", err)
+	}
+}
+
 func TestFieldReportExposesFalseClearanceAndOperatingCost(t *testing.T) {
 	f := syntheticFieldFixture(t)
 	f.freeze(t)

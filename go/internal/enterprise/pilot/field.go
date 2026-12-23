@@ -30,6 +30,7 @@ type FieldContract struct {
 	Workflow         string      `json:"workflow"`
 	PlatformVersion  string      `json:"platform_version"`
 	AuthorizationRef string      `json:"authorization_ref"`
+	RenewsRef        string      `json:"renews_authorization_ref,omitempty"`
 	ApprovedByRef    string      `json:"approved_by_ref"`
 	ValidFrom        time.Time   `json:"valid_from"`
 	ValidUntil       time.Time   `json:"valid_until"`
@@ -81,6 +82,30 @@ func (c FieldContract) ValidateAt(at time.Time) error {
 		return fmt.Errorf("s2_admission_evidence_incomplete")
 	}
 	return nil
+}
+
+// AuthorizeRenewal preserves the original trial's data scope and custody chain.
+// The current grant may have new custodians, control evidence and read grants.
+func (c FieldContract) AuthorizeRenewal(next FieldContract, now time.Time) error {
+	if err := c.ValidateAt(c.ValidFrom); err != nil {
+		return err
+	}
+	if c.RevokedAt != nil && !now.Before(*c.RevokedAt) {
+		return fmt.Errorf("read_only_authorization_inactive")
+	}
+	if next.RenewsRef != c.AuthorizationRef || next.AuthorizationRef == c.AuthorizationRef {
+		return fmt.Errorf("renewal_authorization_chain_mismatch")
+	}
+	if next.PilotID != c.PilotID || next.DataClass != c.DataClass || next.Purpose != c.Purpose ||
+		next.Scope != c.Scope || next.Workflow != c.Workflow || next.PlatformVersion != c.PlatformVersion ||
+		!next.EvidenceFrom.Equal(c.EvidenceFrom) || next.ControlSource.SystemOfRecord != c.ControlSource.SystemOfRecord ||
+		next.LedgerSource.SystemOfRecord != c.LedgerSource.SystemOfRecord {
+		return fmt.Errorf("renewal_scope_changed")
+	}
+	if next.ValidFrom.Before(c.ValidFrom) || next.ValidFrom.After(c.RetainUntil) {
+		return fmt.Errorf("renewal_custody_window_invalid")
+	}
+	return next.ValidateAt(next.ValidFrom)
 }
 
 type ExportHeader struct {
