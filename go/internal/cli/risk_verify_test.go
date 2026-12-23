@@ -134,14 +134,16 @@ func TestRiskVerifiesClosesAndReopensCRMCase(t *testing.T) {
 		t.Fatal("repeating verification rewrote a closed case")
 	}
 	stale := strings.NewReplacer("permissions-drift-r19", "permissions-stale-r19", `"r19"`, `"r18-replayed"`, "10:11:00Z", "10:10:00Z",
-		"10:11:30Z", "10:10:30Z", "10:11:10Z", "10:08:59Z").Replace(string(read("verification/permission-drift.json")))
+		"10:11:30Z", "10:10:30Z", "10:11:10Z", "10:04:19Z").Replace(string(read("verification/permission-drift.json")))
 	stalePath := write("late-export-old-observations.json", []byte(stale))
 	run("import", "--policy", policy, "--region", "eu-demo", "--source", "effective-permissions", "--input", stalePath)
 	run(append([]string{"assess", "--at", "2026-12-20T10:10:45Z", "--record"}, scope...)...)
 	if getCase().State != "verified_closed" {
 		t.Fatal("old observations in a later export reopened the case")
 	}
-	load("effective-permissions", "verification/permission-drift.json")
+	delayed := bytes.ReplaceAll(read("verification/permission-drift.json"), []byte("10:11:10Z"), []byte("10:08:40Z"))
+	delayedPath := write("late-export-new-observations.json", delayed)
+	run("import", "--policy", policy, "--region", "eu-demo", "--source", "effective-permissions", "--input", delayedPath)
 	run(append([]string{"assess", "--at", "2026-12-20T10:12:00Z", "--record"}, scope...)...)
 	reopened := getCase()
 	if reopened.State != "open" || reopened.ID != caseID || reopened.RoundNumber() != 2 || reopened.Verification != nil ||

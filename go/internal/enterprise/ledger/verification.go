@@ -59,7 +59,7 @@ func projectVerification(prior risk.Case, record verification.Record, reviewer s
 	if closed {
 		after.State = "verified_closed"
 	}
-	after.Verification = &risk.VerificationProgress{RecordRef: record.ID, PlanRef: record.Change.PlanRef, Decision: record.Decision, At: record.At}
+	after.Verification = &risk.VerificationProgress{RecordRef: record.ID, PlanRef: record.Change.PlanRef, Decision: record.Decision, At: record.At, ReadbackAt: record.ReadbackAt}
 	return after, nil
 }
 
