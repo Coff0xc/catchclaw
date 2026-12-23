@@ -1,0 +1,82 @@
+{
+  "schema": "catchclaw.ingress-assets-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "source_id": "assets",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "data_class": "synthetic",
+  "batch_id": "initial-assets",
+  "source_revision": "initial",
+  "mode": "full",
+  "started_at": "2026-12-20T12:00:00Z",
+  "ended_at": "2026-12-20T12:00:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "assets-agent-admin",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "agent-admin",
+      "binding_id": "agent-admin-binding-v1",
+      "route_ref": "agent-admin.entry.example",
+      "protocol": "agent_api",
+      "deployment_id": "deployment-agent-admin",
+      "asset_ref": "asset-agent-admin",
+      "owner_ref": "team-agent-admin",
+      "expected_visibility": "private"
+    },
+    {
+      "event_id": "assets-support-mcp",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "protocol": "mcp",
+      "deployment_id": "deployment-support-mcp",
+      "asset_ref": "asset-support-mcp",
+      "owner_ref": "team-support-mcp",
+      "expected_visibility": "public"
+    },
+    {
+      "event_id": "assets-approved-api",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "approved-api",
+      "binding_id": "approved-api-binding-v1",
+      "route_ref": "approved-api.entry.example",
+      "protocol": "agent_api",
+      "deployment_id": "deployment-approved-api",
+      "asset_ref": "asset-approved-api",
+      "owner_ref": "team-approved-api",
+      "expected_visibility": "public"
+    },
+    {
+      "event_id": "assets-private-mcp",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "private-mcp",
+      "binding_id": "private-mcp-binding-v1",
+      "route_ref": "private-mcp.entry.example",
+      "protocol": "mcp",
+      "deployment_id": "deployment-private-mcp",
+      "asset_ref": "asset-private-mcp",
+      "owner_ref": "team-private-mcp",
+      "expected_visibility": "private"
+    },
+    {
+      "event_id": "assets-unobserved-mcp",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "unobserved-mcp",
+      "binding_id": "unobserved-mcp-binding-v1",
+      "route_ref": "unobserved-mcp.entry.example",
+      "protocol": "mcp",
+      "deployment_id": "deployment-unobserved-mcp",
+      "asset_ref": "asset-unobserved-mcp",
+      "owner_ref": "team-unobserved-mcp",
+      "expected_visibility": "private"
+    }
+  ]
+}

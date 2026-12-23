@@ -4,6 +4,8 @@
 
 [GitHub roadmap and implementation issues](https://github.com/Coff0xc/catchclaw/issues/28)
 
+[Public Agent API and MCP ingress risk exercise](../../examples/enterprise/perimeter/README.md)
+
 **Planning baseline**　[b6313cf](https://github.com/Coff0xc/catchclaw/tree/b6313cf1a1154eba88572062a5abbf28b21a1d30), 2026-12-22. This is the English overview of the forward plan. The detailed engineering documents are in Chinese. Dates, languages, capacity targets and integrations are proposals. Consult the implementation and release notes for shipped support.
 
 ## Product outcome

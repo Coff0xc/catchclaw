@@ -33,6 +33,9 @@ var localAdapters = []adapter{
 	{BehaviorGrantsSchema, behaviorGrantRecords},
 	{BehaviorInvocationsSchema, behaviorInvocationRecords},
 	{BehaviorLedgerSchema, behaviorEffectRecords},
+	{IngressAssetsSchema, ingressAssetRecords},
+	{IngressGatewaySchema, ingressGatewayRecords},
+	{IngressObserverSchema, ingressObserverRecords},
 }
 
 func findAdapter(schema string, available []adapter) (adapter, error) {
