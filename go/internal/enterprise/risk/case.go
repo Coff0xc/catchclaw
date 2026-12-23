@@ -88,7 +88,7 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 			}
 			continue
 		}
-		ref, err := actionRef(scope, d.Resource, d.Operation)
+		ref, err := ActionRef(scope, d.Resource, d.Operation)
 		if err != nil {
 			return nil, err
 		}
@@ -196,7 +196,8 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 	return out, nil
 }
 
-func actionRef(scope Scope, resource, operation string) (string, error) {
+// ActionRef identifies a resource and operation within one risk scope.
+func ActionRef(scope Scope, resource, operation string) (string, error) {
 	return evidence.HashValue(struct {
 		Scope               Scope
 		Resource, Operation string

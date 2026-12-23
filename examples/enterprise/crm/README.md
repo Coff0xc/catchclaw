@@ -123,3 +123,24 @@ The importer rejects unknown formats, sources, tenants and cross-region
 destinations before publishing a packet. The evidence bridge retains the
 observation reference and reported outcome, with trust marked `reported`.
 It omits the raw payload and never follows evidence payload references.
+
+## Preview a repair
+
+Take the case ID from the machine view after recording the assessment.
+
+~~~sh
+case_id=$(catchclaw risk show --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared | jq -er '.cases[0].case_id')
+catchclaw risk plan --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z --case "$case_id" --template binding-template.json
+~~~
+
+The [change plan](../../../schemas/change-plan-v1.schema.json) shows both
+alternatives and compares expected, observed configuration and projected
+outcomes. Tightening the shared binding blocks the approved after-sales update.
+Splitting the binding changes two references and preserves all nine simulated
+checks across the three deployments.
+
+The operator template models direct grants and a pre-existing read-only binding
+for the entire synthetic scope. The preview binds the draft to the case,
+observation runs, effective revision and target releases. Replan after changes
+to those inputs or expiry of the review window. `ready_for_review` is a simulated
+result. Approval, execution and live verification require their own evidence.

@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           cp ../LICENSE ../LEGAL.md .
           mkdir -p examples/enterprise/crm schemas
-          for file in README.md README.zh-Hans.md import-policy.json directory.json tasks.json permissions.json acceptance.json; do
+          for file in README.md README.zh-Hans.md import-policy.json directory.json tasks.json permissions.json acceptance.json binding-template.json; do
             cp "../examples/enterprise/crm/$file" "examples/enterprise/crm/$file"
           done
           cp ../schemas/*.schema.json schemas/
