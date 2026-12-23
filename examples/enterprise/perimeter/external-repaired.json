@@ -1,0 +1,58 @@
+{
+  "schema": "catchclaw.ingress-observer-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "source_id": "external",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "data_class": "synthetic",
+  "batch_id": "repaired-external",
+  "source_revision": "repaired",
+  "mode": "full",
+  "started_at": "2026-12-20T12:20:00Z",
+  "ended_at": "2026-12-20T12:20:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "external-agent-admin-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "agent-admin",
+      "binding_id": "agent-admin-binding-v1",
+      "route_ref": "agent-admin.entry.example",
+      "visibility": "private",
+      "authentication": "unknown"
+    },
+    {
+      "event_id": "external-support-mcp-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "visibility": "public",
+      "authentication": "required"
+    },
+    {
+      "event_id": "external-approved-api-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "approved-api",
+      "binding_id": "approved-api-binding-v1",
+      "route_ref": "approved-api.entry.example",
+      "visibility": "public",
+      "authentication": "required"
+    },
+    {
+      "event_id": "external-private-mcp-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "private-mcp",
+      "binding_id": "private-mcp-binding-v1",
+      "route_ref": "private-mcp.entry.example",
+      "visibility": "private",
+      "authentication": "unknown"
+    }
+  ]
+}

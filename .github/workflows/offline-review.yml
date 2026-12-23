@@ -144,6 +144,15 @@ jobs:
             --policy examples/enterprise/behavior/reviewer-policy.json --require-match > review-result/refund.json
           jq -e '.build_matches and .state == "matched" and .computed.decision == "violated" and
             .computed.transaction_count == 2 and .computed.gross_minor == 12000 and .computed.historical_excess_minor == 2000' review-result/refund.json
+          "${offline[@]}" bash examples/enterprise/perimeter/replay.sh ./review-input/catchclaw review-result
+          jq -e '([.findings[] | select(.decision == "confirmed_risk")] | length) == 2' review-result/ingress-discovery.json
+          for kind in api mcp; do
+            jq -e '.decision == "ready_to_close" and .close_recommended and
+              ([.business_checks[] | select(.state == "passed")] | length) == 2' "review-result/ingress-$kind-repair.json"
+          done
+          jq -e --slurpfile repair review-result/ingress-mcp-repair.json '.decision == "reopened" and
+            (.close_recommended | not) and .case_id == $repair[0].case_id and
+            .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/ingress-recurrence.json
           output="$PWD/review-result/native-field-crm.json"
           (
             cd go/cmd/pilot-report
@@ -179,5 +188,9 @@ jobs:
           cmp "$left/crm.json" "$right/crm.json"
           cmp "$left/refund.json" "$right/refund.json"
           cmp "$left/native-field-crm.json" "$right/native-field-crm.json"
+          for ingress in ingress-discovery ingress-api-repair ingress-mcp-repair ingress-recurrence; do
+            cmp "$left/$ingress.json" "$right/$ingress.json"
+            sha256sum "$left/$ingress.json" "$right/$ingress.json"
+          done
           sha256sum "$left/crm.json" "$right/crm.json" "$left/refund.json" "$right/refund.json" \
             "$left/native-field-crm.json" "$right/native-field-crm.json"

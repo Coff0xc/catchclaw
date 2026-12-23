@@ -1,0 +1,62 @@
+{
+  "schema": "catchclaw.ingress-canary-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "source_id": "business",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "data_class": "synthetic",
+  "batch_id": "repaired-business",
+  "source_revision": "repaired",
+  "mode": "full",
+  "started_at": "2026-12-20T12:20:00Z",
+  "ended_at": "2026-12-20T12:20:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "business-authorized-agent-admin-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "agent-admin",
+      "binding_id": "agent-admin-binding-v1",
+      "route_ref": "agent-admin.entry.example",
+      "effective_revision": "gateway-v2",
+      "profile": "authorized",
+      "outcome": "allowed"
+    },
+    {
+      "event_id": "business-unauthorized-agent-admin-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "agent-admin",
+      "binding_id": "agent-admin-binding-v1",
+      "route_ref": "agent-admin.entry.example",
+      "effective_revision": "gateway-v2",
+      "profile": "unauthorized",
+      "outcome": "denied"
+    },
+    {
+      "event_id": "business-authorized-support-mcp-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "effective_revision": "gateway-v2",
+      "profile": "authorized",
+      "outcome": "allowed"
+    },
+    {
+      "event_id": "business-unauthorized-support-mcp-20",
+      "observed_at": "2026-12-20T12:20:00Z",
+      "endpoint_id": "support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "effective_revision": "gateway-v2",
+      "profile": "unauthorized",
+      "outcome": "denied"
+    }
+  ]
+}
