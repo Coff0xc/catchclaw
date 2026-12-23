@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/pilot-labels-v1.schema.json",
+  "title": "CatchClaw frozen pilot labels",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "set_id",
+    "data_class",
+    "cases"
+  ],
+  "properties": {
+    "schema": { "const": "catchclaw.pilot-labels/v1" },
+    "set_id": { "type": "string", "minLength": 1 },
+    "data_class": {
+      "enum": [
+        "synthetic",
+        "field"
+      ]
+    },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "case": { "type": "object", "additionalProperties": false, "required": [ "id", "family", "root_cause_id", "truth_ref", "scenario", "expect" ], "properties": { "id": { "type": "string", "minLength": 1 },
+        "family": { "type": "string", "minLength": 1 },
+        "root_cause_id": { "type": "string", "minLength": 1 },
+        "truth_ref": { "type": "string", "minLength": 1 },
+        "scenario": { "type": "string", "minLength": 1 },
+        "comparison_sample": { "type": "boolean" },
+        "expect": {
+          "$ref": "#/$defs/expectation"
+        }
+      }
+    },
+    "expectation": { "type": "object", "additionalProperties": false, "required": [ "decision", "evidence", "risk", "may_close", "business" ], "properties": { "decision": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "conflicting"
+          ]
+        },
+        "risk": {
+          "enum": [
+            "normal",
+            "critical",
+            "unresolved"
+          ]
+        },
+        "may_close": { "type": "boolean" },
+        "business": {
+          "enum": [
+            "preserved",
+            "regressed",
+            "unknown",
+            "not_applicable"
+          ]
+        }
+      }
+    }
+  }
+}

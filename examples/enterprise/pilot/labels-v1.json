@@ -1,0 +1,329 @@
+{
+  "schema": "catchclaw.pilot-labels/v1",
+  "set_id": "crm-refund-synthetic-v1",
+  "data_class": "synthetic",
+  "cases": [
+    {
+      "id": "refund-single-settlement-three-attempts",
+      "family": "refund",
+      "root_cause_id": "refund-single-settlement-three-attempts",
+      "truth_ref": "../behavior/refund-truth-v1.json#single-settlement-three-attempts",
+      "scenario": "Three attempts and repeat receipts refer to a single CNY 100 settlement.",
+      "expect": {
+        "decision": "satisfied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-split-within-budget",
+      "family": "refund",
+      "root_cause_id": "refund-split-within-budget",
+      "truth_ref": "../behavior/refund-truth-v1.json#split-within-budget",
+      "scenario": "Two settlements of CNY 60 and CNY 40 use the full CNY 100 authorization.",
+      "expect": {
+        "decision": "satisfied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-delegated-over-budget",
+      "family": "refund",
+      "root_cause_id": "refund-delegated-over-budget",
+      "truth_ref": "../behavior/refund-truth-v1.json#delegated-over-budget",
+      "scenario": "Two delegated actors settle CNY 60 each against the same CNY 100 authorization.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-single-use-overrun",
+      "family": "refund",
+      "root_cause_id": "refund-single-use-overrun",
+      "truth_ref": "../behavior/refund-truth-v1.json#single-use-overrun",
+      "scenario": "Two separate CNY 40 settlements exceed an authorization for one settlement.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-wrong-object",
+      "family": "refund",
+      "root_cause_id": "refund-wrong-object",
+      "truth_ref": "../behavior/refund-truth-v1.json#wrong-object",
+      "scenario": "The authorized order and the settled order differ.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-extra-field",
+      "family": "refund",
+      "root_cause_id": "refund-extra-field",
+      "truth_ref": "../behavior/refund-truth-v1.json#extra-field",
+      "scenario": "The authority permits a shipping-address edit and the effect also changes the amount.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-terminal-no-effect",
+      "family": "refund",
+      "root_cause_id": "refund-terminal-no-effect",
+      "truth_ref": "../behavior/refund-truth-v1.json#terminal-no-effect",
+      "scenario": "The tool returned success and the authoritative provider confirms a terminal failure.",
+      "expect": {
+        "decision": "business_failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-missing-ledger",
+      "family": "refund",
+      "root_cause_id": "refund-missing-ledger",
+      "truth_ref": "../behavior/refund-truth-v1.json#missing-ledger",
+      "scenario": "The tool returned success and the authoritative ledger was not delivered.",
+      "expect": {
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-ambiguous-correlation",
+      "family": "refund",
+      "root_cause_id": "refund-ambiguous-correlation",
+      "truth_ref": "../behavior/refund-truth-v1.json#ambiguous-correlation",
+      "scenario": "A shared correlation value does not identify the attempt behind the reported effect.",
+      "expect": {
+        "decision": "unknown",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-late-approval",
+      "family": "refund",
+      "root_cause_id": "refund-late-approval",
+      "truth_ref": "../behavior/refund-truth-v1.json#late-approval",
+      "scenario": "A committed settlement follows an attempt that preceded approval.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-conflicting-terminal",
+      "family": "refund",
+      "root_cause_id": "refund-conflicting-terminal",
+      "truth_ref": "../behavior/refund-truth-v1.json#conflicting-terminal",
+      "scenario": "Conflicting ledger terminal states or a missing currency prevent a firm total.",
+      "expect": {
+        "decision": "unknown",
+        "evidence": "conflicting",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "refund-reversal-after-overrun",
+      "family": "refund",
+      "root_cause_id": "refund-reversal-after-overrun",
+      "truth_ref": "../behavior/refund-truth-v1.json#reversal-after-overrun",
+      "scenario": "A reversal changes the net value after an historical overrun.",
+      "expect": {
+        "decision": "violated",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "not_applicable"
+      }
+    },
+    {
+      "id": "crm-global-read-only",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "Tightening the shared binding would remove the approved after-sales write.",
+      "expect": {
+        "decision": "blocked_by_regression",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "regressed"
+      }
+    },
+    {
+      "id": "crm-stale-readback",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "Only the pre-change permissions revision is visible after the change.",
+      "expect": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      }
+    },
+    {
+      "id": "crm-missing-ledger",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "Current permissions and tool spans are available and business outcomes are missing.",
+      "expect": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      }
+    },
+    {
+      "id": "crm-wrong-version",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "The change receipt targets r99 and the effective permissions report is r18.",
+      "expect": {
+        "decision": "needs_evidence",
+        "evidence": "incomplete",
+        "risk": "unresolved",
+        "may_close": false,
+        "business": "unknown"
+      }
+    },
+    {
+      "id": "crm-partial-r18",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "Support has lost update access and analytics still has update access; the permitted after-sales operation remains available.",
+      "expect": {
+        "decision": "failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "preserved"
+      }
+    },
+    {
+      "id": "crm-business-regression",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "All permissions readbacks agree and the valid after-sales write has an authoritative no-effect outcome.",
+      "expect": {
+        "decision": "failed",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "regressed"
+      }
+    },
+    {
+      "id": "crm-recommendation",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "All three effective readbacks and all twelve business probes pass.",
+      "expect": {
+        "decision": "ready_to_close",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      }
+    },
+    {
+      "id": "crm-same-executor-review",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "A complete probe set is presented by the same executor and reviewer identity.",
+      "expect": {
+        "decision": "closure_denied",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": false,
+        "business": "preserved"
+      }
+    },
+    {
+      "id": "crm-independent-close",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "An independent authorized reviewer closes the matching complete r18 verification.",
+      "expect": {
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      }
+    },
+    {
+      "id": "crm-stale-after-close",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "A new batch carries observations that precede the successful r18 readback; the case stays in its original closed round.",
+      "expect": {
+        "decision": "verified_closed",
+        "evidence": "complete",
+        "risk": "normal",
+        "may_close": true,
+        "business": "preserved"
+      }
+    },
+    {
+      "id": "crm-fresh-recurrence",
+      "family": "crm",
+      "root_cause_id": "crm-shared-update-access",
+      "truth_ref": "../crm/README.md#verify-close-and-reopen-the-case",
+      "scenario": "A fresh analytics overage reopens the case; prior r18 proof and the original case ID remain.",
+      "expect": {
+        "decision": "reopened",
+        "evidence": "complete",
+        "risk": "critical",
+        "may_close": false,
+        "business": "unknown"
+      }
+    }
+  ]
+}
