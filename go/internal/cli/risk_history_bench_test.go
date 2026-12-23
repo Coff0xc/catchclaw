@@ -222,6 +222,52 @@ func BenchmarkRiskHistory(b *testing.B) {
 	f.benchmark(b, "10000/late", historyLate)
 }
 
+// BenchmarkRiskHistoryPacketFanout holds the visible records and total number
+// of actions fixed while splitting only the packets collected after the cutoff.
+func BenchmarkRiskHistoryPacketFanout(b *testing.B) {
+	const total = 10000
+	var expected []byte
+	for _, groupsPerBatch := range []int{5000, 100, 25, 10} {
+		packets := 6 + 3*((total-2)/groupsPerBatch+1)
+		b.Run(fmt.Sprintf("packets-%04d", packets), func(b *testing.B) {
+			f := newHistoryFixture(b)
+			f.add(b, 0, 1, "initial", historyTime("10:12:00"), false)
+			for from := 1; from < total; from += groupsPerBatch {
+				f.add(b, from, min(from+groupsPerBatch, total), fmt.Sprintf("future-%05d", from), historyTime("10:16:00"), false)
+			}
+			actual, report := f.output(b, historyCutoff)
+			if len(report.Activity) != 1 || report.Activity[0].Business.State != "committed" {
+				b.Fatal("expected one independently confirmed historical outcome")
+			}
+			if expected == nil {
+				expected = actual
+			}
+			args := append(f.args(historyCutoff), "--index=false")
+			var full bytes.Buffer
+			if err := runRisk(args, &full, io.Discard); err != nil {
+				b.Fatal(err)
+			}
+			if !bytes.Equal(expected, actual) || !bytes.Equal(expected, full.Bytes()) {
+				b.Fatal("packet layout or index selection changed the fixed report")
+			}
+			scope := ingest.Scope{Environment: "prod-sim", Connector: "crm-shared"}
+			_, selection, err := ingest.LoadPacketsAt(f.root, f.policy, f.policy.Region, scope, historyTime("10:14:00"), true)
+			if err != nil || selection.Mode != "indexed" || selection.Packets != packets || selection.Candidates != 6 {
+				b.Fatalf("expected %d packets with six candidates: %+v, %v", packets, selection, err)
+			}
+			corpus, err := measureHistoryCorpus(f.root.Name())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Logf("observations=%d packet_bytes=%d index_bytes=%d candidates=%d output_bytes=%d output=%s",
+				corpus.Observations, corpus.PacketBytes, corpus.IndexBytes, selection.Candidates, len(actual), evidence.HashBytes(actual))
+			for trial := 1; trial <= 5; trial++ {
+				f.benchmark(b, fmt.Sprintf("trial-%d", trial), historyCutoff)
+			}
+		})
+	}
+}
+
 func (f historyFixture) checkFixed(tb testing.TB, expected []byte) {
 	tb.Helper()
 	out, _ := f.output(tb, historyCutoff)

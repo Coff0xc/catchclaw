@@ -185,6 +185,34 @@ func TestRiskStreamWatchesGapAndReconciliation(t *testing.T) {
 	}
 }
 
+func TestRefundStreamRetainsCrossTaskTransactionConflicts(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	s, err := stream.Open(filepath.Join(t.TempDir(), "stream.db"), policy, refundScope, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, source := range []string{"directory", "approved-tasks", "effective-permissions", "task-instances",
+		"business-approvals", "tool-runtime", "business-ledger"} {
+		appendRefund(t, s, source, refundFixture(t, source))
+	}
+	retransmission := bytes.Replace(refundFixture(t, "business-ledger"), []byte("delegated-over-budget-business-ledger"), []byte("ledger-redelivery"), 1)
+	appendRefund(t, s, "business-ledger", retransmission)
+	if got := refundSnapshot(t, s, "10:10:00", "10:10:00"); got.Report.TransactionCount != 2 {
+		t.Fatalf("separate envelopes duplicated the same effects: %+v", got.Report)
+	}
+	conflict := refundExport(t, policy, "business-ledger", "conflicting-transaction", historyTime("10:11:00"), []any{
+		map[string]any{"event_id": "independent-ledger-conflict", "task_id": "other-root", "transaction_id": "tx-1",
+			"observed_at": historyTime("10:02:00"), "status": "settled", "object_ref": "order-other",
+			"currency": "CNY", "amount_minor": 6000, "fields": []string{"refund_amount"}},
+	})
+	appendRefund(t, s, "business-ledger", conflict)
+	got := refundSnapshot(t, s, "10:10:00", "10:11:00")
+	if got.Report.TransactionCount != 1 || !slices.Contains(got.Report.ReasonCodes, "transaction_terminal_conflict") {
+		t.Fatalf("query lost evidence outside the root that reused a transaction: %+v", got.Report)
+	}
+}
+
 func TestRefundStreamSurvivesUncleanWriterProcessExit(t *testing.T) {
 	const env = "CATCHCLAW_TEST_REFUND_UNCLEAN_DB"
 	_, policy := readRefundPolicy(t)

@@ -85,6 +85,17 @@ jobs:
           jq -e '.data_class == "synthetic" and .observation.close_recommended and
             (.verification.readback | length) == 3 and (.verification.probes | length) == 12' "$kit/synthetic-crm-receipt.json"
           (cd "$kit" && sha256sum ./*.json pilot-report-linux-amd64 pilot-report-windows-amd64.exe > SHA256SUMS)
+      - name: Compare refund stream checkpoints with full replay offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/refund-stream.test"
+          (cd go && go test -c -o "$binary" ./internal/cli)
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          (
+            cd go/internal/cli
+            "${offline[@]}" "$binary" -test.v -test.run '^Test(RefundStream|RiskStream)'
+          )
       - uses: actions/upload-artifact@v7
         with:
           name: field-pilot-kit
