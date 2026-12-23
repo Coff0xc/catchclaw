@@ -17,6 +17,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/stream"
+	bolt "go.etcd.io/bbolt"
 )
 
 // TestMeasureRefundStreamScale is an opt-in local performance acceptance run.
@@ -33,43 +34,78 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 			t.Fatal("CATCHCLAW_REFUND_SCALE_TASKS must be in [20,10000]")
 		}
 	}
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
 	_, policy := readRefundPolicy(t)
 	path := filepath.Join(dir, "refund.db")
+	resume := os.Getenv("CATCHCLAW_REFUND_SCALE_RESUME") == "1"
+	if resume {
+		prior, err := stream.Open(path, policy, refundScope, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := prior.Close(); err != nil {
+			t.Fatal(err)
+		}
+	} else if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	setupStart := time.Now()
 	store, err := stream.Open(path, policy, refundScope, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	digest := sha256.New()
-	add := func(source string, raw []byte) int {
+	var pending []stream.Export
+	var expected []int
+	replayed := 0
+	queue := func(source string, raw []byte, count int) {
 		// Per-export hashes make the ordered corpus fingerprint independent of
 		// JSON concatenation boundaries and the local ingestion clock.
 		sum := sha256.Sum256(raw)
 		_, _ = digest.Write(sum[:])
-		return appendRefund(t, store, source, raw).Observations
+		pending = append(pending, stream.Export{Source: source, Data: raw})
+		expected = append(expected, count)
 	}
-	config := 0
+	flush := func() int {
+		t.Helper()
+		commits, err := store.AppendBatch(pending, historyTime("10:20:00"))
+		if err != nil || len(commits) != len(pending) {
+			t.Fatalf("append export group: %v", err)
+		}
+		count := 0
+		for i, commit := range commits {
+			switch {
+			case commit.Replayed:
+				replayed += expected[i]
+				count += expected[i]
+			case expected[i] == 0 || commit.Observations == expected[i]:
+				count += commit.Observations
+			default:
+				t.Fatalf("wrong source event count: %+v, expected %d", commit, expected[i])
+			}
+		}
+		pending, expected = nil, nil
+		return count
+	}
 	for _, source := range []string{"directory", "approved-tasks", "effective-permissions"} {
-		config += add(source, refundFixture(t, source))
+		queue(source, refundFixture(t, source), 3)
 	}
+	config := flush()
 	business := 0
 	for start := 0; start < roots; start += 100 {
 		packets := scaleFacts(start, min(start+100, roots))
 		for i, source := range []string{"task-instances", "business-approvals", "tool-runtime", "business-ledger"} {
-			business += add(source, refundExport(t, policy, source, fmt.Sprintf("scale-%05d", start), historyTime("10:10:00"), packets[i]))
+			queue(source, refundExport(t, policy, source, fmt.Sprintf("scale-%05d", start), historyTime("10:10:00"), packets[i]), len(packets[i]))
 		}
-		if start == 0 {
+		if start == 0 || len(pending) == 20 || start+100 >= roots {
+			business += flush()
+			t.Logf("committed %d business observations (%d total replayed)", business, replayed)
+		}
+		if start == 0 && !resume {
 			check, err := store.Query(context.Background(), scaleTask(0), historyTime("10:10:00"), time.Time{}, true)
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Logf("first batch compared with full replay: %s, %d transactions", check.Decision, check.Report.TransactionCount)
-		}
-		if start%2000 == 1900 {
-			t.Logf("committed %d business observations", business)
 		}
 	}
 	if err := store.Close(); err != nil {
@@ -160,11 +196,44 @@ func TestMeasureRefundStreamScale(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(elapsed)
-	t.Logf("os=%s arch=%s go=%s gomaxprocs=%d roots=%d config_observations=%d business_observations=%d corpus_sha256=%s database_bytes=%d ingest_ms=%.3f reopen_first_ms=%.3f",
-		runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.GOMAXPROCS(0), roots, config, business, hex.EncodeToString(digest.Sum(nil)), info.Size(), ms(setup), ms(first))
+	t.Logf("os=%s arch=%s go=%s gomaxprocs=%d roots=%d config_observations=%d business_observations=%d replayed_observations=%d corpus_sha256=%s database_bytes=%d setup_ms=%.3f reopen_first_ms=%.3f",
+		runtime.GOOS, runtime.GOARCH, runtime.Version(), runtime.GOMAXPROCS(0), roots, config, business, replayed,
+		hex.EncodeToString(digest.Sum(nil)), info.Size(), ms(setup), ms(first))
 	t.Logf("readers=%d samples=%d max_refs=50 median_ms=%.3f p95_ms=%.3f max_ms=%.3f mean_alloc_bytes=%d",
 		workers, len(elapsed), ms(elapsed[len(elapsed)/2]), ms(elapsed[95*len(elapsed)/100-1]), ms(elapsed[len(elapsed)-1]),
 		(memAfter.TotalAlloc-memBefore.TotalAlloc)/uint64(len(elapsed)))
+}
+
+func TestInspectRefundStreamCorpus(t *testing.T) {
+	dir := os.Getenv("CATCHCLAW_REFUND_SCALE_INSPECT_DIR")
+	if dir == "" {
+		t.Skip("set CATCHCLAW_REFUND_SCALE_INSPECT_DIR to a completed benchmark directory")
+	}
+	db, err := bolt.Open(filepath.Join(dir, "refund.db"), 0o600, &bolt.Options{ReadOnly: true, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var count, total, largest int64
+	if err := db.View(func(tx *bolt.Tx) error {
+		facts := tx.Bucket([]byte("observations"))
+		if tx.Bucket([]byte("refund-stream/v1")) == nil || facts == nil {
+			return fmt.Errorf("missing refund stream v1 buckets")
+		}
+		return facts.ForEach(func(_, value []byte) error {
+			count++
+			total += int64(len(value))
+			largest = max(largest, int64(len(value)))
+			return nil
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if count == 0 {
+		t.Fatal("benchmark database has no observations")
+	}
+	t.Logf("normalized_records=%d serialized_observation_bytes=%d mean_observation_bytes=%.2f max_observation_bytes=%d",
+		count, total, float64(total)/float64(count), largest)
 }
 
 func ms(value time.Duration) float64 { return float64(value) / float64(time.Millisecond) }

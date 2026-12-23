@@ -213,6 +213,31 @@ func TestRefundStreamRetainsCrossTaskTransactionConflicts(t *testing.T) {
 	}
 }
 
+func TestRefundStreamBatchRollsBackAfterConflictingExport(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	s, err := stream.Open(filepath.Join(t.TempDir(), "stream.db"), policy, refundScope, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ledger := refundFixture(t, "business-ledger")
+	start := appendRefund(t, s, "business-ledger", ledger)
+	directory := refundFixture(t, "directory")
+	conflicting := bytes.Replace(ledger, []byte("6000"), []byte("6500"), 1)
+	results, err := s.AppendBatch([]stream.Export{{Source: "directory", Data: directory},
+		{Source: "business-ledger", Data: conflicting}}, historyTime("10:20:00"))
+	if err == nil || len(results) != 0 {
+		t.Fatalf("failed group returned successful progress: %+v, %v", results, err)
+	}
+	got := refundSnapshot(t, s, "10:10:00", "10:10:00")
+	if got.Generation != start.Generation {
+		t.Fatal("failed group advanced the durable checkpoint")
+	}
+	if retry := appendRefund(t, s, "directory", directory); retry.Replayed || retry.Generation != start.Generation+1 {
+		t.Fatalf("a partial write survived rollback: %+v", retry)
+	}
+}
+
 func TestRefundStreamSurvivesUncleanWriterProcessExit(t *testing.T) {
 	const env = "CATCHCLAW_TEST_REFUND_UNCLEAN_DB"
 	_, policy := readRefundPolicy(t)
