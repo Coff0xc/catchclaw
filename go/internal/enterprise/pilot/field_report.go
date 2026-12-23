@@ -42,6 +42,7 @@ type FieldReport struct {
 	Workflow                string         `json:"workflow"`
 	PlatformVersion         string         `json:"platform_version"`
 	FreezeDigest            string         `json:"freeze_digest"`
+	AuthorizationRef        string         `json:"authorization_ref"`
 	ExistingProcessRevision string         `json:"existing_process_revision"`
 	CatchClawBuildRef       string         `json:"catchclaw_build_ref"`
 	EvaluatedAt             time.Time      `json:"evaluated_at"`
@@ -73,7 +74,7 @@ type OperatingCosts struct {
 
 // CompareField reuses the paired metrics and quality checks. Its extra checks
 // bind those observations to the authorized, frozen inputs and actual closures.
-func (e FieldEvidence) CompareField(c FieldContract, frozen Freeze,
+func (e FieldEvidence) CompareField(c FieldContract, authorizationRef string, frozen Freeze,
 	measurements FieldMeasurements, watch FieldWatch, now time.Time) (FieldReport, error) {
 	matched, err := e.match(c, frozen)
 	if err != nil {
@@ -109,7 +110,7 @@ func (e FieldEvidence) CompareField(c FieldContract, frozen Freeze,
 		return FieldReport{}, err
 	}
 	input := Observations{Schema: ObservationsSchema, LabelDigest: frozen.LabelsDigest, DataClass: c.DataClass,
-		IndependentLabelRef: e.Cohort.LabelApprovalRef, AuthorizationRef: c.AuthorizationRef,
+		IndependentLabelRef: e.Cohort.LabelApprovalRef, AuthorizationRef: authorizationRef,
 		IndependentSourceRefs:   []string{c.ControlSource.SystemOfRecord, c.LedgerSource.SystemOfRecord},
 		OnboardingPersonMinutes: measurements.Onboarding.PersonMinutes, UpkeepPersonMinutes: measurements.Upkeep.PersonMinutes,
 		Runs: runs}
@@ -138,8 +139,9 @@ func (e FieldEvidence) CompareField(c FieldContract, frozen Freeze,
 		status = "ready_for_independent_review"
 	}
 	return FieldReport{Schema: FieldReportSchema, PilotID: c.PilotID, Scope: c.Scope, Workflow: c.Workflow,
-		PlatformVersion: c.PlatformVersion, FreezeDigest: frozen.Digest, ExistingProcessRevision: measurements.ExistingProcessRevision,
-		CatchClawBuildRef: measurements.CatchClawBuildRef, EvaluatedAt: now.UTC(), Status: status,
+		PlatformVersion: c.PlatformVersion, FreezeDigest: frozen.Digest, AuthorizationRef: authorizationRef,
+		ExistingProcessRevision: measurements.ExistingProcessRevision,
+		CatchClawBuildRef:       measurements.CatchClawBuildRef, EvaluatedAt: now.UTC(), Status: status,
 		Comparison: comparison, Work: audit, OperatingCosts: costs, FollowUps: followUps}, nil
 }
 
@@ -172,7 +174,7 @@ func (e FieldEvidence) auditPairs(matched map[string]matchedPair, receipts map[s
 		}
 		if original := pair.PriorClosure; original != nil {
 			closed[pair.root] = closedRoot{version: original.Version, original: original}
-		} else if product.Closed {
+		} else if existing.Closed || product.Closed {
 			closed[pair.root] = closedRoot{version: pair.Version, changedAt: pair.changedAt}
 		}
 		audit = append(audit, PairAudit{p, pair.root, pair.controlRef, pair.ledgerRef,

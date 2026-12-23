@@ -34,7 +34,9 @@ The [offline workflow](https://github.com/Coff0xc/catchclaw/actions/workflows/of
 "$pilot" field report --contract "$contract" --bundle "$bundle" --require-ready > "$bundle/exit-review.json"
 ~~~
 
-When authorization ends, the customer operator stops the trial, revokes the export grants and records the custody decision. Roll back to the approved manual workflow and retain the evidence within the customer's approved policy.
+For a same-scope renewal, retain the original contract and freeze. The authorization owner supplies a new contract with a distinct `authorization_ref` and the previous grant's reference in `renews_authorization_ref`. Pass the original as `--contract` and each independently retained renewal as `--renewal PATH` in order to `admit` and `report`. The latest grant must be active and start within the preceding grant's retention window. Continued custody and any renewed source grant remain subject to approval. The report identifies the current approval while retaining its original freeze and observations.
+
+At revocation or end of authorized custody, the customer operator stops the trial, revokes the export grants and records the custody decision. Roll back to the approved manual workflow and retain evidence within the customer's approved policy.
 
 ## Map the two exports
 
@@ -52,7 +54,7 @@ For each case and method, record the reviewer and receipt, product or baseline d
 
 ## Follow the original root for 30 days
 
-Add a `watch.json` entry with the stable root ID, the actual first closure timestamp, its receipt and its effective version. Record continuous dual-source coverage intervals starting at closure. Days 7, 14, 21 and 30 are convenient collection points. For every interval include `from`, `through` and a distinct control and ledger evidence reference. Record the earliest confirmed reopening with timestamp, version and evidence reference, and retain the prior closure evidence. [Full record example](README.zh-Hans.md#填写-30-天复发记录)
+Add one `watch.json` entry per actually closed root, including roots closed through the existing process. Use the stable root ID, the actual first closure timestamp, its receipt and its effective version. Record continuous dual-source coverage intervals starting at closure. Days 7, 14, 21 and 30 are convenient collection points. For every interval include `from`, `through` and a distinct control and ledger evidence reference. Record the earliest confirmed reopening with timestamp, version and evidence reference, and retain the prior closure evidence. [Full record example](README.zh-Hans.md#填写-30-天复发记录)
 
 The report distinguishes a pending window, a coverage gap and a missing record. Confirmed recurrence is counted even if the window has a gap. A recurrence at the 30-day boundary falls within the window.
 
