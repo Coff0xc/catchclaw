@@ -31,6 +31,11 @@ type Query struct {
 	MaxAge  time.Duration
 }
 
+type Checkpoints struct {
+	BeforeAt, BeforeKnownAt time.Time
+	FollowAt, FollowKnownAt time.Time
+}
+
 type sourceFact interface{ Valid() bool }
 
 type Row[T sourceFact] struct {

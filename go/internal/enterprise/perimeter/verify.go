@@ -46,12 +46,7 @@ type Verification struct {
 	FollowUp         *Report  `json:"follow_up,omitempty"`
 }
 
-type Checkpoints struct {
-	BeforeAt, BeforeKnownAt time.Time
-	FollowAt, FollowKnownAt time.Time
-}
-
-func Verify(q Query, points Checkpoints, change Change, policy ingest.Policy, batches []ingest.Batch) (Verification, error) {
+func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest.Policy, batches []ingest.Batch) (Verification, error) {
 	if change.Schema != IngressChangeSchema || change.TenantID != q.TenantID || change.Region != q.Region || change.Scope != q.Scope ||
 		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.Valid() || !ingest.EvidenceReference(change.ExpectedRevision) ||
 		!ingest.EvidenceReference(change.ChangeRef) || points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) ||

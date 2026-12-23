@@ -153,6 +153,15 @@ jobs:
           jq -e --slurpfile repair review-result/ingress-mcp-repair.json '.decision == "reopened" and
             (.close_recommended | not) and .case_id == $repair[0].case_id and
             .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/ingress-recurrence.json
+          "${offline[@]}" bash examples/enterprise/supply/replay.sh ./review-input/catchclaw review-result
+          jq -e '([.findings[] | select(.decision == "affected")] | length) == 4 and
+            ([.findings[] | select(.reason_code == "deployed_version_unknown")] | length) == 1' review-result/supply-discovery.json
+          for kind in model mcp plugin; do
+            jq -e '.decision == "ready_to_close" and .close_recommended and .business.outcome == "passed"' "review-result/supply-$kind-repair.json"
+          done
+          jq -e --slurpfile repair review-result/supply-mcp-repair.json '.decision == "reopened" and
+            (.close_recommended | not) and .case_id == $repair[0].case_id and
+            .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/supply-recurrence.json
           output="$PWD/review-result/native-field-crm.json"
           (
             cd go/cmd/pilot-report
@@ -191,6 +200,10 @@ jobs:
           for ingress in ingress-discovery ingress-api-repair ingress-mcp-repair ingress-recurrence; do
             cmp "$left/$ingress.json" "$right/$ingress.json"
             sha256sum "$left/$ingress.json" "$right/$ingress.json"
+          done
+          for supply in supply-discovery supply-model-repair supply-mcp-repair supply-plugin-repair supply-recurrence; do
+            cmp "$left/$supply.json" "$right/$supply.json"
+            sha256sum "$left/$supply.json" "$right/$supply.json"
           done
           sha256sum "$left/crm.json" "$right/crm.json" "$left/refund.json" "$right/refund.json" \
             "$left/native-field-crm.json" "$right/native-field-crm.json"

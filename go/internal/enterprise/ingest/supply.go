@@ -4,9 +4,11 @@ const (
 	SupplyInventorySchema = "catchclaw.supply-inventory-export/v1"
 	SupplyRuntimeSchema   = "catchclaw.supply-runtime-export/v1"
 	SupplyAdvisorySchema  = "catchclaw.supply-advisory-export/v1"
+	SupplyBusinessSchema  = "catchclaw.supply-business-export/v1"
 	SupplyInventoryKind   = "supply_dependency"
 	SupplyRuntimeKind     = "supply_deployed_revision"
 	SupplyAdvisoryKind    = "supply_vendor_advisory"
+	SupplyBusinessKind    = "supply_business_check"
 )
 
 type SupplySlot struct {
@@ -66,6 +68,21 @@ type SupplyRelease struct {
 	State   string `json:"state"`
 }
 
+type SupplyBusinessCheck struct {
+	SupplyBinding
+	SupplyComponent
+	EffectiveRevision string `json:"effective_revision"`
+	ResolvedVersion   string `json:"resolved_version"`
+	CheckRef          string `json:"check_ref"`
+	Outcome           string `json:"outcome"`
+}
+
+func (c SupplyBusinessCheck) Valid() bool {
+	return c.SupplyBinding.Valid() && c.SupplyComponent.Valid() && EvidenceReference(c.EffectiveRevision) &&
+		EvidenceReference(c.ResolvedVersion) && EvidenceReference(c.CheckRef) &&
+		(c.Outcome == "passed" || c.Outcome == "failed" || c.Outcome == "unknown")
+}
+
 type SupplyAdvisory struct {
 	SupplyComponent
 	AdvisoryID string          `json:"advisory_id"`
@@ -116,6 +133,15 @@ func supplyAdvisoryRecords(x export) ([]record, error) {
 	return snapshotProjection(x, SupplyAdvisoryKind, func(v struct {
 		recordMetadata
 		SupplyAdvisory
+	}) (recordMetadata, bool) {
+		return v.recordMetadata, v.Valid()
+	})
+}
+
+func supplyBusinessRecords(x export) ([]record, error) {
+	return snapshotProjection(x, SupplyBusinessKind, func(v struct {
+		recordMetadata
+		SupplyBusinessCheck
 	}) (recordMetadata, bool) {
 		return v.recordMetadata, v.Valid()
 	})
