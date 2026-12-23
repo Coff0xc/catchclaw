@@ -69,7 +69,11 @@
         "acceptance_evidence",
         "tool_call",
         "approval_event",
-        "business_outcome"
+        "business_outcome",
+        "task_instance",
+        "business_authorization",
+        "operation_attempt",
+        "transaction_effect"
       ]
     },
     "facts": {

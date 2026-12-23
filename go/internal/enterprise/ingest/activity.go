@@ -109,7 +109,7 @@ func validID(id string, width int) bool {
 }
 
 func validSampling(schema, sampling string) bool {
-	if schema == ToolCallsSchema {
+	if schema == ToolCallsSchema || schema == BehaviorInvocationsSchema {
 		return sampling == "all" || sampling == "sampled" || sampling == "unknown"
 	}
 	return sampling == ""

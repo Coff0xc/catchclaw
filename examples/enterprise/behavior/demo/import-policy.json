@@ -1,0 +1,75 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "purpose": "risk_assessment",
+  "data_class": "synthetic",
+  "output_dir": "behavior-out",
+  "sources": [
+    {
+      "source_id": "directory",
+      "schema": "catchclaw.agent-directory-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "effective-permissions",
+      "schema": "catchclaw.effective-permissions-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "approved-tasks",
+      "schema": "catchclaw.task-authorization-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "task-instances",
+      "schema": "catchclaw.task-instances-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "business-approvals",
+      "schema": "catchclaw.business-authorizations-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "tool-runtime",
+      "schema": "catchclaw.operation-attempts-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    },
+    {
+      "source_id": "business-ledger",
+      "schema": "catchclaw.transaction-effects-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      }
+    }
+  ],
+  "case_owners": [
+    {
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "owner_ref": "team:payments"
+    }
+  ]
+}
