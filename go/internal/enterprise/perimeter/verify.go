@@ -52,7 +52,7 @@ type Checkpoints struct {
 
 func Verify(q Query, points Checkpoints, change Change, policy ingest.Policy, batches []ingest.Batch) (Verification, error) {
 	if change.Schema != IngressChangeSchema || change.TenantID != q.TenantID || change.Region != q.Region || change.Scope != q.Scope ||
-		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.IngressBinding.Valid() || !ingest.IngressReference(change.ExpectedRevision) ||
+		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.Valid() || !ingest.IngressReference(change.ExpectedRevision) ||
 		!ingest.IngressReference(change.ChangeRef) || points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) ||
 		points.BeforeKnownAt.After(change.AppliedAt) || !change.AppliedAt.Before(q.At) ||
 		(!points.FollowAt.IsZero() && !q.At.Before(points.FollowAt)) || (points.FollowAt.IsZero() && !points.FollowKnownAt.IsZero()) {
