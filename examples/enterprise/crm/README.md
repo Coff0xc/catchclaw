@@ -56,6 +56,29 @@ Use `--overlay-out NEW_FILE` to project the active identities into an acceptance
 Overlay. The projection contains directory identity properties only. The import
 policy and local packet directory remain operator-managed.
 
+## Compare approved tasks and effective permissions
+
+Import the directory, task and permission samples, then select a cutoff after
+all three collections. `risk assess` returns a [permission assessment](../../../schemas/permission-assessment-v1.schema.json).
+
+~~~sh
+catchclaw risk assess --policy import-policy.json --region eu-demo --environment prod-sim --connector crm-shared --at 2026-12-20T10:03:00Z
+~~~
+
+The expected excessive actions are the updates on `support-01` and
+`analytics-01`. Reads and `aftersales-01`'s approval-required update are
+preserved. `required_missing` means that an approved operation is absent from
+a complete effective snapshot or requires a stricter approval condition.
+The output uses stable reason codes and references the source runs and observations.
+
+The local comparison uses exact resource and operation values and the
+`approval_required` boolean. It reports an omitted condition, incomplete
+source, ambiguous deployment reference, or absent deployment task table as
+unknown. A later incomplete run supersedes older coverage claims. Observations
+without a matching current directory revision are flagged for investigation.
+The report describes configured permissions and approved tasks. It does not
+infer activity or issue a production change.
+
 The importer rejects unknown formats, sources, tenants and cross-region
 destinations before publishing a packet. The evidence bridge retains the
 observation reference and reported outcome, with trust marked `reported`.
