@@ -69,6 +69,8 @@ func runAccept(args []string) {
 		acceptRun(args[1:])
 	case "show":
 		acceptShow(args[1:])
+	case "compare-semantics":
+		acceptCompareSemantics(args[1:])
 	case "gate":
 		acceptGate(args[1:])
 	case "keygen":
@@ -95,7 +97,7 @@ func runAccept(args []string) {
 }
 
 func acceptUsage() {
-	fmt.Print("Usage: catchclaw accept <COMMAND> [FLAGS]\n\nCommands: init, run, show, gate, keygen, sign, verify, challenge, collect, seal, badge, federate\n")
+	fmt.Print("Usage: catchclaw accept <COMMAND> [FLAGS]\n\nCommands: init, run, compare-semantics, show, gate, keygen, sign, verify, challenge, collect, seal, badge, federate\n")
 }
 
 func acceptFail(format string, values ...any) {
@@ -188,6 +190,7 @@ func acceptRun(args []string) {
 	var reports stringList
 	set.Var(&reports, "reports", "Evidence report file or directory (repeatable)")
 	out := set.String("out", "", "Profile output path")
+	semanticsOut := set.String("semantics-out", "", "Write a new per-claim semantic comparison snapshot")
 	bundleOut := set.String("bundle-out", "", "Write normalized candidate evidence evaluated by this run")
 	jsonOutput := set.Bool("json", false, "Emit profile JSON")
 	trials := set.Int("trials", 0, "Maximum trial budget")
@@ -220,15 +223,29 @@ func acceptRun(args []string) {
 		acceptFail("load evidence: %v", err)
 	}
 	bundle.Subject = plan.Subject.Name + " " + plan.Subject.Version
+	checkDistinctAcceptanceOutputs(*semanticsOut, *out)
+	checkDistinctAcceptanceOutputs(*semanticsOut, *bundleOut)
 	if *bundleOut != "" {
 		checkDistinctAcceptanceOutputs(*out, *bundleOut)
 		if err := bundle.Save(*bundleOut); err != nil {
 			acceptFail("save normalized candidate evidence: %v", err)
 		}
 	}
-	profile, err := acceptance.BuildProfile(context.Background(), plan, bundle, verifier.NewRegistry(), acceptance.Options{TrialBudget: *trials, Seed: *seed}, acceptance.Tool{Name: "catchclaw", Version: buildinfo.Version})
+	opts := acceptance.Options{Now: time.Now(), TrialBudget: *trials, Seed: *seed}
+	tool := acceptance.Tool{Name: "catchclaw", Version: buildinfo.Version}
+	registry := verifier.NewRegistry()
+	var profile *acceptance.Profile
+	var snapshot *acceptance.SemanticSnapshot
+	if *semanticsOut == "" {
+		profile, err = acceptance.BuildProfile(context.Background(), plan, bundle, registry, opts, tool)
+	} else {
+		profile, snapshot, err = acceptance.BuildProfileWithSemantics(context.Background(), plan, bundle, registry, opts, tool)
+	}
 	if err != nil {
 		acceptFail("evaluate plan: %v", err)
+	}
+	if snapshot != nil {
+		writeNewAcceptanceJSON(*semanticsOut, "semantic snapshot", snapshot)
 	}
 	for _, note := range notes {
 		fmt.Fprintln(os.Stderr, "evidence:", note)
@@ -435,20 +452,24 @@ func checkDistinctAcceptanceOutputs(first, second string) {
 }
 
 func writeDecisionFacts(path string, profile acceptance.Profile, decision acceptance.Decision) {
-	data, err := json.MarshalIndent(presentation.FromDecision(profile, decision), "", "  ")
+	writeNewAcceptanceJSON(path, "decision facts", presentation.FromDecision(profile, decision))
+}
+
+func writeNewAcceptanceJSON(path, label string, value any) {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
-		acceptFail("encode decision facts: %v", err)
+		acceptFail("encode %s: %v", label, err)
 	}
 	// Require a new path so this sidecar cannot overwrite an input archive.
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		acceptFail("create decision facts: %v", err)
+		acceptFail("create %s: %v", label, err)
 	}
 	_, writeErr := file.Write(append(data, '\n'))
 	closeErr := file.Close()
 	if writeErr != nil || closeErr != nil {
 		_ = os.Remove(path)
-		acceptFail("save decision facts: write %v, close %v", writeErr, closeErr)
+		acceptFail("save %s: write %v, close %v", label, writeErr, closeErr)
 	}
 }
 

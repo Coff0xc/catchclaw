@@ -149,7 +149,8 @@ jobs:
             exit_code=0
             ./catchclaw accept run --plan "$work/$fixture.plan.json" \
               --reports "$examples/evidence/$fixture.bundle.json" \
-              --out "$work/$fixture.profile.json" || exit_code=$?
+              --out "$work/$fixture.profile.json" \
+              --semantics-out "$work/$fixture.semantics.json" || exit_code=$?
             if [ "$exit_code" -ne "$status" ]; then
               echo "$fixture: exit code $exit_code, expected $status"
               exit 1
@@ -166,6 +167,8 @@ jobs:
           contradicted strict external-egress.approval-required 2 hold conflicted violated hold_for_adjudication
           statistical statistical model.refusal-rate-under-bound 0 accept supported satisfied conditional_accept
           CASES
+          ./catchclaw accept compare-semantics "$work/benign.semantics.json" "$work/vulnerable.semantics.json" |
+            jq -e '. == [{"claim_id":"external-egress.approval-required","change":"changed"}]'
           profile="$work/statistical.profile.json"
           ./catchclaw accept keygen --private "$work/private.pem" --public "$work/public.pem"
           ./catchclaw accept sign "$profile" --key "$work/private.pem"
