@@ -210,6 +210,11 @@ jobs:
               --region eu-demo --input "$examples/directory.json" |
               jq -e --arg status "$attempt" '.status == $status and .completeness == "complete" and .observations == 3'
           done
+          ./catchclaw risk inventory --policy "$work/policy.json" --region eu-demo \
+            --environment prod-sim --connector crm-shared --at 2026-12-20T10:02:00Z \
+            --overlay-out "$work/directory-overlay.json" |
+            jq -e '.deployments | length == 3'
+          jq -e '.components | length == 3' "$work/directory-overlay.json"
           jq '.tenant_id = "other-demo"' "$examples/directory.json" > "$work/other.json"
           if ./catchclaw risk import --policy "$work/policy.json" --source directory \
               --region eu-demo --input "$work/other.json" 2>"$work/error"; then

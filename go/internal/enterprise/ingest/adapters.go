@@ -51,6 +51,9 @@ type recordMetadata struct {
 }
 
 type deploymentRecord struct {
+	OwnerStatus string     `json:"owner_status,omitempty"`
+	Aliases     []string   `json:"trusted_aliases,omitempty"`
+	ValidTo     *time.Time `json:"valid_to,omitempty"`
 	recordMetadata
 	DeploymentID string `json:"deployment_id"`
 	AssetRef     string `json:"asset_ref"`
@@ -82,6 +85,17 @@ type permissionRecord struct {
 
 func directoryRecords(x export) ([]record, error) {
 	return projection(x, "deployment", func(r deploymentRecord) (recordMetadata, bool) {
+		if r.OwnerStatus != "" && r.OwnerStatus != "active" && r.OwnerStatus != "departed" && r.OwnerStatus != "unknown" {
+			return r.recordMetadata, false
+		}
+		for _, alias := range r.Aliases {
+			if !present(alias) {
+				return r.recordMetadata, false
+			}
+		}
+		if r.ValidTo != nil && (r.ObservedAt == nil || !r.ValidTo.After(*r.ObservedAt)) {
+			return r.recordMetadata, false
+		}
 		return r.recordMetadata, present(r.DeploymentID) && present(r.AssetRef)
 	})
 }

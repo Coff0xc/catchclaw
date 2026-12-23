@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Offline risk inventory queries expose Agent deployments and ownership at a selected time.
 - Acceptance runs can export per-claim semantic fingerprints for offline comparison with another completed run.
 - Strict release authorization that binds active signer roles, the compiled plan and actual overlay, the approved policy and baseline, and the normalized candidate evidence. Acceptance commands can export separate language-independent decision facts.
 - Versioned producer adapters for PyRIT adversarial benchmark exports and AI-Infra-Guard Agent Scan agent-security-report@1 reports. PyRIT outcomes remain inconclusive until a claim-bound scorer interprets them; empty AI-Infra-Guard results count as clean only with a consistent safe/100 summary.
