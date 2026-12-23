@@ -32,6 +32,15 @@
         "connector": "dependency-inventory"
       },
       "authority_ref": "vendor-assurance"
+    },
+    {
+      "source_id": "business",
+      "schema": "catchclaw.supply-business-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "dependency-inventory"
+      },
+      "authority_ref": "business-assurance"
     }
   ]
 }

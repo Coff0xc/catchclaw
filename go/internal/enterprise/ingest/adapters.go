@@ -40,6 +40,7 @@ var localAdapters = []adapter{
 	{SupplyInventorySchema, supplyInventoryRecords},
 	{SupplyRuntimeSchema, supplyRuntimeRecords},
 	{SupplyAdvisorySchema, supplyAdvisoryRecords},
+	{SupplyBusinessSchema, supplyBusinessRecords},
 }
 
 func findAdapter(schema string, available []adapter) (adapter, error) {

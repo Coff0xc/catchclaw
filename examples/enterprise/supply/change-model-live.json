@@ -1,0 +1,22 @@
+{
+  "schema": "catchclaw.supply-change/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "dependency-inventory"
+  },
+  "deployment_id": "model-live",
+  "dependency_id": "primary",
+  "binding_id": "model-live-v1",
+  "component_kind": "model",
+  "publisher_ref": "aurora",
+  "product_ref": "aurora-model",
+  "origin_ref": "registry-a",
+  "advisory_id": "DEMO-MODEL-01",
+  "change_ref": "upgrade-model-live",
+  "expected_version": "r2026.12",
+  "expected_revision": "runtime-upgraded",
+  "business_check_ref": "dependency-smoke",
+  "applied_at": "2026-12-20T12:10:00Z"
+}

@@ -25,3 +25,20 @@ done
 
 query=(--policy "$workspace/policy.json" --region eu-demo --environment prod-sim --connector dependency-inventory)
 "$binary" risk supply "${query[@]}" --at 2026-12-20T12:05:00Z > "$output/supply-discovery.json"
+
+import runtime runtime-upgraded
+import business business-upgraded
+
+verify() {
+  local deployment=$1 advisory=$2
+  shift 2
+  "$binary" risk supply-verify "${query[@]}" --deployment "$deployment" --dependency primary --advisory "$advisory" \
+    --change "$fixtures/change-$deployment.json" --before-at 2026-12-20T12:05:00Z --at 2026-12-20T12:21:00Z "$@"
+}
+
+verify model-live DEMO-MODEL-01 > "$output/supply-model-repair.json"
+verify mcp-live DEMO-MCP-01 > "$output/supply-mcp-repair.json"
+verify plugin-live DEMO-PLUGIN-01 > "$output/supply-plugin-repair.json"
+
+import runtime runtime-rollback
+verify mcp-live DEMO-MCP-01 --follow-at 2026-12-20T12:31:00Z > "$output/supply-recurrence.json"

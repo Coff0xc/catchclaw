@@ -16,3 +16,9 @@ cat "$out/supply-discovery.json"
 The sample covers four affected deployments across a model, a shared MCP service and a plugin. One MCP deployment has an unresolved release. A plugin outside the listed versions and a same-name plugin from another origin both need evidence. A second deployment reports the exact vendor-fixed plugin release.
 
 The first contract expects exact, resolved vendor release labels. Leave `resolved_version` empty when only a floating alias is available. A release omitted from the notice remains pending. Vendor feeds must be normalized to statements about exact releases for this contract. Exports use registered source authorities, complete snapshots, an effective cutoff (`--at`) and an availability cutoff (`--known-at`, defaults to `--at`). The evidence age limit defaults to 24 hours and can be changed with `--max-age`.
+
+## Review upgrades and recurrence
+
+The replay also emits three per-deployment repair reports and a recurrence report. `risk supply-verify` reconstructs the affected baseline for the specified deployment, dependency and advisory. It checks an independent runtime snapshot collected after the change, an exact vendor `fixed` statement for the change's release, and a specified independent business check on the same effective release and revision.
+
+The second deployment of the shared MCP service stays affected because its version didn't change. The recurrence fixture later returns the repaired MCP deployment to the affected version. Its report reopens the same case and retains the earlier baseline and readback. The independent CI workflow recomputes all five reports on separate runners with isolated networking and compares the files byte for byte.

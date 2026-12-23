@@ -1,0 +1,22 @@
+{
+  "schema": "catchclaw.supply-change/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "dependency-inventory"
+  },
+  "deployment_id": "plugin-live",
+  "dependency_id": "primary",
+  "binding_id": "plugin-live-v1",
+  "component_kind": "plugin",
+  "publisher_ref": "delta",
+  "product_ref": "reporting-plugin",
+  "origin_ref": "registry-c",
+  "advisory_id": "DEMO-PLUGIN-01",
+  "change_ref": "upgrade-plugin-live",
+  "expected_version": "5.3.0",
+  "expected_revision": "runtime-upgraded",
+  "business_check_ref": "dependency-smoke",
+  "applied_at": "2026-12-20T12:10:00Z"
+}
