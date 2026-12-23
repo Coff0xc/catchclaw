@@ -18,23 +18,34 @@ type riskQueryFlags struct {
 }
 
 func addRiskQueryFlags(set *flag.FlagSet) *riskQueryFlags {
+	q := addRiskScopeFlags(set)
+	set.StringVar(&q.at, "at", "", "Observation cutoff (RFC3339)")
+	return q
+}
+
+func addRiskScopeFlags(set *flag.FlagSet) *riskQueryFlags {
 	q := new(riskQueryFlags)
 	set.StringVar(&q.policy, "policy", "", "Operator-managed import policy")
 	set.StringVar(&q.region, "region", "", "Authorized local region")
 	set.StringVar(&q.environment, "environment", "", "Deployment environment")
 	set.StringVar(&q.connector, "connector", "", "Scoped connector")
-	set.StringVar(&q.at, "at", "", "Observation cutoff (RFC3339)")
 	return q
 }
 
-func (q *riskQueryFlags) load() (inventory.Query, ingest.Policy, []ingest.Batch, error) {
+func (q *riskQueryFlags) open(withCutoff bool) (inventory.Query, ingest.Policy, *os.Root, error) {
 	var query inventory.Query
-	if q.policy == "" || q.region == "" || q.environment == "" || q.connector == "" || q.at == "" {
-		return query, ingest.Policy{}, nil, errors.New("query requires --policy, --region, --environment, --connector and --at")
+	if q.policy == "" || q.region == "" || q.environment == "" || q.connector == "" {
+		return query, ingest.Policy{}, nil, errors.New("query requires --policy, --region, --environment and --connector")
 	}
-	at, err := time.Parse(time.RFC3339, q.at)
-	if err != nil {
-		return query, ingest.Policy{}, nil, fmt.Errorf("parse observation cutoff: %w", err)
+	if withCutoff {
+		if q.at == "" {
+			return query, ingest.Policy{}, nil, errors.New("query requires an --at cutoff")
+		}
+		at, err := time.Parse(time.RFC3339, q.at)
+		if err != nil {
+			return query, ingest.Policy{}, nil, fmt.Errorf("parse observation cutoff: %w", err)
+		}
+		query.At = at.UTC()
 	}
 	data, err := readRiskFile(q.policy)
 	if err != nil {
@@ -47,13 +58,24 @@ func (q *riskQueryFlags) load() (inventory.Query, ingest.Policy, []ingest.Batch,
 	if q.region != policy.Region || policy.DataClass != "synthetic" || policy.Purpose != "risk_assessment" {
 		return query, policy, nil, errors.New("query is outside the configured synthetic risk-assessment route")
 	}
-	query = inventory.Query{TenantID: policy.TenantID, Region: q.region, Scope: ingest.Scope{Environment: q.environment, Connector: q.connector}, At: at}
-	root, err := openRiskOutput(q.policy, policy)
+	query.TenantID, query.Region = policy.TenantID, q.region
+	query.Scope = ingest.Scope{Environment: q.environment, Connector: q.connector}
+	for _, source := range policy.Sources {
+		if source.Scope == query.Scope {
+			root, err := openRiskOutput(q.policy, policy)
+			return query, policy, root, err
+		}
+	}
+	return query, policy, nil, errors.New("query scope has no registered sources")
+}
+
+func (q *riskQueryFlags) load() (inventory.Query, ingest.Policy, []ingest.Batch, error) {
+	query, policy, root, err := q.open(true)
 	if err != nil {
 		return query, policy, nil, err
 	}
 	defer root.Close()
-	batches, err := ingest.LoadPackets(root, policy, q.region, query.Scope)
+	batches, err := ingest.LoadPackets(root, policy, query.Region, query.Scope)
 	return query, policy, batches, err
 }
 

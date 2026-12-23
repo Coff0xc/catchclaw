@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/risk-case-v1.schema.json",
+  "title": "CatchClaw risk case v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "scope",
+    "case_id",
+    "revision",
+    "control_id",
+    "cause_ref",
+    "cause_code",
+    "action_ref",
+    "state",
+    "priority",
+    "review_priority",
+    "opened_at",
+    "affected",
+    "protected"
+  ],
+  "properties": {
+    "schema": {
+      "const": "catchclaw.risk-case/v1"
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "control_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cause_ref": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "cause_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action_ref": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "owner_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "const": "open"
+    },
+    "priority": {
+      "const": "p2"
+    },
+    "review_priority": {
+      "enum": [
+        "standard",
+        "expedited"
+      ]
+    },
+    "opened_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "affected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "deployment_key",
+          "deployment_id",
+          "state",
+          "evidence_grade",
+          "impact_code",
+          "finding_ref"
+        ],
+        "properties": {
+          "deployment_key": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "deployment_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "needs_verification",
+              "needs_evidence"
+            ]
+          },
+          "evidence_grade": {
+            "const": "reported"
+          },
+          "impact_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "finding_ref": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "observation_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "source_run_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "review_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "protected": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "deployment_key",
+          "deployment_id",
+          "state",
+          "evidence_grade",
+          "impact_code",
+          "finding_ref"
+        ],
+        "properties": {
+          "deployment_key": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "deployment_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "confirmed",
+              "needs_verification",
+              "needs_evidence"
+            ]
+          },
+          "evidence_grade": {
+            "const": "reported"
+          },
+          "impact_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "finding_ref": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "observation_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "source_run_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          },
+          "review_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": [
+        "tenant_id",
+        "region",
+        "environment",
+        "connector"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

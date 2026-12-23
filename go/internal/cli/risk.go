@@ -22,9 +22,11 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 			return runRiskInventory(args[1:], output, diagnostics)
 		case "assess":
 			return runRiskAssess(args[1:], output, diagnostics)
+		case "show":
+			return runRiskShow(args[1:], output, diagnostics)
 		}
 	}
-	return errors.New("usage: catchclaw risk <import|inventory|assess> [flags]")
+	return errors.New("usage: catchclaw risk <import|inventory|assess|show> [flags]")
 }
 
 func runRiskImport(args []string, output, diagnostics io.Writer) error {
