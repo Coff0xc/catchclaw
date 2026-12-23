@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>CatchClaw · Risk case viewer</title>
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f7f5;
+      color: #202a26;
+      --muted: #505e56;
+      --line: #dce3dd;
+      --accent: #205847;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button { font: inherit; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #226d56; outline-offset: 4px; }
+    header { background: #fff; border-bottom: 1px solid var(--line); }
+    .top { max-width: 1160px; min-height: 72px; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: auto; padding: 14px 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 760; letter-spacing: -.025em; }
+    .mark { background: #205847; color: #fff; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; }
+    .controls { display: flex; align-items: center; gap: 12px; }
+    .sample { color: #4a5750; font-size: .82rem; }
+    #language { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: #fff; color: var(--accent); cursor: pointer; }
+    main { display: grid; grid-template-columns: minmax(190px, 235px) minmax(0, 1fr); gap: 34px; max-width: 1160px; margin: auto; padding: 35px 24px 52px; }
+    .navigation h1 { font-size: 1.14rem; margin: 0 0 14px; letter-spacing: -.02em; }
+    .navigation button { width: 100%; padding: 13px 14px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; color: #202a26; cursor: pointer; }
+    .navigation button:hover { background: #eaf0ec; }
+    .navigation button[aria-current="true"] { background: #e5efe8; color: #174a3a; border-color: #c9ded1; }
+    .navigation strong, .navigation small { display: block; }
+    .navigation small { color: var(--muted); margin-top: 4px; }
+    .case { min-width: 0; }
+    .case-header { padding: 2px 0 21px; }
+    .case-header h2 { margin: 11px 0 6px; font-size: clamp(1.5rem, 2.7vw, 2.35rem); letter-spacing: -.03em; line-height: 1.16; }
+    .case-header p { max-width: 66ch; color: var(--muted); line-height: 1.65; margin: 10px 0 0; }
+    .state { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; background: #f9e9df; color: #783a28; padding: 4px 10px; font-size: .82rem; font-weight: 690; }
+    .state::before { content: ""; background: currentColor; height: 6px; width: 6px; border-radius: 50%; }
+    .metadata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; background: #fff; margin: 0 0 16px; }
+    .metadata div { padding: 12px 15px; overflow-wrap: anywhere; }
+    .metadata div + div { border-left: 1px solid var(--line); }
+    dt { color: var(--muted); font-size: .8rem; }
+    dd { margin: 4px 0 0; font-size: .98rem; font-weight: 690; }
+    .details { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 17px; }
+    .card h3 { margin: 0 0 12px; font-size: 1rem; }
+    .card ul, .card ol { margin: 0; padding: 0; list-style: none; }
+    .card li { padding: 9px 0; }
+    .card li + li { border-top: 1px solid #e8ede9; }
+    .card strong { font-size: .92rem; }
+    .card p { color: var(--muted); font-size: .84rem; line-height: 1.55; margin: 3px 0 0; }
+    .source { display: inline-block; padding: 14px 0 0; font-size: .88rem; }
+    @media (max-width: 720px) {
+      .top { padding: 12px 16px; }
+      main { grid-template-columns: 1fr; gap: 18px; padding: 18px 16px 32px; }
+      .navigation nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+      .navigation button { padding: 9px 8px; }
+      .navigation small { display: none; }
+      .metadata div { padding: 10px 8px; }
+      .details { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .navigation button { transition: background-color .15s; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div class="brand"><span class="mark" aria-hidden="true">C</span>CatchClaw</div>
+      <div class="controls"><span id="sample" class="sample">Synthetic examples</span><button id="language" type="button" lang="zh-Hans">中文</button></div>
+    </div>
+  </header>
+  <main>
+    <aside class="navigation">
+      <h1 id="section">Case viewer</h1>
+      <nav id="case-nav" aria-labelledby="section"></nav>
+    </aside>
+    <article class="case" aria-labelledby="case-title" aria-live="polite">
+      <div class="case-header">
+        <span class="state" id="state"></span>
+        <h2 id="case-title"></h2>
+        <p id="summary"></p>
+      </div>
+      <dl class="metadata" id="metadata"></dl>
+      <div class="details">
+        <section class="card"><h3 id="timeline-title">What happened</h3><ol id="timeline"></ol></section>
+        <section class="card"><h3 id="evidence-title">Evidence behind the result</h3><ul id="evidence"></ul><a id="source" class="source" href="https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise">Reproduce the example ↗</a></section>
+      </div>
+    </article>
+  </main>
+  <noscript>Enable JavaScript to switch cases, or read the examples at <a href="https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise">GitHub</a>.</noscript>
+  <script>
+    const en = {
+      section: "Case viewer", sample: "Synthetic examples", timeline: "What happened", evidence: "Evidence behind the result",
+      source: "Reproduce the example ↗", toggle: "中文", toggleLang: "zh-Hans",
+      cases: {
+        supply: {
+          name: "Supply chain", caption: "Shared MCP dependency", title: "A repaired MCP service rolled back", state: "Reopened",
+          summary: "Two deployments used an affected release. One upgrade passed its business check, then a rollback brought that deployment back to the affected release. The other deployment still needs an upgrade.",
+          metadata: [["Deployment", "mcp-live"], ["Current release", "1.3.0"], ["Vendor notice", "DEMO-MCP-01"]],
+          history: [["Affected release confirmed", "Both mcp-live and mcp-secondary were running 1.3.0."], ["Upgrade verified", "mcp-live was running 1.3.1, which the notice lists as fixed. The independent business check passed."], ["Original case reopened", "A later readback found mcp-live back on 1.3.0. The baseline and repair evidence were retained."]],
+          sources: [["Dependency inventory", "Binds the declared supplier and origin to each deployment."], ["Runtime readback", "Shows the deployed release before the upgrade, after the upgrade and after rollback."], ["Vendor notice and business check", "Identify the fixed release and confirm the normal workflow ran on it."]],
+          href: "supply/README.md"
+        },
+        ingress: {
+          name: "Public ingress", caption: "MCP authentication", title: "A public MCP endpoint weakened its authentication", state: "Reopened",
+          summary: "The public endpoint was approved to require authentication. The gateway and the independent outside observation both reported optional authentication.",
+          metadata: [["Endpoint", "support-mcp"], ["Intended access", "Authentication required"], ["Owner", "team-support-mcp"]],
+          history: [["Weak configuration confirmed", "The gateway and the outside observation both reported optional authentication."], ["Enforcement verified", "The gateway revision matched. The signed-in test worked and the unauthorized test was denied."], ["Weak access returned", "A later readback found optional authentication again, reopening the same case."]],
+          sources: [["Asset register", "Records the endpoint, deployment and owner."], ["Gateway and outside observation", "Independently report the effective setting and what was visible from outside."], ["Business access checks", "Record the authorized and unauthorized outcomes after the change."]],
+          href: "perimeter/README.md"
+        },
+        refund: {
+          name: "Agent activity", caption: "Delegated refunds", title: "Two refunds exceeded one approval", state: "Risk confirmed",
+          summary: "Two delegated agents each settled a ¥60 refund under a shared ¥100 authorization. The second settlement brought the total to ¥120.",
+          metadata: [["Task", "T-17"], ["Approved total", "¥100"], ["Settled total", "¥120"]],
+          history: [["Refund approved", "The root task received a shared ¥100 limit."], ["Two actions executed", "Each delegated agent performed one ¥60 refund."], ["Amount reconciled", "Two distinct ledger settlements confirm ¥120 was refunded, exceeding the approval by ¥20."]],
+          sources: [["Task and approval records", "Connect the delegated agents to one root task and limit."], ["Tool runtime", "Associates each operation with its execution attempt."], ["Business ledger", "Two unique settlement IDs establish the actual financial result."]],
+          href: "behavior/README.md"
+        }
+      }
+    };
+
+    const zh = {
+      section: "风险案例", sample: "合成样例", timeline: "发生了什么", evidence: "结论依据",
+      source: "复跑完整样例 ↗", toggle: "English", toggleLang: "en",
+      cases: {
+        supply: {
+          name: "供应链风险", caption: "共享 MCP 依赖", title: "已修复的 MCP 服务回退到旧版本", state: "案件已重开",
+          summary: "两个部署使用了受影响的版本。其中一个升级后通过了业务验证，后来回退到旧版本。另一处部署仍待升级。",
+          metadata: [["部署", "mcp-live"], ["当前版本", "1.3.0"], ["厂商公告", "DEMO-MCP-01"]],
+          history: [["确认受影响", "mcp-live 和 mcp-secondary 都在运行 1.3.0。"], ["升级通过复核", "mcp-live 已运行公告明确修复的 1.3.1，独立业务检查通过。"], ["重开原案件", "后续回读发现 mcp-live 回到 1.3.0。原始发现和修复证据继续保留。"]],
+          sources: [["依赖清单", "把厂商、分发来源和责任人关联至各个部署。"], ["运行版本回读", "记录升级前、升级后和回退后实际生效的版本。"], ["厂商公告和业务检查", "确认哪个版本已修复，以及正常业务在该版本上是否成功。"]],
+          href: "supply/README.zh-Hans.md"
+        },
+        ingress: {
+          name: "公网暴露", caption: "MCP 入口鉴权", title: "公网 MCP 入口的鉴权变为可选", state: "案件已重开",
+          summary: "该入口获准对公网开放，前提是要求鉴权。网关配置和独立外部观测都表明，鉴权实际变成了可选。",
+          metadata: [["入口", "support-mcp"], ["预期控制", "必须鉴权"], ["责任人", "team-support-mcp"]],
+          history: [["发现鉴权变弱", "网关和外部观测均报告鉴权可选。"], ["修复通过复核", "网关生效版本匹配，获准请求成功，未获准请求被拒。"], ["鉴权再次变弱", "后续观测再次发现鉴权可选，重开原案件。"]],
+          sources: [["资产清单", "确认入口属于哪个部署，以及由谁维护。"], ["网关和独立外部观测", "分别提供生效配置和公网侧看到的结果。"], ["业务访问检查", "记录修复后获准和未获准请求的结果。"]],
+          href: "perimeter/README.zh-Hans.md"
+        },
+        refund: {
+          name: "业务行为", caption: "委托退款", title: "两笔退款超出同一笔审批额度", state: "风险已确认",
+          summary: "两个受委托的 Agent 各退了 60 元，共用一笔 100 元的批准额度。第二笔到账后，总额达到 120 元。",
+          metadata: [["任务", "T-17"], ["审批额度", "¥100"], ["实际退回", "¥120"]],
+          history: [["退款获批", "根任务获得累计 100 元的退款额度。"], ["两个 Agent 执行退款", "两个受委托的 Agent 各自执行一笔 60 元退款。"], ["账本确认超额", "两笔独立交易都已到账，总计 120 元，超出审批 20 元。"]],
+          sources: [["任务和审批记录", "确认两个执行者共用同一个根任务和退款额度。"], ["工具运行记录", "把操作与实际执行尝试对应起来。"], ["业务账本", "用两个独立交易 ID 核对最终到账结果。"]],
+          href: "behavior/README.md"
+        }
+      }
+    };
+
+    const base = "https://github.com/Coff0xc/catchclaw/blob/master/examples/enterprise/";
+    const params = new URLSearchParams(location.search);
+    let language = (params.get("lang") || navigator.language).startsWith("zh") ? "zh" : "en";
+    let active = Object.hasOwn(en.cases, params.get("case")) ? params.get("case") : "supply";
+    const byId = id => document.getElementById(id);
+    const fill = (id, value) => { byId(id).textContent = value; };
+    const element = (tag, text) => {
+      const item = document.createElement(tag);
+      item.textContent = text;
+      return item;
+    };
+
+    function replacePairs(id, pairs, wrapper, first, second) {
+      byId(id).replaceChildren(...pairs.map(([label, value]) => {
+        const pair = element(wrapper, "");
+        pair.append(element(first, label), element(second, value));
+        return pair;
+      }));
+    }
+
+    function render(focusCase = false) {
+      const copy = language === "zh" ? zh : en;
+      const selected = copy.cases[active];
+      document.documentElement.lang = language === "zh" ? "zh-Hans" : "en";
+      document.title = `CatchClaw · ${copy.section}`;
+      fill("sample", copy.sample);
+      fill("section", copy.section);
+      fill("language", copy.toggle);
+      byId("language").lang = copy.toggleLang;
+      const entries = Object.entries(copy.cases).map(([id, item]) => {
+        const button = element("button", "");
+        button.type = "button";
+        button.dataset.case = id;
+        if (id === active) button.setAttribute("aria-current", "true");
+        button.append(element("strong", item.name), element("small", item.caption));
+        button.addEventListener("click", () => { active = id; render(true); });
+        return button;
+      });
+      byId("case-nav").replaceChildren(...entries);
+      if (focusCase) entries.find(button => button.dataset.case === active).focus();
+
+      fill("state", selected.state);
+      fill("case-title", selected.title);
+      fill("summary", selected.summary);
+      fill("timeline-title", copy.timeline);
+      fill("evidence-title", copy.evidence);
+      fill("source", copy.source);
+      byId("source").href = base + selected.href;
+      replacePairs("metadata", selected.metadata, "div", "dt", "dd");
+      replacePairs("timeline", selected.history, "li", "strong", "p");
+      replacePairs("evidence", selected.sources, "li", "strong", "p");
+    }
+
+    byId("language").addEventListener("click", () => { language = language === "zh" ? "en" : "zh"; render(); });
+    render();
+  </script>
+</body>
+</html>

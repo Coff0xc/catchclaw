@@ -162,6 +162,12 @@ jobs:
           jq -e --slurpfile repair review-result/supply-mcp-repair.json '.decision == "reopened" and
             (.close_recommended | not) and .case_id == $repair[0].case_id and
             .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/supply-recurrence.json
+          mkdir workbench-input
+          "${offline[@]}" bash examples/enterprise/workbench/replay.sh ./review-input/catchclaw workbench-input
+          "${offline[@]}" ./review-input/catchclaw risk workbench --reports workbench-input --check > review-result/workbench.json
+          jq -e '.mode == "synthetic" and (.cases | length) == 14 and
+            ([.cases[] | select(.decision == "reopened")] | length) == 2 and
+            ([.cases[] | select(.kind == "behavior" and .decision == "violated")] | length) == 1' review-result/workbench.json
           output="$PWD/review-result/native-field-crm.json"
           (
             cd go/cmd/pilot-report
@@ -197,6 +203,8 @@ jobs:
           cmp "$left/crm.json" "$right/crm.json"
           cmp "$left/refund.json" "$right/refund.json"
           cmp "$left/native-field-crm.json" "$right/native-field-crm.json"
+          cmp "$left/workbench.json" "$right/workbench.json"
+          sha256sum "$left/workbench.json" "$right/workbench.json"
           for ingress in ingress-discovery ingress-api-repair ingress-mcp-repair ingress-recurrence; do
             cmp "$left/$ingress.json" "$right/$ingress.json"
             sha256sum "$left/$ingress.json" "$right/$ingress.json"

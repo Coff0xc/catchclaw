@@ -40,13 +40,15 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 			return runRiskSupply(args[1:], output, diagnostics)
 		case "supply-verify":
 			return runRiskSupplyVerify(args[1:], output, diagnostics)
+		case "workbench":
+			return runRiskWorkbench(args[1:], output, diagnostics)
 		case "verify":
 			return runRiskVerify(args[1:], output, diagnostics)
 		case "review":
 			return runRiskReview(args[1:], output, diagnostics)
 		}
 	}
-	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|behavior|stream|perimeter|perimeter-verify|supply|supply-verify|verify|review> [flags]")
+	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|behavior|stream|perimeter|perimeter-verify|supply|supply-verify|workbench|verify|review> [flags]")
 }
 
 func runRiskImport(args []string, output, diagnostics io.Writer) error {
