@@ -43,9 +43,10 @@ type Scope struct {
 func (s Scope) valid() bool { return present(s.Environment) && present(s.Connector) }
 
 type Source struct {
-	ID     string `json:"source_id"`
-	Schema string `json:"schema"`
-	Scope  Scope  `json:"scope"`
+	ID           string `json:"source_id"`
+	Schema       string `json:"schema"`
+	Scope        Scope  `json:"scope"`
+	AuthorityRef string `json:"authority_ref,omitempty"`
 }
 
 type CaseOwner struct {
@@ -101,6 +102,9 @@ func ParsePolicy(data []byte) (Policy, error) {
 	for _, source := range p.Sources {
 		if !present(source.ID) || !present(source.Schema) || !source.Scope.valid() || seen[source.ID] {
 			return p, failure("invalid_policy", "sources require unique IDs, a format, environment and connector")
+		}
+		if source.AuthorityRef != "" && !IngressReference(source.AuthorityRef) {
+			return p, failure("invalid_policy", "source authority must be an opaque identifier")
 		}
 		seen[source.ID] = true
 	}
