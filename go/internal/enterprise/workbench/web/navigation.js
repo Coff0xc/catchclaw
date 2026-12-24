@@ -17,6 +17,7 @@ const navPaths = {
   sharing:"M13 5h6v6M19 5 9 15M10 5H4v15h15v-6",
   crm:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2",
   receiver:"M4 5h16v13H4zM8 2v6m8-6v6M8 13l3 3 5-6M9 21h6",
+  provenance:"M12 2l8 4v5c0 5-3 9-8 11-5-2-8-6-8-11V6zM8 11l3 3 5-6",
   rehearsal:"M3 12a9 9 0 1 0 2-6.2M3 3v6h6m1 0v6m4-6v6",
   regression:"M5 20V4h14v16H5M8 8h8M8 12l2 2 5-4M8 17h6",
   usage:"M4 20V9l5 3 5-7 6 4v11zM4 16h16",

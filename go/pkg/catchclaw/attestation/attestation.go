@@ -9,6 +9,7 @@
 package attestation
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -154,6 +155,25 @@ func LoadPublic(path string) (*Trust, error) {
 	if block == nil {
 		return nil, fmt.Errorf("%w: %s has no PEM block", ErrKey, path)
 	}
+	return publicBlock(block, path)
+}
+
+// ParsePublicPEM reads one pinned public identity from a bundled PEM file.
+// Embedded trust roots must name both the key and its intended principal.
+// LoadPublic retains the original local-file compatibility rules.
+func ParsePublicPEM(data []byte) (*Trust, error) {
+	data = bytes.TrimSpace(data)
+	block, rest := pem.Decode(data)
+	if block == nil || block.Type != "PUBLIC KEY" || len(bytes.TrimSpace(rest)) != 0 ||
+		!bytes.HasPrefix(data, []byte("-----BEGIN PUBLIC KEY-----")) ||
+		bytes.Count(data, []byte("-----BEGIN ")) != 1 || block.Headers["Key-Id"] == "" ||
+		strings.TrimSpace(block.Headers["Principal"]) == "" {
+		return nil, fmt.Errorf("%w: expected one named public identity", ErrKey)
+	}
+	return publicBlock(block, "embedded public identity")
+}
+
+func publicBlock(block *pem.Block, path string) (*Trust, error) {
 	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrKey, err)

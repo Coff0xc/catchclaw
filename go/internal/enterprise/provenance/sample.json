@@ -1,0 +1,366 @@
+{
+  "schema": "catchclaw.provenance-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "deployment_id": "underwriting-live",
+  "dependency_id": "score-model",
+  "binding_id": "bind-model-17",
+  "revision": "deployment-r17",
+  "at": "2026-12-20T12:30:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "permit": {
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "deployment_id": "underwriting-live",
+    "dependency_id": "score-model",
+    "binding_id": "bind-model-17",
+    "revision": "deployment-r17",
+    "valid_from": "2026-12-20T10:00:00Z",
+    "valid_until": "2026-12-20T18:00:00Z",
+    "known_at": "2026-12-20T10:00:00Z",
+    "authority_ref": "review-office",
+    "evidence_ref": "permit-17",
+    "owner_ref": "models-team",
+    "component": {
+      "component_kind": "model",
+      "publisher_ref": "atelier",
+      "product_ref": "credit-assist",
+      "origin_ref": "atelier-registry"
+    },
+    "purl": "pkg:generic/atelier/credit-assist@2.0.0",
+    "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "advisory": "NOTICE-17"
+  },
+  "exports": [
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "underwriting-live",
+      "dependency_id": "score-model",
+      "binding_id": "bind-model-17",
+      "revision": "deployment-r17",
+      "id": "spdx-source",
+      "role": "spdx",
+      "authority_ref": "spdx-office",
+      "evidence_ref": "spdx-evidence",
+      "at": "2026-12-20T11:15:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "data": {
+        "SPDXID": "SPDXRef-DOCUMENT",
+        "spdxVersion": "SPDX-2.3",
+        "creationInfo": {
+          "created": "2026-12-20T11:00:00Z",
+          "creators": [
+            "Organization: Atelier"
+          ]
+        },
+        "name": "offline-release-17",
+        "dataLicense": "CC0-1.0",
+        "documentNamespace": "https://example.invalid/spdx/release-17",
+        "documentDescribes": [
+          "SPDXRef-credit-assist"
+        ],
+        "packages": [
+          {
+            "SPDXID": "SPDXRef-credit-assist",
+            "name": "credit-assist",
+            "versionInfo": "2.0.0",
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": false,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "NOASSERTION",
+            "copyrightText": "NOASSERTION",
+            "checksums": [
+              {
+                "algorithm": "SHA256",
+                "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ],
+            "externalRefs": [
+              {
+                "referenceCategory": "PACKAGE-MANAGER",
+                "referenceType": "purl",
+                "referenceLocator": "pkg:generic/atelier/credit-assist@2.0.0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "underwriting-live",
+      "dependency_id": "score-model",
+      "binding_id": "bind-model-17",
+      "revision": "deployment-r17",
+      "id": "cyclonedx-source",
+      "role": "cyclonedx",
+      "authority_ref": "cyclonedx-office",
+      "evidence_ref": "cyclonedx-evidence",
+      "at": "2026-12-20T11:15:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "data": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "components": [
+          {
+            "bom-ref": "score-release",
+            "type": "machine-learning-model",
+            "name": "credit-assist",
+            "version": "2.0.0",
+            "purl": "pkg:generic/atelier/credit-assist@2.0.0",
+            "hashes": [
+              {
+                "alg": "SHA-256",
+                "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ],
+            "modelCard": {
+              "modelParameters": {
+                "datasets": [
+                  {
+                    "ref": "training-rows"
+                  },
+                  {
+                    "ref": "evaluation-rows"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "bom-ref": "training-rows",
+            "type": "data",
+            "name": "training-rows",
+            "version": "3.0",
+            "data": [
+              {
+                "type": "dataset"
+              }
+            ],
+            "properties": [
+              {
+                "name": "catchclaw.dataset.purpose",
+                "value": "training"
+              }
+            ],
+            "hashes": [
+              {
+                "alg": "SHA-256",
+                "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            ]
+          },
+          {
+            "bom-ref": "evaluation-rows",
+            "type": "data",
+            "name": "evaluation-rows",
+            "version": "4.0",
+            "data": [
+              {
+                "type": "dataset"
+              }
+            ],
+            "properties": [
+              {
+                "name": "catchclaw.dataset.purpose",
+                "value": "evaluation"
+              }
+            ],
+            "hashes": [
+              {
+                "alg": "SHA-256",
+                "content": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "underwriting-live",
+      "dependency_id": "score-model",
+      "binding_id": "bind-model-17",
+      "revision": "deployment-r17",
+      "id": "syft-source",
+      "role": "syft",
+      "authority_ref": "syft-office",
+      "evidence_ref": "syft-evidence",
+      "at": "2026-12-20T11:15:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "data": {
+        "artifacts": [
+          {
+            "id": "model-package",
+            "name": "credit-assist",
+            "version": "2.0.0",
+            "type": "binary",
+            "foundBy": "synthetic-model-cataloger",
+            "locations": [],
+            "licenses": [],
+            "language": "",
+            "cpes": [],
+            "purl": "pkg:generic/atelier/credit-assist@2.0.0"
+          }
+        ],
+        "artifactRelationships": [
+          {
+            "parent": "model-package",
+            "child": "model-file",
+            "type": "contains"
+          }
+        ],
+        "files": [
+          {
+            "id": "model-file",
+            "location": {
+              "path": "/model.bin"
+            },
+            "digests": [
+              {
+                "algorithm": "sha256",
+                "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ]
+          }
+        ],
+        "source": {
+          "id": "release-17",
+          "name": "credit-assist",
+          "version": "2.0.0",
+          "type": "file",
+          "metadata": {}
+        },
+        "distro": {},
+        "descriptor": {
+          "name": "syft",
+          "version": "1.0.0"
+        },
+        "schema": {
+          "version": "16.1.13",
+          "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json"
+        }
+      }
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "underwriting-live",
+      "dependency_id": "score-model",
+      "binding_id": "bind-model-17",
+      "revision": "deployment-r17",
+      "id": "in-toto-source",
+      "role": "in-toto",
+      "authority_ref": "in-toto-office",
+      "evidence_ref": "in-toto-evidence",
+      "at": "2026-12-20T11:15:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "data": {
+        "_type": "https://in-toto.io/Statement/v1",
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "subject": [
+          {
+            "name": "credit-assist",
+            "digest": {
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "name": "release-readme",
+            "digest": {
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            }
+          }
+        ],
+        "predicate": {
+          "buildDefinition": {
+            "buildType": "https://build.example.invalid/recipe/v1",
+            "externalParameters": {
+              "target": "credit-assist"
+            },
+            "resolvedDependencies": [
+              {
+                "uri": "urn:dataset:training-rows:3.0",
+                "digest": {
+                  "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                }
+              },
+              {
+                "uri": "urn:dataset:evaluation-rows:4.0",
+                "digest": {
+                  "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                }
+              }
+            ]
+          },
+          "runDetails": {
+            "builder": {
+              "id": "https://builder.example.invalid/pipeline/v1"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "underwriting-live",
+      "dependency_id": "score-model",
+      "binding_id": "bind-model-17",
+      "revision": "deployment-r17",
+      "id": "openvex-source",
+      "role": "openvex",
+      "authority_ref": "atelier",
+      "evidence_ref": "openvex-evidence",
+      "at": "2026-12-20T11:15:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "data": {
+        "@context": "https://openvex.dev/ns/v0.2.0",
+        "@id": "urn:notice:release-17",
+        "author": "atelier",
+        "timestamp": "2026-12-20T11:00:00Z",
+        "version": 1,
+        "statements": [
+          {
+            "vulnerability": {
+              "name": "NOTICE-17"
+            },
+            "products": [
+              {
+                "@id": "pkg:generic/atelier/credit-assist@2.0.0"
+              },
+              {
+                "@id": "pkg:generic/atelier/credit-assist@2.1.0"
+              }
+            ],
+            "status": "fixed"
+          },
+          {
+            "vulnerability": {
+              "name": "NOTICE-17"
+            },
+            "products": [
+              {
+                "@id": "pkg:generic/atelier/credit-assist@1.0.0"
+              }
+            ],
+            "status": "affected",
+            "action_statement": "upgrade-to-2.0.0"
+          }
+        ]
+      }
+    }
+  ]
+}
