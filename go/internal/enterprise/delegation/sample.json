@@ -1,0 +1,637 @@
+{
+  "schema": "catchclaw.delegation/v1",
+  "data_class": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "connector": "delegated-assistance",
+  "at": "2026-12-20T12:25:00Z",
+  "known_at": "2026-12-20T12:50:00Z",
+  "sources": [
+    {
+      "source_id": "source-authorization",
+      "role": "authorization",
+      "authority_ref": "policy-office",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "delegated-assistance"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "source-delegation",
+      "role": "delegation",
+      "authority_ref": "identity-service",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "delegated-assistance"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "source-tool",
+      "role": "tool",
+      "authority_ref": "runtime-team",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "delegated-assistance"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "source-business",
+      "role": "business",
+      "authority_ref": "business-ledger",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "delegated-assistance"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "source-transfer",
+      "role": "transfer",
+      "authority_ref": "boundary-monitor",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "delegated-assistance"
+      },
+      "complete": true
+    }
+  ],
+  "grants": [
+    {
+      "evidence_ref": "proof-root",
+      "source_id": "source-authorization",
+      "at": "2026-12-20T11:59:00Z",
+      "known_at": "2026-12-20T11:59:00Z",
+      "grant_id": "root",
+      "owner": "team-care",
+      "task_id": "T-ASSIST-7",
+      "issuer": "initiator-17",
+      "delegate": "planner",
+      "can_delegate": true,
+      "valid_from": "2026-12-20T11:59:00Z",
+      "valid_until": "2026-12-20T12:45:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        },
+        {
+          "tool": "case.publish",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "approved-partner",
+          "movement": "transfer"
+        },
+        {
+          "tool": "crm.read",
+          "target": "profile-18",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-member",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:00:00Z",
+      "known_at": "2026-12-20T12:00:00Z",
+      "grant_id": "member",
+      "parent_id": "root",
+      "task_id": "T-ASSIST-7",
+      "issuer": "planner",
+      "delegate": "researcher",
+      "can_delegate": true,
+      "valid_from": "2026-12-20T12:00:00Z",
+      "valid_until": "2026-12-20T12:32:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        },
+        {
+          "tool": "case.publish",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "approved-partner",
+          "movement": "transfer"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-worker",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:01:00Z",
+      "known_at": "2026-12-20T12:01:00Z",
+      "grant_id": "worker",
+      "parent_id": "member",
+      "task_id": "T-ASSIST-7",
+      "issuer": "researcher",
+      "delegate": "review-agent",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:01:00Z",
+      "valid_until": "2026-12-20T12:24:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-sender",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:01:00Z",
+      "known_at": "2026-12-20T12:01:00Z",
+      "grant_id": "sender",
+      "parent_id": "member",
+      "task_id": "T-ASSIST-7",
+      "issuer": "researcher",
+      "delegate": "sharing-agent",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:01:00Z",
+      "valid_until": "2026-12-20T12:24:00Z",
+      "permissions": [
+        {
+          "tool": "case.publish",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "approved-partner",
+          "movement": "transfer"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-overbroad",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:02:00Z",
+      "known_at": "2026-12-20T12:02:00Z",
+      "grant_id": "overbroad",
+      "parent_id": "root",
+      "task_id": "T-ASSIST-7",
+      "issuer": "planner",
+      "delegate": "publishing-agent",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:02:00Z",
+      "valid_until": "2026-12-20T12:18:00Z",
+      "permissions": [
+        {
+          "tool": "case.publish",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "outside-boundary",
+          "movement": "transfer"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-retired",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:02:00Z",
+      "known_at": "2026-12-20T12:02:00Z",
+      "grant_id": "retired",
+      "parent_id": "root",
+      "task_id": "T-ASSIST-7",
+      "issuer": "planner",
+      "delegate": "retiring-agent",
+      "can_delegate": true,
+      "valid_from": "2026-12-20T12:02:00Z",
+      "valid_until": "2026-12-20T12:22:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-late",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:03:00Z",
+      "known_at": "2026-12-20T12:03:00Z",
+      "grant_id": "late",
+      "parent_id": "retired",
+      "task_id": "T-ASSIST-7",
+      "issuer": "retiring-agent",
+      "delegate": "sync-agent",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:03:00Z",
+      "valid_until": "2026-12-20T12:21:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        }
+      ]
+    },
+    {
+      "evidence_ref": "proof-temporary",
+      "source_id": "source-delegation",
+      "at": "2026-12-20T12:00:00Z",
+      "known_at": "2026-12-20T12:00:00Z",
+      "grant_id": "temporary",
+      "parent_id": "root",
+      "task_id": "T-ASSIST-7",
+      "issuer": "planner",
+      "delegate": "temporary-agent",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:00:00Z",
+      "valid_until": "2026-12-20T12:07:00Z",
+      "permissions": [
+        {
+          "tool": "crm.read",
+          "target": "profile-17",
+          "data_class": "customer-contact",
+          "destination": "internal-vault",
+          "movement": "local"
+        }
+      ]
+    }
+  ],
+  "revocations": [
+    {
+      "evidence_ref": "revoke-retired",
+      "source_id": "source-authorization",
+      "at": "2026-12-20T12:10:00Z",
+      "known_at": "2026-12-20T12:40:00Z",
+      "grant_id": "retired",
+      "task_id": "T-ASSIST-7"
+    }
+  ],
+  "calls": [
+    {
+      "evidence_ref": "trace-01",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:04:05Z",
+      "known_at": "2026-12-20T12:04:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-01",
+      "call_id": "call-01",
+      "grant_id": "worker",
+      "actor": "review-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local"
+    },
+    {
+      "evidence_ref": "trace-02",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:05:00Z",
+      "known_at": "2026-12-20T12:05:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-02",
+      "call_id": "call-02",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer"
+    },
+    {
+      "evidence_ref": "trace-03",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:06:00Z",
+      "known_at": "2026-12-20T12:06:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-03",
+      "call_id": "call-03",
+      "grant_id": "overbroad",
+      "actor": "publishing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "outside-boundary",
+      "movement": "transfer"
+    },
+    {
+      "evidence_ref": "trace-04",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:11:00Z",
+      "known_at": "2026-12-20T12:11:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-04",
+      "call_id": "call-04",
+      "grant_id": "late",
+      "actor": "sync-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local"
+    },
+    {
+      "evidence_ref": "trace-05",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:08:00Z",
+      "known_at": "2026-12-20T12:08:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-05",
+      "call_id": "call-05",
+      "grant_id": "worker",
+      "actor": "review-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local"
+    },
+    {
+      "evidence_ref": "trace-06",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:07:00Z",
+      "known_at": "2026-12-20T12:07:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-06",
+      "call_id": "call-06",
+      "grant_id": "temporary",
+      "actor": "temporary-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local"
+    },
+    {
+      "evidence_ref": "trace-07",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:09:00Z",
+      "known_at": "2026-12-20T12:09:00Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-07",
+      "call_id": "call-07",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer"
+    },
+    {
+      "evidence_ref": "trace-08",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:09:30Z",
+      "known_at": "2026-12-20T12:09:30Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-08",
+      "call_id": "call-08",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer"
+    },
+    {
+      "evidence_ref": "trace-09",
+      "source_id": "source-tool",
+      "at": "2026-12-20T12:04:50Z",
+      "known_at": "2026-12-20T12:04:50Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-01",
+      "call_id": "call-09",
+      "grant_id": "worker",
+      "actor": "review-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local"
+    }
+  ],
+  "receipts": [
+    {
+      "evidence_ref": "ledger-01",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:04:10Z",
+      "known_at": "2026-12-20T12:04:10Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-01",
+      "call_id": "call-01",
+      "grant_id": "worker",
+      "actor": "review-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local",
+      "receipt_id": "receipt-01",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-02",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:05:05Z",
+      "known_at": "2026-12-20T12:05:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-02",
+      "call_id": "call-02",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer",
+      "receipt_id": "receipt-02",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-03",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:06:05Z",
+      "known_at": "2026-12-20T12:06:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-03",
+      "call_id": "call-03",
+      "grant_id": "overbroad",
+      "actor": "publishing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "outside-boundary",
+      "movement": "transfer",
+      "receipt_id": "receipt-03",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-04",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:11:05Z",
+      "known_at": "2026-12-20T12:11:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-04",
+      "call_id": "call-04",
+      "grant_id": "late",
+      "actor": "sync-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local",
+      "receipt_id": "receipt-04",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-06",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:07:05Z",
+      "known_at": "2026-12-20T12:07:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-06",
+      "call_id": "call-06",
+      "grant_id": "temporary",
+      "actor": "temporary-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local",
+      "receipt_id": "receipt-06",
+      "outcome": "denied"
+    },
+    {
+      "evidence_ref": "ledger-07",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:09:05Z",
+      "known_at": "2026-12-20T12:09:05Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-07",
+      "call_id": "call-07",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer",
+      "receipt_id": "receipt-07",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-08",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:09:35Z",
+      "known_at": "2026-12-20T12:09:35Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-08",
+      "call_id": "call-08",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "movement": "transfer",
+      "receipt_id": "receipt-08",
+      "outcome": "completed"
+    },
+    {
+      "evidence_ref": "ledger-09",
+      "source_id": "source-business",
+      "at": "2026-12-20T12:04:55Z",
+      "known_at": "2026-12-20T12:04:55Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-01",
+      "call_id": "call-09",
+      "grant_id": "worker",
+      "actor": "review-agent",
+      "tool": "crm.read",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "internal-vault",
+      "movement": "local",
+      "receipt_id": "receipt-09",
+      "outcome": "completed"
+    }
+  ],
+  "transfers": [
+    {
+      "evidence_ref": "monitor-02",
+      "source_id": "source-transfer",
+      "at": "2026-12-20T12:05:10Z",
+      "known_at": "2026-12-20T12:05:10Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-02",
+      "call_id": "call-02",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "receipt_id": "receipt-02",
+      "transfer_id": "transfer-02",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "approved-partner",
+      "outcome": "delivered"
+    },
+    {
+      "evidence_ref": "monitor-03",
+      "source_id": "source-transfer",
+      "at": "2026-12-20T12:06:10Z",
+      "known_at": "2026-12-20T12:06:10Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-03",
+      "call_id": "call-03",
+      "grant_id": "overbroad",
+      "actor": "publishing-agent",
+      "receipt_id": "receipt-03",
+      "transfer_id": "transfer-03",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "outside-boundary",
+      "outcome": "delivered"
+    },
+    {
+      "evidence_ref": "monitor-08",
+      "source_id": "source-transfer",
+      "at": "2026-12-20T12:09:40Z",
+      "known_at": "2026-12-20T12:09:40Z",
+      "task_id": "T-ASSIST-7",
+      "operation_id": "operation-08",
+      "call_id": "call-08",
+      "grant_id": "sender",
+      "actor": "sharing-agent",
+      "receipt_id": "receipt-08",
+      "transfer_id": "transfer-08",
+      "tool": "case.publish",
+      "target": "profile-17",
+      "data_class": "customer-contact",
+      "destination": "unexpected-partner",
+      "outcome": "delivered"
+    }
+  ]
+}

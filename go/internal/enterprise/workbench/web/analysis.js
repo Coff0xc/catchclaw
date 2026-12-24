@@ -129,3 +129,33 @@ function signalBadge(value) {
     pendingStates.has(value) || ["stale","incomplete","unauthorized","conflict","not_observed"].includes(value) ? "pending" : "";
   return make("span", translated(labels, value), "badge " + tone);
 }
+
+// Module definitions come exclusively from the embedded application.
+const reportViews = new Map();
+
+function filterResults(rows, headers, cells, {options, group, search, hint}) {
+  const area = make("section", undefined, "panel");
+  const filters = make("div", undefined, "filters");
+  const label = make("label", copy("Search records", "查找记录"), "filter search");
+  const input = make("input");
+  input.type = "search";
+  input.placeholder = hint;
+  label.append(input);
+  const choose = selectFilter(copy("Show", "显示"), [["", copy("All", "全部")], ...options]);
+  const count = make("small");
+  count.setAttribute("role", "status");
+  const body = make("div");
+  function refresh() {
+    const needle = input.value.trim().toLowerCase();
+    const selected = rows.filter(row =>
+      (!choose.field.value || group(row, choose.field.value)) &&
+      (!needle || search(row).join(" ").toLowerCase().includes(needle)));
+    count.textContent = selected.length + " / " + rows.length;
+    body.replaceChildren(resultTable(headers, selected, cells));
+  }
+  input.oninput = choose.field.onchange = refresh;
+  filters.append(label, choose.wrap, count);
+  area.append(filters, body);
+  refresh();
+  return area;
+}
