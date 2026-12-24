@@ -71,33 +71,53 @@ func epoch(value string) time.Time {
 	return time.Unix(0, n).UTC()
 }
 
-func (s span) observation(actor catalog.Endpoint) (claim, error) {
+func (s span) observation(actor catalog.Endpoint, review bool) (claim, string, error) {
 	if !hexID(s.TraceID, 32) || !hexID(s.SpanID, 16) || strings.TrimSpace(s.Name) == "" ||
-		(s.ParentID != nil && *s.ParentID != "" && (!hexID(*s.ParentID, 16) || strings.EqualFold(*s.ParentID, s.SpanID))) {
-		return claim{}, fmt.Errorf("invalid span identifiers or missing name")
+		(s.ParentID != nil && *s.ParentID != "" && (!hexID(*s.ParentID, 16) || !review && strings.EqualFold(*s.ParentID, s.SpanID))) {
+		return claim{}, "", fmt.Errorf("invalid span identifiers or missing name")
 	}
 	if s.Status != nil && s.Status.Code != nil && (*s.Status.Code < 0 || *s.Status.Code > 2) {
-		return claim{}, fmt.Errorf("invalid span status")
+		return claim{}, "", fmt.Errorf("invalid span status")
 	}
-	labels, err := selectAttributes(s.Attributes, operation, "catchclaw.target.ref", "catchclaw.target.source_id", "catchclaw.target.binding_id")
+	allowed := []string{operation, "catchclaw.target.ref", "catchclaw.target.source_id", "catchclaw.target.binding_id"}
+	if review {
+		allowed = append(allowed, inferenceKind)
+		for _, attr := range s.Attributes {
+			if attr.Key != inferenceKind && strings.EqualFold(attr.Key, inferenceKind) {
+				return claim{}, "", fmt.Errorf("invalid OpenInference key")
+			}
+		}
+	}
+	labels, err := selectAttributes(s.Attributes, allowed...)
 	if err != nil {
-		return claim{}, err
+		return claim{}, "", err
 	}
-	op := labels[operation]
+	op, oi := labels[operation], labels[inferenceKind]
+	if oi != "" && !slices.Contains([]string{"CHAIN", "AGENT", "LLM", "TOOL", "EMBEDDING", "RETRIEVER"}, oi) {
+		return claim{}, "", fmt.Errorf("unsupported OpenInference span kind")
+	}
 	const internalSpan, clientSpan = 1, 3
-	validKind := s.Kind == clientSpan || s.Kind == internalSpan && (op == "execute_tool" || op == "invoke_agent")
-	if !validKind || !slices.Contains([]string{"chat", "embeddings", "execute_tool", "invoke_agent"}, op) {
-		return claim{}, fmt.Errorf("unsupported operation or span kind")
+	contextOnly := op == "" && oi != ""
+	validKind := s.Kind == clientSpan || s.Kind == internalSpan && (contextOnly || op == "execute_tool" || op == "invoke_agent")
+	if !validKind || (!contextOnly && !slices.Contains([]string{"chat", "embeddings", "execute_tool", "invoke_agent"}, op)) {
+		return claim{}, "", fmt.Errorf("unsupported operation or span kind")
 	}
-	target, err := labels.endpoint("catchclaw.target.", labels["catchclaw.target.ref"])
-	if err != nil {
-		return claim{}, err
+	var target catalog.Endpoint
+	if !contextOnly || labels["catchclaw.target.ref"] != "" || labels["catchclaw.target.source_id"] != "" || labels["catchclaw.target.binding_id"] != "" {
+		target, err = labels.endpoint("catchclaw.target.", labels["catchclaw.target.ref"])
+		if err != nil {
+			return claim{}, "", err
+		}
 	}
 	start, end := epoch(s.Start), epoch(s.End)
 	if start.IsZero() || end.IsZero() {
-		return claim{}, fmt.Errorf("expected positive decimal Unix nanoseconds")
+		return claim{}, "", fmt.Errorf("expected positive decimal Unix nanoseconds")
 	}
-	return claim{level: "called", kind: op, from: actor, to: target, start: start, end: end}, nil
+	c := claim{kind: op, from: actor, to: target, start: start, end: end}
+	if !contextOnly {
+		c.level = "called"
+	}
+	return c, oi, nil
 }
 
 func (p *projection) traces(ex Export) error {
@@ -106,6 +126,9 @@ func (p *projection) traces(ex Export) error {
 		return fmt.Errorf("invalid OTLP JSON trace profile")
 	}
 	for i, resource := range doc.Resources {
+		if p.trace != nil && slices.ContainsFunc(resource.Resource.Attributes, func(a attribute) bool { return strings.EqualFold(a.Key, inferenceKind) }) {
+			return fmt.Errorf("OpenInference span kind cannot be a resource attribute")
+		}
 		labels, err := selectAttributes(resource.Resource.Attributes, tenant, region, environment, dataClass, "catchclaw.actor.ref", "catchclaw.actor.source_id", "catchclaw.actor.binding_id")
 		if err != nil || !labels.scoped(p.report.Scope) || len(resource.Scopes) == 0 {
 			return fmt.Errorf("resourceSpans[%d] requires the selected synthetic scope and spans", i)
@@ -118,15 +141,30 @@ func (p *projection) traces(ex Export) error {
 			if len(group.Spans) == 0 {
 				return fmt.Errorf("empty instrumentation scope")
 			}
+			if p.trace != nil {
+				if len(group.Spans) > MaxTraceSpans-p.trace.deliveries {
+					return fmt.Errorf("trace review exceeds %d input spans", MaxTraceSpans)
+				}
+				p.trace.deliveries += len(group.Spans)
+			}
 			for k, s := range group.Spans {
 				path := fmt.Sprintf("/resourceSpans/%d/scopeSpans/%d/spans/%d", i, j, k)
-				c, err := s.observation(actor)
+				c, oi, err := s.observation(actor, p.trace != nil)
 				if err != nil {
 					return fmt.Errorf("%s: %w", path, err)
 				}
 				identity := strings.ToLower(s.TraceID + "/" + s.SpanID)
-				if err := p.add(ex, identity, path, c); err != nil {
+				if c.level == "" {
+					// A context marker alone has no call or target semantics.
+					err = p.accept(ex, c)
+				} else {
+					err = p.add(ex, identity, path, c)
+				}
+				if err != nil {
 					return err
+				}
+				if p.trace != nil {
+					p.observeSpan(s, c, oi, ex.ID+"#"+path, ex.KnownAt)
 				}
 			}
 		}

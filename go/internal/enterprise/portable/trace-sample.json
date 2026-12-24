@@ -1,0 +1,328 @@
+{
+  "schema": "catchclaw.portable-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "at": "2026-12-20T12:31:00Z",
+  "known_at": "2026-12-20T12:31:00Z",
+  "trace_review": true,
+  "exports": [
+    {
+      "id": "span-batch",
+      "profile": "otlp-trace-json/v1",
+      "known_at": "2026-12-20T12:30:00Z",
+      "data": {
+        "resourceSpans": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "catchclaw.tenant_id",
+                  "value": {
+                    "stringValue": "example-enterprise"
+                  }
+                },
+                {
+                  "key": "catchclaw.region",
+                  "value": {
+                    "stringValue": "eu-demo"
+                  }
+                },
+                {
+                  "key": "catchclaw.environment",
+                  "value": {
+                    "stringValue": "prod-sim"
+                  }
+                },
+                {
+                  "key": "catchclaw.data_class",
+                  "value": {
+                    "stringValue": "synthetic"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.ref",
+                  "value": {
+                    "stringValue": "worker-42"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.source_id",
+                  "value": {
+                    "stringValue": "runtime"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.binding_id",
+                  "value": {
+                    "stringValue": "session-worker-42"
+                  }
+                }
+              ]
+            },
+            "scopeSpans": [
+              {
+                "spans": [
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde1",
+                    "spanId": "123456789abcde01",
+                    "parentSpanId": "123456789abcde05",
+                    "flags": 1,
+                    "name": "tool",
+                    "kind": 1,
+                    "startTimeUnixNano": "1797769440000000000",
+                    "endTimeUnixNano": "1797769620000000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "execute_tool"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "runtime-green"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.source_id",
+                        "value": {
+                          "stringValue": "runtime"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.binding_id",
+                        "value": {
+                          "stringValue": "session-runtime-green"
+                        }
+                      },
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "TOOL"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde1",
+                    "spanId": "123456789abcde02",
+                    "parentSpanId": "123456789abcde01",
+                    "flags": 0,
+                    "name": "model",
+                    "kind": 3,
+                    "startTimeUnixNano": "1797769500000000000",
+                    "endTimeUnixNano": "1797769502000000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "chat"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "model-live"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.source_id",
+                        "value": {
+                          "stringValue": "components"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.binding_id",
+                        "value": {
+                          "stringValue": "model-live-v1"
+                        }
+                      },
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "LLM"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde2",
+                    "spanId": "123456789abcde03",
+                    "parentSpanId": "123456789abcde09",
+                    "name": "agent",
+                    "kind": 3,
+                    "startTimeUnixNano": "1797769680000000000",
+                    "endTimeUnixNano": "1797769685000000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "invoke_agent"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "guest-helper"
+                        }
+                      },
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "AGENT"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde3",
+                    "spanId": "123456789abcde04",
+                    "parentSpanId": "123456789abcde01",
+                    "flags": 1,
+                    "name": "context",
+                    "kind": 1,
+                    "startTimeUnixNano": "1797769740000000000",
+                    "endTimeUnixNano": "1797769747000000000",
+                    "attributes": [
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "RETRIEVER"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde1",
+                    "spanId": "123456789abcde01",
+                    "parentSpanId": "123456789abcde05",
+                    "flags": 1,
+                    "name": "tool",
+                    "kind": 1,
+                    "startTimeUnixNano": "1797769440000000000",
+                    "endTimeUnixNano": "1797769620000000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "execute_tool"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "runtime-green"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.source_id",
+                        "value": {
+                          "stringValue": "runtime"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.binding_id",
+                        "value": {
+                          "stringValue": "session-runtime-green"
+                        }
+                      },
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "TOOL"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "context-batch",
+      "profile": "otlp-trace-json/v1",
+      "known_at": "2026-12-20T12:31:00Z",
+      "data": {
+        "resourceSpans": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "catchclaw.tenant_id",
+                  "value": {
+                    "stringValue": "example-enterprise"
+                  }
+                },
+                {
+                  "key": "catchclaw.region",
+                  "value": {
+                    "stringValue": "eu-demo"
+                  }
+                },
+                {
+                  "key": "catchclaw.environment",
+                  "value": {
+                    "stringValue": "prod-sim"
+                  }
+                },
+                {
+                  "key": "catchclaw.data_class",
+                  "value": {
+                    "stringValue": "synthetic"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.ref",
+                  "value": {
+                    "stringValue": "worker-42"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.source_id",
+                  "value": {
+                    "stringValue": "runtime"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.binding_id",
+                  "value": {
+                    "stringValue": "session-worker-42"
+                  }
+                }
+              ]
+            },
+            "scopeSpans": [
+              {
+                "spans": [
+                  {
+                    "traceId": "0123456789abcdef0123456789abcde1",
+                    "spanId": "123456789abcde05",
+                    "flags": 1,
+                    "name": "root",
+                    "kind": 1,
+                    "startTimeUnixNano": "1797769380000000000",
+                    "endTimeUnixNano": "1797769762000000000",
+                    "attributes": [
+                      {
+                        "key": "openinference.span.kind",
+                        "value": {
+                          "stringValue": "CHAIN"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

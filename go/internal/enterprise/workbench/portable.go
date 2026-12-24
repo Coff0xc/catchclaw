@@ -6,7 +6,7 @@ import (
 )
 
 func portableModule() module {
-	return module{sample: portable.Sample, transient: true, dependsOn: []string{"catalog"}, evaluate: func(raw []byte, w snapshot) (analysis, error) {
+	return module{sample: portable.Sample, alternate: portable.TraceSample, scenario: portable.TraceScenario, transient: true, dependsOn: []string{"catalog"}, evaluate: func(raw []byte, w snapshot) (analysis, error) {
 		var report portable.Report
 		var err error
 		if assets, ok := w.analyses["catalog"].report.(catalog.Report); ok {

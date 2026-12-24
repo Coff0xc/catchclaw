@@ -14,7 +14,7 @@ function statCards(pairs) {
 function richCell(title, note) {
   const box = make("div");
   box.append(title ?? "—");
-  if (note) box.append(make("small", note));
+  if (note) box.append(note instanceof Node ? note : make("small", note));
   return box;
 }
 
@@ -55,7 +55,7 @@ function resultTable(headers, rows, cells) {
   return parent;
 }
 
-function analysisHeader(data, title, intro, example, scenarios = []) {
+function analysisHeader(data, title, intro, example, scenarios = [], alternate) {
   const {wrap} = page(title, intro);
   const report = data.report;
   const box = make("section", undefined, "panel panel-inner");
@@ -80,13 +80,16 @@ function analysisHeader(data, title, intro, example, scenarios = []) {
     file.hidden = true;
     const load = button(strings[lang].sample, () => run(), !report);
     const upload = button(copy("Import JSON", "导入 JSON"), () => file.click(), Boolean(report));
-    async function run(input) {
+    const extra = alternate && button(alternate.label, () => run(undefined, "alternate"));
+    if (extra) extra.dataset.action = "load-alternate";
+    async function run(input, source = "sample") {
       note.hidden = false;
       note.textContent = copy("Validating source evidence…", "正在核对来源证据…");
       upload.disabled = load.disabled = true;
+      if (extra) extra.disabled = true;
       try {
         if (input?.size > 8 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
-        const response = await localRequest(path + (input ? "/upload" : "/sample"), {
+        const response = await localRequest(path + (input ? "/upload" : "/"+source), {
           method: "POST", headers: {"X-CatchClaw-Session":"synthetic", "X-CatchClaw-Revision": data.revision,
             "X-CatchClaw-Dependency": data.dependency_revision || ""}, body: input
         });
@@ -95,14 +98,18 @@ function analysisHeader(data, title, intro, example, scenarios = []) {
       } catch (error) {
         note.textContent = strings[lang].invalid + " " + error.message;
         note.className = "notice";
-      } finally { file.value = ""; upload.disabled = load.disabled = false; }
+      } finally { file.value = ""; upload.disabled = load.disabled = false; if (extra) extra.disabled = false; }
     }
     file.onchange = () => { if (file.files.length) run(file.files[0]); };
-    if (!data.template_unavailable) choices.append(load);
+    if (!data.template_unavailable) {
+      choices.append(load);
+      if (extra) choices.append(extra);
+    }
     choices.append(file, upload);
     if (!data.template_unavailable) choices.append(link(copy("Input template", "输入模板"), path + "/sample", "action"));
     else source.append(make("small", copy("The example belongs to a different workspace. Import a scoped synthetic document.",
       "内置演练属于其他工作区，请导入符合当前范围的合成材料。")));
+    if (extra && !data.template_unavailable) choices.append(link(alternate.download, path+"/alternate", "action"));
     bar.append(choices);
   } else if (!report) source.append(make("p", copy("An operator can load this analysis.", "请由处置人员导入核对材料。")));
   box.append(bar, note);

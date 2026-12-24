@@ -37,9 +37,10 @@ type Input struct {
 	Schema string `json:"schema"`
 	Mode   string `json:"mode"`
 	catalog.Scope
-	At      time.Time `json:"at"`
-	KnownAt time.Time `json:"known_at"`
-	Exports []Export  `json:"exports"`
+	At          time.Time `json:"at"`
+	KnownAt     time.Time `json:"known_at"`
+	Exports     []Export  `json:"exports"`
+	TraceReview *bool     `json:"trace_review,omitempty"`
 }
 
 // Candidate is an allowlisted projection, not a copy of the original record.
@@ -75,11 +76,12 @@ type Report struct {
 	Schema string `json:"schema"`
 	Mode   string `json:"mode"`
 	catalog.Scope
-	At         time.Time   `json:"at"`
-	KnownAt    time.Time   `json:"known_at"`
-	Profiles   []string    `json:"profiles"`
-	Summary    Summary     `json:"summary"`
-	Candidates []Candidate `json:"candidates"`
+	At            time.Time      `json:"at"`
+	KnownAt       time.Time      `json:"known_at"`
+	Profiles      []string       `json:"profiles"`
+	Summary       Summary        `json:"summary"`
+	Candidates    []Candidate    `json:"candidates"`
+	TraceCoverage *TraceCoverage `json:"trace_coverage,omitempty"`
 }
 
 // Evaluate keeps every candidate pending when no catalog is available.

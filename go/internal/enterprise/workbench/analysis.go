@@ -22,6 +22,7 @@ import (
 // publishes a report into the case registry by matching a display name.
 type module struct {
 	sample    func() []byte
+	alternate func() []byte
 	scenario  func(string) ([]byte, error)
 	evaluate  func([]byte, snapshot) (analysis, error)
 	transient bool
@@ -116,11 +117,20 @@ func (s *session) analysisExample(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
+	suffix := "-sample.json"
+	if strings.HasSuffix(req.URL.Path, "/alternate") {
+		if mod.alternate == nil {
+			http.NotFound(res, req)
+			return
+		}
+		mod.sample = mod.alternate
+		suffix = "-alternate.json"
+	}
 	if !s.allowsTemplate(mod) {
 		http.Error(res, "template outside workspace scope", http.StatusForbidden)
 		return
 	}
-	res.Header().Set("Content-Disposition", `attachment; filename="`+name+`-sample.json"`)
+	res.Header().Set("Content-Disposition", `attachment; filename="`+name+suffix+`"`)
 	res.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_, _ = res.Write(mod.sample())
 }
@@ -134,7 +144,18 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 	}
 	var raw []byte
 	switch req.PathValue("source") {
-	case "sample":
+	case "sample", "alternate":
+		if req.PathValue("source") == "alternate" {
+			if mod.alternate == nil {
+				http.NotFound(res, req)
+				return
+			}
+			mod.sample = mod.alternate
+		}
+		if !s.allowsTemplate(mod) {
+			http.Error(res, "template outside workspace scope", http.StatusForbidden)
+			return
+		}
 		raw = mod.sample()
 	case "upload":
 		var err error

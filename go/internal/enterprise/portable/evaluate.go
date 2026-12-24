@@ -35,6 +35,7 @@ type projection struct {
 	bindings map[catalog.Endpoint]catalog.Binding
 	editions map[string]string
 	total    int
+	trace    *traceIndex
 }
 
 // DecodeDocument rejects duplicate keys, unknown fields and trailing data.
@@ -72,6 +73,9 @@ func evaluate(raw []byte, assets *catalog.Report) (Report, error) {
 		report:  Report{Schema: ReportSchema, Mode: in.Mode, Scope: in.Scope, At: in.At.UTC(), KnownAt: in.KnownAt.UTC()},
 		records: map[string]*record{}, editions: map[string]string{},
 	}
+	if in.TraceReview != nil && *in.TraceReview {
+		p.trace = newTraceIndex()
+	}
 	if assets != nil {
 		if err := p.useCatalog(assets); err != nil {
 			return Report{}, err
@@ -103,6 +107,13 @@ func evaluate(raw []byte, assets *catalog.Report) (Report, error) {
 		}
 		p.report.Profiles = append(p.report.Profiles, ex.Profile)
 	}
+	if p.trace != nil {
+		if p.trace.deliveries == 0 {
+			return Report{}, fmt.Errorf("trace review requires OTLP spans")
+		}
+		p.report.TraceCoverage = p.trace.coverage()
+		p.report.Candidates = []Candidate{}
+	}
 	return p.finish(), nil
 }
 
@@ -131,7 +142,7 @@ func (p *projection) useCatalog(assets *catalog.Report) error {
 	return nil
 }
 
-func (p *projection) add(ex Export, identity, path string, c claim) error {
+func (p *projection) accept(ex Export, c claim) error {
 	p.total++
 	if p.total > maxRecords {
 		return fmt.Errorf("more than %d portable records", maxRecords)
@@ -140,8 +151,20 @@ func (p *projection) add(ex Export, identity, path string, c claim) error {
 		!c.end.IsZero() && (c.end.Before(c.start) || c.end.After(ex.KnownAt) || c.end.After(p.report.At)) {
 		return fmt.Errorf("record outside the selected time window")
 	}
+	return nil
+}
+
+func (p *projection) scopedID(level, identity string) string {
 	r := &p.report
-	id := evidence.HashBytes([]byte(strings.Join([]string{ReportSchema, r.TenantID, r.Region, r.Environment, c.level, identity}, "/")))
+	return evidence.HashBytes([]byte(strings.Join([]string{ReportSchema, r.TenantID, r.Region, r.Environment, level, identity}, "/")))
+}
+
+func (p *projection) add(ex Export, identity, path string, c claim) error {
+	if err := p.accept(ex, c); err != nil {
+		return err
+	}
+	r := &p.report
+	id := p.scopedID(c.level, identity)
 	row := p.records[id]
 	if row == nil {
 		row = &record{claim: c, known: ex.KnownAt.UTC()}
