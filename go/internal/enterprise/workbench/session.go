@@ -46,6 +46,8 @@ type snapshot struct {
 	sequence       uint64
 	head           string
 	analyses       map[string]analysis
+	refunds        map[string][]refundRecord
+	refundBytes    int
 	dispatchDigest string
 }
 
@@ -134,6 +136,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	next.assignments, next.history = old.assignments, old.history
 	next.audit, next.sequence, next.head = old.audit, old.sequence, old.head
 	next.analyses = old.analyses
+	next.refunds, next.refundBytes = old.refunds, old.refundBytes
 	next.dispatchDigest = old.dispatchDigest
 	return next, nil
 }
