@@ -317,7 +317,7 @@ type Page struct {
 // remains available for independent replay and evidence inspection.
 func (s Snapshot) FirstPage() (Page, error) {
 	r := s.Report
-	out := Page{Schema: "catchclaw.refund-stream-page/v1", Generation: s.Generation, RootTaskID: r.RootTaskID,
+	out := Page{Schema: firstPageSchema, Generation: s.Generation, RootTaskID: r.RootTaskID,
 		TenantID: r.TenantID, Region: r.Region, Scope: r.Scope,
 		At: r.At, KnownAt: r.KnownAt, Decision: s.Decision, ReasonCodes: r.ReasonCodes, CoverageGaps: s.Gaps,
 		TransactionCount: r.TransactionCount, Currency: r.Currency, GrossMinor: r.GrossMinor, NetMinor: r.NetMinor,
