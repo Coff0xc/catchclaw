@@ -17,9 +17,13 @@ function homePage() {
   actions.append(refresh);
   bar.append(head.firstElementChild,actions);
   head.append(bar);
+  if (o.missing_temporary?.length) wrap.append(make("p",copy(
+    "Temporary analyses have expired. Reload their inputs to use them again. ",
+    "部分临时核对已失效。请重新加载相关材料。")+o.missing_temporary.map(triageDomain).join(" · "),"notice"));
   if (empty) {
     head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. No external systems are contacted.",
       "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。整个过程不连接外部系统。")));
+    if (o.exercises?.length) wrap.append(guidedStart(o.exercises));
     if (permitted("operate")) importPanel(wrap);
     else wrap.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
       "当前工作区还没有报告。处置人员导入材料或启动检查后，你可以在这里查看结果。"),"notice"));
@@ -31,6 +35,17 @@ function homePage() {
   const title = o.last ? [copy("Last report import","最近导入"),names[o.last.source] || o.last.source,shortUTC(o.last.at)].join(" · ") :
     copy("No case reports loaded. Analyses have their own evidence windows.","尚未载入案件报告。专项核对单独列出证据时点。");
   head.append(make("p",title,"overview-date"));
+  if (feedback?.guided && workspace.cases.length) {
+    const r=feedback.guided;
+    const box=make("div",undefined,"receipt");
+    box.setAttribute("role","status");
+    box.append(make("strong",copy("Exercise loaded","已加载演练")),
+      make("span",[r.reports+copy(" reports"," 份报告"),r.modules.length+copy(" analyses"," 项核对"),
+        r.skipped ? r.skipped+copy(" outside scope"," 份材料超出范围，已跳过") : ""].filter(Boolean).join(" · ")),
+      link(copy("Investigate all results","查看全部待核查项"),"#triage"));
+    wrap.append(box);
+    feedback=undefined;
+  }
   if (workspace.cases.length) {
     const rows = noticeRows(o);
     const list = inboxPanel(rows);
@@ -293,4 +308,87 @@ function analysisWindows(o) {
   }
   box.append(grid);
   return box;
+}
+
+
+// The server has already discarded out-of-scope templates. The browser
+// submits only a profile identifier and its snapshot revision.
+function guidedStart(plans) {
+  const labels={
+    workspace:[copy("Full workspace","完整工作区"),copy("Start with the highest-priority case","从最紧急的案件入手"),
+      copy("Investigate a recurrence, check the business impact and find the missing evidence across analyses.",
+        "查看复发和业务异常，按责任人找到待办，回查每条结论依据。")],
+    deployment:[copy("Shared service","共享服务"),copy("Follow two agents through one deployment","追踪共用同一服务的两个 Agent"),
+      copy("Connect the asset and delegation records, then compare actual calls, business effects and delivery receipts.",
+        "用相互匹配的清单、委托记录和映射，核对实际调用、业务结果与交付记录。")],
+    budget:[copy("Model costs","模型费用"),copy("Follow a retry to the bill","从模型重试追到账单"),
+      copy("Open the matched deployment, reconcile metering and settlement and inspect recovery after an interruption.",
+        "载入配套部署，逐次核实计量与结算，检查一次故障的隔离和恢复情况。")]
+  };
+  const card=make("section",undefined,"guided");
+  const area=make("div",undefined,"guided-copy");
+  const choices=make("div",undefined,"actions");
+  const title=make("h2");
+  const note=make("p");
+  const stats=make("div",undefined,"guided-metrics");
+  const more=make("details",undefined,"guided-more");
+  const start=button(copy("Start exercise","开始演练"),()=>launch(selected),true);
+  start.dataset.action="guided-start";
+  start.append(glyph("arrow"));
+  const message=make("span");
+  message.setAttribute("role","status");
+  let selected=plans[0];
+  const actions=make("div",undefined,"actions");
+  actions.append(start,message);
+  area.append(choices,title,note,actions);
+  const side=make("div",undefined,"guided-breakdown");
+  side.append(stats,more);
+  card.append(area,side);
+  function setPlan(p) {
+    selected=p;
+    for (const b of choices.children) b.setAttribute("aria-pressed",String(b.dataset.exercise===p.id));
+    title.textContent=labels[p.id][1];
+    note.textContent=labels[p.id][2];
+    stats.replaceChildren();
+    for (const [value,unit] of [[p.reports,copy("Reports","案件报告")],[p.modules.length,copy("Analyses","专项核对")],[p.scopes,copy("Scopes","独立范围")]]) {
+      const n=make("div");
+      n.append(make("strong",value),make("span",unit));
+      stats.append(n);
+    }
+    more.replaceChildren(make("summary",copy("Included analyses","查看演练内容")),
+      make("p",p.modules.map(triageDomain).join(" · ")));
+    if (p.temporary.length) more.append(make("p",copy("Cleared on restart · ","重启后清空 · ")+p.temporary.map(triageDomain).join(" · ")));
+    if (p.skipped) more.append(make("p",copy("Inputs outside this scope · ","超出当前范围，已跳过 · ")+p.skipped));
+  }
+  for (const plan of plans) {
+    const b=button(labels[plan.id][0],()=>setPlan(plan));
+    b.dataset.exercise=plan.id;
+    choices.append(b);
+  }
+  setPlan(selected);
+  async function launch(plan) {
+    if (busy) return;
+    const generation=accessGeneration, before=request;
+    busy=true;
+    message.textContent=copy("Checking the inputs…","正在核对材料…");
+    for (const b of card.querySelectorAll("button")) b.disabled=true;
+    let route="";
+    try {
+      const result=await submit("/api/exercises/"+plan.id,JSON.stringify({revision:plan.revision}));
+      if (generation!==accessGeneration) return;
+      feedback={guided:result};
+      if (request===before) route=({deployment:"#impact",budget:"#usage"})[result.id] || "";
+    } catch {
+      if (generation===accessGeneration) feedback={error:copy(
+        "The exercise could not be loaded. Check the current workspace and refresh before retrying.",
+        "未能加载演练，请检查当前工作区并刷新后重试。")};
+    } finally {
+      if (generation===accessGeneration) {
+        busy=false;
+        if (route) location.hash=route;
+        else render();
+      }
+    }
+  }
+  return card;
 }

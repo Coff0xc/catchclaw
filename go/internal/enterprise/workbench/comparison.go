@@ -12,20 +12,24 @@ func (s *session) allowsTemplate(mod module) bool {
 	if s.access.scope == (boundary{}) {
 		return true
 	}
+	return templateScope(mod.sample()) == s.access.scope
+}
+
+func templateScope(raw []byte) boundary {
 	var head struct {
 		boundary
 		Scope   boundary `json:"scope"`
 		Mapping boundary `json:"mapping"`
 	}
-	if json.Unmarshal(mod.sample(), &head) != nil {
-		return false
+	if json.Unmarshal(raw, &head) != nil {
+		return boundary{}
 	}
 	for _, b := range []boundary{head.boundary, head.Scope, head.Mapping} {
 		if b.valid() {
-			return b == s.access.scope
+			return b
 		}
 	}
-	return false
+	return boundary{}
 }
 
 // A scenario evaluates its own evidence in an isolated snapshot. Allow moving
