@@ -1,0 +1,199 @@
+== build ==
+=== RUN   TestBuildRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:27: checkpoint {Schema:catchclaw.refund-checkpoint-build/v1 Generation:428 At:2026-12-20 10:10:00 +0000 UTC KnownAt:2026-12-20 10:10:00 +0000 UTC Tasks:20000 Bytes:50907000 Segments:7 CatalogBytes:38310 PageDigest:sha256:63e24ec2c69eadcfe7cd6fda720445725d1156e1727226468657b73b8e64bd3b Scan:1m32.3785475s Project:42.404879s Commit:604.5208ms}
+--- PASS: TestBuildRefundCheckpoint (135.92s)
+PASS
+peak_working_set=2456920064 peak_private_sample=270647296
+
+== first ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=first seed=1022024379 open_ms=34.971 slot0_ms=999.966 p95_ms=999.966 max_ms=999.966 wall_ms=999.966 pages_sha256=07c7bbe053773c05cece5535b9e6064871c828c54e77c463d2a213b250ae46df
+--- PASS: TestMeasureRefundCheckpoint (1.06s)
+PASS
+peak_working_set=23248896 peak_private_sample=66772992
+
+== cold1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=burst seed=1774876121 open_ms=36.040 slot0_ms=979.850 p95_ms=216.584 max_ms=1335.275 wall_ms=1348.484 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (1.43s)
+PASS
+peak_working_set=126160896 peak_private_sample=71499776
+
+== repeat1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=repeat seed=1774876121 open_ms=0.000 slot0_ms=19.805 p95_ms=19.805 max_ms=61.109 wall_ms=72.023 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (0.11s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== parallel1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=burst seed=1774876121 open_ms=40.810 slot0_ms=1778.499 p95_ms=219.949 max_ms=1839.075 wall_ms=1890.251 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (1.97s)
+PASS
+peak_working_set=119136256 peak_private_sample=68468736
+
+== parallel1-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=repeat seed=1774876121 open_ms=0.617 slot0_ms=22.333 p95_ms=3.209 max_ms=24.472 wall_ms=39.626 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (0.07s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== overlap1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=burst seed=1774876121 open_ms=36.159 slot0_ms=1480.975 p95_ms=34.378 max_ms=1495.467 wall_ms=1565.306 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (1.72s)
+PASS
+peak_working_set=126058496 peak_private_sample=66543616
+
+== overlap1-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:210: mode=repeat seed=1774876121 open_ms=0.000 slot0_ms=22.593 p95_ms=2.253 max_ms=23.757 wall_ms=35.399 pages_sha256=525005de05c410244fd438c9089af09923eb66ef1de3184fae3394c13a89ce7c
+--- PASS: TestMeasureRefundCheckpoint (0.07s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== build-final ==
+=== RUN   TestBuildRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:44: open_ms=70.829 build_ms=179336.066 total_alloc_bytes=106781815048 checkpoint {Schema:catchclaw.refund-checkpoint-build/v1 Generation:428 At:2026-12-20 10:10:00 +0000 UTC KnownAt:2026-12-20 10:10:00 +0000 UTC Tasks:20000 Bytes:50907000 Segments:7 CatalogBytes:38310 PageDigest:sha256:63e24ec2c69eadcfe7cd6fda720445725d1156e1727226468657b73b8e64bd3b Scan:2m13.9711031s Project:44.7722088s Commit:592.7542ms}
+--- PASS: TestBuildRefundCheckpoint (179.75s)
+PASS
+peak_working_set=2427199488 peak_private_sample=237879296
+
+== standalone ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=first seed=1025274445 open_ms=47.027 slot0_ms=808.536 p95_ms=808.536 max_ms=808.536 wall_ms=808.536 pages_sha256=42052c01783695c6714ed08e9db60207ccaa945fe0af10c9af6050bc22062267
+--- PASS: TestMeasureRefundCheckpoint (0.92s)
+PASS
+peak_working_set=30785536 peak_private_sample=62504960
+
+== run1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=burst seed=1582236524 open_ms=71.998 slot0_ms=1545.437 p95_ms=36.870 max_ms=1545.437 wall_ms=1604.168 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (1.72s)
+PASS
+peak_working_set=77402112 peak_private_sample=66818048
+
+== run1-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=repeat seed=1582236524 open_ms=0.545 slot0_ms=27.181 p95_ms=1.743 max_ms=28.816 wall_ms=41.492 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.08s)
+PASS
+peak_working_set=77553664 peak_private_sample=64520192
+
+== run2 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=burst seed=857089304 open_ms=149.469 slot0_ms=5844.650 p95_ms=46.931 max_ms=5895.632 wall_ms=5944.752 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (6.21s)
+PASS
+peak_working_set=76992512 peak_private_sample=70410240
+
+== run2-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=repeat seed=857089304 open_ms=0.543 slot0_ms=23.156 p95_ms=2.940 max_ms=25.410 wall_ms=41.316 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.07s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== run3 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=burst seed=1064129939 open_ms=64.379 slot0_ms=1735.761 p95_ms=15.526 max_ms=1749.264 wall_ms=1777.387 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (1.88s)
+PASS
+peak_working_set=77078528 peak_private_sample=66576384
+
+== run3-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=repeat seed=1064129939 open_ms=0.536 slot0_ms=26.961 p95_ms=3.698 max_ms=28.018 wall_ms=43.583 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (0.08s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== serialized2 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:223: mode=burst seed=857089304 open_ms=27.468 slot0_ms=1266.793 p95_ms=32.215 max_ms=1307.316 wall_ms=1318.388 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (1.41s)
+PASS
+peak_working_set=126996480 peak_private_sample=66883584
+
+== serialized2-repeat ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:223: mode=repeat seed=857089304 open_ms=0.000 slot0_ms=19.976 p95_ms=17.028 max_ms=48.711 wall_ms=59.772 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.10s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== verify ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:80: independent_pages=20000 elapsed_ms=55130.927 ordered_page_digest=sha256:63e24ec2c69eadcfe7cd6fda720445725d1156e1727226468657b73b8e64bd3b
+    risk_stream_checkpoint_scale_test.go:279: checkpoint_page_bytes=50958336 checkpoint_used_bytes=50945877
+--- PASS: TestMeasureRefundCheckpoint (55.31s)
+PASS
+peak_working_set=241442816 peak_private_sample=97800192
+
+== legacy ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:204: mode=after-segment open_ms=1.040 preload_ms=0.000 preload_bytes=0 first_ms=54.472 first_page_sha256=dc869101f0f0557003941661d483db9024b3a4cf68810f308d22b2d77802fbcf
+    risk_stream_task_scale_test.go:292: mode=after-segment queries=500 p95_ms=94.037 relationships_p95_ms=11.731 rules_p95_ms=22.698 wall_ms=1124.575 bytes_per_query=5040917 pages_sha256=674388403a29d5eed269f1960f847a8bdc5ec115dc52e76614bc928f6ca08e6d
+--- PASS: TestMeasureRefundTaskIndex (1.43s)
+PASS
+peak_working_set=156028928 peak_private_sample=119963648
+
+== current ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:204: mode=after-segment open_ms=0.000 preload_ms=0.000 preload_bytes=0 first_ms=25.106 first_page_sha256=dc869101f0f0557003941661d483db9024b3a4cf68810f308d22b2d77802fbcf
+    risk_stream_task_scale_test.go:293: mode=after-segment queries=500 p95_ms=62.106 relationships_p95_ms=14.901 rules_p95_ms=21.372 wall_ms=1059.962 bytes_per_query=5042419 pages_sha256=674388403a29d5eed269f1960f847a8bdc5ec115dc52e76614bc928f6ca08e6d
+--- PASS: TestMeasureRefundTaskIndex (1.39s)
+PASS
+peak_working_set=156835840 peak_private_sample=122814464
+
+== invalidate ==
+=== RUN   TestInvalidateRefundCheckpointCopy
+    risk_stream_checkpoint_scale_test.go:406: task=scale-task-00001 generation=428 path=checkpoint read_ms=90.407 event_ms=7340.227 page_sha256=dd0eaa6c8fcf72be181a1164158f755c4d9a599c7f39da502909af6d80dc9b09
+    risk_stream_checkpoint_scale_test.go:406: task=scale-task-00002 generation=428 path=checkpoint read_ms=263.058 event_ms=5156.178 page_sha256=b9036d5a64fbb4aa4d277cdc1d877b4ac88a94db1063207613b9cade89251564
+    risk_stream_checkpoint_scale_test.go:417: generation=429 append_ms=372.886
+    risk_stream_checkpoint_scale_test.go:419: task=scale-task-00001 generation=429 path=tail read_ms=1199.244 event_ms=7.054 page_sha256=9a755f18583d52f447fa24451a5e1b4bfa083cdbf68199c3e015f0258b93236f
+    risk_stream_checkpoint_scale_test.go:419: task=scale-task-00002 generation=429 path=block read_ms=66.681 event_ms=8.175 page_sha256=6c14dd674f1378776d74a218b231963d2fb2f2b027d930dd7eff5d9febe2a3ae
+    risk_stream_checkpoint_scale_test.go:432: task=scale-task-00001 generation=429 path=tail read_ms=10.972 event_ms=9.954 page_sha256=9a755f18583d52f447fa24451a5e1b4bfa083cdbf68199c3e015f0258b93236f
+    risk_stream_checkpoint_scale_test.go:432: task=scale-task-00002 generation=429 path=block read_ms=8.056 event_ms=8.021 page_sha256=6c14dd674f1378776d74a218b231963d2fb2f2b027d930dd7eff5d9febe2a3ae
+--- PASS: TestInvalidateRefundCheckpointCopy (14.83s)
+PASS
+peak_working_set=52158464 peak_private_sample=71516160
+
+== inspect ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:311: task_delta_bytes=9648 base=403 through=428 delta_sha256=45789b35b936e056f791d7c4e617143f5dfc4fd0aabc3121af2f14406fb0bd36
+    risk_stream_task_scale_test.go:314: task_runs_bytes=1672 task_runs_sha256=85d170ec5206946ea83d78f1f0395cf0670be83ffdb8da3b3e2fab283f0537b7
+    risk_stream_task_scale_test.go:103: observations=1000109 serialized_bytes=986579462 index_page_bytes=76795904 facts_sha256=a65010f7499d19d4ee4330bf83bf6e84a332ccb94e565aed4c94a6202ed871d8
+--- PASS: TestMeasureRefundTaskIndex (108.87s)
+PASS
+peak_working_set=2129932288 peak_private_sample=64061440
+
+== replay ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:85: task=scale-task-00000 generation=428 event_and_full_replay_ms=30740.296 witness_sha256=0bf46332ca598ebe21457a505ce20ae9943d3058dcf4601347cf89285a1df413 checkpoint_sha256=dc869101f0f0557003941661d483db9024b3a4cf68810f308d22b2d77802fbcf report_digest=sha256:3c4af3ebe58c7b254d22531614bbbee86f3493bbff0d7765a6d2143007a07c52
+--- PASS: TestMeasureRefundCheckpoint (31.10s)
+PASS
+peak_working_set=4081496064 peak_private_sample=2011443200
+
+== reference1 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=reference seed=1582236524 open_ms=58.943 slot0_ms=11366.960 p95_ms=3325.905 max_ms=12050.672 wall_ms=15371.272 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (15.48s)
+PASS
+peak_working_set=241803264 peak_private_sample=215744512
+
+== reference2 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=reference seed=857089304 open_ms=82.185 slot0_ms=3236.554 p95_ms=1186.252 max_ms=4104.258 wall_ms=9446.599 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (9.58s)
+PASS
+peak_working_set=246886400 peak_private_sample=207466496
+
+== reference3 ==
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:217: mode=reference seed=1064129939 open_ms=44.210 slot0_ms=2125.567 p95_ms=812.411 max_ms=2597.275 wall_ms=4849.024 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (4.94s)
+PASS
+peak_working_set=270987264 peak_private_sample=237613056

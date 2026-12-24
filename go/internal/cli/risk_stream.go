@@ -36,6 +36,8 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	full := set.Bool("full-report", false, "Include the full behavior report")
 	compare := set.Bool("compare-full", false, "Check the indexed result against full replay")
 	build := set.Bool("build-task-index", false, "Build a packed read index in an existing refund database")
+	buildCheckpoint := set.Bool("build-checkpoint", false, "Materialize all task first pages at --at and --known-at in an existing refund database")
+	checkpoint := set.Bool("checkpoint", false, "Read a matching first-page checkpoint, falling back to the current query")
 	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
 	readSegments := set.Bool("read-segments", false, "Read the bounded task directory and verify whole segments on demand")
 	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
@@ -45,9 +47,16 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		}
 		return err
 	}
+	if *buildCheckpoint && (*atFlag == "" || *task != "" || *input != "" || *build || *checkpoint || *full || *compare || *eventOnly || *readSegments || *preload != 0) {
+		return fmt.Errorf("--build-checkpoint requires --at and cannot be combined with other actions")
+	}
+	if *checkpoint && (*task == "" || *input != "" || *preload != 0) {
+		return fmt.Errorf("--checkpoint requires a read-only task query without preloading")
+	}
 	if set.NArg() != 0 || *policyPath == "" || *db == "" || *region == "" || *environment == "" || *connector == "" ||
-		(!*build && *input == "" && (*task == "" || *atFlag == "")) || (*task == "" && (*atFlag != "" || *knownFlag != "" || *full || *compare || *eventOnly)) {
-		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input, a timed --task or --build-task-index")
+		(!*build && !*buildCheckpoint && *input == "" && (*task == "" || *atFlag == "")) ||
+		(!*buildCheckpoint && *task == "" && (*atFlag != "" || *knownFlag != "" || *full || *compare || *eventOnly)) {
+		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input, a timed --task, --build-task-index or --build-checkpoint")
 	}
 	if *build && (*input != "" || *task != "" || *preload != 0) {
 		return fmt.Errorf("--build-task-index cannot be combined with ingestion or queries")
@@ -79,12 +88,19 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	}
 	scope := ingest.Scope{Environment: *environment, Connector: *connector}
 	encoder := json.NewEncoder(output)
-	if *build {
+	if *build || *buildCheckpoint {
 		store, err := stream.OpenForTaskIndex(*db, policy, scope)
 		if err != nil {
 			return err
 		}
 		defer store.Close()
+		if *buildCheckpoint {
+			report, err := store.BuildCheckpoint(context.Background(), at, known)
+			if err != nil {
+				return err
+			}
+			return encoder.Encode(report)
+		}
 		report, err := store.BuildTaskIndex(context.Background())
 		if err != nil {
 			return err
@@ -106,9 +122,13 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		if when.IsZero() {
 			when = time.Now().UTC()
 		}
-		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, stream.QueryOptions{
+		options := stream.QueryOptions{
 			CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments,
-		})
+		}
+		if *checkpoint && !*full {
+			return store.CheckpointPage(context.Background(), *task, when, known, options)
+		}
+		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, options)
 		if err != nil || *full {
 			return snapshot, err
 		}

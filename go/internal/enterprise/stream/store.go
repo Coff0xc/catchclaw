@@ -31,14 +31,17 @@ var (
 )
 
 type Store struct {
-	db        *bolt.DB
-	policy    ingest.Policy
-	scope     ingest.Scope
-	visible   atomic.Pointer[runSnapshot]
-	visibleMu sync.Mutex
-	preloaded atomic.Pointer[taskCache]
-	delta     atomic.Pointer[taskDelta]
-	segments  segmentReads
+	db           *bolt.DB
+	policy       ingest.Policy
+	scope        ingest.Scope
+	visible      atomic.Pointer[runSnapshot]
+	visibleMu    sync.Mutex
+	preloaded    atomic.Pointer[taskCache]
+	delta        atomic.Pointer[taskDelta]
+	segments     segmentReads
+	identity     string
+	checkpointMu sync.Mutex
+	checkpoint   *checkpointCache
 }
 
 func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) (*Store, error) {
@@ -125,7 +128,7 @@ func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initi
 		_ = db.Close()
 		return nil, err
 	}
-	return &Store{db: db, policy: policy, scope: scope}, nil
+	return &Store{db: db, policy: policy, scope: scope, identity: identity}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }

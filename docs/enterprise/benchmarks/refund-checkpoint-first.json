@@ -1,0 +1,1 @@
+{"mode":"first","seed":1022024379,"workers":1,"go":"go1.27.3","gomaxprocs":16,"database_bytes":3221225472,"open_ns":34970600,"wall_ns":999966200,"mean_alloc_bytes":7631968,"pages_sha256":"07c7bbe053773c05cece5535b9e6064871c828c54e77c463d2a213b250ae46df","task_numbers":[7679],"total_ns":[999966200],"proof_ns":[729900100],"lookup_ns":[270066100],"encode_ns":[0],"remaining_ns":[0]}
