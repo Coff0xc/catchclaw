@@ -22,7 +22,7 @@ From the repository’s `go` directory run `go run . risk workbench` and open th
 
 The report shows its evidence. Missing evidence keeps the result pending. A repair recommendation requires a fresh readback and the relevant business checks.
 
-The Go CLI generates and replays reports from read-only imports. Reviewers can open those reports in the local Web workbench. These workflows use synthetic acceptance data. A live pilot requires customer authorization and source exports. Release reviewers can also use the [AI security acceptance workflow](#ai-security-acceptance).
+On **support-mcp**, choose **Verify the repair**, then **Verify with follow-up**. The Go verifier checks the original synthetic exports at each cutoff. Open earlier runs to compare the repair and the rollback while the current case status stays visible. A live pilot requires customer authorization and source exports. Release reviewers can also use the [AI security acceptance workflow](#ai-security-acceptance).
 
 [License](LICENSE) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml)
 

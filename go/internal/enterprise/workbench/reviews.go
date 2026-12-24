@@ -9,7 +9,7 @@ import (
 
 func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	c := v.Change
-	if a.digest != "" && (!validIngress(v.Baseline) || !validIngress(v.Readback) ||
+	if a.digest != "" && (!validIngress(v.Baseline) || !validIngress(v.Readback) || !v.ConsistentDecision() ||
 		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
 		(v.FollowUp != nil && (!validIngress(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
 		return nil, fmt.Errorf("inconsistent ingress evidence or review cutoffs")
@@ -52,7 +52,7 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 
 func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 	c := v.Change
-	if a.digest != "" && (!validSupply(v.Baseline) || !validSupply(v.Readback) ||
+	if a.digest != "" && (!validSupply(v.Baseline) || !validSupply(v.Readback) || !v.ConsistentDecision() ||
 		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
 		(v.FollowUp != nil && (!validSupply(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
 		return nil, fmt.Errorf("inconsistent supplier evidence or review cutoffs")

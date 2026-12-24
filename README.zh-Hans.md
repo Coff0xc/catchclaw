@@ -20,4 +20,4 @@
 | 哪个 Agent API 或 MCP 入口意外公开了？ | 对比资产登记、网关配置和独立的外部观测，找到受影响的入口及责任人。[公网入口](examples/enterprise/perimeter/README.zh-Hans.md) |
 | 厂商公告影响了哪些模型、MCP 服务或插件？ | 核对实际部署版本，区分受影响、待核和已验证修复。[供应链](examples/enterprise/supply/README.zh-Hans.md) |
 
-Go CLI 负责只读导入和报告复算，Web 工作台负责查阅案件与修复证据。当前使用合成样例验收，真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
+在 **support-mcp** 案件页先点 **复算修复结果**，再点 **复算并纳入随访**。Go 内核会分别核对修复时和回退后的证据。复算记录可随时回看，案件标题始终显示最新状态。当前使用本机合成数据，真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。

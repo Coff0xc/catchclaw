@@ -129,6 +129,23 @@ func (v Verification) assess() (string, string) {
 	}
 }
 
+// ConsistentDecision checks the claimed decision using the report's evidence.
+// Independent verification still requires the original exports.
+func (v Verification) ConsistentDecision() bool {
+	if len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 ||
+		(v.Business.Outcome == "passed" && (v.Business.Evidence == nil || !v.Business.Evidence.ObservedAt.After(v.Change.AppliedAt))) {
+		return false
+	}
+	decision, reason := v.assess()
+	if v.FollowUp != nil {
+		if decision != "ready_to_close" || len(v.FollowUp.Findings) != 1 {
+			return false
+		}
+		decision, reason = assessFollowUp(v.Change, v.Readback.At, v.FollowUp.Findings[0])
+	}
+	return decision == v.Decision && reason == v.Reason && v.CloseRecommended == (decision == "ready_to_close")
+}
+
 func boundTo(change Change, f Finding) bool {
 	return f.Dependency != nil && f.Runtime != nil && f.Dependency.SupplyBinding == change.SupplyBinding && f.Dependency.SupplyComponent == change.SupplyComponent
 }

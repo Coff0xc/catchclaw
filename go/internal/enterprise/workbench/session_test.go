@@ -62,8 +62,13 @@ func TestInteractiveSessionMatchesManifest(t *testing.T) {
 	reopened, reviewed := 0, 0
 	for _, c := range w.Cases {
 		res := request(h, "GET", "/api/cases/"+c.ID)
+		var got Case
+		if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
 		want, _ := json.Marshal(c)
-		if !bytes.Equal(bytes.TrimSpace(res.Body.Bytes()), want) {
+		actual, _ := json.Marshal(got)
+		if !bytes.Equal(actual, want) {
 			t.Fatalf("case mismatch: %s", c.Subject)
 		}
 		if c.Decision == "reopened" {
@@ -88,6 +93,8 @@ func TestUploadIsAtomicAndKeepsEarlierEvidence(t *testing.T) {
 	for _, raw := range [][]byte{
 		[]byte("{"), []byte(`{"schema":"other"}`), []byte(`{"schema":"x","schema":"y"}`),
 		bytes.Replace(files[2].Raw, []byte(`"close_recommended":true`), []byte(`"close_recommended":false`), 1),
+		bytes.Replace(files[2].Raw, []byte(`"gateway-v2"`), []byte(`"wrong-revision"`), 1),
+		bytes.Replace(files[7].Raw, []byte(`"1.3.1"`), []byte(`"wrong-version"`), 1),
 		bytes.Replace(files[0].Raw, []byte(`"violated"`), []byte(`"invented"`), 1),
 		bytes.Replace(files[1].Raw, []byte(`"max_age_ms"`), []byte(`"other"`), 1),
 		bytes.Repeat([]byte("x"), ingest.MaxInputBytes+1),

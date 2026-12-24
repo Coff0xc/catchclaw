@@ -78,6 +78,14 @@ td small { display: block; margin-top: 3px; overflow-wrap: anywhere; }
 .choice:first-child { background: #e8f4ec; border-color: #c6dfcd; }
 .choice h2 { font-size: 1.26rem; }
 .receipt { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 14px; color: var(--ok); background: var(--ok-bg); border-radius: 7px; }
+.verify { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.verify .muted, .material, .runs { font-size: .88rem; }
+.material { padding: 6px; }
+.runs { max-height: 26rem; overflow-y: auto; }
+.runs li + li { margin-top: 8px; border-top: 1px solid var(--line); }
+.runs a:hover { background: #f1f6f2; }
+.runs details { margin-left: 11px; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.verify p, .page-head p, .history small { overflow-wrap: anywhere; }
 summary { cursor: pointer; font-weight: 640; }
 details[open] small { display: block; margin-top: 6px; }
 .page { grid-template-columns: minmax(0, 1fr); }

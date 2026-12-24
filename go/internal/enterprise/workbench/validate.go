@@ -39,9 +39,7 @@ func validateEntries(rows []entry) error {
 
 func validReview(e Event) bool {
 	r := e.Review
-	if !evidence.IsHash(r.KernelCaseID) || !ingest.EvidenceReference(r.ChangeRef) ||
-		!slices.Contains([]string{"needs_evidence", "failed", "ready_to_close", "reopened"}, e.Decision) ||
-		r.CloseRecommended != (e.Decision == "ready_to_close") || (e.Decision == "reopened" && r.FollowUp == "") {
+	if !evidence.IsHash(r.KernelCaseID) || !ingest.EvidenceReference(r.ChangeRef) {
 		return false
 	}
 	if !r.CloseRecommended && e.Decision != "reopened" {
@@ -52,12 +50,7 @@ func validReview(e Event) bool {
 			return false
 		}
 	}
-	if r.Baseline == "confirmed_risk" {
-		return r.Readback == "expected" && len(r.Checks) == 2 && r.Checks[0].Label == "authorized" && r.Checks[1].Label == "unauthorized" &&
-			((r.CloseRecommended && (r.FollowUp == "" || r.FollowUp == "expected")) || (!r.CloseRecommended && r.FollowUp == "confirmed_risk"))
-	}
-	return r.Baseline == "affected" && r.Readback == "fixed" && len(r.Checks) == 1 &&
-		((r.CloseRecommended && (r.FollowUp == "" || r.FollowUp == "fixed")) || (!r.CloseRecommended && r.FollowUp == "affected"))
+	return true
 }
 
 func validCutoff(at, known time.Time, age int64, coverage int) bool {
