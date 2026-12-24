@@ -113,6 +113,12 @@ function analysisHeader(data, title, intro, example, scenarios = [], alternate) 
     bar.append(choices);
   } else if (!report) source.append(make("p", copy("An operator can load this analysis.", "请由处置人员导入核对材料。")));
   box.append(bar, note);
+  if (data.pair && reportViews.has(data.pair.module)) {
+    const pair=make("div",undefined,"actions analysis-exercises");
+    pair.append(make("strong",copy("Matching source evidence","已核对同一份来源材料")),
+      link(reportViews.get(data.pair.module).title(),"#"+data.pair.module+"/pair/"+data.pair.revision,"action"));
+    box.append(pair);
+  }
   if (permitted("operate") && scenarios.length && !data.template_unavailable) {
     const tests = make("div",undefined,"actions analysis-exercises");
     const pick = selectFilter(copy("Compare a scenario", "对照场景"),scenarios);

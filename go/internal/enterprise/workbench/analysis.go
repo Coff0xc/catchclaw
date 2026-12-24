@@ -37,11 +37,14 @@ var modules = map[string]module{
 	"crm":        crmModule(),
 	"impact":     impactModule(),
 	"receiver":   receiverModule(),
+	"rehearsal":  rehearsalModule(),
 	"regression": regressionModule(),
 	"usage":      usageModule(),
 }
 
 type analysis struct {
+	match        string
+	embedded     pairInput
 	scope        boundary
 	at, knownAt  time.Time
 	digest       string
@@ -57,6 +60,7 @@ type analysisRef struct {
 }
 
 type analysisView struct {
+	Pair                *analysisPair  `json:"pair,omitempty"`
 	Module              string         `json:"module"`
 	Scenario            string         `json:"scenario,omitempty"`
 	TemplateUnavailable bool           `json:"template_unavailable,omitempty"`
@@ -95,6 +99,7 @@ func (w snapshot) analysisView(name string) analysisView {
 	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
 	view.Dependency = w.dependencyRevision(modules[name])
 	view.Related = result.related
+	view.Pair = w.analysisPair(name)
 	if name == "catalog" || name == "usage" {
 		view.UsageDeployment = w.usageDeployment()
 	}
