@@ -27,12 +27,34 @@ type Snapshot struct {
 // Query materializes the connected observations at the two cutoffs. Compare
 // checks the result against all visible observations in the same read snapshot.
 func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, compare bool) (Snapshot, error) {
+	return s.QueryWithOptions(ctx, task, at, knownAt, QueryOptions{CompareFull: compare})
+}
+
+type QueryOptions struct {
+	CompareFull bool
+	EventOnly   bool
+	// Optional per-call statistics, owned by the caller.
+	Timing *QueryTiming
+}
+
+type QueryTiming struct {
+	Path          string        `json:"path"`
+	Sources       time.Duration `json:"sources_ns"`
+	Relationships time.Duration `json:"relationships_ns"`
+	Evaluation    time.Duration `json:"evaluation_ns"`
+}
+
+// QueryWithOptions can explicitly bypass the packed task read model. The old
+// event index and full replay remain usable on every prepared database.
+func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt time.Time, options QueryOptions) (Snapshot, error) {
+	compare := options.CompareFull
 	if knownAt.IsZero() {
 		knownAt = at
 	}
 	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
 	var result Snapshot
 	err := s.db.View(func(tx *bolt.Tx) error {
+		start := time.Now()
 		generation := tx.Bucket(metaBucket).Sequence()
 		visible, err := s.visibleRuns(ctx, tx, generation, knownAt)
 		if err != nil {
@@ -53,13 +75,36 @@ func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, c
 		if err := loadReplay(ctx, tx, selected, positions, false); err != nil {
 			return err
 		}
-		count, err := loadTask(ctx, tx, selected, positions, task, at)
-		if err != nil {
+		selectStart := time.Now()
+		var count int
+		var matched bool
+		path := "event"
+		if !options.EventOnly {
+			key := relation('t', task)
+			if raw, method := s.taskBlock(tx, key, generation); len(raw) > 0 {
+				count, matched = selectBlock(ctx, raw, key, at, positions, selected)
+				if matched {
+					path = method
+				}
+			}
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if !matched {
+			count, err = loadTask(ctx, tx, selected, positions, task, at)
+			if err != nil {
+				return err
+			}
+		}
+		ruleStart := time.Now()
 		report, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, selected)
 		if err != nil {
 			return err
+		}
+		if options.Timing != nil {
+			*options.Timing = QueryTiming{Path: path, Sources: selectStart.Sub(start),
+				Relationships: ruleStart.Sub(selectStart), Evaluation: time.Since(ruleStart)}
 		}
 		if compare {
 			want, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, full)

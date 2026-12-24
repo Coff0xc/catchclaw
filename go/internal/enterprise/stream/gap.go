@@ -49,6 +49,9 @@ func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 		commit.Generation, err = meta.NextSequence()
 		return err
 	})
+	if err == nil && !commit.Replayed {
+		s.preloaded.Store(nil)
+	}
 	return commit, err
 }
 

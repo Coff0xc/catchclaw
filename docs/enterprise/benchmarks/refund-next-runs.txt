@@ -1,0 +1,235 @@
+== baseline-fresh\baseline ==
+=== RUN   TestRemeasureRefundStreamReads
+    risk_stream_scale_test.go:143: reopen_first_ms=6300.300
+    risk_stream_scale_test.go:143: readers=20 samples=500 max_refs=50 query_wall_ms=364025.126 median_ms=12243.309 p95_ms=27377.732 max_ms=33502.825 mean_alloc_bytes=4924098
+--- PASS: TestRemeasureRefundStreamReads (449.44s)
+PASS
+
+== event-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=event open_ms=0.000 preload_ms=0.000 preload_bytes=0 first_ms=12.026 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=event queries=500 p95_ms=36.867 relationships_p95_ms=9.425 rules_p95_ms=11.638 wall_ms=709.468 bytes_per_query=4898577 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.09s)
+PASS
+peak_working_set=663085056 peak_private_sample=108765184
+
+== index-build ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:80: build_ms=118830.190 {Schema:catchclaw.refund-task-index/v1 Generation:403 Tasks:20000 Blocks:10000 Observations:1000000 SkippedTasks:0 CompressedBytes:71513865}
+--- PASS: TestMeasureRefundTaskIndex (118.88s)
+PASS
+peak_working_set=2601369600 peak_private_sample=543903744
+
+== index-built-reopen ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=block open_ms=0.529 preload_ms=0.000 preload_bytes=0 first_ms=529.414 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=block queries=500 p95_ms=40.638 relationships_p95_ms=7.876 rules_p95_ms=13.989 wall_ms=716.770 bytes_per_query=5137931 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.46s)
+PASS
+peak_working_set=86810624 peak_private_sample=122839040
+
+== index-preloaded-reopen ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=preloaded open_ms=0.524 preload_ms=109.758 preload_bytes=71513865 first_ms=9.044 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=preloaded queries=500 p95_ms=43.976 relationships_p95_ms=7.168 rules_p95_ms=18.197 wall_ms=571.952 bytes_per_query=5073358 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (0.93s)
+PASS
+peak_working_set=493776896 peak_private_sample=446713856
+
+== block-first ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=block open_ms=42.743 preload_ms=0.000 preload_bytes=0 first_ms=621.246 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=block queries=500 p95_ms=476.999 relationships_p95_ms=251.023 rules_p95_ms=153.990 wall_ms=6366.690 bytes_per_query=4954160 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (8.16s)
+PASS
+peak_working_set=423075840 peak_private_sample=465276928
+
+== block-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=block open_ms=0.537 preload_ms=0.000 preload_bytes=0 first_ms=9.457 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=block queries=500 p95_ms=45.842 relationships_p95_ms=9.028 rules_p95_ms=16.903 wall_ms=832.198 bytes_per_query=4966978 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.13s)
+PASS
+peak_working_set=71421952 peak_private_sample=106696704
+
+== preload-first ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=preloaded open_ms=68.488 preload_ms=8802.436 preload_bytes=71513865 first_ms=478.510 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=preloaded queries=500 p95_ms=34.388 relationships_p95_ms=4.031 rules_p95_ms=15.573 wall_ms=492.649 bytes_per_query=4905525 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (10.10s)
+PASS
+peak_working_set=443576320 peak_private_sample=342835200
+
+== preload-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:149: mode=preloaded open_ms=0.758 preload_ms=112.287 preload_bytes=71513865 first_ms=12.523 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:213: mode=preloaded queries=500 p95_ms=37.440 relationships_p95_ms=6.847 rules_p95_ms=18.585 wall_ms=535.066 bytes_per_query=4913401 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (0.89s)
+PASS
+peak_working_set=449503232 peak_private_sample=406634496
+
+== inspect-baseline ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:93: observations=1000009 serialized_bytes=986506362 index_page_bytes=0 facts_sha256=e5a3ca53c833f5ca087ea884ff1789ca56c1ffe7fd7f71657af6321d9c7fb875
+--- PASS: TestMeasureRefundTaskIndex (143.10s)
+PASS
+peak_working_set=2124304384 peak_private_sample=63868928
+
+== inspect-prepared ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:93: observations=1000009 serialized_bytes=986506362 index_page_bytes=85774336 facts_sha256=e5a3ca53c833f5ca087ea884ff1789ca56c1ffe7fd7f71657af6321d9c7fb875
+--- PASS: TestMeasureRefundTaskIndex (75.79s)
+PASS
+peak_working_set=2148843520 peak_private_sample=64524288
+
+== replay-million ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=replay open_ms=39.677 preload_ms=0.000 preload_bytes=0 first_ms=234817.908 first_page_sha256=941500662a6ae2c86b3bf1d8fe5cfa7a4333f82b68d8b0d0e18fd2edf9c59423
+--- PASS: TestMeasureRefundTaskIndex (235.27s)
+PASS
+peak_working_set=4052393984 peak_private_sample=1993981952
+
+== fanout-build-12 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:82: build_ms=284.184 {Schema:catchclaw.refund-task-index/v1 Generation:12 Tasks:3003 Blocks:3001 Observations:3010 SkippedTasks:0 CompressedBytes:1375196}
+--- PASS: TestMeasureRefundTaskIndex (0.31s)
+PASS
+peak_working_set=29356032 peak_private_sample=61239296
+
+== fanout-read-12 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:119: fanout report_sha256=babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 event_ns=[534900 532400 0 0 520200] block_ns=[536200 0 1081700 551500 551800]
+--- PASS: TestMeasureRefundTaskIndex (0.05s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== fanout-build-3007 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:82: build_ms=381.877 {Schema:catchclaw.refund-task-index/v1 Generation:3007 Tasks:3003 Blocks:3001 Observations:3010 SkippedTasks:0 CompressedBytes:1374732}
+--- PASS: TestMeasureRefundTaskIndex (0.41s)
+PASS
+peak_working_set=27029504 peak_private_sample=61272064
+
+== fanout-read-3007 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:119: fanout report_sha256=babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 event_ns=[0 551400 0 549800 0] block_ns=[1020100 0 1101500 524600 522600]
+--- PASS: TestMeasureRefundTaskIndex (0.05s)
+PASS
+peak_working_set=0 peak_private_sample=0
+
+== segment-build ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:82: build_ms=333322.663 {Schema:catchclaw.refund-task-index/v1 Generation:403 Tasks:20000 Blocks:10000 Observations:1000000 SkippedTasks:0 CompressedBytes:71513865}
+--- PASS: TestMeasureRefundTaskIndex (333.39s)
+PASS
+peak_working_set=2671144960 peak_private_sample=541769728
+
+== inspect-segment ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:93: observations=1000009 serialized_bytes=986506362 index_page_bytes=76795904 facts_sha256=e5a3ca53c833f5ca087ea884ff1789ca56c1ffe7fd7f71657af6321d9c7fb875
+--- PASS: TestMeasureRefundTaskIndex (1.63s)
+PASS
+peak_working_set=2129936384 peak_private_sample=63520768
+
+== layout-match ==
+=== RUN   TestCompareRefundTaskLayouts
+    layout_test.go:60: generation=403 matched_task_names=20000 tasks_sha256=ee3f948f89d5aa578dfca586f5f10baeddca4f84100c848490adddf067aef4d2
+--- PASS: TestCompareRefundTaskLayouts (181.87s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	182.365s
+
+== segment-first ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=95.583 preload_ms=0.000 preload_bytes=0 first_ms=1204.470 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=541.178 relationships_p95_ms=303.977 rules_p95_ms=159.812 wall_ms=6871.646 bytes_per_query=4933261 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (9.68s)
+PASS
+peak_working_set=326692864 peak_private_sample=364961792
+
+== segment-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=1.039 preload_ms=0.000 preload_bytes=0 first_ms=11.136 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=54.576 relationships_p95_ms=10.326 rules_p95_ms=19.862 wall_ms=934.059 bytes_per_query=4969858 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.28s)
+PASS
+peak_working_set=79392768 peak_private_sample=111751168
+
+== fanout-segment-build-12 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:85: build_ms=6029.858 {Schema:catchclaw.refund-task-index/v1 Generation:12 Tasks:3003 Blocks:3001 Observations:3010 SkippedTasks:0 CompressedBytes:1375196}
+--- PASS: TestMeasureRefundTaskIndex (6.46s)
+PASS
+peak_working_set=81629184 peak_private_sample=62144512
+
+== fanout-segment-read-12 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:122: fanout report_sha256=babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 packets=12 packet_ns=[3304200 3260800 3740700 3190300 2649300] event_ns=[577800 570700 0 0 1063300] block_ns=[0 524600 529000 533500 0]
+    risk_stream_task_scale_test.go:122: fanout event_only=true reads=100 total_ns=48031600
+    risk_stream_task_scale_test.go:122: fanout event_only=false reads=100 total_ns=42662300
+--- PASS: TestMeasureRefundTaskIndex (10.17s)
+PASS
+peak_working_set=21393408 peak_private_sample=57335808
+
+== fanout-segment-build-3007 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:85: build_ms=18286.133 {Schema:catchclaw.refund-task-index/v1 Generation:3007 Tasks:3003 Blocks:3001 Observations:3010 SkippedTasks:0 CompressedBytes:1374732}
+--- PASS: TestMeasureRefundTaskIndex (18.55s)
+PASS
+peak_working_set=33390592 peak_private_sample=63442944
+
+== fanout-segment-read-3007 ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:122: fanout report_sha256=babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 packets=3007 packet_ns=[476933800 475127200 571479600 672972100 613510400] event_ns=[534400 0 1074500 506800 529100] block_ns=[1049800 531100 1086200 1652000 536300]
+    risk_stream_task_scale_test.go:122: fanout event_only=true reads=100 total_ns=72927000
+    risk_stream_task_scale_test.go:122: fanout event_only=false reads=100 total_ns=66078600
+--- PASS: TestMeasureRefundTaskIndex (223.67s)
+PASS
+peak_working_set=24608768 peak_private_sample=61206528
+
+== segcache-first ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=preloaded open_ms=30.558 preload_ms=3841.445 preload_bytes=71513865 first_ms=666.000 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=preloaded queries=500 p95_ms=37.476 relationships_p95_ms=6.719 rules_p95_ms=14.534 wall_ms=531.566 bytes_per_query=4894900 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (5.29s)
+PASS
+peak_working_set=460709888 peak_private_sample=424525824
+
+== segcache-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=preloaded open_ms=1.091 preload_ms=191.423 preload_bytes=71513865 first_ms=9.986 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=preloaded queries=500 p95_ms=39.433 relationships_p95_ms=8.205 rules_p95_ms=16.462 wall_ms=547.110 bytes_per_query=4907091 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (0.98s)
+PASS
+peak_working_set=388956160 peak_private_sample=352120832
+
+== segments-only ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=65.653 preload_ms=0.000 preload_bytes=0 first_ms=1074.515 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=674.723 relationships_p95_ms=289.861 rules_p95_ms=245.530 wall_ms=7734.925 bytes_per_query=4950600 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (10.32s)
+PASS
+peak_working_set=247726080 peak_private_sample=284008448
+
+== segments-only-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=0.000 preload_ms=0.000 preload_bytes=0 first_ms=10.965 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=66.307 relationships_p95_ms=11.893 rules_p95_ms=22.472 wall_ms=1162.936 bytes_per_query=4958620 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.78s)
+PASS
+peak_working_set=70692864 peak_private_sample=109109248
+
+== isolated-first ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=24.760 preload_ms=0.000 preload_bytes=0 first_ms=453.826 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=445.906 relationships_p95_ms=243.400 rules_p95_ms=121.348 wall_ms=5510.262 bytes_per_query=4941575 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (6.72s)
+PASS
+peak_working_set=212508672 peak_private_sample=246562816
+
+== isolated-repeat ==
+=== RUN   TestMeasureRefundTaskIndex
+    risk_stream_task_scale_test.go:162: mode=block open_ms=0.540 preload_ms=0.000 preload_bytes=0 first_ms=10.853 first_page_sha256=2e8558182632502eb12426a8db05b6e79f11589fcac40696e46f89417b8f9456
+    risk_stream_task_scale_test.go:226: mode=block queries=500 p95_ms=45.445 relationships_p95_ms=8.654 rules_p95_ms=16.235 wall_ms=820.834 bytes_per_query=4963211 pages_sha256=fddcb3a0c1fa899bab59ad6045976cb9bd7053e0db8e2aceac2223ccf54121b4
+--- PASS: TestMeasureRefundTaskIndex (1.09s)
+PASS
+peak_working_set=85344256 peak_private_sample=109031424
