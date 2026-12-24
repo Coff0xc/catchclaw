@@ -17,6 +17,9 @@ import (
 
 // Run serves the standalone application and the existing risk workbench command.
 func Run(args []string, output, diagnostics io.Writer) error {
+	if len(args) > 0 && args[0] == "--recovery" {
+		return RunRecovery(args[1:], output, diagnostics)
+	}
 	set := flag.NewFlagSet("risk workbench", flag.ContinueOnError)
 	set.SetOutput(diagnostics)
 	dir := set.String("reports", "", "Open a read-only manifest directory instead of an interactive session")
