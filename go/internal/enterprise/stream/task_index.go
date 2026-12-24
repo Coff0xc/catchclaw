@@ -44,6 +44,12 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 	report := TaskIndexReport{Schema: "catchclaw.refund-task-index/v1"}
 	err := s.db.Update(func(tx *bolt.Tx) error {
 		report.Generation = tx.Bucket(metaBucket).Sequence()
+		if err := tx.Bucket(metaBucket).Delete(taskDeltaKey); err != nil {
+			return err
+		}
+		if err := tx.Bucket(metaBucket).Delete(taskTailKey); err != nil {
+			return err
+		}
 		groups, err := collectGroups(ctx, tx.Bucket(factBucket))
 		if err != nil {
 			return err
@@ -68,6 +74,10 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 		return TaskIndexReport{}, err
 	}
 	s.preloaded.Store(nil)
+	s.delta.Store(nil)
+	s.segments.mu.Lock()
+	s.segments.catalog = nil
+	s.segments.mu.Unlock()
 	return report, nil
 }
 

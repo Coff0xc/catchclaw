@@ -103,10 +103,10 @@ func TestRefundTaskIndexCutoffsAndRollback(t *testing.T) {
 			"decision": "revoked", "fields": nil, "observed_at": historyTime("10:00:30")},
 	})
 	appendRefund(t, store, "business-approvals", revoke)
-	if _, err := store.PreloadTaskIndex(t.Context(), 1<<20); err == nil {
-		t.Fatal("preloaded stale generation")
+	if _, err := store.PreloadTaskIndex(t.Context(), 1<<20); err != nil {
+		t.Fatal(err)
 	}
-	newer := checkRefundIndex(t, store, "event", "10:10:00", "10:13:00")
+	newer := checkRefundIndex(t, store, "tail", "10:10:00", "10:13:00")
 	if !slices.Contains(newer.Report.ReasonCodes, "authorization_revoked_at_attempt") {
 		t.Fatal("late revocation lost after generation changed")
 	}
@@ -120,8 +120,8 @@ func TestRefundTaskIndexCutoffsAndRollback(t *testing.T) {
 		KnownAt: historyTime("10:13:00"), EvidenceRef: "heartbeat"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := checkRefundIndex(t, store, "event", "10:10:00", "10:13:00"); len(got.Gaps) != 1 {
-		t.Fatal("missing coverage signal after fallback")
+	if got := checkRefundIndex(t, store, "block", "10:10:00", "10:13:00"); len(got.Gaps) != 1 {
+		t.Fatal("missing coverage signal on reused task")
 	}
 	if _, err := store.BuildTaskIndex(t.Context()); err != nil {
 		t.Fatal(err)
@@ -188,9 +188,15 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 {
 		t.Fatalf("failed build: %s %v", data, err)
 	}
-	for _, flags := range [][]string{nil, {"--event-index"}, {"--preload-task-index-mib", "1"}} {
+	for _, flags := range [][]string{nil, {"--event-index"}, {"--read-segments"}, {"--preload-task-index-mib", "1"}} {
 		if !bytes.Equal(query(flags...), reference) {
 			t.Fatal("alternative task reader changed CLI output")
+		}
+	}
+	for _, flags := range [][]string{{"--event-index"}, {"--preload-task-index-mib", "1"}} {
+		args := []string{"--at", "2026-12-20T10:10:00Z", "--task", "T-17", "--read-segments"}
+		if _, err := invoke(append(args, flags...)...); err == nil {
+			t.Fatal("combined incompatible task readers")
 		}
 	}
 	// Only the disposable index in this temporary store is damaged.
@@ -300,5 +306,5 @@ func TestRefundTaskReadersSeeOnlyCommittedGenerations(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
-	checkRefundIndex(t, store, "event", "10:10:00", "10:10:00")
+	checkRefundIndex(t, store, "preloaded", "10:10:00", "10:10:00")
 }

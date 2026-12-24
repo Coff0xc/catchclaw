@@ -33,6 +33,9 @@ func (s *Store) Query(ctx context.Context, task string, at, knownAt time.Time, c
 type QueryOptions struct {
 	CompareFull bool
 	EventOnly   bool
+	// ReadSegments scans the bounded task directory and verifies each
+	// requested segment on first use. Every individual block is still hashed.
+	ReadSegments bool
 	// Optional per-call statistics, owned by the caller.
 	Timing *QueryTiming
 }
@@ -81,10 +84,10 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 		path := "event"
 		if !options.EventOnly {
 			key := relation('t', task)
-			if raw, method := s.taskBlock(tx, key, generation); len(raw) > 0 {
-				count, matched = selectBlock(ctx, raw, key, at, positions, selected)
+			if candidate := s.taskBlock(ctx, tx, key, options.ReadSegments); len(candidate.raw) > 0 {
+				count, matched = candidate.selectBlock(ctx, tx, key, at, positions, selected)
 				if matched {
-					path = method
+					path = candidate.method
 				}
 			}
 		}
@@ -154,6 +157,16 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	if cached := s.visible.Load(); cached != nil && cached.generation == generation && cached.cutoff == cutoff {
 		return cached, nil
 	}
+	// Coalesce concurrent misses after a write. A reader with an older
+	// transaction cannot reuse a snapshot from another generation.
+	s.visibleMu.Lock()
+	defer s.visibleMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if cached := s.visible.Load(); cached != nil && cached.generation == generation && cached.cutoff == cutoff {
+		return cached, nil
+	}
 	visible := &runSnapshot{generation: generation, cutoff: cutoff, positions: make(map[runKey]int)}
 	runs, clock := tx.Bucket(runsBucket), tx.Bucket(timeBucket).Cursor()
 	for key, _ := clock.First(); key != nil; key, _ = clock.Next() {
@@ -200,13 +213,27 @@ func loadReplay(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, positi
 }
 
 func loadTask(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, positions map[runKey]int, task string, at time.Time) (int, error) {
-	queue := []relationKey{relation('t', task)}
-	seenKeys := map[relationKey]bool{queue[0]: true}
+	key := relation('t', task)
+	walk := taskWalk{queue: []relationKey{key}, seenKeys: map[relationKey]bool{key: true}}
+	return walk.read(ctx, tx, positions, at, func(pos int, fact ingest.Observation) {
+		batches[pos].Observations = append(batches[pos].Observations, fact)
+	})
+}
+
+// Both a complete lookup and a continuation from a verified component use
+// this event index traversal. Only the continuation has an overlap budget.
+type taskWalk struct {
+	queue    []relationKey
+	seenKeys map[relationKey]bool
+	overlap  *taskOverlap
+}
+
+func (w *taskWalk) read(ctx context.Context, tx *bolt.Tx, positions map[runKey]int, at time.Time, add func(int, ingest.Observation)) (int, error) {
 	seenFacts := map[factKey]bool{}
 	count := 0
 	facts, index := tx.Bucket(factBucket), tx.Bucket(joinBucket).Cursor()
-	for i := 0; i < len(queue); i++ {
-		prefix := queue[i]
+	for i := 0; i < len(w.queue); i++ {
+		prefix := w.queue[i]
 		for key, _ := index.Seek(prefix[:]); bytes.HasPrefix(key, prefix[:]); key, _ = index.Next() {
 			if err := ctx.Err(); err != nil {
 				return 0, err
@@ -219,6 +246,9 @@ func loadTask(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, position
 			if seenFacts[id] {
 				continue
 			}
+			if w.overlap != nil && len(seenFacts) >= maxOverlapFacts {
+				return 0, errTaskOverlap
+			}
 			seenFacts[id] = true
 			var run runKey
 			copy(run[:], id[:])
@@ -226,23 +256,33 @@ func loadTask(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, position
 			if !visible {
 				continue
 			}
+			raw := facts.Get(id[:])
+			if w.overlap != nil {
+				duplicate, err := w.overlap.visit(raw)
+				if err != nil {
+					return 0, err
+				}
+				if duplicate {
+					continue
+				}
+			}
 			var fact ingest.Observation
-			if err := json.Unmarshal(facts.Get(id[:]), &fact); err != nil {
+			if err := json.Unmarshal(raw, &fact); err != nil {
 				return 0, err
 			}
 			if fact.ObservedAt != nil && fact.ObservedAt.After(at) {
 				continue
 			}
-			batches[pos].Observations = append(batches[pos].Observations, fact)
+			add(pos, fact)
 			count++
 			more, err := relationships(fact)
 			if err != nil {
 				return 0, err
 			}
 			for _, ref := range more {
-				if !seenKeys[ref] {
-					seenKeys[ref] = true
-					queue = append(queue, ref)
+				if !w.seenKeys[ref] {
+					w.seenKeys[ref] = true
+					w.queue = append(w.queue, ref)
 				}
 			}
 		}

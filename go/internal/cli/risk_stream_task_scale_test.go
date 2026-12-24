@@ -21,8 +21,9 @@ import (
 
 type taskSample struct {
 	stream.QueryTiming
-	Total time.Duration     `json:"total_ns"`
-	Hash  [sha256.Size]byte `json:"-"`
+	Total      time.Duration     `json:"total_ns"`
+	Hash       [sha256.Size]byte `json:"-"`
+	generation uint64
 }
 
 // The original 500 requests and the first 20 warmups stay in the same order.
@@ -46,6 +47,7 @@ type taskSamples struct {
 	Sources        []time.Duration `json:"sources_ns"`
 	Relationships  []time.Duration `json:"relationships_ns"`
 	Evaluation     []time.Duration `json:"evaluation_ns"`
+	Mixed          *mixedSamples   `json:"mixed,omitempty"`
 }
 
 func (s *taskSamples) collect(rows []taskSample) {
@@ -56,12 +58,17 @@ func (s *taskSamples) collect(rows []taskSample) {
 		s.Sources = append(s.Sources, row.Sources)
 		s.Relationships = append(s.Relationships, row.Relationships)
 		s.Evaluation = append(s.Evaluation, row.Evaluation)
+		if s.Mixed != nil {
+			s.Mixed.Generations = append(s.Mixed.Generations, row.generation)
+			s.Mixed.Paths = append(s.Mixed.Paths, row.Path)
+		}
 	}
 	s.ResponseDigest = fmt.Sprintf("%x", hash.Sum(nil))
 }
 
 // TestMeasureRefundTaskIndex uses the same fixture and task sequence as
-// TestRemeasureRefundStreamReads. Only the explicit build mode writes the DB.
+// TestRemeasureRefundStreamReads. Only build writes the specified DB.
+// Mixed measurements write a new, exclusively created copy.
 func TestMeasureRefundTaskIndex(t *testing.T) {
 	path := os.Getenv("CATCHCLAW_REFUND_TASK_DB")
 	if path == "" {
@@ -96,11 +103,12 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 		inspectTaskEvidence(t, path)
 		return
 	}
-	if !slices.Contains([]string{"event", "block", "preloaded", "replay", "fanout"}, mode) {
-		t.Fatal("choose build, inspect, event, block, preloaded, replay or fanout in CATCHCLAW_REFUND_TASK_MODE")
+	if !slices.Contains([]string{"event", "block", "segment", "preloaded", "replay", "fanout", "mixed", "waves", "after", "after-segment", "after-replay"}, mode) {
+		t.Fatal("choose build, inspect, event, block, segment, preloaded, replay, fanout, mixed, waves, after, after-segment or after-replay in CATCHCLAW_REFUND_TASK_MODE")
 	}
+	replay := mode == "replay" || mode == "after-replay"
 	pathOut := os.Getenv("CATCHCLAW_REFUND_TASK_SAMPLES")
-	if mode != "replay" && mode != "fanout" {
+	if !replay && mode != "fanout" {
 		if _, err := os.Lstat(pathOut); pathOut == "" || !os.IsNotExist(err) {
 			t.Fatal("set CATCHCLAW_REFUND_TASK_SAMPLES to a new file")
 		}
@@ -111,8 +119,23 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 	}
 	const workers, perWorker = 20, 25
 	results := taskSamples{Mode: mode, Workers: workers, Procs: runtime.GOMAXPROCS(0), Go: runtime.Version(), FileBytes: info.Size()}
+	var changes [][]byte
+	switch mode {
+	case "mixed", "waves":
+		changes = mixedExports(t, policy)
+		start := time.Now()
+		path = prepareMixedCopy(t, path)
+		results.Mixed = &mixedSamples{Copy: time.Since(start)}
+	case "after", "after-segment":
+		results.Mixed = &mixedSamples{}
+	}
 	start := time.Now()
-	reader, err := stream.Open(path, policy, refundScope, true)
+	var reader *stream.Store
+	if len(changes) > 0 {
+		reader, err = stream.OpenForTaskIndex(path, policy, refundScope)
+	} else {
+		reader, err = stream.Open(path, policy, refundScope, true)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,13 +159,29 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 		task := scaleTask(id)
 		begin := time.Now()
 		result, err := reader.QueryWithOptions(ctx, task, at, at, stream.QueryOptions{
-			EventOnly: mode == "event", CompareFull: mode == "replay", Timing: &row.QueryTiming,
+			EventOnly: mode == "event", ReadSegments: mode == "segment" || mode == "after-segment", CompareFull: replay, Timing: &row.QueryTiming,
 		})
 		if err != nil {
 			return err
 		}
-		if (mode == "replay" && (!result.ComparedFullReplay || row.Path != "block")) ||
-			(mode != "replay" && row.Path != mode) {
+		row.generation = result.Generation
+		path, count := mode, 100
+		if mode == "replay" {
+			path = "block"
+		}
+		if results.Mixed != nil || mode == "after-replay" {
+			path, count, err = mixedExpectation(id, result)
+			if err != nil {
+				return err
+			}
+			if mode == "after-segment" && path == "block" {
+				path = "segment"
+			}
+			if len(changes) == 0 && result.Generation != mixedBase+mixedWrites {
+				return fmt.Errorf("missing writes at generation %d", result.Generation)
+			}
+		}
+		if result.ComparedFullReplay != replay || !expectedMixedPath(path, row.Path) {
 			return fmt.Errorf("unexpected path for %s: %s", task, row.Path)
 		}
 		page, err := result.FirstPage()
@@ -150,7 +189,7 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 			return err
 		}
 		if page.Decision != "violated" || len(page.Evidence) != 50 || !page.MoreEvidence || page.RootTaskID != task ||
-			page.TransactionCount != 32 || page.GrossMinor == nil || *page.GrossMinor != 3200 || result.SelectedFacts != 100 {
+			page.TransactionCount != 32 || page.GrossMinor == nil || *page.GrossMinor != 3200 || result.SelectedFacts != count {
 			return fmt.Errorf("unexpected refund page for %s: %s, %d transactions, %d observations", task,
 				page.Decision, page.TransactionCount, result.SelectedFacts)
 		}
@@ -164,7 +203,8 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 	}
 	t.Logf("mode=%s open_ms=%.3f preload_ms=%.3f preload_bytes=%d first_ms=%.3f first_page_sha256=%x",
 		mode, ms(results.Open), ms(results.Preload), results.PreloadBytes, ms(results.First.Total), results.First.Hash)
-	if mode == "replay" {
+	if replay {
+		t.Logf("full_replay_match=true generation=%d path=%s", results.First.generation, results.First.Path)
 		return
 	}
 	start = time.Now()
@@ -177,36 +217,60 @@ func TestMeasureRefundTaskIndex(t *testing.T) {
 	rows := make([]taskSample, workers*perWorker)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	var ready, done sync.WaitGroup
-	ready.Add(workers)
-	gate := make(chan struct{})
-	errs := make([]error, workers)
-	for worker := range workers {
-		done.Go(func() {
-			ready.Done()
-			<-gate
-			for i := range perWorker {
-				slot := worker*perWorker + i
-				if err := read(&rows[slot], (17+slot*7919)%10000); err != nil {
-					errs[worker] = err
-					return
-				}
-			}
-		})
+	// A single continuous burst can finish before the first durable commit.
+	// In waves mode every reader competes with one write per generation.
+	rounds := 1
+	if mode == "waves" {
+		rounds = perWorker
 	}
-	ready.Wait()
-	start = time.Now()
-	close(gate)
-	done.Wait()
-	results.Wall = time.Since(start)
-	runtime.ReadMemStats(&after)
-	for _, err := range errs {
-		if err != nil {
-			t.Fatal(err)
+	for round := range rounds {
+		var ready, done sync.WaitGroup
+		ready.Add(workers)
+		gate := make(chan struct{})
+		errs := make([]error, workers)
+		if len(changes) > 0 {
+			ready.Add(1)
+			errs = append(errs, nil)
+			done.Go(func() {
+				ready.Done()
+				<-gate
+				errs[workers] = results.Mixed.append(reader, changes[round*len(changes)/rounds:(round+1)*len(changes)/rounds])
+			})
+		}
+		for worker := range workers {
+			done.Go(func() {
+				ready.Done()
+				<-gate
+				for i := round * perWorker / rounds; i < (round+1)*perWorker/rounds; i++ {
+					slot := worker*perWorker + i
+					if err := read(&rows[slot], (17+slot*7919)%10000); err != nil {
+						errs[worker] = err
+						return
+					}
+					if mode == "waves" && rows[slot].generation != mixedBase+uint64(round) && rows[slot].generation != mixedBase+uint64(round)+1 {
+						errs[worker] = fmt.Errorf("generation %d outside write round %d", rows[slot].generation, round)
+						return
+					}
+				}
+			})
+		}
+		ready.Wait()
+		start = time.Now()
+		close(gate)
+		done.Wait()
+		results.Wall += time.Since(start)
+		for _, err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	runtime.ReadMemStats(&after)
 	results.BytesPerQuery = (after.TotalAlloc - before.TotalAlloc) / uint64(len(rows))
 	results.collect(rows)
+	if len(changes) > 0 {
+		checkMixedResults(t, reader)
+	}
 	raw, err := json.Marshal(results)
 	if err != nil {
 		t.Fatal(err)
@@ -243,6 +307,12 @@ func inspectTaskEvidence(t *testing.T, path string) {
 	hash := sha256.New()
 	var count, total, allocated int64
 	if err := db.View(func(tx *bolt.Tx) error {
+		if delta := tx.Bucket([]byte("refund-stream/v1")).Get([]byte("refund-task-delta/v1")); len(delta) >= 16 {
+			t.Logf("task_delta_bytes=%d base=%d through=%d delta_sha256=%x", len(delta), binary.BigEndian.Uint64(delta), binary.BigEndian.Uint64(delta[8:]), sha256.Sum256(delta))
+		}
+		if tail := tx.Bucket([]byte("refund-stream/v1")).Get([]byte("refund-task-runs/v1")); len(tail) > 0 {
+			t.Logf("task_runs_bytes=%d task_runs_sha256=%x", len(tail), sha256.Sum256(tail))
+		}
 		for _, name := range []string{"refund-task-blocks/v1", "refund-task-directory/v1"} {
 			if b := tx.Bucket([]byte(name)); b != nil {
 				stats := b.Stats()

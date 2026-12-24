@@ -72,6 +72,12 @@ func TestSegmentRangesAreCheckedIndependently(t *testing.T) {
 			}
 		}
 		first, next := dir.Get(keys[0][:]), dir.Get(keys[1][:])
+		var reads segmentReads
+		for i := range 2 {
+			if !bytes.Equal(reads.read(t.Context(), dir, blocks, keys[i]), values[i]) {
+				t.Fatal("on-demand segment read changed the selected bytes")
+			}
+		}
 		if !bytes.Equal(first[:sha256.Size], next[:sha256.Size]) || len(dir.Get(keys[2][:])) != sha256.Size {
 			t.Fatal("unexpected component layout")
 		}
@@ -83,6 +89,25 @@ func TestSegmentRangesAreCheckedIndependently(t *testing.T) {
 		binary.BigEndian.PutUint32(bad[sha256.Size:], 0)
 		if blockAt(bad, blocks.Get) != nil {
 			t.Fatal("a valid range for a different task passed its digest check")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Update(func(tx *bolt.Tx) error {
+		blocks := tx.Bucket(taskBlocks)
+		id := bytes.Clone(tx.Bucket(taskDirectory).Get(keys[0][:])[:sha256.Size])
+		raw := bytes.Clone(blocks.Get(id))
+		raw[len(raw)-1] ^= 1
+		return blocks.Put(id, raw)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.View(func(tx *bolt.Tx) error {
+		dir, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
+		var reads segmentReads
+		if !bytes.Equal(blockAt(dir.Get(keys[0][:]), blocks.Get), values[0]) || reads.read(t.Context(), dir, blocks, keys[0]) != nil {
+			t.Fatal("first read missed damage elsewhere in the segment")
 		}
 		return nil
 	}); err != nil {
@@ -122,10 +147,10 @@ func TestOversizedComponentUsesOnlyTheEventIndex(t *testing.T) {
 		t.Fatalf("wrong fallback counts: %+v %v", report, err)
 	}
 	if err := db.View(func(tx *bolt.Tx) error {
-		if raw, _ := store.taskBlock(tx, relation('t', "wide"), 0); len(raw) != 0 {
+		if len(store.taskBlock(ctx, tx, relation('t', "wide"), false).raw) != 0 {
 			t.Fatal("oversized component published a partial task")
 		}
-		if raw, _ := store.taskBlock(tx, relation('t', "narrow"), 0); len(raw) == 0 {
+		if len(store.taskBlock(ctx, tx, relation('t', "narrow"), false).raw) == 0 {
 			t.Fatal("oversized component suppressed an independent task")
 		}
 		return nil

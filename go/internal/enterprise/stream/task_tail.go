@@ -1,0 +1,160 @@
+package stream
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"time"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+	bolt "go.etcd.io/bbolt"
+)
+
+const maxTailRuns = 64
+
+var taskTailKey = []byte("refund-task-runs/v1")
+
+type tailRun struct {
+	key  runKey
+	hash [sha256.Size]byte
+}
+
+// The optional run summaries belong to exactly one database transaction.
+// An intervening untracked write invalidates them, even if it did not advance
+// the stream generation. No summary means the regular boundary walk is used.
+func pendingDelta(tx *bolt.Tx) *taskDelta {
+	d := loadDelta(tx, nil)
+	if d == nil {
+		return nil
+	}
+	if d.base == d.through {
+		d.runs = []tailRun{}
+	} else {
+		d.runs = d.readRuns(tx, tx.ID()-1)
+	}
+	return d
+}
+
+func (d *taskDelta) publishTail(tx *bolt.Tx, digest [sha256.Size]byte) error {
+	meta := tx.Bucket(metaBucket)
+	if d.runs == nil || tx.ID() <= 0 {
+		return meta.Delete(taskTailKey)
+	}
+	raw := make([]byte, 8, 8+(2*len(d.runs)+2)*sha256.Size)
+	binary.BigEndian.PutUint64(raw, uint64(tx.ID()))
+	raw = append(raw, digest[:]...)
+	for _, item := range d.runs {
+		raw = append(raw, item.key[:]...)
+		raw = append(raw, item.hash[:]...)
+	}
+	check := sha256.Sum256(raw)
+	return meta.Put(taskTailKey, append(raw, check[:]...))
+}
+
+func (d *taskDelta) readRuns(tx *bolt.Tx, token int) []tailRun {
+	const pair = 2 * sha256.Size
+	const header = 8 + sha256.Size
+	const overhead = header + sha256.Size
+	raw := tx.Bucket(metaBucket).Get(taskTailKey)
+	if token <= 0 || len(raw) < overhead || len(raw) > overhead+pair*maxTailRuns || (len(raw)-overhead)%pair != 0 ||
+		binary.BigEndian.Uint64(raw) != uint64(token) || !bytes.Equal(raw[8:header], d.digest[:]) {
+		return nil
+	}
+	stop := len(raw) - sha256.Size
+	check := sha256.Sum256(raw[:stop])
+	if !bytes.Equal(raw[stop:], check[:]) {
+		return nil
+	}
+	runs := make([]tailRun, 0, (len(raw)-overhead)/pair)
+	for i := header; i < stop; i += pair {
+		runs = append(runs, tailRun{runKey(raw[i : i+sha256.Size]), [sha256.Size]byte(raw[i+sha256.Size : i+pair])})
+	}
+	return runs
+}
+
+// The old visible component is represented as a single node. Add the new
+// visible facts and check whether any reachable edge can leave this union.
+// A connection to another old component requires an ordinary event walk.
+func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, positions map[runKey]int, at time.Time, old *components, root int, rows []candidateRow) ([]candidateRow, bool) {
+	runs := d.readRuns(tx, tx.ID())
+	if len(runs) == 0 {
+		return nil, false
+	}
+	known := make(map[runKey]bool, len(runs))
+	graph := components{owners: make(map[relationKey]int, len(old.owners)), parent: []int{-1}}
+	for key, owner := range old.owners {
+		if old.root(owner) == root {
+			graph.owners[key] = 0
+		}
+	}
+	var added []candidateRow
+	cursor := tx.Bucket(factBucket).Cursor()
+	size, count := 0, 0
+	for _, run := range runs {
+		if known[run.key] {
+			return nil, false
+		}
+		known[run.key] = true
+		pos, visible := positions[run.key]
+		if !visible {
+			continue
+		}
+		h := sha256.New()
+		expected := evidence.HashPrefix + hex.EncodeToString(run.key[:])
+		for key, raw := cursor.Seek(run.key[:]); bytes.HasPrefix(key, run.key[:]); key, raw = cursor.Next() {
+			if ctx.Err() != nil || len(key) != len(factKey{}) || count >= maxOverlapFacts || len(raw) > maxBlockBytes-size {
+				return nil, false
+			}
+			size += len(raw)
+			count++
+			_, _ = h.Write(raw)
+			var fact ingest.Observation
+			if json.Unmarshal(raw, &fact) != nil || fact.SourceRunID != expected {
+				return nil, false
+			}
+			if fact.ObservedAt != nil && fact.ObservedAt.After(at) {
+				continue
+			}
+			refs, err := relationships(fact)
+			if err != nil || len(refs) == 0 {
+				return nil, false
+			}
+			for _, ref := range refs {
+				if _, ok := d.keys[ref]; !ok {
+					return nil, false
+				}
+			}
+			graph.add(refs)
+			added = append(added, candidateRow{fact: fact, pos: pos})
+		}
+		if !bytes.Equal(h.Sum(nil), run.hash[:]) {
+			return nil, false
+		}
+	}
+	main := graph.root(0)
+	index := tx.Bucket(joinBucket).Cursor()
+	for key, owner := range graph.owners {
+		if owner == 0 || graph.root(owner) != main {
+			continue
+		}
+		posting, _ := index.Seek(key[:])
+		if !bytes.HasPrefix(posting, key[:]) {
+			return nil, false
+		}
+		for ; bytes.HasPrefix(posting, key[:]); posting, _ = index.Next() {
+			if ctx.Err() != nil || len(posting) != len(key)+len(factKey{}) || !known[runKey(posting[len(key):len(key)+len(runKey{})])] {
+				return nil, false
+			}
+		}
+	}
+	for i, row := range added {
+		if graph.root(i+1) == main {
+			rows = append(rows, row)
+		}
+	}
+	return rows, true
+}

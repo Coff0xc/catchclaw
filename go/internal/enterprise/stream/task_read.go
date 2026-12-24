@@ -22,12 +22,6 @@ type taskCache struct {
 	byTask     map[relationKey][]byte
 }
 
-func taskBuckets(tx *bolt.Tx, generation uint64) (*bolt.Bucket, *bolt.Bucket, bool) {
-	dir, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
-	ok := dir != nil && blocks != nil && dir.Sequence() == generation && blocks.Sequence() == generation
-	return dir, blocks, ok
-}
-
 // PreloadTaskIndex is optional for a long-lived query process. Its budget
 // covers compressed payload bytes. Tasks sharing a block also share its buffer.
 // The complete cache is published only after a single verified read snapshot.
@@ -41,11 +35,12 @@ func (s *Store) PreloadTaskIndex(ctx context.Context, budget int64) (int64, erro
 	cache := &taskCache{byTask: map[relationKey][]byte{}}
 	var size int64
 	err := s.db.View(func(tx *bolt.Tx) error {
-		cache.generation = tx.Bucket(metaBucket).Sequence()
-		directory, blocks, ok := taskBuckets(tx, cache.generation)
-		if !ok {
+		delta := s.currentDelta(tx)
+		if delta == nil {
 			return fmt.Errorf("no task index for the current refund generation")
 		}
+		cache.generation = delta.base
+		directory, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
 		payloads := map[[sha256.Size]byte][]byte{}
 		if err := blocks.ForEach(func(id, raw []byte) error {
 			if err := ctx.Err(); err != nil {
@@ -87,20 +82,38 @@ func (s *Store) PreloadTaskIndex(ctx context.Context, budget int64) (int64, erro
 	return size, nil
 }
 
-func (s *Store) taskBlock(tx *bolt.Tx, key relationKey, generation uint64) ([]byte, string) {
-	if cached := s.preloaded.Load(); cached != nil && cached.generation == generation {
-		return cached.byTask[key], "preloaded"
-	}
-	directory, blocks, ok := taskBuckets(tx, generation)
-	if !ok {
-		return nil, ""
-	}
-	return blockAt(directory.Get(key[:]), blocks.Get), "block"
+type taskCandidate struct {
+	raw    []byte
+	method string
+	delta  *taskDelta
 }
 
-// A block is a candidate superset, never a saved report. Any decoding or
-// identity failure returns before mutating batches, allowing exact fallback.
-func selectBlock(ctx context.Context, raw []byte, key relationKey, at time.Time, positions map[runKey]int, batches []ingest.Batch) (int, bool) {
+func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, readSegments bool) taskCandidate {
+	delta := s.currentDelta(tx)
+	if delta == nil {
+		return taskCandidate{}
+	}
+	if cached := s.preloaded.Load(); cached != nil && cached.generation == delta.base {
+		return taskCandidate{cached.byTask[key], "preloaded", delta}
+	}
+	directory, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
+	if readSegments {
+		return taskCandidate{s.segments.read(ctx, directory, blocks, key), "segment", delta}
+	}
+	return taskCandidate{blockAt(directory.Get(key[:]), blocks.Get), "block", delta}
+}
+
+type candidateRow struct {
+	fact ingest.Observation
+	pos  int
+	// Only rows touching a journaled identity need exact overlap checks.
+	overlap []byte
+}
+
+// No selected rows are published until the block and all overlapping
+// evidence have been checked. Failure leaves the original event path intact.
+func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, key relationKey, at time.Time, positions map[runKey]int, batches []ingest.Batch) (int, bool) {
+	raw := candidate.raw
 	reader := flate.NewReader(bytes.NewReader(raw))
 	var decoded bytes.Buffer
 	// Most of the repeated run and lineage fields compress well. Reserve
@@ -110,12 +123,9 @@ func selectBlock(ctx context.Context, raw []byte, key relationKey, at time.Time,
 	if reader.Close() != nil || err != nil || size > maxBlockBytes {
 		return 0, false
 	}
-	type row struct {
-		fact ingest.Observation
-		pos  int
-	}
 	n := min(bytes.Count(decoded.Bytes(), []byte{'\n'}), maxBlockBytes/256)
-	selected := make([]row, 0, n)
+	selected := make([]candidateRow, 0, n)
+	changed := false
 	graph := components{owners: make(map[relationKey]int, 2*n), parent: make([]int, 0, n)}
 	for line := range bytes.Lines(decoded.Bytes()) {
 		var fact ingest.Observation
@@ -130,27 +140,47 @@ func selectBlock(ctx context.Context, raw []byte, key relationKey, at time.Time,
 		if _, err := hex.Decode(run[:], []byte(digest)); err != nil {
 			return 0, false
 		}
-		pos, visible := positions[run]
-		if !visible || (fact.ObservedAt != nil && fact.ObservedAt.After(at)) {
-			continue
-		}
 		refs, err := relationships(fact)
 		if err != nil || len(refs) == 0 {
 			return 0, false
 		}
+		var overlap []byte
+		if candidate.delta.touches(refs) {
+			changed = true
+			overlap = bytes.TrimSuffix(line, []byte{'\n'})
+		}
+		pos, visible := positions[run]
+		if !visible || (fact.ObservedAt != nil && fact.ObservedAt.After(at)) {
+			continue
+		}
 		graph.add(refs)
-		selected = append(selected, row{fact, pos})
+		selected = append(selected, candidateRow{fact, pos, overlap})
 	}
 	first, found := graph.owners[key]
 	if !found {
 		return 0, false
 	}
-	root, count := graph.root(first), 0
+	root := graph.root(first)
+	rows := selected[:0]
 	for i, item := range selected {
 		if graph.root(i) == root {
-			batches[item.pos].Observations = append(batches[item.pos].Observations, item.fact)
-			count++
+			rows = append(rows, item)
 		}
 	}
-	return count, true
+	if changed {
+		extended, ok := candidate.delta.readTail(ctx, tx, positions, at, &graph, root, rows)
+		candidate.method = "tail"
+		if !ok {
+			candidate.method = "delta"
+			extended, ok = candidate.delta.extend(ctx, tx, positions, at, &graph, root, rows)
+		}
+		if !ok {
+			return 0, false
+		}
+		rows = extended
+	}
+	for _, item := range rows {
+		batches[item.pos].Observations = append(batches[item.pos].Observations, item.fact)
+	}
+	return len(rows), true
 }

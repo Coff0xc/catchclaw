@@ -37,6 +37,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	compare := set.Bool("compare-full", false, "Check the indexed result against full replay")
 	build := set.Bool("build-task-index", false, "Build a packed read index in an existing refund database")
 	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
+	readSegments := set.Bool("read-segments", false, "Read the bounded task directory and verify whole segments on demand")
 	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -53,6 +54,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	}
 	if *preload < 0 || *preload > (1<<63-1)>>20 || (*preload != 0 && (*input != "" || *eventOnly)) {
 		return fmt.Errorf("preloading requires a positive MiB budget and a packed read-only query")
+	}
+	if *readSegments && (*task == "" || *eventOnly || *preload != 0) {
+		return fmt.Errorf("--read-segments requires a task query without --event-index or --preload-task-index-mib")
 	}
 	at, err := optionalCutoff(*atFlag)
 	if err != nil {
@@ -102,7 +106,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		if when.IsZero() {
 			when = time.Now().UTC()
 		}
-		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly})
+		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, stream.QueryOptions{
+			CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments,
+		})
 		if err != nil || *full {
 			return snapshot, err
 		}
