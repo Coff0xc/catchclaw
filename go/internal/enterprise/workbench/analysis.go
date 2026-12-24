@@ -21,12 +21,13 @@ import (
 // Each module accepts a bounded offline document. An analysis never
 // publishes a report into the case registry by matching a display name.
 type module struct {
-	sample    func() []byte
-	alternate func() []byte
-	scenario  func(string) ([]byte, error)
-	evaluate  func([]byte, snapshot) (analysis, error)
-	transient bool
-	dependsOn []string
+	sample         func() []byte
+	alternate      func() []byte
+	scenario       func(string) ([]byte, error)
+	evaluate       func([]byte, snapshot) (analysis, error)
+	transient      bool
+	dependsOn      []string
+	dependsOnCases bool
 }
 
 type analysis struct {
@@ -38,6 +39,7 @@ type analysis struct {
 	raw          []byte
 	report       any
 	related      *impactContext
+	caseImpact   *caseImpactState
 	inventoryRef string
 }
 
@@ -59,6 +61,7 @@ type analysisView struct {
 	Related             *impactContext `json:"related,omitempty"`
 	UsageDeployment     string         `json:"usage_deployment,omitempty"`
 	ImpactLinks         []impactLink   `json:"impact_links,omitempty"`
+	LinkedCases         *linkedCases   `json:"linked_cases,omitempty"`
 }
 
 // Pin each dependency independently, including a missing side of a join.
@@ -73,6 +76,11 @@ func (w snapshot) dependencyRevision(mod module) string {
 	for _, key := range mod.dependsOn {
 		if v := w.analyses[key].digest; v != "" {
 			parts = append(parts, key+"="+v)
+		}
+	}
+	if mod.dependsOnCases {
+		if rev := w.caseImpactRevision(); rev != "" {
+			parts = append(parts, "cases="+rev)
 		}
 	}
 	if len(parts) == 0 {
@@ -105,7 +113,11 @@ func (s *session) getAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	view := s.read().analysisView(name)
+	w := s.read()
+	view := w.analysisView(name)
+	if name == "impact" {
+		view.LinkedCases = w.linkedCases(actor(req).can(evidenceAccess))
+	}
 	view.TemplateUnavailable = !s.allowsTemplate(modules[name])
 	writeJSON(res, view)
 }
@@ -232,7 +244,8 @@ func (r *analysis) bindInput(mod module, raw []byte) error {
 		digest, err := evidence.HashValue(struct {
 			Projection any
 			Workspace  bool
-		}{r.report, r.related != nil && r.related.Workspace})
+			CaseImpact *caseImpactState `json:"case_impact,omitempty"`
+		}{r.report, r.related != nil && r.related.Workspace, r.caseImpact})
 		if err != nil {
 			return err
 		}

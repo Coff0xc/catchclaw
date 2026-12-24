@@ -92,6 +92,10 @@ var exerciseSources = sync.OnceValues(func() ([]exerciseSource, error) {
 	if err != nil {
 		return nil, err
 	}
+	mcpFiles, mcpInputs, err := caseImpactExercise()
+	if err != nil {
+		return nil, err
+	}
 	var out []exerciseSource
 	for _, seed := range []struct {
 		id      string
@@ -99,6 +103,7 @@ var exerciseSources = sync.OnceValues(func() ([]exerciseSource, error) {
 		payload map[string][]byte
 	}{
 		{"workspace", files, full},
+		{"mcp", mcpFiles, mcpInputs},
 		{"deployment", nil, map[string][]byte{"catalog": assets, "delegation": actions, "impact": mapping}},
 		{"budget", nil, map[string][]byte{"catalog": sampleUsageInventory(), "usage": modules["usage"].sample()}},
 	} {

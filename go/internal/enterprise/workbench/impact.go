@@ -57,7 +57,7 @@ func impactExercise(name string) ([]byte, error) {
 
 func impactModule() module {
 	return module{sample: func() []byte { raw, _ := impactExercise("default"); return raw },
-		scenario: impactExercise, transient: true, dependsOn: []string{"catalog", "delegation"}, evaluate: resolveImpact}
+		scenario: impactExercise, transient: true, dependsOnCases: true, dependsOn: []string{"catalog", "delegation"}, evaluate: resolveImpact}
 }
 
 func resolveImpact(raw []byte, w snapshot) (analysis, error) {
@@ -70,6 +70,8 @@ func resolveImpact(raw []byte, w snapshot) (analysis, error) {
 	sources := &impactContext{}
 	mapping := raw
 	switch header.Schema {
+	case caseImpactSchema:
+		return resolveCaseImpact(raw, w)
 	case bundleSchema:
 		var inputs impactBundle
 		if ingest.DecodeDocument(raw, &inputs) != nil {
