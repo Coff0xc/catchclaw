@@ -36,15 +36,17 @@ var modules = map[string]module{
 	"sharing":    sharingModule(),
 	"crm":        crmModule(),
 	"impact":     impactModule(),
+	"usage":      usageModule(),
 }
 
 type analysis struct {
-	scope       boundary
-	at, knownAt time.Time
-	digest      string
-	raw         []byte
-	report      any
-	related     *impactContext
+	scope        boundary
+	at, knownAt  time.Time
+	digest       string
+	raw          []byte
+	report       any
+	related      *impactContext
+	inventoryRef string
 }
 
 type analysisRef struct {
@@ -62,6 +64,7 @@ type analysisView struct {
 	Report              any            `json:"report,omitempty"`
 	Links               []assetLink    `json:"links,omitempty"`
 	Related             *impactContext `json:"related,omitempty"`
+	UsageDeployment     string         `json:"usage_deployment,omitempty"`
 	ImpactLinks         []impactLink   `json:"impact_links,omitempty"`
 }
 
@@ -90,6 +93,9 @@ func (w snapshot) analysisView(name string) analysisView {
 	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
 	view.Dependency = w.dependencyRevision(modules[name])
 	view.Related = result.related
+	if name == "catalog" || name == "usage" {
+		view.UsageDeployment = w.usageDeployment()
+	}
 	if name == "catalog" || name == "delegation" {
 		view.ImpactLinks = w.impactLinks()
 	}

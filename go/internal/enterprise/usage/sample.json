@@ -1,0 +1,541 @@
+{
+  "schema": "catchclaw.usage-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "at": "2026-12-20T12:30:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "window_start": "2026-12-20T12:00:00Z",
+  "window_end": "2026-12-20T12:29:00Z",
+  "currency": "USD",
+  "permit": {
+    "authority_ref": "budget-owner",
+    "evidence_ref": "approve-usage-17",
+    "deployment_id": "router-live",
+    "deployment_kind": "mcp",
+    "revision": "router-r17",
+    "owner_ref": "platform-team",
+    "endpoint": {
+      "source_id": "registration",
+      "external_ref": "case-router-node-17",
+      "binding_id": "bind-router-live-17"
+    },
+    "binding_evidence": "registered-router-live",
+    "inventory_authority": "asset-office",
+    "inventory_connector": "workload-inventory",
+    "valid_from": "2026-12-20T11:30:00Z",
+    "valid_until": "2026-12-20T13:30:00Z",
+    "known_at": "2026-12-20T11:30:00Z"
+  },
+  "assets": {
+    "schema": "catchclaw.asset-catalog-input/v1",
+    "mode": "synthetic",
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "at": "2026-12-20T12:30:00Z",
+    "known_at": "2026-12-20T12:55:00Z",
+    "kinds": [
+      {
+        "id": "mcp",
+        "title": {
+          "en": "MCP",
+          "zh": "MCP"
+        }
+      }
+    ],
+    "assets": [
+      {
+        "id": "router-live",
+        "name": "router-live",
+        "kind": "mcp",
+        "owner": "platform-team"
+      }
+    ],
+    "sources": [
+      {
+        "id": "registration",
+        "role": "posture",
+        "connector": "workload-inventory",
+        "authority": "asset-office",
+        "valid_from": "2026-12-20T11:30:00Z",
+        "valid_until": "2026-12-20T13:30:00Z",
+        "known_at": "2026-12-20T11:30:00Z",
+        "max_age_seconds": 3600
+      }
+    ],
+    "bindings": [
+      {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17",
+        "asset_id": "router-live",
+        "evidence": "registered-router-live",
+        "valid_from": "2026-12-20T11:30:00Z",
+        "valid_until": "2026-12-20T13:30:00Z",
+        "known_at": "2026-12-20T11:30:00Z"
+      }
+    ],
+    "batches": [
+      {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "id": "usage-identity-before",
+        "source_id": "registration",
+        "data_class": "synthetic",
+        "at": "2026-12-20T11:59:00Z",
+        "known_at": "2026-12-20T11:59:00Z",
+        "complete": true,
+        "facts": [
+          {
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17",
+            "attributes": {
+              "identity_verified": "yes",
+              "deployment_revision": "router-r17"
+            },
+            "evidence": "usage-router-before"
+          }
+        ]
+      },
+      {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "id": "usage-identity-after",
+        "source_id": "registration",
+        "data_class": "synthetic",
+        "at": "2026-12-20T12:29:00Z",
+        "known_at": "2026-12-20T12:30:00Z",
+        "complete": true,
+        "facts": [
+          {
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17",
+            "attributes": {
+              "identity_verified": "yes",
+              "deployment_revision": "router-r17"
+            },
+            "evidence": "usage-router-after"
+          }
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "id": "usage-revision",
+        "revision": "v1",
+        "kinds": ["mcp"],
+        "title": {"en": "Approved revision", "zh": "批准版本"},
+        "severity": "high",
+        "source_id": "registration",
+        "field": "deployment_revision",
+        "operator": "one_of",
+        "values": ["router-r17"],
+        "action": {"en": "Check the deployed revision.", "zh": "核实部署版本。"}
+      }
+    ]
+  },
+  "sources": [
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-runtime",
+      "role": "runtime",
+      "authority_ref": "office-runtime",
+      "evidence_ref": "scope-runtime",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-meter",
+      "role": "meter",
+      "authority_ref": "office-meter",
+      "evidence_ref": "scope-meter",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-billing",
+      "role": "billing",
+      "authority_ref": "office-billing",
+      "evidence_ref": "scope-billing",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-outage",
+      "role": "outage",
+      "authority_ref": "office-outage",
+      "evidence_ref": "scope-outage",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-recovery",
+      "role": "recovery",
+      "authority_ref": "office-recovery",
+      "evidence_ref": "scope-recovery",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "export-isolation",
+      "role": "isolation",
+      "authority_ref": "office-isolation",
+      "evidence_ref": "scope-isolation",
+      "version": "v1",
+      "deployment_id": "router-live",
+      "binding_id": "bind-router-live-17",
+      "revision": "router-r17",
+      "window_start": "2026-12-20T12:00:00Z",
+      "window_end": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T11:45:00Z",
+      "complete": true
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_ids": [
+        "gen-1",
+        "gen-2",
+        "gen-3"
+      ],
+      "evidence_ref": "manifest-compose",
+      "baseline_micros": 700000,
+      "baseline_ref": "reference-compose"
+    },
+    {
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_ids": [
+        "embed-1",
+        "embed-2"
+      ],
+      "evidence_ref": "manifest-search",
+      "baseline_micros": 250000,
+      "baseline_ref": "reference-search"
+    }
+  ],
+  "calls": [
+    {
+      "source_id": "export-runtime",
+      "evidence_ref": "runtime-gen-1",
+      "at": "2026-12-20T12:03:00Z",
+      "known_at": "2026-12-20T12:03:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-1",
+      "gen_ai.operation.name": "chat",
+      "outcome": "timeout",
+      "incident_id": "outage-1"
+    },
+    {
+      "source_id": "export-runtime",
+      "evidence_ref": "runtime-gen-2",
+      "at": "2026-12-20T12:04:00Z",
+      "known_at": "2026-12-20T12:04:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-2",
+      "gen_ai.operation.name": "chat",
+      "outcome": "overloaded",
+      "retry_of": "gen-1",
+      "incident_id": "outage-1"
+    },
+    {
+      "source_id": "export-runtime",
+      "evidence_ref": "runtime-gen-3",
+      "at": "2026-12-20T12:08:00Z",
+      "known_at": "2026-12-20T12:08:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-3",
+      "gen_ai.operation.name": "chat",
+      "outcome": "success",
+      "retry_of": "gen-2"
+    },
+    {
+      "source_id": "export-runtime",
+      "evidence_ref": "runtime-embed-1",
+      "at": "2026-12-20T12:05:00Z",
+      "known_at": "2026-12-20T12:05:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-1",
+      "gen_ai.operation.name": "embeddings",
+      "outcome": "timeout",
+      "incident_id": "outage-1"
+    },
+    {
+      "source_id": "export-runtime",
+      "evidence_ref": "runtime-embed-2",
+      "at": "2026-12-20T12:10:00Z",
+      "known_at": "2026-12-20T12:10:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-2",
+      "gen_ai.operation.name": "embeddings",
+      "outcome": "success",
+      "retry_of": "embed-1"
+    }
+  ],
+  "meters": [
+    {
+      "source_id": "export-meter",
+      "evidence_ref": "meter-gen-1",
+      "at": "2026-12-20T12:03:00Z",
+      "known_at": "2026-12-20T12:13:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-1",
+      "unit": "token",
+      "gen_ai.usage.input_tokens": 500,
+      "gen_ai.usage.output_tokens": 100,
+      "compute_ms": 400
+    },
+    {
+      "source_id": "export-meter",
+      "evidence_ref": "meter-gen-2",
+      "at": "2026-12-20T12:04:00Z",
+      "known_at": "2026-12-20T12:13:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-2",
+      "unit": "token",
+      "gen_ai.usage.input_tokens": 600,
+      "gen_ai.usage.output_tokens": 0,
+      "compute_ms": 300
+    },
+    {
+      "source_id": "export-meter",
+      "evidence_ref": "meter-gen-3",
+      "at": "2026-12-20T12:08:00Z",
+      "known_at": "2026-12-20T12:13:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-3",
+      "unit": "token",
+      "gen_ai.usage.input_tokens": 1800,
+      "gen_ai.usage.output_tokens": 1600,
+      "compute_ms": 1300
+    },
+    {
+      "source_id": "export-meter",
+      "evidence_ref": "meter-embed-1",
+      "at": "2026-12-20T12:05:00Z",
+      "known_at": "2026-12-20T12:13:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-1",
+      "unit": "token",
+      "gen_ai.usage.input_tokens": 120,
+      "gen_ai.usage.output_tokens": 0,
+      "compute_ms": 100
+    },
+    {
+      "source_id": "export-meter",
+      "evidence_ref": "meter-embed-2",
+      "at": "2026-12-20T12:10:00Z",
+      "known_at": "2026-12-20T12:13:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-2",
+      "unit": "token",
+      "gen_ai.usage.input_tokens": 230,
+      "gen_ai.usage.output_tokens": 0,
+      "compute_ms": 180
+    }
+  ],
+  "bills": [
+    {
+      "source_id": "export-billing",
+      "evidence_ref": "billing-gen-1",
+      "at": "2026-12-20T12:03:00Z",
+      "known_at": "2026-12-20T12:35:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-1",
+      "line_id": "line-gen-1",
+      "state": "settled",
+      "currency": "USD",
+      "unit": "currency_micros",
+      "amount_micros": 300000
+    },
+    {
+      "source_id": "export-billing",
+      "evidence_ref": "billing-gen-2",
+      "at": "2026-12-20T12:04:00Z",
+      "known_at": "2026-12-20T12:35:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-2",
+      "line_id": "line-gen-2",
+      "state": "settled",
+      "currency": "USD",
+      "unit": "currency_micros",
+      "amount_micros": 400000
+    },
+    {
+      "source_id": "export-billing",
+      "evidence_ref": "billing-gen-3",
+      "at": "2026-12-20T12:08:00Z",
+      "known_at": "2026-12-20T12:45:00Z",
+      "task_id": "usage-compose",
+      "operation_id": "usage-response",
+      "model_ref": "model-alpha",
+      "attempt_id": "gen-3",
+      "line_id": "line-gen-3",
+      "state": "settled",
+      "currency": "USD",
+      "unit": "currency_micros",
+      "amount_micros": 600000
+    },
+    {
+      "source_id": "export-billing",
+      "evidence_ref": "billing-embed-1",
+      "at": "2026-12-20T12:05:00Z",
+      "known_at": "2026-12-20T12:35:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-1",
+      "line_id": "line-embed-1",
+      "state": "settled",
+      "currency": "USD",
+      "unit": "currency_micros",
+      "amount_micros": 50000
+    },
+    {
+      "source_id": "export-billing",
+      "evidence_ref": "billing-embed-2",
+      "at": "2026-12-20T12:10:00Z",
+      "known_at": "2026-12-20T12:35:00Z",
+      "task_id": "usage-search",
+      "operation_id": "usage-retrieval",
+      "model_ref": "model-beta",
+      "attempt_id": "embed-2",
+      "line_id": "line-embed-2",
+      "state": "settled",
+      "currency": "USD",
+      "unit": "currency_micros",
+      "amount_micros": 150000
+    }
+  ],
+  "incidents": [
+    {
+      "source_id": "export-outage",
+      "evidence_ref": "outage-1",
+      "at": "2026-12-20T12:02:00Z",
+      "known_at": "2026-12-20T12:02:00Z",
+      "incident_id": "outage-1"
+    }
+  ],
+  "isolations": [
+    {
+      "source_id": "export-isolation",
+      "evidence_ref": "isolation-1",
+      "at": "2026-12-20T12:04:30Z",
+      "known_at": "2026-12-20T12:11:00Z",
+      "incident_id": "outage-1"
+    }
+  ],
+  "recoveries": [
+    {
+      "source_id": "export-recovery",
+      "evidence_ref": "recovery-1",
+      "at": "2026-12-20T12:06:00Z",
+      "known_at": "2026-12-20T12:20:00Z",
+      "incident_id": "outage-1",
+      "outcome": "healthy"
+    }
+  ],
+  "previous_policy": {
+    "version": "review-v1",
+    "limits": {
+      "retries": 1,
+      "tokens": 5000,
+      "compute_ms": 1600,
+      "settled_micros": 1500000,
+      "cost_delta_micros": 300000,
+      "error_ppm": 600000,
+      "recovery_ms": 180000
+    }
+  },
+  "current_policy": {
+    "version": "review-v2",
+    "limits": {
+      "retries": 1,
+      "tokens": 4000,
+      "compute_ms": 1600,
+      "settled_micros": 1000000,
+      "cost_delta_micros": 300000,
+      "error_ppm": 200000,
+      "recovery_ms": 180000
+    }
+  }
+}
