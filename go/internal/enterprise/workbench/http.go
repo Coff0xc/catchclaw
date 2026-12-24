@@ -53,6 +53,9 @@ func (s *session) handler(host string) http.Handler {
 		mux.HandleFunc(pattern, s.guard(permission, fn))
 	}
 	if s.interactive {
+		api("GET /api/session", readCases, func(res http.ResponseWriter, req *http.Request) {
+			writeJSON(res, actor(req))
+		})
 		api("POST /api/sample", manage, s.importReports)
 		api("POST /api/reports", manage, s.importReports)
 		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)

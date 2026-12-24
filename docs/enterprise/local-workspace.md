@@ -56,3 +56,11 @@ Open a case and provide a work reference, an eligible assignee and a deadline. U
 This is a synthetic local evaluation. The storage limit is 32 distinct reports, 8 MiB per report and 32 MiB total, with up to 256 review runs and 256 handoffs per case. The local digest chain helps detect accidental damage. Protect the database and backups using host permissions and storage encryption. The design relies on the host administrator and clock. It does not establish federated identity, tamper-proof audit retention, high availability, cross-region replication or production authorization.
 
 当前仅面向本机合成验证。最多 32 份不同报告，每份不超过 8 MiB，总计不超过 32 MiB。每案最多 256 次复算和 256 次交接。摘要链用于发现意外损坏，仍需主机权限和存储加密保护。身份联邦、外部不可变审计、高可用、跨地区复制与生产授权均需单独验证。
+
+## 处理中撤权与重新登录 · Access changes
+
+请求进入、工作区提交前和首次发送受保护响应前都会重新检查本机策略。策略丢失、身份变化、登录凭据更换、权限撤销、有效期届满或作用域变化时拒绝发布。分派还会复查接收人。后台调度另行核对当前工作区、授权代次和在任操作员。请求级校验信息只在内存保留，不会随用户、活动日志或数据库写入。目录关联要求所有贡献记录在目录的两项截止时间内可见。
+
+受保护页面约每 10 秒和切回可见状态时检查登录身份，浏览器休眠或系统繁忙会延后检查。退出、失效或更换登录时，中断在途读取，丢弃旧会话迟到的下载及复算结果。已发送的字节、已复制的内容或已下载的文件无法撤回。处置同一主机时，操作系统账户、目录权限和受信设备仍由使用方管理。
+
+The local service checks the active credential, role and scope when a request starts, before publishing workspace changes and before sending a protected response. The UI checks again about every ten seconds and on return to a visible tab. Browser suspension can delay checks. A new sign-in discards unfinished response bodies even if the same local credential is reused. A credential change cannot retract data already sent, copied or downloaded. Every contributing observation must satisfy both catalog cutoffs before a link is shown.

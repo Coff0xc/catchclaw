@@ -2,29 +2,82 @@
 
 let accessToken = "";
 let accessError = false;
+let accessGeneration = 0;
+let accessTimer;
+let sessionRequests = new AbortController();
 const copy = (en, zh) => lang === "zh" ? zh : en;
 const permitted = permission => workspace?.permissions?.includes(permission) === true;
+
+function rotateAccess(token) {
+  accessGeneration++;
+  clearTimeout(accessTimer);
+  sessionRequests.abort();
+  sessionRequests = new AbortController();
+  accessToken = token;
+  busy = false;
+  feedback = verification = undefined;
+}
+
+function requireCurrentAccess(generation) {
+  if (generation !== accessGeneration) throw new Error(copy("Access changed", "登录状态已变化"));
+}
 
 async function localRequest(path, init = {}) {
   if (!/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
   const headers = new Headers(init.headers);
-  const token = accessToken;
-  if (token) headers.set("Authorization", "Bearer " + token);
-  const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit" });
-  if (token !== accessToken) throw new Error("Access changed");
+  const generation = accessGeneration;
+  if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
+  const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
+  requireCurrentAccess(generation);
   if (response.status === 401) {
     accessError = Boolean(accessToken);
     clearAccess();
     throw new Error("Access required");
   }
   if (response.status === 403) throw new Error(copy("Your current role cannot perform this action.", "当前角色没有此操作权限。"));
-  return response;
+  // A logout and sign-in can happen after the headers, even using the same
+  // credential. Body reads belong to one login generation only.
+  async function read(kind) {
+    const value = await response[kind]();
+    requireCurrentAccess(generation);
+    return value;
+  }
+  return {ok: response.ok, status: response.status, json: () => read("json"),
+    text: () => read("text"), blob: () => read("blob")};
 }
+
+function scheduleAccessCheck() {
+  clearTimeout(accessTimer);
+  if (workspace?.protected && accessToken) accessTimer = setTimeout(revalidateAccess, 10000);
+}
+
+async function revalidateAccess() {
+  if (!workspace?.protected || !accessToken) return;
+  const generation = accessGeneration;
+  const identity = workspace.actor;
+  clearTimeout(accessTimer);
+  try {
+    const current = await fetchJSON("/api/session");
+    requireCurrentAccess(generation);
+    if (current.name !== identity.name || current.role !== identity.role) throw new Error("Access changed");
+    scheduleAccessCheck();
+  } catch {
+    if (generation === accessGeneration) {
+      accessError = true;
+      clearAccess();
+    }
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") revalidateAccess();
+});
+addEventListener("pagehide", () => { if (accessToken) clearAccess(); });
 
 function clearAccess() {
   request++;
-  accessToken = "";
-  workspace = feedback = verification = undefined;
+  rotateAccess("");
+  workspace = undefined;
   byId("nav").replaceChildren();
   byId("environment").textContent = copy("Local access", "本机访问");
   byId("logout").hidden = true;
@@ -49,7 +102,7 @@ function loginPage() {
   form.append(label, enter);
   form.addEventListener("submit", e => {
     e.preventDefault();
-    accessToken = input.value.trim();
+    rotateAccess(input.value.trim());
     input.value = "";
     enter.disabled = true;
     render();
@@ -79,6 +132,7 @@ function workspaceNav(route) {
     nav.append(item);
   }
   const out = byId("logout");
+  scheduleAccessCheck();
   out.hidden = !workspace.protected;
   out.textContent = copy("Sign out", "退出");
   out.onclick = () => { accessError = false; clearAccess(); };
@@ -140,13 +194,15 @@ function handoffPanel(c) {
         cmd.due_at = new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
       }
       busy = true;
+      const generation = accessGeneration;
       try {
         await submit("/api/cases/" + c.id + "/handoff", JSON.stringify(cmd));
+        requireCurrentAccess(generation);
         busy = false;
         await render();
       } catch (error) {
         response.textContent = error.message;
-      } finally { busy = false; }
+      } finally { if (generation === accessGeneration) busy = false; }
     }
     form.append(assignee.wrap, due.wrap, ref.wrap, button(current ? copy("Reassign", "改派") : copy("Assign", "分派"), () => save("assign"), true));
     if (current?.status === "assigned" && current.round === c.lifecycle?.round && (!workspace.protected || current.assignee === workspace.actor.name)) {
@@ -197,17 +253,20 @@ async function protectedDownload(event) {
   const a = event.target.closest("a");
   if (!workspace?.protected || !a?.getAttribute("href")?.startsWith("/api/")) return;
   event.preventDefault();
+  const generation = accessGeneration;
   try {
     const path = a.getAttribute("href");
     const response = await localRequest(path);
     if (!response.ok) throw new Error("HTTP " + response.status);
-    const url = URL.createObjectURL(await response.blob());
+    const file = await response.blob();
+    requireCurrentAccess(generation);
+    const url = URL.createObjectURL(file);
     const download = link("", url);
     download.download = path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
     download.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {
-    if (workspace) main.prepend(make("p", err.message, "notice"));
+    if (generation === accessGeneration && workspace) main.prepend(make("p", err.message, "notice"));
   }
 }
 document.addEventListener("click", protectedDownload);

@@ -144,7 +144,7 @@ func TestPeriodicChecksWithoutBrowserAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := principal{"local", "admin"}
+	p := principal{Name: "local", Role: "admin"}
 	cmd := dispatch.Command{Action: "enable", IntervalSeconds: 60}
 	now := time.Now().UTC().Add(-61 * time.Second)
 	if err := s.advance(&cmd, now, p, "1"); err != nil {

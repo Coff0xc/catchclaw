@@ -61,6 +61,7 @@ function advisoryPage(data, selected) {
       demo.disabled=true;
       try {
         await submit("/api/advisories/sample/"+data.next);
+        if (!demo.isConnected) return;
         if (location.hash!=="#advisories") location.hash="#advisories";
         else await render();
       } catch(e) {

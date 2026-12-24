@@ -106,7 +106,13 @@ func TestScopedLocalAccess(t *testing.T) {
 	if before.sequence != 4 {
 		t.Fatalf("wrong audit count %d", before.sequence)
 	}
-	if _, err := s.publish(testSamples(t), principal{"local-admin", "admin"}, "import"); err == nil || s.read().head != before.head {
+	adminReq := httptest.NewRequest("POST", "http://"+localHost+"/api/reports", nil)
+	adminReq.Header.Set("Authorization", "Bearer "+tokens["admin"])
+	admin, ok := s.access.authenticate(adminReq)
+	if !ok {
+		t.Fatal("missing authorized administrator")
+	}
+	if _, err := s.publish(testSamples(t), admin, "import"); err == nil || s.read().head != before.head {
 		t.Fatal("mixed scope batch accepted or partially published")
 	}
 	policy, err := readPolicy(path)

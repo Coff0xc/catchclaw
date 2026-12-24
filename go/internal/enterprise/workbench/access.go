@@ -65,8 +65,9 @@ func (b boundary) filterSamples(all []Artifact) ([]Artifact, error) {
 }
 
 type principal struct {
-	Name string `json:"name"`
-	Role string `json:"role"`
+	Name  string `json:"name"`
+	Role  string `json:"role"`
+	lease *accessLease
 }
 
 type credential struct {
@@ -204,7 +205,7 @@ func actor(req *http.Request) principal {
 
 func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 	if a.path == "" {
-		return principal{"local", "admin"}, true
+		return principal{Name: "local", Role: "admin"}, true
 	}
 	token, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
 	if !ok || len(req.Header.Values("Authorization")) != 1 || len(token) < 26 || len(token) > 256 || strings.ContainsAny(token, " \t\r\n") {
@@ -218,7 +219,9 @@ func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 	now := time.Now()
 	for _, u := range policy.Users {
 		if u.Digest == digest && !u.Revoked && now.Before(u.Expires) {
-			return u.principal, true
+			p := u.principal
+			p.lease = &accessLease{digest: digest, scope: policy.Scope, expires: u.Expires, canceled: req.Context().Done()}
+			return p, true
 		}
 	}
 	return principal{}, false
@@ -230,13 +233,15 @@ func (s *session) guard(permission string, handle http.HandlerFunc) http.Handler
 	return func(res http.ResponseWriter, req *http.Request) {
 		p, ok := s.access.authenticate(req)
 		if !ok {
-			res.Header().Set("WWW-Authenticate", `Bearer realm="CatchClaw"`)
-			http.Error(res, "a current local access token is required", http.StatusUnauthorized)
+			requireSignIn(res)
 			return
 		}
 		if !p.can(permission) {
 			http.Error(res, fmt.Sprintf("role lacks %s permission", permission), http.StatusForbidden)
 			return
+		}
+		if s.access.path != "" {
+			res = &guardedResponse{ResponseWriter: res, access: s.access, caller: p}
 		}
 		handle(res, req.WithContext(context.WithValue(req.Context(), actorKey{}, p)))
 	}
