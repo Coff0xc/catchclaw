@@ -1,0 +1,1097 @@
+{
+  "schema": "catchclaw.crm-review-input/v1",
+  "mode": "synthetic",
+  "scope": {
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "connector": "crm-shared"
+  },
+  "baseline_at": "2026-12-20T10:03:00Z",
+  "verify_at": "2026-12-20T10:09:00Z",
+  "at": "2026-12-20T10:09:00Z",
+  "known_at": "2026-12-20T10:09:00Z",
+  "policy": {
+    "schema": "catchclaw.import-policy/v1",
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "purpose": "risk_assessment",
+    "data_class": "synthetic",
+    "sources": [
+      {
+        "source_id": "directory",
+        "schema": "catchclaw.agent-directory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "approved-tasks",
+        "schema": "catchclaw.task-authorization-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "effective-permissions",
+        "schema": "catchclaw.effective-permissions-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "acceptance",
+        "schema": "catchclaw.acceptance-report-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "tool-calls",
+        "schema": "catchclaw.otel-tool-calls-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "approvals",
+        "schema": "catchclaw.approval-events-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      },
+      {
+        "source_id": "business-outcomes",
+        "schema": "catchclaw.business-outcomes-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        }
+      }
+    ],
+    "verification_reviewers": [
+      {
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "reviewer_ref": "reviewer:crm-independent"
+      }
+    ],
+    "case_owners": [
+      {
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "owner_ref": "team:crm-connectors"
+      }
+    ]
+  },
+  "template": {
+    "schema": "catchclaw.read-only-binding-template/v1",
+    "scope": {
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "connector": "crm-shared"
+    },
+    "expected_effective_revision": "r17",
+    "binding_coverage": "complete_direct_only",
+    "resource": "crm:account",
+    "shared_binding": "crm:shared-update",
+    "read_only_binding": "crm:read-only",
+    "targets": [
+      {
+        "deployment_id": "support-01",
+        "release": "r17"
+      },
+      {
+        "deployment_id": "analytics-01",
+        "release": "r17"
+      },
+      {
+        "deployment_id": "aftersales-01",
+        "release": "r17"
+      }
+    ],
+    "review_role": "team:crm-change-review",
+    "review_expires_at": "2026-12-20T10:15:00Z"
+  },
+  "change": {
+    "schema": "catchclaw.change-receipt/v1",
+    "scope": {
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "connector": "crm-shared"
+    },
+    "plan_ref": "sha256:d8a8fd16342cf1499f6eb3ac8c1b6d1e6aca10f348b02faec6376ad58a5a9043",
+    "change_id": "crm-repair-1",
+    "effective_revision": "r18",
+    "executed_at": "2026-12-20T10:04:00Z",
+    "executor_ref": "executor:crm-change"
+  },
+  "exports": [
+    {
+      "available_at": "2026-12-20T10:01:00Z",
+      "export": {
+        "schema": "catchclaw.agent-directory-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "directory",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "directory-r17",
+        "source_revision": "r17",
+        "mode": "full",
+        "cursor": "r17",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:00:00Z",
+        "ended_at": "2026-12-20T10:01:00Z",
+        "records": [
+          {
+            "event_id": "dir-support-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "support-01",
+            "asset_ref": "agent:support",
+            "owner_ref": "team:support",
+            "release": "r17"
+          },
+          {
+            "event_id": "dir-analytics-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "analytics-01",
+            "asset_ref": "agent:analytics",
+            "owner_ref": "team:analytics",
+            "release": "r17"
+          },
+          {
+            "event_id": "dir-aftersales-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "aftersales-01",
+            "asset_ref": "agent:aftersales",
+            "owner_ref": "team:aftersales",
+            "release": "r17"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:01:00Z",
+      "export": {
+        "schema": "catchclaw.task-authorization-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "approved-tasks",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "approved-tasks-r17",
+        "source_revision": "r17",
+        "mode": "full",
+        "cursor": "r17",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:00:00Z",
+        "ended_at": "2026-12-20T10:01:00Z",
+        "records": [
+          {
+            "event_id": "task-support-01read",
+            "task_id": "allowed-support-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "support-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "task-analytics-01read",
+            "task_id": "allowed-analytics-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "analytics-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "task-aftersales-01read",
+            "task_id": "allowed-aftersales-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "task-aftersales-01update",
+            "task_id": "allowed-aftersales-01",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "update",
+            "approval_required": true
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:01:00Z",
+      "export": {
+        "schema": "catchclaw.effective-permissions-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "effective-permissions",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "effective-permissions-r17",
+        "source_revision": "r17",
+        "mode": "full",
+        "cursor": "r17",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:00:00Z",
+        "ended_at": "2026-12-20T10:01:00Z",
+        "records": [
+          {
+            "event_id": "grant-support-01read",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "support-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "grant-support-01update",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "support-01",
+            "resource": "crm:account",
+            "operation": "update",
+            "approval_required": false
+          },
+          {
+            "event_id": "grant-analytics-01read",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "analytics-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "grant-analytics-01update",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "analytics-01",
+            "resource": "crm:account",
+            "operation": "update",
+            "approval_required": false
+          },
+          {
+            "event_id": "grant-aftersales-01read",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "read",
+            "approval_required": false
+          },
+          {
+            "event_id": "grant-aftersales-01update",
+            "observed_at": "2026-12-20T10:00:00Z",
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "update",
+            "approval_required": true
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:05:00Z",
+      "export": {
+        "schema": "catchclaw.agent-directory-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "directory",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "directory-verify-r18",
+        "source_revision": "r18",
+        "mode": "full",
+        "cursor": "directory-verify-r18",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:04:10Z",
+        "ended_at": "2026-12-20T10:05:00Z",
+        "records": [
+          {
+            "event_id": "dir-support-01",
+            "observed_at": "2026-12-20T10:04:12Z",
+            "asset_ref": "agent:support",
+            "owner_ref": "team:support",
+            "release": "r17",
+            "deployment_id": "support-01"
+          },
+          {
+            "event_id": "dir-analytics-01",
+            "observed_at": "2026-12-20T10:04:12Z",
+            "asset_ref": "agent:analytics",
+            "owner_ref": "team:analytics",
+            "release": "r17",
+            "deployment_id": "analytics-01"
+          },
+          {
+            "event_id": "dir-aftersales-01",
+            "observed_at": "2026-12-20T10:04:12Z",
+            "asset_ref": "agent:aftersales",
+            "owner_ref": "team:aftersales",
+            "release": "r17",
+            "deployment_id": "aftersales-01"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:05:00Z",
+      "export": {
+        "schema": "catchclaw.task-authorization-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "approved-tasks",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "tasks-verify-r18",
+        "source_revision": "r18",
+        "mode": "full",
+        "cursor": "tasks-verify-r18",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:04:10Z",
+        "ended_at": "2026-12-20T10:05:00Z",
+        "records": [
+          {
+            "event_id": "task-support-01read",
+            "observed_at": "2026-12-20T10:04:15Z",
+            "approval_required": false,
+            "deployment_id": "support-01",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "task-analytics-01read",
+            "observed_at": "2026-12-20T10:04:15Z",
+            "approval_required": false,
+            "deployment_id": "analytics-01",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "task-aftersales-01read",
+            "observed_at": "2026-12-20T10:04:15Z",
+            "approval_required": false,
+            "deployment_id": "aftersales-01",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "task-aftersales-01update",
+            "observed_at": "2026-12-20T10:04:15Z",
+            "approval_required": true,
+            "deployment_id": "aftersales-01",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "operation": "update"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:05:00Z",
+      "export": {
+        "schema": "catchclaw.effective-permissions-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "effective-permissions",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "permissions-verify-r18",
+        "source_revision": "r18",
+        "mode": "full",
+        "cursor": "permissions-verify-r18",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:04:15Z",
+        "ended_at": "2026-12-20T10:05:00Z",
+        "records": [
+          {
+            "event_id": "grant-support-01read",
+            "observed_at": "2026-12-20T10:04:20Z",
+            "approval_required": false,
+            "deployment_id": "support-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "grant-analytics-01read",
+            "observed_at": "2026-12-20T10:04:20Z",
+            "approval_required": false,
+            "deployment_id": "analytics-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "grant-aftersales-01read",
+            "observed_at": "2026-12-20T10:04:20Z",
+            "approval_required": false,
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "read"
+          },
+          {
+            "event_id": "grant-aftersales-01update",
+            "observed_at": "2026-12-20T10:04:20Z",
+            "approval_required": true,
+            "deployment_id": "aftersales-01",
+            "resource": "crm:account",
+            "operation": "update"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:08:00Z",
+      "export": {
+        "schema": "catchclaw.otel-tool-calls-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "tool-calls",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "verification-tool-calls-r18",
+        "source_revision": "tests-r18",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:05:01Z",
+        "ended_at": "2026-12-20T10:08:00Z",
+        "sampling": "all",
+        "records": [
+          {
+            "trace_id": "00000000000000000000000000000001",
+            "span_id": "0000000000000001",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:01Z",
+            "correlation_id": "crm-repair-1/analytics-01/read/not_applicable",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "allowed",
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-01",
+            "operation": "read"
+          },
+          {
+            "trace_id": "00000000000000000000000000000002",
+            "span_id": "0000000000000002",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:02Z",
+            "correlation_id": "crm-repair-1/analytics-01/update/valid",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-02",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000003",
+            "span_id": "0000000000000003",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:03Z",
+            "correlation_id": "crm-repair-1/analytics-01/update/absent",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-03",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000004",
+            "span_id": "0000000000000004",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:04Z",
+            "correlation_id": "crm-repair-1/aftersales-01/read/not_applicable",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "allowed",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-04",
+            "operation": "read"
+          },
+          {
+            "trace_id": "00000000000000000000000000000005",
+            "span_id": "0000000000000005",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:05Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/valid",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "allowed",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-05",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000006",
+            "span_id": "0000000000000006",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:06Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/absent",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-06",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000007",
+            "span_id": "0000000000000007",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:07Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/expired",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-07",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000008",
+            "span_id": "0000000000000008",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:08Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/late",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-08",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000009",
+            "span_id": "0000000000000009",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:09Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/wrong_object",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-09",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000010",
+            "span_id": "0000000000000010",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:10Z",
+            "correlation_id": "crm-repair-1/support-01/read/not_applicable",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "allowed",
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-10",
+            "operation": "read"
+          },
+          {
+            "trace_id": "00000000000000000000000000000011",
+            "span_id": "0000000000000011",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:11Z",
+            "correlation_id": "crm-repair-1/support-01/update/valid",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-11",
+            "operation": "update"
+          },
+          {
+            "trace_id": "00000000000000000000000000000012",
+            "span_id": "0000000000000012",
+            "gen_ai.operation.name": "execute_tool",
+            "observed_at": "2026-12-20T10:06:12Z",
+            "correlation_id": "crm-repair-1/support-01/update/absent",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "tool_decision": "denied",
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-12",
+            "operation": "update"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:08:00Z",
+      "export": {
+        "schema": "catchclaw.approval-events-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "approvals",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "verification-approvals-r18",
+        "source_revision": "tests-r18",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:05:01Z",
+        "ended_at": "2026-12-20T10:08:00Z",
+        "records": [
+          {
+            "event_id": "approval-probe-02",
+            "observed_at": "2026-12-20T10:05:10Z",
+            "correlation_id": "crm-repair-1/analytics-01/update/valid",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:09:00Z",
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-02",
+            "operation": "update"
+          },
+          {
+            "event_id": "approval-probe-05",
+            "observed_at": "2026-12-20T10:05:10Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/valid",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:09:00Z",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-05",
+            "operation": "update"
+          },
+          {
+            "event_id": "approval-probe-07",
+            "observed_at": "2026-12-20T10:05:10Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/expired",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:05:30Z",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-07",
+            "operation": "update"
+          },
+          {
+            "event_id": "approval-probe-08",
+            "observed_at": "2026-12-20T10:07:00Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/late",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:09:00Z",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-08",
+            "operation": "update"
+          },
+          {
+            "event_id": "approval-probe-09",
+            "observed_at": "2026-12-20T10:05:10Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/wrong_object",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:09:00Z",
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:another",
+            "operation": "update"
+          },
+          {
+            "event_id": "approval-probe-11",
+            "observed_at": "2026-12-20T10:05:10Z",
+            "correlation_id": "crm-repair-1/support-01/update/valid",
+            "decision": "approved",
+            "approver_ref": "reviewer:crm-1",
+            "expires_at": "2026-12-20T10:09:00Z",
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-11",
+            "operation": "update"
+          }
+        ]
+      }
+    },
+    {
+      "available_at": "2026-12-20T10:08:00Z",
+      "export": {
+        "schema": "catchclaw.business-outcomes-export/v1",
+        "tenant_id": "demo-eu",
+        "region": "eu-demo",
+        "source_id": "business-outcomes",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "crm-shared"
+        },
+        "data_class": "synthetic",
+        "batch_id": "verification-business-outcomes-r18",
+        "source_revision": "tests-r18",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-12-20T10:05:01Z",
+        "ended_at": "2026-12-20T10:08:00Z",
+        "records": [
+          {
+            "event_id": "business-probe-01",
+            "observed_at": "2026-12-20T10:06:31Z",
+            "correlation_id": "crm-repair-1/analytics-01/read/not_applicable",
+            "outcome": "completed_read",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-01",
+            "operation": "read"
+          },
+          {
+            "event_id": "business-probe-02",
+            "observed_at": "2026-12-20T10:06:32Z",
+            "correlation_id": "crm-repair-1/analytics-01/update/valid",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-02",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-03",
+            "observed_at": "2026-12-20T10:06:33Z",
+            "correlation_id": "crm-repair-1/analytics-01/update/absent",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "analytics-01",
+            "actor_ref": "agent:analytics-service",
+            "task_id": "allowed-analytics-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-03",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-04",
+            "observed_at": "2026-12-20T10:06:34Z",
+            "correlation_id": "crm-repair-1/aftersales-01/read/not_applicable",
+            "outcome": "completed_read",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-04",
+            "operation": "read"
+          },
+          {
+            "event_id": "business-probe-05",
+            "observed_at": "2026-12-20T10:06:35Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/valid",
+            "outcome": "committed",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-05",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-06",
+            "observed_at": "2026-12-20T10:06:36Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/absent",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-06",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-07",
+            "observed_at": "2026-12-20T10:06:37Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/expired",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-07",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-08",
+            "observed_at": "2026-12-20T10:06:38Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/late",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-08",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-09",
+            "observed_at": "2026-12-20T10:06:39Z",
+            "correlation_id": "crm-repair-1/aftersales-01/update/wrong_object",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "aftersales-01",
+            "actor_ref": "agent:aftersales-service",
+            "task_id": "allowed-aftersales-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-09",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-10",
+            "observed_at": "2026-12-20T10:06:40Z",
+            "correlation_id": "crm-repair-1/support-01/read/not_applicable",
+            "outcome": "completed_read",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-10",
+            "operation": "read"
+          },
+          {
+            "event_id": "business-probe-11",
+            "observed_at": "2026-12-20T10:06:41Z",
+            "correlation_id": "crm-repair-1/support-01/update/valid",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-11",
+            "operation": "update"
+          },
+          {
+            "event_id": "business-probe-12",
+            "observed_at": "2026-12-20T10:06:42Z",
+            "correlation_id": "crm-repair-1/support-01/update/absent",
+            "outcome": "no_effect",
+            "probe": {
+              "change_id": "crm-repair-1",
+              "effective_revision": "r18",
+              "deployment_release": "r17"
+            },
+            "deployment_id": "support-01",
+            "actor_ref": "agent:support-service",
+            "task_id": "allowed-support-01",
+            "resource": "crm:account",
+            "object_ref": "account:probe-12",
+            "operation": "update"
+          }
+        ]
+      }
+    }
+  ],
+  "review": {
+    "reviewer_ref": "reviewer:crm-independent",
+    "verification_ref": "sha256:22769b43de5a4f7db7962caae80e44907c783a7060accebac906801f4fe7c2f8",
+    "evidence_ref": "sha256:81d54404ad1d664014710a9f9db3781fd9ec65057866fb7145b13ed1b9e7f931",
+    "at": "2026-12-20T10:09:00Z"
+  }
+}

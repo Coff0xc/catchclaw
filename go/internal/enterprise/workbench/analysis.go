@@ -20,6 +20,7 @@ import (
 // publishes a report into the case registry by matching a display name.
 type module struct {
 	sample    func() []byte
+	scenario  func(string) ([]byte, error)
 	evaluate  func([]byte, snapshot) (analysis, error)
 	transient bool
 	dependsOn string
@@ -30,6 +31,7 @@ var modules = map[string]module{
 	"delegation": delegationModule(),
 	"portable":   portableModule(),
 	"sharing":    sharingModule(),
+	"crm":        crmModule(),
 }
 
 type analysis struct {
@@ -46,12 +48,14 @@ type analysisRef struct {
 }
 
 type analysisView struct {
-	Module     string      `json:"module"`
-	Revision   string      `json:"revision"`
-	Dependency string      `json:"dependency_revision,omitempty"`
-	Transient  bool        `json:"transient"`
-	Report     any         `json:"report,omitempty"`
-	Links      []assetLink `json:"links,omitempty"`
+	Module              string      `json:"module"`
+	Scenario            string      `json:"scenario,omitempty"`
+	TemplateUnavailable bool        `json:"template_unavailable,omitempty"`
+	Revision            string      `json:"revision"`
+	Dependency          string      `json:"dependency_revision,omitempty"`
+	Transient           bool        `json:"transient"`
+	Report              any         `json:"report,omitempty"`
+	Links               []assetLink `json:"links,omitempty"`
 }
 
 func (w snapshot) analysisView(name string) analysisView {
@@ -70,7 +74,9 @@ func (s *session) getAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	writeJSON(res, s.read().analysisView(name))
+	view := s.read().analysisView(name)
+	view.TemplateUnavailable = !s.allowsTemplate(modules[name])
+	writeJSON(res, view)
 }
 
 func (s *session) analysisExample(res http.ResponseWriter, req *http.Request) {
@@ -78,6 +84,10 @@ func (s *session) analysisExample(res http.ResponseWriter, req *http.Request) {
 	mod, ok := modules[name]
 	if !ok {
 		http.NotFound(res, req)
+		return
+	}
+	if !s.allowsTemplate(mod) {
+		http.Error(res, "template outside workspace scope", http.StatusForbidden)
 		return
 	}
 	res.Header().Set("Content-Disposition", `attachment; filename="`+name+`-sample.json"`)

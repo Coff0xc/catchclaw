@@ -582,7 +582,9 @@ async function render() {
     workspaceNav(route);
     let view;
     if (workspace.interactive && reportViews.has(route)) {
-      view = reportViews.get(route).show(await fetchJSON("/api/analysis/" + route), id);
+      const preview = id === "compare" && /^[a-z0-9-]{1,64}$/.test(artifact || "");
+      const endpoint = "/api/analysis/" + route + (preview ? "/compare/" + artifact : "");
+      view = reportViews.get(route).show(await fetchJSON(endpoint), preview ? "" : id);
     } else if (workspace.interactive && route === "advisories") {
       view = advisoryPage(await fetchJSON("/api/advisories"), id);
     } else if (workspace.checks && route === "checks") {

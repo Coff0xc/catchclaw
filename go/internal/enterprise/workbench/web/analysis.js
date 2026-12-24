@@ -55,7 +55,7 @@ function resultTable(headers, rows, cells) {
   return parent;
 }
 
-function analysisHeader(data, title, intro, example) {
+function analysisHeader(data, title, intro, example, scenarios = []) {
   const {wrap} = page(title, intro);
   const report = data.report;
   const box = make("section", undefined, "panel panel-inner");
@@ -71,7 +71,7 @@ function analysisHeader(data, title, intro, example) {
   const note = make("p", "", "results");
   note.hidden = true;
   note.setAttribute("role", "status");
-  if (permitted("operate")) {
+  if (permitted("operate") && !data.scenario) {
     const path = "/api/analysis/" + data.module;
     const choices = make("div", undefined, "actions");
     const file = make("input");
@@ -98,11 +98,33 @@ function analysisHeader(data, title, intro, example) {
       } finally { file.value = ""; upload.disabled = load.disabled = false; }
     }
     file.onchange = () => { if (file.files.length) run(file.files[0]); };
-    choices.append(file, load, upload, link(copy("Input template", "输入模板"), path + "/sample", "action"));
+    if (!data.template_unavailable) choices.append(load);
+    choices.append(file, upload);
+    if (!data.template_unavailable) choices.append(link(copy("Input template", "输入模板"), path + "/sample", "action"));
+    else source.append(make("small", copy("The example belongs to a different workspace. Import a scoped synthetic document.",
+      "内置演练属于其他工作区，请导入符合当前范围的合成材料。")));
     bar.append(choices);
   } else if (!report) source.append(make("p", copy("An operator can load this analysis.", "请由处置人员导入核对材料。")));
   box.append(bar, note);
-  if (report && permitted("operate")) {
+  if (permitted("operate") && scenarios.length && !data.template_unavailable) {
+    const tests = make("div",undefined,"actions analysis-exercises");
+    const pick = selectFilter(copy("Compare a scenario", "对照场景"),scenarios);
+    if (data.scenario) pick.field.value = data.scenario;
+    const compare = button(copy("Run comparison","运行对照"),()=>{
+      const next = "#" + data.module + "/compare/" + pick.field.value;
+      if (location.hash === next) render();
+      else location.hash = next;
+    });
+    compare.dataset.action = "compare";
+    tests.append(pick.wrap,compare);
+    if (data.scenario) {
+      tests.append(link(copy("Return to current result", "返回当前结果"),"#"+data.module,"action"),
+        make("small", copy("This exercise is isolated. The active workspace has not changed.",
+          "独立演练，不会改写工作区当前结果。")));
+    }
+    box.append(tests);
+  }
+  if (report && permitted("operate") && !data.scenario) {
     box.append(make("small", data.transient ?
       copy("Session results only. The original export is discarded.", "只在本次会话保留核对结果，原始导出不会保存。") :
       copy("A new input replaces this view for the same scope. Export your own source separately.", "新输入会替换此范围内的当前视图。请另行保留原始材料。"), "fine-print"));
