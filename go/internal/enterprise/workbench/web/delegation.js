@@ -43,7 +43,12 @@ function delegationPage(data, id) {
   const report = data.report;
   const changes = new Map((report?.changes || []).map(c => [c.id, c]));
   const item = report?.findings.find(f => f.id === id);
-  if (item) return callDetails(report, item, changes.get(id));
+  if (item) {
+    const view = callDetails(report, item, changes.get(id));
+    const impact = (data.impact_links || []).filter(row=>row.finding_id===id);
+    if (impact.length) view.append(impactLinksPanel(impact,false));
+    return view;
+  }
   const wrap = analysisHeader(data, reportViews.get("delegation").title(),
     copy("Trace delegated permissions to the actor, then check the business receipt and where data was delivered.",
       "沿委托链核对执行人的权限，再查看下游业务系统的处理结果和独立观测到的交付去向。"),

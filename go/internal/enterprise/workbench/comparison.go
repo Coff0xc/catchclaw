@@ -14,12 +14,13 @@ func (s *session) allowsTemplate(mod module) bool {
 	}
 	var head struct {
 		boundary
-		Scope boundary `json:"scope"`
+		Scope   boundary `json:"scope"`
+		Mapping boundary `json:"mapping"`
 	}
 	if json.Unmarshal(mod.sample(), &head) != nil {
 		return false
 	}
-	for _, b := range []boundary{head.boundary, head.Scope} {
+	for _, b := range []boundary{head.boundary, head.Scope, head.Mapping} {
 		if b.valid() {
 			return b == s.access.scope
 		}
@@ -54,5 +55,5 @@ func (s *session) compareAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "exercise outside workspace scope", http.StatusForbidden)
 		return
 	}
-	writeJSON(res, analysisView{Module: name, Scenario: scenario, Transient: true, Report: result.report})
+	writeJSON(res, analysisView{Module: name, Scenario: scenario, Transient: true, Report: result.report, Related: result.related})
 }

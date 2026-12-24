@@ -8,6 +8,8 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -23,7 +25,7 @@ type module struct {
 	scenario  func(string) ([]byte, error)
 	evaluate  func([]byte, snapshot) (analysis, error)
 	transient bool
-	dependsOn string
+	dependsOn []string
 }
 
 var modules = map[string]module{
@@ -32,6 +34,7 @@ var modules = map[string]module{
 	"portable":   portableModule(),
 	"sharing":    sharingModule(),
 	"crm":        crmModule(),
+	"impact":     impactModule(),
 }
 
 type analysis struct {
@@ -40,6 +43,7 @@ type analysis struct {
 	digest      string
 	raw         []byte
 	report      any
+	related     *impactContext
 }
 
 type analysisRef struct {
@@ -48,20 +52,46 @@ type analysisRef struct {
 }
 
 type analysisView struct {
-	Module              string      `json:"module"`
-	Scenario            string      `json:"scenario,omitempty"`
-	TemplateUnavailable bool        `json:"template_unavailable,omitempty"`
-	Revision            string      `json:"revision"`
-	Dependency          string      `json:"dependency_revision,omitempty"`
-	Transient           bool        `json:"transient"`
-	Report              any         `json:"report,omitempty"`
-	Links               []assetLink `json:"links,omitempty"`
+	Module              string         `json:"module"`
+	Scenario            string         `json:"scenario,omitempty"`
+	TemplateUnavailable bool           `json:"template_unavailable,omitempty"`
+	Revision            string         `json:"revision"`
+	Dependency          string         `json:"dependency_revision,omitempty"`
+	Transient           bool           `json:"transient"`
+	Report              any            `json:"report,omitempty"`
+	Links               []assetLink    `json:"links,omitempty"`
+	Related             *impactContext `json:"related,omitempty"`
+	ImpactLinks         []impactLink   `json:"impact_links,omitempty"`
+}
+
+// Pin each dependency independently, including a missing side of a join.
+func (w snapshot) dependencyRevision(mod module) string {
+	if len(mod.dependsOn) == 0 {
+		return ""
+	}
+	if len(mod.dependsOn) == 1 {
+		return w.analyses[mod.dependsOn[0]].digest
+	}
+	var parts []string
+	for _, key := range mod.dependsOn {
+		if v := w.analyses[key].digest; v != "" {
+			parts = append(parts, key+"="+v)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return evidence.HashBytes([]byte(strings.Join(parts, "/")))
 }
 
 func (w snapshot) analysisView(name string) analysisView {
 	result := w.analyses[name]
 	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
-	view.Dependency = w.analyses[modules[name].dependsOn].digest
+	view.Dependency = w.dependencyRevision(modules[name])
+	view.Related = result.related
+	if name == "catalog" || name == "delegation" {
+		view.ImpactLinks = w.impactLinks()
+	}
 	if name == "catalog" {
 		view.Links = w.linkAssets()
 	}
@@ -119,7 +149,7 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 	}
 	before := s.read()
 	revision := req.Header.Get("X-CatchClaw-Revision")
-	if revision != before.analyses[name].digest || req.Header.Get("X-CatchClaw-Dependency") != before.analyses[mod.dependsOn].digest {
+	if revision != before.analyses[name].digest || req.Header.Get("X-CatchClaw-Dependency") != before.dependencyRevision(mod) {
 		http.Error(res, "analysis changed, reload before replacing it", http.StatusConflict)
 		return
 	}
@@ -134,7 +164,10 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 	}
 	if mod.transient {
 		// Redacted fields must not influence a revision visible to other roles.
-		result.digest, err = evidence.HashValue(result.report)
+		result.digest, err = evidence.HashValue(struct {
+			Projection any
+			Workspace  bool
+		}{result.report, result.related != nil && result.related.Workspace})
 		if err != nil {
 			http.Error(res, "could not normalize the projection", http.StatusInternalServerError)
 			return
@@ -156,7 +189,7 @@ func (s *session) saveAnalysis(name string, mod module, before snapshot, result 
 	defer s.mu.Unlock()
 	next := s.current
 	old := next.analyses[name]
-	if old.digest != before.analyses[name].digest || next.analyses[mod.dependsOn].digest != before.analyses[mod.dependsOn].digest {
+	if old.digest != before.analyses[name].digest || next.dependencyRevision(mod) != before.dependencyRevision(mod) {
 		return next, errors.New("analysis or dependency changed, reload first")
 	}
 	if old.digest == result.digest {
@@ -171,7 +204,7 @@ func (s *session) saveAnalysis(name string, mod module, before snapshot, result 
 	}
 	next.analyses[name] = result
 	for key, dependent := range modules {
-		if dependent.dependsOn == name {
+		if slices.Contains(dependent.dependsOn, name) {
 			delete(next.analyses, key)
 		}
 	}
