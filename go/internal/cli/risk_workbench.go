@@ -20,7 +20,7 @@ import (
 func runRiskWorkbench(args []string, output, diagnostics io.Writer) error {
 	set := flag.NewFlagSet("risk workbench", flag.ContinueOnError)
 	set.SetOutput(diagnostics)
-	dir := set.String("reports", "", "Local directory containing workspace.json and its reports")
+	dir := set.String("reports", "", "Open a read-only manifest directory instead of an interactive session")
 	check := set.Bool("check", false, "Print the normalized case workspace as JSON")
 	port := set.Int("port", 0, "Loopback port (0 selects a free port)")
 	if err := set.Parse(args); err != nil {
@@ -29,8 +29,14 @@ func runRiskWorkbench(args []string, output, diagnostics io.Writer) error {
 		}
 		return err
 	}
-	if set.NArg() != 0 || *dir == "" || *port < 0 || *port > 65535 {
-		return errors.New("risk workbench requires --reports and accepts a port in [0,65535]")
+	if set.NArg() != 0 || *port < 0 || *port > 65535 {
+		return errors.New("risk workbench accepts a port in [0,65535] and no positional arguments")
+	}
+	if *dir == "" {
+		if *check {
+			return errors.New("--check requires --reports")
+		}
+		return serveRiskWorkbench(workbench.InteractiveHandler, *port, output)
 	}
 	w, err := workbench.Load(*dir)
 	if err != nil {
@@ -39,10 +45,10 @@ func runRiskWorkbench(args []string, output, diagnostics io.Writer) error {
 	if *check {
 		return json.NewEncoder(output).Encode(w)
 	}
-	return serveRiskWorkbench(w, *port, output)
+	return serveRiskWorkbench(w.Handler, *port, output)
 }
 
-func serveRiskWorkbench(w workbench.Workspace, port int, output io.Writer) error {
+func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer) error {
 	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return err
@@ -52,7 +58,7 @@ func serveRiskWorkbench(w workbench.Workspace, port int, output io.Writer) error
 	if _, err := fmt.Fprintf(output, "CatchClaw workbench: http://%s/\n", host); err != nil {
 		return err
 	}
-	server := &http.Server{Handler: w.Handler(host), ReadHeaderTimeout: 5 * time.Second,
+	server := &http.Server{Handler: handler(host), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

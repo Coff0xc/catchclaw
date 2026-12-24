@@ -9,6 +9,11 @@ import (
 
 func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	c := v.Change
+	if a.digest != "" && (!validIngress(v.Baseline) || !validIngress(v.Readback) ||
+		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
+		(v.FollowUp != nil && (!validIngress(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
+		return nil, fmt.Errorf("inconsistent ingress evidence or review cutoffs")
+	}
 	scope := scoped(c.TenantID, c.Region, c.Scope)
 	valid := func(r perimeter.Report) bool {
 		return r.Schema == "catchclaw.ingress-risk/v1" && scoped(r.TenantID, r.Region, r.Scope) == scope &&
@@ -47,6 +52,11 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 
 func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 	c := v.Change
+	if a.digest != "" && (!validSupply(v.Baseline) || !validSupply(v.Readback) ||
+		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
+		(v.FollowUp != nil && (!validSupply(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
+		return nil, fmt.Errorf("inconsistent supplier evidence or review cutoffs")
+	}
 	scope := scoped(c.TenantID, c.Region, c.Scope)
 	valid := func(r supply.Report) bool {
 		return r.Schema == "catchclaw.supply-risk/v1" && scoped(r.TenantID, r.Region, r.Scope) == scope &&

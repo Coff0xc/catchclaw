@@ -2,6 +2,12 @@
 
 const strings = {
   en: {
+    session: "Local · Synthetic session", start: "Explore your first case", intro: "Load the sample or select synthetic JSON reports from the Go CLI.",
+    sample: "Load sample", import: "Import Go reports", adding: "Validating reports…", reports: "reports", added: "added", skipped: "duplicates skipped",
+    example: "Follow a repair through rollback", exampleInfo: "Start with 14 cases across public ingress, supplier risk and refunds. Open support-mcp to see why a repaired endpoint reopened.",
+    own: "Bring your own reports", inputHelp: "Choose one or more JSON reports for activity, ingress, supply or their repair reviews. Select the reports themselves, without workspace.json.",
+    limits: "Synthetic data only · Up to 32 reports per session, 8 MiB each, 32 MiB total. Stored in memory until the local process stops.",
+    invalid: "Import failed. No changes were made.", retry: "Check your files and try again.", openExample: "Open support-mcp", checkFiles: "Check the file count, format and size.",
     workbench: "Risk workbench", environment: "Local synthetic data · Read only", skip: "Skip to content", cases: "Risk list", reviews: "Repair reviews",
     casesIntro: "Find affected deployments and tasks, see missing evidence, and review what happened after a change.",
     reviewsIntro: "Read the original finding, effective readback and business checks behind each recommendation.",
@@ -22,6 +28,12 @@ const strings = {
     reasons: { unexpected_public_exposure: "A private endpoint was observed on the public internet.", public_authentication_weakened: "The public endpoint allowed optional or missing authentication.", deployed_version_unknown: "The running release was not resolved.", vendor_version_statement: "The notice explicitly lists the deployed release.", affected_dependency_recurred: "The deployment returned to an affected release.", confirmed_ingress_risk_recurred: "A later observation confirmed the ingress risk again.", fixed_version_and_business_verified: "The specified fixed release and business check were verified.", controls_and_business_checks_verified: "Control readback and business checks passed." }
   },
   zh: {
+    session: "本机 · 合成数据会话", start: "从第一起风险开始", intro: "一键体验样例，或导入 Go 命令行生成的合成 JSON 报告。",
+    sample: "加载合成样例", import: "导入 Go 报告", adding: "正在校验报告…", reports: "份报告", added: "份新增", skipped: "份重复已跳过",
+    example: "看看修复后为什么又重开了", exampleInfo: "样例含 14 个案件，覆盖公网入口、供应链和退款。打开 support-mcp，查看入口修复和策略回退前后的证据。",
+    own: "已有合成报告", inputHelp: "可多选行为、入口、供应链及相应的复核 JSON 报告。请直接选择报告文件，跳过清单 workspace.json。",
+    limits: "仅限合成数据。每次会话最多 32 份报告，单份 8 MiB，合计 32 MiB。数据只保存在本机内存，服务退出后清空。",
+    invalid: "导入失败，原工作区保持不变。", retry: "请核对文件后重试。", openExample: "查看 support-mcp", checkFiles: "请检查文件数量、格式和大小。",
     workbench: "风险工作台", environment: "本地合成数据 · 只读", skip: "跳到内容", cases: "风险列表", reviews: "修复复核",
     casesIntro: "查看受影响的部署和任务、缺少的证据，以及变更后的实际结果。",
     reviewsIntro: "查阅修复建议所依据的原始发现、实际生效回读和业务检查。",
@@ -46,13 +58,14 @@ const strings = {
 const riskStates = new Set(["affected", "confirmed_risk", "violated", "reopened", "failed", "business_failed"]);
 const pendingStates = new Set(["needs_evidence", "unknown", "conflicting_reports"]);
 const goodStates = new Set(["ready_to_close", "expected", "fixed", "unaffected", "satisfied", "passed"]);
-const casesCache = new Map();
 const byId = id => document.getElementById(id);
 const main = byId("content");
 const params = new URLSearchParams(location.search);
 let lang = (params.get("lang") || navigator.language).startsWith("zh") ? "zh" : "en";
 let workspace;
 let request = 0;
+let feedback;
+let busy = false;
 
 function make(tag, content, className) {
   const e = document.createElement(tag);
@@ -88,6 +101,86 @@ async function fetchJSON(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+
+async function submit(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "X-CatchClaw-Session": "synthetic" }, body });
+  if (!response.ok) throw new Error((await response.text()).trim());
+  return response.json();
+}
+
+function button(label, action, primary = false) {
+  const b = make("button", label, primary ? "action primary" : "action");
+  b.type = "button";
+  b.disabled = busy;
+  b.addEventListener("click", action);
+  return b;
+}
+
+async function addReports(files) {
+  if (busy) return;
+  busy = true;
+  feedback = { loading: true };
+  render();
+  try {
+    let body;
+    if (files) {
+      if (files.length > 32 || files.some(f => f.size > 8 * 1024 ** 2 || !/\.json$/i.test(f.name)) ||
+          files.reduce((sum, f) => sum + f.size, 0) > 32 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
+      body = new FormData();
+      for (const f of files) body.append("reports", f);
+    }
+    feedback = { result: await submit(files ? "/api/reports" : "/api/sample", body), sample: !files };
+  } catch (error) {
+    feedback = { error: error.message };
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function importPanel(wrap) {
+  const t = strings[lang];
+  const empty = workspace.reports === 0;
+  const file = make("input");
+  file.type = "file";
+  file.accept = ".json,application/json";
+  file.hidden = file.multiple = true;
+  file.addEventListener("change", () => { if (file.files.length) addReports([...file.files]); });
+  const load = button(t.sample, () => addReports(), empty);
+  const upload = button(t.import, () => file.click(), !empty);
+  wrap.append(file);
+  if (empty) {
+    const choices = make("div", undefined, "choices");
+    for (const [title, description, action] of [[t.example, t.exampleInfo, load], [t.own, t.inputHelp, upload]]) {
+      const card = panel(title);
+      card.classList.add("choice");
+      card.append(make("p", description, "muted"), action);
+      choices.append(card);
+    }
+    wrap.append(choices, make("small", t.limits));
+  } else {
+    const bar = make("div", undefined, "panel panel-inner panel-title");
+    const actions = make("div", undefined, "actions");
+    actions.append(load, upload);
+    const details = make("details");
+    details.append(make("summary", `${workspace.reports} ${t.reports}`), make("small", t.inputHelp + " " + t.limits));
+    bar.append(details, actions);
+    wrap.append(bar);
+  }
+  if (feedback) {
+    const box = make("div", undefined, feedback.error ? "notice" : "receipt");
+    box.setAttribute("role", feedback.error ? "alert" : "status");
+    if (feedback.loading) box.textContent = t.adding;
+    if (feedback.error) box.textContent = [t.invalid, feedback.error, t.retry].join(" ");
+    if (feedback.result) {
+      const r = feedback.result;
+      box.append(`${r.added} ${t.added} · ${r.skipped} ${t.skipped} · ${r.cases} ${t.count}`);
+      const example = workspace.cases.find(c => c.subject === "support-mcp" && c.kind === "ingress");
+      if (feedback.sample && example) box.append(link(t.openExample, `#case/${example.id}`));
+    }
+    wrap.append(box);
+  }
 }
 
 function page(title, description) {
@@ -137,7 +230,10 @@ function priority(c) {
 
 function listPage(reviews) {
   const t = strings[lang];
-  const { wrap } = page(reviews ? t.reviews : t.cases, reviews ? t.reviewsIntro : t.casesIntro);
+  const start = workspace.interactive && !workspace.reports;
+  const { wrap } = start ? page(t.start, t.intro) : page(reviews ? t.reviews : t.cases, reviews ? t.reviewsIntro : t.casesIntro);
+  if (workspace.interactive && (!reviews || start)) importPanel(wrap);
+  if (start) return wrap;
   const items = workspace.cases.filter(c => !reviews || c.reviewed).sort((a, b) => priority(a) - priority(b));
   const stats = make("div", undefined, "stats");
   for (const [label, count] of [
@@ -338,12 +434,16 @@ async function render() {
   byId(reviewing ? "reviews-link" : "cases-link").setAttribute("aria-current", "page");
   main.setAttribute("aria-busy", "true");
   try {
-    if (!workspace) workspace = await fetchJSON("/api/cases");
+    const data = await fetchJSON("/api/cases");
+    if (seq !== request) return;
+    workspace = data;
+    byId("environment").textContent = workspace.interactive ? t.session : t.environment;
     let view;
     if (route === "case" || route === "review") {
       if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
-      if (!casesCache.has(id)) casesCache.set(id, await fetchJSON(`/api/cases/${id}`));
-      view = detailPage(casesCache.get(id), reviewing, artifact);
+      const c = await fetchJSON(`/api/cases/${id}`);
+      if (seq !== request) return;
+      view = detailPage(c, reviewing, artifact);
     } else {
       view = listPage(reviewing);
     }

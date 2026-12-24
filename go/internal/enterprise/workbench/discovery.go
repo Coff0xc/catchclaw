@@ -11,6 +11,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/supply"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/verification"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 func decodeArtifact(a Artifact) ([]entry, error) {
@@ -40,6 +41,13 @@ func decode[T any](a Artifact, rows func(Artifact, T) ([]entry, error)) ([]entry
 	var report T
 	if err := json.Unmarshal(a.Raw, &report); err != nil {
 		return nil, err
+	}
+	// Interactive inputs must round-trip through the exact Go report type.
+	// Reject unknown fields, omitted required fields and alternate key casing.
+	if a.digest != "" {
+		if digest, err := evidence.HashValue(report); err != nil || digest != a.digest {
+			return nil, fmt.Errorf("report fields do not match the Go schema")
+		}
 	}
 	return rows(a, report)
 }
@@ -102,6 +110,9 @@ func behaviorRows(a Artifact, r verification.BehaviorReport) ([]entry, error) {
 }
 
 func ingressRows(a Artifact, r perimeter.Report) ([]entry, error) {
+	if a.digest != "" && !validIngress(r) {
+		return nil, fmt.Errorf("invalid ingress finding, binding or cutoff")
+	}
 	rows := make([]entry, 0, len(r.Findings))
 	for _, f := range r.Findings {
 		rows = append(rows, ingressEntry(a, r, f))
@@ -132,6 +143,9 @@ func ingressEntry(a Artifact, r perimeter.Report, f perimeter.Finding) entry {
 }
 
 func supplyRows(a Artifact, r supply.Report) ([]entry, error) {
+	if a.digest != "" && !validSupply(r) {
+		return nil, fmt.Errorf("invalid supplier finding, binding or cutoff")
+	}
 	rows := make([]entry, 0, len(r.Findings))
 	for _, f := range r.Findings {
 		rows = append(rows, supplyEntry(a, r, f))
