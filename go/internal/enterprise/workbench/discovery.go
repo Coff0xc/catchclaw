@@ -8,6 +8,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/perimeter"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/risk"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/supply"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/verification"
@@ -42,7 +43,7 @@ func decode[T any](a Artifact, rows func(Artifact, T) ([]entry, error)) ([]entry
 	if err := json.Unmarshal(a.Raw, &report); err != nil {
 		return nil, err
 	}
-	// Interactive inputs must round-trip through the exact Go report type.
+	// Imported inputs must round-trip through the exact Go report type.
 	// Reject unknown fields, omitted required fields and alternate key casing.
 	if a.digest != "" {
 		if digest, err := evidence.HashValue(report); err != nil || digest != a.digest {
@@ -53,8 +54,15 @@ func decode[T any](a Artifact, rows func(Artifact, T) ([]entry, error)) ([]entry
 }
 
 func eventFor(a Artifact, at, known time.Time, decision string) Event {
+	claim := risk.Signal{At: at, KnownAt: known, Observation: decision, Risk: risk.Unknown}
+	switch decision {
+	case "violated", "business_failed", "confirmed_risk", "affected":
+		claim.Risk = risk.Confirmed
+	case "satisfied", "expected", "unaffected", "fixed":
+		claim.Risk = risk.Clear
+	}
 	return Event{At: at, KnownAt: known, Decision: decision, Artifact: a.ID, Filename: a.Filename,
-		Reasons: []string{}, Facts: []Fact{}, Evidence: []Reference{}, Coverage: []Coverage{}}
+		Reasons: []string{}, Facts: []Fact{}, Evidence: []Reference{}, Coverage: []Coverage{}, signal: claim}
 }
 
 func (e *Event) fact(label, value string) {
@@ -69,6 +77,14 @@ func (e *Event) sources(coverage []sourceview.Coverage, citations []sourceview.C
 	}
 	for _, ref := range citations {
 		e.Evidence = append(e.Evidence, reference(ref))
+		switch ref.Role {
+		case "gateway", "external", "runtime":
+			// Recurrence requires fresh runtime evidence, even if a later
+			// query happens to contain an older observation.
+			if e.signal.ObservedAt.IsZero() || ref.ObservedAt.Before(e.signal.ObservedAt) {
+				e.signal.ObservedAt = ref.ObservedAt
+			}
+		}
 	}
 }
 
@@ -106,6 +122,7 @@ func behaviorRows(a Artifact, r verification.BehaviorReport) ([]entry, error) {
 	for _, item := range r.Coverage {
 		e.Coverage = append(e.Coverage, Coverage{item.Format, item.State})
 	}
+	e.signal.Facts, _ = evidence.HashValue(e.Facts)
 	return []entry{{key: caseKey{Scope: scoped(r.TenantID, r.Region, r.Scope), Kind: "behavior", Subject: r.RootTaskID}, owner: r.OwnerRef, event: e}}, nil
 }
 
@@ -139,6 +156,8 @@ func ingressEntry(a Artifact, r perimeter.Report, f perimeter.Finding) entry {
 		e.fact("authentication", f.External.Authentication)
 	}
 	e.sources(r.Coverage, f.Evidence)
+	f.Evidence = nil
+	e.signal.Facts, _ = evidence.HashValue(f)
 	return entry{k, owner, e}
 }
 
@@ -171,5 +190,7 @@ func supplyEntry(a Artifact, r supply.Report, f supply.Finding) entry {
 		e.fact("effective_revision", f.Runtime.EffectiveRevision)
 	}
 	e.sources(r.Coverage, f.Evidence)
+	f.Evidence = nil
+	e.signal.Facts, _ = evidence.HashValue(f)
 	return entry{k, owner, e}
 }

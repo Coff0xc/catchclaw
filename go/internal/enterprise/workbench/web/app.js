@@ -2,6 +2,19 @@
 
 const strings = {
   en: {
+    lifecycle: "Current case", stateLabel: "Case status", latestObservation: "Latest observation", lastReview: "Last verification", cycle: "Round", waiting: "Awaiting verification",
+    states: { open: "Open", pending_verification: "Awaiting verification", monitoring: "Monitoring", verified_closed: "Verified closed" },
+    guidance: {
+      risk_confirmed: "A risk is confirmed. Check the affected resource and contact its owner.",
+      observation_clear: "The observation matches the expected state.",
+      verification_required: "A normal observation is on file. The original risk stays open pending independent verification.",
+      verification_passed: "Verification supports closure. No external case has been closed.",
+      verification_failed: "The repair failed verification. Review the readback and business checks.",
+      evidence_incomplete: "Request the missing evidence before making a decision.",
+      conflicting_reports: "Compare the conflicting sources before making a decision.",
+      risk_recurred: "The risk returned. Investigate the latest change and preserve the previous verification.",
+      stale_review: "A later change requires a new verification."
+    },
     verify: "Recalculate a repair", verifyIntro: "Run the Go verifier on the sample source exports and change record. No live systems are contacted.",
     noSample: "No built-in change matches this case. Provide a synthetic evidence file for the same scope and binding.",
     unsupported: "Activity cases show the reported outcome. Repair verification is available for ingress and supplier cases.",
@@ -35,6 +48,19 @@ const strings = {
     reasons: { unexpected_public_exposure: "A private endpoint was observed on the public internet.", public_authentication_weakened: "The public endpoint allowed optional or missing authentication.", deployed_version_unknown: "The running release was not resolved.", vendor_version_statement: "The notice explicitly lists the deployed release.", affected_dependency_recurred: "The deployment returned to an affected release.", confirmed_ingress_risk_recurred: "A later observation confirmed the ingress risk again.", fixed_version_and_business_verified: "The specified fixed release and business check were verified.", controls_and_business_checks_verified: "Control readback and business checks passed." }
   },
   zh: {
+    lifecycle: "当前案件", stateLabel: "处置状态", latestObservation: "最近一次观测", lastReview: "最近一次复核", cycle: "轮次", waiting: "待独立复核",
+    states: { open: "待处置", pending_verification: "待独立复核", monitoring: "持续观察", verified_closed: "复核后已关闭" },
+    guidance: {
+      risk_confirmed: "风险已确认。请核对影响范围，联系对应负责人。",
+      observation_clear: "最近一次观测符合预期。",
+      verification_required: "已收到正常观测，原风险仍待独立复核。",
+      verification_passed: "本轮复核支持关单。外部工单状态未变。",
+      verification_failed: "修复未通过复核，请检查实际生效状态和业务结果。",
+      evidence_incomplete: "请先向来源负责人补齐证据。",
+      conflicting_reports: "请核对相互冲突的来源，再决定如何处置。",
+      risk_recurred: "风险再次出现。请核对最近一次变更，保留上轮复核证据。",
+      stale_review: "最近的变更需要重新复核。"
+    },
     verify: "复算修复结果", verifyIntro: "用合成样例的原始导出和变更记录调用 Go 内核复核，全程离线。",
     noSample: "此案件没有匹配的内置变更记录。请提供同一范围、同一绑定的合成复核材料。",
     unsupported: "行为案件可查看已报告的业务结果。当前支持对公网入口和供应链案件复算修复结果。",
@@ -233,7 +259,10 @@ function selectFilter(label, options) {
 }
 
 function matchState(c, value) {
-  return !value || (value === "open" && riskStates.has(c.decision)) || (value === "pending" && pendingStates.has(c.decision)) || c.decision === value;
+  if (value === "open") return c.lifecycle?.risk === "confirmed" || riskStates.has(c.decision);
+  if (value === "pending") return pendingStates.has(c.decision) || c.lifecycle?.reason === "evidence_incomplete";
+  if (value === "waiting") return c.lifecycle?.state === "pending_verification" && !c.lifecycle.close_recommended;
+  return !value || c.decision === value;
 }
 
 function priority(c) {
@@ -252,8 +281,8 @@ function listPage(reviews) {
   const items = workspace.cases.filter(c => !reviews || c.reviewed).sort((a, b) => priority(a) - priority(b));
   const stats = make("div", undefined, "stats");
   for (const [label, count] of [
-    [t.total, items.length], [t.open, items.filter(c => riskStates.has(c.decision)).length],
-    [t.pending, items.filter(c => pendingStates.has(c.decision)).length], [t.reopened, items.filter(c => c.decision === "reopened").length]
+    [t.total, items.length], [t.open, items.filter(c => matchState(c, "open")).length],
+    [t.pending, items.filter(c => matchState(c, "pending")).length], [t.reopened, items.filter(c => c.decision === "reopened").length]
   ]) {
     const card = make("div", undefined, "stat");
     card.append(make("strong", count), make("span", label));
@@ -267,7 +296,7 @@ function listPage(reviews) {
   search.placeholder = t.searchHint;
   searchLabel.append(search);
   const kind = selectFilter(t.kind, [["", t.all], ["behavior", t.behavior], ["ingress", t.ingress], ["supply", t.supply]]);
-  const state = selectFilter(t.result, [["", t.all], ["open", t.open], ["pending", t.pending], ["reopened", t.reopened], ["ready_to_close", t.status.ready_to_close]]);
+  const state = selectFilter(t.result, [["", t.all], ["open", t.open], ["pending", t.pending], ["waiting", t.waiting], ["reopened", t.reopened], ["ready_to_close", t.status.ready_to_close]]);
   filters.append(searchLabel, kind.wrap, state.wrap);
   const results = make("p", "", "results");
   results.setAttribute("aria-live", "polite");
@@ -285,7 +314,9 @@ function listPage(reviews) {
       const row = grid.body.insertRow();
       const first = row.insertCell();
       first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
-      row.insertCell().append(status(c.decision));
+      const outcome = row.insertCell();
+      outcome.append(status(c.decision));
+      if (matchState(c, "waiting")) outcome.append(make("small", t.waiting));
       row.insertCell().textContent = c.owner || t.notRecorded;
       row.insertCell().textContent = scope(c.scope);
       row.insertCell().textContent = time(c.at);
@@ -473,6 +504,17 @@ function runsPanel(c) {
   return p;
 }
 
+function lifecyclePanel(l) {
+  const t = strings[lang];
+  const p = panel(t.lifecycle);
+  p.classList.add("lifecycle");
+  p.append(make("p", t.guidance[l.reason] || reason(l.reason), l.conflict ? "notice" : "muted"));
+  const state = l.close_recommended ? status("ready_to_close") : t.states[l.state] || l.state;
+  p.append(attributes([[t.stateLabel, state], [t.latestObservation, status(l.observation)],
+    [t.lastReview, l.verification ? status(l.verification) : t.notRecorded], [t.cycle, String(l.round)]]));
+  return p;
+}
+
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
@@ -493,8 +535,9 @@ function detailPage(c, reviewing, selectedId) {
     wrap.append(make("p", reviewing && !events.length ? t.noReview : t.error, "notice"));
     return wrap;
   }
-  if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
-  if (event !== c.events[0]) wrap.append(make("p", t.historical, "notice"));
+  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle));
+  else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
+  if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
   if (workspace.interactive) wrap.append(verificationPanel(c, event));
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");

@@ -126,10 +126,10 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 	cases := make(map[string]Case, len(previous))
 	closedAt := map[string]time.Time{}
 	for _, old := range previous {
-		if old.Scope != scope || old.Schema != CaseSchema || (old.State != "open" && old.State != "pending_verification" && old.State != "verified_closed") {
+		if old.Scope != scope || old.Schema != CaseSchema || (old.State != StateOpen && old.State != StatePending && old.State != StateClosed) {
 			return nil, fmt.Errorf("catalog contains a case outside the current scope or lifecycle")
 		}
-		if old.State == "verified_closed" {
+		if old.State == StateClosed {
 			if old.Verification == nil || old.Verification.ReadbackAt == nil {
 				return nil, fmt.Errorf("closed case lacks a verification record reference")
 			}
@@ -186,17 +186,17 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 		if err != nil {
 			return nil, err
 		}
-		if closed, found := closedAt[id]; found && (d.EffectiveObservedAt == nil || !d.EffectiveObservedAt.After(closed)) {
+		if closed, found := closedAt[id]; found && (d.EffectiveObservedAt == nil || !recursAfter(*d.EffectiveObservedAt, closed)) {
 			continue
 		}
 		c, exists := cases[id]
 		if !exists {
 			c = Case{Schema: CaseSchema, Scope: scope, ID: id, ControlID: control, CauseRef: cause, Cause: d.Reason,
-				ActionRef: key.action, OwnerRef: owner, State: "open", Priority: "p2", OpenedAt: report.At.UTC()}
+				ActionRef: key.action, OwnerRef: owner, State: StateOpen, Priority: "p2", OpenedAt: report.At.UTC()}
 		}
-		if c.State == "verified_closed" {
+		if c.State == StateClosed {
 			c.Round = c.RoundNumber() + 1
-			c.State, c.Verification, c.OwnerRef = "open", nil, owner
+			c.State, c.Verification, c.OwnerRef = StateOpen, nil, owner
 			c.Affected, c.Protected = nil, nil
 		}
 		item, err := findingItem(d, deployment, key.action, report, impact)
@@ -209,7 +209,7 @@ func Reconcile(scope Scope, catalog inventory.Snapshot, report exposure.Report, 
 
 	out := make([]Case, 0, len(cases))
 	for _, c := range cases {
-		if c.State == "verified_closed" {
+		if c.State == StateClosed {
 			out = append(out, c)
 			continue
 		}

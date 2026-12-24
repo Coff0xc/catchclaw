@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/risk"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/verification"
@@ -19,7 +18,7 @@ func (l *Ledger) RecordVerification(before State, record verification.Record, re
 		return before, fmt.Errorf("verification case is missing from the ledger")
 	}
 	prior := cases[index]
-	if prior.State == "verified_closed" && prior.Verification != nil && prior.Verification.RecordRef == record.ID {
+	if prior.State == risk.StateClosed && prior.Verification != nil && prior.Verification.RecordRef == record.ID {
 		return before, l.checkHead(before)
 	}
 	c, err := projectVerification(prior, record, reviewer)
@@ -46,19 +45,16 @@ func projectVerification(prior risk.Case, record verification.Record, reviewer s
 		return prior, err
 	}
 	if prior.ID != record.CaseID || prior.Scope != record.Scope || prior.RoundNumber() != record.Round ||
-		(prior.State != "open" && prior.State != "pending_verification") ||
+		(prior.State != risk.StateOpen && prior.State != risk.StatePending) ||
 		(prior.Revision != record.PlanRevision && (prior.Verification == nil || prior.Verification.PlanRef != record.Change.PlanRef)) {
 		return prior, fmt.Errorf("verification plan does not match the current case round or revision")
 	}
-	closed := reviewer != ""
-	if closed && (strings.TrimSpace(reviewer) != reviewer || reviewer == "local_assessor" || reviewer == record.Change.ExecutorRef || record.Decision != "ready_to_close") {
-		return prior, fmt.Errorf("closing a case requires a distinct authorized reviewer and a complete verification")
+	state, err := risk.ReviewState(record.Decision, reviewer, record.Change.ExecutorRef)
+	if err != nil {
+		return prior, err
 	}
 	after := prior
-	after.State = "pending_verification"
-	if closed {
-		after.State = "verified_closed"
-	}
+	after.State = state
 	after.Verification = &risk.VerificationProgress{RecordRef: record.ID, PlanRef: record.Change.PlanRef, Decision: record.Decision, At: record.At, ReadbackAt: record.ReadbackAt}
 	return after, nil
 }
@@ -78,17 +74,17 @@ func transitionReason(prior, after risk.Case, record *verification.Record, actor
 			return "", fmt.Errorf("verification event case projection differs")
 		}
 		if reviewer != "" {
-			return "verified_closed", nil
+			return risk.StateClosed, nil
 		}
 		return "verification_recorded", nil
 	}
 	if actor == "local_assessor" {
 		switch {
-		case prior.ID == "" && after.State == "open" && after.Verification == nil && after.Round == 0:
+		case prior.ID == "" && after.State == risk.StateOpen && after.Verification == nil && after.Round == 0:
 			return "opened", nil
-		case prior.State == "verified_closed" && after.State == "open" && after.Verification == nil && after.Round == prior.RoundNumber()+1:
+		case prior.State == risk.StateClosed && after.State == risk.StateOpen && after.Verification == nil && after.Round == prior.RoundNumber()+1:
 			return "reopened", nil
-		case (prior.State == "open" || prior.State == "pending_verification") && after.State == prior.State &&
+		case (prior.State == risk.StateOpen || prior.State == risk.StatePending) && after.State == prior.State &&
 			after.Round == prior.Round && reflect.DeepEqual(after.Verification, prior.Verification):
 			return "reassessed", nil
 		}

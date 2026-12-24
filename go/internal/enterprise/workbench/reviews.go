@@ -9,9 +9,14 @@ import (
 
 func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	c := v.Change
-	if a.digest != "" && (!validIngress(v.Baseline) || !validIngress(v.Readback) || !v.ConsistentDecision() ||
+	if !validIngress(v.Baseline) || !validIngress(v.Readback) || !v.ConsistentDecision() ||
+		!sameRegistrations(v.Baseline.Coverage, v.Readback.Coverage) ||
+		!validBusinessSource(v.BusinessSource, v.Readback.Coverage, v.Readback.Findings[0].Evidence, v.Readback.At, v.Readback.MaxAgeMS,
+			v.BusinessChecks[0].Evidence, v.BusinessChecks[1].Evidence) ||
+		v.Baseline.MaxAgeMS != v.Readback.MaxAgeMS ||
 		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
-		(v.FollowUp != nil && (!validIngress(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
+		(v.FollowUp != nil && (!validIngress(*v.FollowUp) || !sameRegistrations(v.Readback.Coverage, v.FollowUp.Coverage) ||
+			v.FollowUp.MaxAgeMS != v.Readback.MaxAgeMS || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt))) {
 		return nil, fmt.Errorf("inconsistent ingress evidence or review cutoffs")
 	}
 	scope := scoped(c.TenantID, c.Region, c.Scope)
@@ -47,14 +52,19 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	}
 	row.event.Review = &Review{v.CaseID, c.ChangeRef, c.AppliedAt, v.Baseline.Findings[0].Decision,
 		v.Readback.Findings[0].Decision, follow, v.CloseRecommended, checks}
+	row.attachReview(ingressEntry(a, v.Baseline, v.Baseline.Findings[0]), ingressEntry(a, v.Readback, v.Readback.Findings[0]))
 	return []entry{row}, nil
 }
 
 func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 	c := v.Change
-	if a.digest != "" && (!validSupply(v.Baseline) || !validSupply(v.Readback) || !v.ConsistentDecision() ||
+	if !validSupply(v.Baseline) || !validSupply(v.Readback) || !v.ConsistentDecision() ||
+		!sameRegistrations(v.Baseline.Coverage, v.Readback.Coverage) ||
+		!validBusinessSource(v.Business.Coverage, v.Readback.Coverage, v.Readback.Findings[0].Evidence, v.Readback.At, v.Readback.MaxAgeMS, v.Business.Evidence) ||
+		v.Baseline.MaxAgeMS != v.Readback.MaxAgeMS ||
 		!v.Baseline.At.Before(c.AppliedAt) || v.Baseline.KnownAt.After(c.AppliedAt) || !c.AppliedAt.Before(v.Readback.At) ||
-		(v.FollowUp != nil && (!validSupply(*v.FollowUp) || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt)))) {
+		(v.FollowUp != nil && (!validSupply(*v.FollowUp) || !sameRegistrations(v.Readback.Coverage, v.FollowUp.Coverage) ||
+			v.FollowUp.MaxAgeMS != v.Readback.MaxAgeMS || !v.Readback.At.Before(v.FollowUp.At) || v.FollowUp.KnownAt.Before(v.Readback.KnownAt))) {
 		return nil, fmt.Errorf("inconsistent supplier evidence or review cutoffs")
 	}
 	scope := scoped(c.TenantID, c.Region, c.Scope)
@@ -90,5 +100,23 @@ func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 	}
 	row.event.Review = &Review{v.CaseID, c.ChangeRef, c.AppliedAt, v.Baseline.Findings[0].Decision,
 		v.Readback.Findings[0].Decision, follow, v.CloseRecommended, []Check{check}}
+	row.attachReview(supplyEntry(a, v.Baseline, v.Baseline.Findings[0]), supplyEntry(a, v.Readback, v.Readback.Findings[0]))
 	return []entry{row}, nil
+}
+
+// A follow-up is issued by the kernel only after the readback and business
+// checks passed. Include that checkpoint even when the separate repair file
+// is absent. The user's report history still has one row per original report.
+func (row *entry) attachReview(before, readback entry) {
+	e := &row.event
+	r := e.Review
+	e.signal.Verification, e.signal.ChangeRef, e.signal.AppliedAt = e.Decision, r.ChangeRef, r.AppliedAt
+	if before.key == row.key {
+		e.prior = append(e.prior, before.event.signal)
+	}
+	if r.FollowUp != "" && readback.key == row.key {
+		verified := readback.event.signal
+		verified.Verification, verified.ChangeRef, verified.AppliedAt = "ready_to_close", r.ChangeRef, r.AppliedAt
+		e.prior = append(e.prior, verified)
+	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/perimeter"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/supply"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -54,7 +55,72 @@ func validReview(e Event) bool {
 }
 
 func validCutoff(at, known time.Time, age int64, coverage int) bool {
-	return !at.IsZero() && !known.Before(at) && age > 0 && coverage == 3
+	return !at.IsZero() && !known.Before(at) && age > 0 && age <= int64((1<<63-1)/time.Millisecond) && coverage == 3
+}
+
+// Each citation must point to the run registered for that role, at the
+// reported cutoff. A well-formed hash alone establishes none of these links.
+func proofMatches(c sourceview.Coverage, p sourceview.Citation, at time.Time, age int64) bool {
+	return c.State == "reported" && c.Role == p.Role && c.SourceID != "" && ingest.EvidenceReference(c.AuthorityRef) &&
+		evidence.IsHash(c.SourceRun) && c.SourceRun == p.SourceRun && evidence.IsHash(p.Observation) && p.Revision != "" &&
+		!p.ObservedAt.IsZero() && !p.ObservedAt.After(at) && at.Sub(p.ObservedAt).Milliseconds() <= age
+}
+
+// One verification runs against one source policy. Snapshot runs can change
+// across checkpoints, but neither the registered source nor its authority can.
+func sameRegistrations(a, b []sourceview.Coverage) bool {
+	return slices.EqualFunc(a, b, func(x, y sourceview.Coverage) bool {
+		return x.Role == y.Role && x.SourceID == y.SourceID && x.AuthorityRef == y.AuthorityRef
+	})
+}
+
+func sourceReused(c sourceview.Coverage, others []sourceview.Coverage) bool {
+	return slices.ContainsFunc(others, func(other sourceview.Coverage) bool {
+		return (c.SourceID != "" && c.SourceID == other.SourceID) || (c.SourceRun != "" && c.SourceRun == other.SourceRun)
+	})
+}
+
+func validSources(coverage []sourceview.Coverage, proofs []sourceview.Citation, roles []string, at time.Time, age int64, complete bool) bool {
+	if len(coverage) != len(roles) || (complete && (len(proofs) != len(roles) || !sourceview.Independent(coverage))) {
+		return false
+	}
+	for i, c := range coverage {
+		if c.Role != roles[i] || c.State == "" || sourceReused(c, coverage[:i]) {
+			return false
+		}
+	}
+	for i, p := range proofs {
+		index := slices.Index(roles, p.Role)
+		if index < 0 || !proofMatches(coverage[index], p, at, age) {
+			return false
+		}
+		for _, prior := range proofs[:i] {
+			if p.Role == prior.Role || p.SourceRun == prior.SourceRun || p.Observation == prior.Observation {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func validBusinessSource(c sourceview.Coverage, sources []sourceview.Coverage, readback []sourceview.Citation, at time.Time, age int64, proofs ...*sourceview.Citation) bool {
+	if c.Role != "business" || c.State == "" || sourceReused(c, sources) {
+		return false
+	}
+	for i, p := range proofs {
+		if p == nil {
+			continue
+		}
+		if !proofMatches(c, *p, at, age) || slices.ContainsFunc(readback, func(ref sourceview.Citation) bool { return p.Observation == ref.Observation }) {
+			return false
+		}
+		for _, prior := range proofs[:i] {
+			if prior != nil && p.Observation == prior.Observation {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func validIngress(r perimeter.Report) bool {
@@ -68,8 +134,7 @@ func validIngress(r perimeter.Report) bool {
 			(f.External != nil && (!f.External.Valid() || f.Asset == nil || f.External.IngressBinding != f.Asset.IngressBinding)) {
 			return false
 		}
-		if f.Decision != "needs_evidence" && ((f.Decision != "confirmed_risk" && f.Decision != "expected") ||
-			f.Asset == nil || f.Gateway == nil || f.External == nil || len(f.Evidence) != 3) {
+		if !f.ConsistentDecision() || !validSources(r.Coverage, f.Evidence, []string{"asset", "gateway", "external"}, r.At, r.MaxAgeMS, f.Decision != "needs_evidence") {
 			return false
 		}
 	}
@@ -88,7 +153,10 @@ func validSupply(r supply.Report) bool {
 			(f.Advisory != nil && (!f.Advisory.Valid() || d == nil || f.Advisory.AdvisoryID != f.AdvisoryID || f.Advisory.SupplyComponent != d.SupplyComponent)) {
 			return false
 		}
-		if f.Decision != "needs_evidence" && (d == nil || f.Runtime == nil || f.Advisory == nil || len(f.Evidence) != 3 ||
+		if !validSources(r.Coverage, f.Evidence, []string{"inventory", "runtime", "vendor"}, r.At, r.MaxAgeMS, f.Decision != "needs_evidence") {
+			return false
+		}
+		if f.Decision != "needs_evidence" && (d == nil || f.Runtime == nil || f.Advisory == nil || f.Reason != "vendor_version_statement" ||
 			!slices.Contains(f.Advisory.Releases, ingest.SupplyRelease{Version: f.Runtime.ResolvedVersion, State: f.Decision})) {
 			return false
 		}

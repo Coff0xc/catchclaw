@@ -154,3 +154,18 @@ func (f *Finding) assess() {
 		f.Decision = "expected"
 	}
 }
+
+// ConsistentDecision checks that a positive assessment was derived from
+// the reported controls. Missing evidence takes precedence over assessment.
+func (f Finding) ConsistentDecision() bool {
+	if f.Decision == "needs_evidence" {
+		return len(f.Reasons) > 0
+	}
+	if f.Asset == nil || f.Gateway == nil || f.External == nil {
+		return false
+	}
+	result := f
+	result.Decision, result.Reasons = "needs_evidence", nil
+	result.assess()
+	return result.Decision == f.Decision && slices.Equal(result.Reasons, f.Reasons)
+}

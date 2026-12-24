@@ -43,7 +43,7 @@ func runRiskWorkbench(args []string, output, diagnostics io.Writer) error {
 		return err
 	}
 	if *check {
-		return json.NewEncoder(output).Encode(w)
+		return json.NewEncoder(output).Encode(w.Check())
 	}
 	return serveRiskWorkbench(w.Handler, *port, output)
 }

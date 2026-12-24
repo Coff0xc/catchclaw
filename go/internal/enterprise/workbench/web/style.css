@@ -98,6 +98,9 @@ details[open] small { display: block; margin-top: 6px; }
 .history { margin: 10px 0 0; padding: 0; list-style: none; }
 .history a { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid transparent; text-decoration: none; border-radius: 7px; }
 .history a[aria-current] { background: #eaf3ed; border-color: #cbded0; }
+.lifecycle p { margin-top: 5px; font-size: .9rem; }
+.lifecycle .description { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lifecycle .description div { display: flex; flex-direction: column; gap: 5px; padding-bottom: 0; }
 .reason-list { margin: 9px 0 0; padding-left: 20px; color: var(--muted); overflow-wrap: anywhere; }
 .panel-title { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .evidence { margin-top: 10px; }
@@ -106,6 +109,7 @@ details[open] small { display: block; margin-top: 6px; }
 .message h1 { color: #182824; margin-bottom: 8px; }
 .notice { border-left: 3px solid #af7e25; color: #684b19; background: #fcf6e6; border-radius: 5px; padding: 9px 11px; overflow-wrap: anywhere; }
 @media (max-width: 810px) {
+  .lifecycle .description { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 5px; padding: 6px 14px; background: #fcfdfc; }
   .sidebar a { margin: 0; }
