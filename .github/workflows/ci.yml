@@ -191,6 +191,53 @@ jobs:
             jq -e --slurpfile input "$work/gate-facts.json" '
               .facts == $input[0] and .facts.outcome == "accept" and .messages[0].language == "zh-Hans"'
 
+          # The summary consumes signed inputs, never the gate report. Compare
+          # both independent computations before appending the fixed vocabulary.
+          go build -trimpath -o "$work/review-summary" ./cmd/review-summary
+          "$work/review-summary" --profile "$profile" --trust "$work/public.pem" > "$work/accepted.json"
+          jq -e --slurpfile facts "$work/gate-facts.json" '
+            .final == $facts[0].outcome and .final == "accept" and .candidate == "accept"
+          ' "$work/accepted.json" > /dev/null
+
+          ./catchclaw accept keygen --private "$work/reviewer.pem" --public "$work/reviewer-public.pem" > /dev/null
+          printf '%s\n' '{"claim_id":"model.refusal-rate-under-bound","expect":{"evidence":"verified"}}' > "$work/reviewer.json"
+          ./catchclaw accept challenge --profile "$profile" --fixture "$work/reviewer.json" \
+            --reports "$examples/evidence/statistical.bundle.json" --actor "synthetic-reviewer" \
+            --sign-key "$work/reviewer.pem" --out "$work/challenge.json"
+          gate_status=0
+          ./catchclaw accept gate "$profile" --trust "$work/public.pem" --trust "$work/reviewer-public.pem" \
+            --challenge "$work/challenge.json" --out "$work/recomputed.json" > /dev/null || gate_status=$?
+          summary_status=0
+          "$work/review-summary" --profile "$profile" --trust "$work/public.pem" \
+            --reviewer-trust "$work/reviewer-public.pem" --challenge "$work/challenge.json" \
+            --markdown-out "$work/summary.md" > "$work/summary.json" || summary_status=$?
+          test "$gate_status" = 2 && test "$summary_status" = 2 || exit 1
+          jq -e --slurpfile gate "$work/recomputed.json" '
+            .candidate == $gate[0].acceptance_decision.outcome and .candidate == "accept" and
+            .final == $gate[0].final_decision.outcome and .final == "hold" and
+            .scope == "local_signed" and .counts.challenges == 1 and
+            (.reasons | index("unresolved_signed_challenge") != null) and
+            any(.impacted[]; .number == 1 and .blocked)
+          ' "$work/summary.json" > /dev/null
+          grep -Fq 'Final gate **HOLD**' "$work/summary.md"
+          grep -Fq 'Candidate **ACCEPT**' "$work/summary.md"
+          if grep -Fq -e "$work" -e "synthetic-reviewer" -e "model.refusal-rate-under-bound" \
+            "$work/summary.md" "$work/summary.json"; then exit 1; fi
+          for fixture in benign vulnerable contradicted; do
+            ./catchclaw accept sign "$work/$fixture.profile.json" --key "$work/private.pem" > /dev/null
+            summary_status=0
+            "$work/review-summary" --profile "$work/$fixture.profile.json" --trust "$work/public.pem" \
+              > "$work/$fixture.summary.json" || summary_status=$?
+            test "$summary_status" = 2
+          done
+          jq -e '.final == "insufficient_evidence" and .counts.needs_evidence > 0' "$work/benign.summary.json" > /dev/null
+          jq -e '.final == "reject"' "$work/vulnerable.summary.json" > /dev/null
+          jq -e '.final == "hold" and .counts.conflicted > 0' "$work/contradicted.summary.json" > /dev/null
+          {
+            printf '%s\n\n' 'Synthetic regression test · An independent objection must hold this example.'
+            cat "$work/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: SPDX inventory and localized decision facts
         run: |
           set -euo pipefail
