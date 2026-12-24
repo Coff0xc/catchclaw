@@ -555,6 +555,7 @@ function detailPage(c, reviewing, selectedId) {
   if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle));
   else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
   if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
+  if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
   if (workspace.interactive && c.kind === "behavior") {
     if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c));
   } else if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));

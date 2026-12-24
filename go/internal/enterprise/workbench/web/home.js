@@ -43,6 +43,9 @@ function homePage() {
       make("span",[r.reports+copy(" reports"," 份报告"),r.modules.length+copy(" analyses"," 项核对"),
         r.skipped ? r.skipped+copy(" outside scope"," 份材料超出范围，已跳过") : ""].filter(Boolean).join(" · ")),
       link(copy("Investigate all results","查看全部待核查项"),"#triage"));
+    if (r.id==="mcp") {
+      for (const item of workspace.cases) box.append(link(item.subject,"#case/"+item.id,"case-link"));
+    }
     wrap.append(box);
     feedback=undefined;
   }
@@ -318,6 +321,9 @@ function guidedStart(plans) {
     workspace:[copy("Full workspace","完整工作区"),copy("Start with the highest-priority case","从最紧急的案件入手"),
       copy("Investigate a recurrence, check the business impact and find the missing evidence across analyses.",
         "查看复发和业务异常，按责任人找到待办，回查每条结论依据。")],
+    mcp:[copy("MCP cases","MCP 案件"),copy("Follow an exposed service to its actual calls","从入口风险追到实际业务"),
+      copy("Compare an API incident and a component advisory. Check where the same two calls went, without counting them twice.",
+        "打开入口和公告两个案件，查看指向同两次调用的证据，核对实际送达和业务结果。")],
     deployment:[copy("Shared service","共享服务"),copy("Follow two agents through one deployment","追踪共用同一服务的两个 Agent"),
       copy("Connect the asset and delegation records, then compare actual calls, business effects and delivery receipts.",
         "用相互匹配的清单、委托记录和映射，核对实际调用、业务结果与交付记录。")],

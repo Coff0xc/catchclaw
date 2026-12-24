@@ -22,12 +22,13 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
-	Actions      []string        `json:"actions,omitempty"`
-	Runs         []reviewRun     `json:"runs,omitempty"`
-	Handoffs     []assignment    `json:"handoffs,omitempty"`
-	Assets       []assetLink     `json:"assets,omitempty"`
-	RefundSample bool            `json:"refund_sample,omitempty"`
-	Comparisons  []refundSummary `json:"comparisons,omitempty"`
+	BusinessImpact *caseImpactView `json:"business_impact,omitempty"`
+	Actions        []string        `json:"actions,omitempty"`
+	Runs           []reviewRun     `json:"runs,omitempty"`
+	Handoffs       []assignment    `json:"handoffs,omitempty"`
+	Assets         []assetLink     `json:"assets,omitempty"`
+	RefundSample   bool            `json:"refund_sample,omitempty"`
+	Comparisons    []refundSummary `json:"comparisons,omitempty"`
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
@@ -38,6 +39,12 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
+	if s.interactive {
+		view.BusinessImpact = w.caseContext(c.ID)
+		if !actor(req).can(evidenceAccess) {
+			view.BusinessImpact = publicCaseImpact(view.BusinessImpact)
+		}
+	}
 	for _, link := range w.linkAssets() {
 		if link.CaseID == c.ID {
 			view.Assets = append(view.Assets, link)

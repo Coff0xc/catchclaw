@@ -19,7 +19,7 @@ func exerciseBody(plan guidedPlan) string {
 }
 
 func TestGuidedInvestigationAtomicRestart(t *testing.T) {
-	for _, profile := range []string{"workspace", "deployment", "budget"} {
+	for _, profile := range []string{"workspace", "deployment", "budget", "mcp"} {
 		t.Run(profile, func(t *testing.T) {
 			dir := t.TempDir()
 			s, err := newSession(dir, "")
@@ -34,7 +34,7 @@ func TestGuidedInvestigationAtomicRestart(t *testing.T) {
 			h := s.handler(localHost)
 			before := s.read()
 			views := getOverview(t, h, "").Exercises
-			if len(views) != 3 || len(views[0].Modules) != len(modules) || views[0].Scopes != 2 {
+			if len(views) != 4 || len(views[0].Modules) != len(modules) || views[0].Scopes != 2 {
 				t.Fatal("missing profiles", views)
 			}
 			index := slices.IndexFunc(views, func(v guidedPlan) bool { return v.ID == profile })
@@ -64,6 +64,10 @@ func TestGuidedInvestigationAtomicRestart(t *testing.T) {
 					if !n.Latest || n.Revision != 1 || !n.Unread {
 						t.Fatal("changed personal state")
 					}
+				}
+			case "mcp":
+				if len(w.Cases) != 2 || len(w.impactLinks()) != 2 || len(w.analyses) != 3 {
+					t.Fatal("missing paired inputs")
 				}
 			case "deployment":
 				if len(w.Cases) != 0 || len(w.impactLinks()) != 2 || len(w.analyses) != 3 {
@@ -120,7 +124,7 @@ func TestGuidedInvestigationFailClosed(t *testing.T) {
 	h := s.handler(localHost)
 	w := s.read()
 	menu := s.exercises(w)
-	if len(menu) != 3 {
+	if len(menu) != 4 {
 		t.Fatal("invalid exercises")
 	}
 	plan := menu[0]
@@ -171,7 +175,7 @@ func TestGuidedInvestigationScopeLeaseAndRollback(t *testing.T) {
 	defer s.close()
 	h := s.handler(localHost)
 	plans := getOverview(t, h, tokens["operator"]).Exercises
-	if len(plans) != 3 || plans[0].Skipped == 0 || plans[0].Scopes != 1 || slices.Contains(plans[0].Modules, "crm") {
+	if len(plans) != 4 || plans[0].Skipped == 0 || plans[0].Scopes != 1 || slices.Contains(plans[0].Modules, "crm") {
 		t.Fatal("foreign scope shown")
 	}
 	if len(getOverview(t, h, tokens["viewer"]).Exercises) > 0 {
