@@ -14,12 +14,13 @@ type analysisWindow struct {
 }
 
 type overview struct {
-	Notices  []notice                  `json:"notices"`
-	Last     *updateStamp              `json:"last,omitempty"`
-	Checks   *checkView                `json:"checks,omitempty"`
-	Analyses map[string]analysisWindow `json:"analyses"`
-	Assets   *catalog.Summary          `json:"assets,omitempty"`
-	Sources  []catalog.SourceStatus    `json:"sources,omitempty"`
+	ExceptionCount int                       `json:"exception_count,omitempty"`
+	Notices        []notice                  `json:"notices"`
+	Last           *updateStamp              `json:"last,omitempty"`
+	Checks         *checkView                `json:"checks,omitempty"`
+	Analyses       map[string]analysisWindow `json:"analyses"`
+	Assets         *catalog.Summary          `json:"assets,omitempty"`
+	Sources        []catalog.SourceStatus    `json:"sources,omitempty"`
 }
 
 // Return the case list and the corresponding check round from one committed
@@ -36,7 +37,7 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 		checks = &v
 	}
 	s.mu.RUnlock()
-	o := &overview{Notices: w.notices(p), Checks: checks, Analyses: map[string]analysisWindow{}}
+	o := &overview{ExceptionCount: len(w.exceptions), Notices: w.notices(p), Checks: checks, Analyses: map[string]analysisWindow{}}
 	if w.inbox.last.Revision != 0 {
 		o.Last = &w.inbox.last
 	}

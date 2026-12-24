@@ -53,14 +53,15 @@ type activity struct {
 type change struct {
 	activity
 	lease          *accessLease
-	Changed        []string      `json:"changed,omitempty"`
-	ReadRevision   uint64        `json:"read_revision,omitempty"`
-	Files          []fileRecord  `json:"files,omitempty"`
-	Run            *reviewRun    `json:"run,omitempty"`
-	Refund         *refundRecord `json:"refund,omitempty"`
-	Assignment     *assignment   `json:"assignment,omitempty"`
-	Analysis       *analysisRef  `json:"analysis,omitempty"`
-	DispatchDigest string        `json:"dispatch_digest,omitempty"`
+	Exception      *exceptionRecord `json:"exception,omitempty"`
+	Changed        []string         `json:"changed,omitempty"`
+	ReadRevision   uint64           `json:"read_revision,omitempty"`
+	Files          []fileRecord     `json:"files,omitempty"`
+	Run            *reviewRun       `json:"run,omitempty"`
+	Refund         *refundRecord    `json:"refund,omitempty"`
+	Assignment     *assignment      `json:"assignment,omitempty"`
+	Analysis       *analysisRef     `json:"analysis,omitempty"`
+	DispatchDigest string           `json:"dispatch_digest,omitempty"`
 }
 
 func logChange(p principal, action, caseID, target string) change {
@@ -184,10 +185,10 @@ func (s *session) restore(tx *bolt.Tx) error {
 		if record.Analysis != nil {
 			latest[record.Analysis.Module] = record.Analysis.Digest
 		}
-		if (record.Action == "refund") != (record.Refund != nil) {
+		if (record.Action == "refund") != (record.Refund != nil) || (record.Action == "exception") != (record.Exception != nil) {
 			return errInvalidState
 		}
-		if record.Run != nil || record.Assignment != nil || record.Refund != nil {
+		if record.Run != nil || record.Assignment != nil || record.Refund != nil || record.Exception != nil {
 			past = append(past, record)
 		}
 		return nil
@@ -207,6 +208,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 	for _, record := range past {
 		c := next.byID[record.CaseID]
 		if c == nil {
+			return errInvalidState
+		}
+		if record.Exception != nil && next.restoreException(record) != nil {
 			return errInvalidState
 		}
 		if record.Run != nil {
