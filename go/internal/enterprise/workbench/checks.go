@@ -81,7 +81,7 @@ func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
 func (s *session) applyChecks(res http.ResponseWriter, req *http.Request) {
 	raw, err := ingest.ReadBounded(http.MaxBytesReader(res, req.Body, ingest.MaxInputBytes))
 	var cmd dispatch.Command
-	if err != nil || ingest.DecodeDocument(raw, &cmd) != nil || cmd.Action == "" {
+	if err != nil || ingest.DecodeDocument(raw, &cmd) != nil || cmd.Action == "" || len(req.Header.Values("X-CatchClaw-Grant")) > 1 {
 		http.Error(res, "expected a single check command", http.StatusBadRequest)
 		return
 	}

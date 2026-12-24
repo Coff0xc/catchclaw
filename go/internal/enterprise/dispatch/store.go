@@ -136,8 +136,16 @@ func (e *Engine) initialize(tx *bolt.Tx) error {
 	if err != nil {
 		return err
 	}
-	key, _ := tx.Bucket(journalBucket).Cursor().Last()
-	if (s.Sequence == 0 && key != nil) || (s.Sequence > 0 && !bytes.Equal(key, sequenceKey(s.Sequence))) {
+	var seen uint64
+	err = tx.Bucket(journalBucket).ForEach(func(key, value []byte) error {
+		seen++
+		var event Event
+		if !bytes.Equal(key, sequenceKey(seen)) || json.Unmarshal(value, &event) != nil || event.Sequence != seen {
+			return errors.New("dispatch journal is incomplete")
+		}
+		return nil
+	})
+	if err != nil || seen != s.Sequence {
 		return errors.New("dispatch journal and state differ")
 	}
 	return nil
@@ -224,7 +232,17 @@ func (e *Engine) replayed(id, hash string) (bool, error) {
 // timer/queue state together. On failure the previous view stays usable.
 func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*bolt.Tx, string) error) error {
 	n := int(s.Sequence - previous)
-	if n == 0 && id == "" {
+	if n == 0 {
+		// A duplicate can touch temporary receipt bookkeeping while
+		// validating its source. Reserve the command ID, but do not replace
+		// the snapshot without a corresponding event and host journal entry.
+		if id == "" {
+			return nil
+		}
+		if e.db != nil {
+			return e.db.Update(func(tx *bolt.Tx) error { return tx.Bucket(requestBucket).Put([]byte(id), []byte(hash)) })
+		}
+		e.memoryIDs[id] = hash
 		return nil
 	}
 	fresh := s.Events[len(s.Events)-n:]
@@ -256,7 +274,7 @@ func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*
 					return err
 				}
 			}
-			if n > 0 && join != nil {
+			if join != nil {
 				if err := join(tx, evidence.HashBytes(raw)); err != nil {
 					return err
 				}
@@ -267,7 +285,7 @@ func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*
 			return err
 		}
 	} else {
-		if n > 0 && join != nil {
+		if join != nil {
 			if err := join(nil, evidence.HashBytes(raw)); err != nil {
 				return err
 			}

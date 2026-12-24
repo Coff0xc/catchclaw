@@ -263,6 +263,68 @@ func TestScheduledSourceRecoveryAndRoleGuards(t *testing.T) {
 	}
 }
 
+func TestRepeatedExternalLeadDoesNotChangeStoredSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	s, err := newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.handler(localHost)
+	checkCommand(t, h, `{"action":"manual"}`)
+	var fixture struct {
+		Observation json.RawMessage `json:"observation"`
+	}
+	raw, err := os.ReadFile("../dispatch/lead.json")
+	if err != nil || json.Unmarshal(raw, &fixture) != nil {
+		t.Fatal("invalid synthetic observation")
+	}
+	data, _ := json.Marshal(dispatch.Command{Action: "observe", RequestID: "repeated-lead", Observation: &dispatch.Observation{
+		Grant: 1, AuthorityRef: "external-assurance", Export: fixture.Observation,
+	}})
+	v := checkCommand(t, h, string(data))
+	if len(v.Leads) != 1 || s.read().sequence != 1 {
+		t.Fatal("repeated external lead created work")
+	}
+	if err := s.close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	h = s.handler(localHost)
+	if v := checkCommand(t, h, string(data)); len(v.Leads) != 1 || s.read().sequence != 1 {
+		t.Fatal("replay after recovery")
+	}
+	if postedCheck(h, "", "/api/checks", `{"action":"manual","request_id":"repeated-lead"}`).Code != 409 {
+		t.Fatal("idempotency key lost")
+	}
+}
+
+func TestDispatchLostJournalEntryBlocksRecovery(t *testing.T) {
+	dir := t.TempDir()
+	s, err := newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkCommand(t, s.handler(localHost), `{"action":"manual"}`)
+	if err := s.db.Update(func(tx *bolt.Tx) error {
+		j := tx.Bucket([]byte("dispatch/events/v1"))
+		key, _ := j.Cursor().First()
+		return j.Delete(key)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.close(); err != nil {
+		t.Fatal(err)
+	}
+	if stale, err := newSession(dir, ""); err == nil {
+		_ = stale.close()
+		t.Fatal("truncated history accepted")
+	}
+}
+
 func TestDispatchHistoryCannotRestoreAsFreshGrant(t *testing.T) {
 	dir := t.TempDir()
 	s, err := newSession(dir, "")
