@@ -42,6 +42,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/advisories.js", "advisories.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/delegation.js", "delegation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/receiver.js", "receiver.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/regression.js", "regression.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/usage.js", "usage.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/portable.js", "portable.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/sharing.js", "sharing.js", "text/javascript; charset=utf-8")
@@ -90,6 +91,7 @@ func (s *session) handler(host string) http.Handler {
 			api("POST /api/checks/receipt", manage, s.applyChecks)
 		}
 		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
+		api("GET /api/analysis/regression/pack", evidenceAccess, s.regressionPack)
 		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)
 		api("GET /api/analysis/{module}/alternate", manage, s.analysisExample)
 		api("GET /api/analysis/{module}/compare/{scenario}", manage, s.compareAnalysis)

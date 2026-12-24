@@ -63,7 +63,7 @@ function triageResults(rows,groups) {
     const badge=make("span",groups[v.group],"badge "+
       (["business","recurrence","risk","limit"].includes(v.group) ? "risk" : v.group==="incomplete" ? "pending" : ""));
     const why=triageWhy(v);
-    const decision=v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
+    const decision=v.group==="evaluation" ? evaluationWord(v.decision) : v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
     const timing=make("details",undefined,"refs");
     timing.append(make("summary",v.scope.tenant_id),make("small",v.scope.region+" · "+v.scope.environment),
       make("small",t.at+" · "+shortUTC(v.at)),make("small",t.known+" · "+shortUTC(v.known_at)));
@@ -77,7 +77,7 @@ function triagePage(initial) {
   const generation=request;
   const t=strings[lang];
   const groups={recurrence:t.reopened,business:copy("Business violation","业务异常"),risk:t.open,
-    limit:copy("Over budget","预算超限"),incomplete:t.pending,review:copy("Review","待复核"),monitor:copy("Monitor","持续观察")};
+    limit:copy("Over budget","预算超限"),evaluation:copy("Evaluation","评测异常"),incomplete:t.pending,review:copy("Review","待复核"),monitor:copy("Monitor","持续观察")};
   const {wrap,head}=page(triageTitle(),copy(
     "Cases and analysis findings share this list. A finding is one check or evidence gap. Several can concern the same event.",
     "这里汇总原有案件和各项核对结果。每条专项发现对应一项检查或缺口，同一事件可能产生多条发现。"));

@@ -204,7 +204,7 @@ function handoffPanel(c) {
 function auditPage(log) {
   const {wrap} = page(copy("Activity log", "操作日志"), copy("Latest 256 recorded actions. Total recorded ", "展示最近 256 项操作，已记录总数为 ") + log.total);
   const grid = table([copy("Time (UTC)", "时间（UTC）"), copy("Actor", "操作人"), copy("Action", "动作"), copy("Target", "对象"), strings[lang].subject], "audit-table");
-  const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件", analysis: "核对输入"};
+  const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件", analysis: "核对输入", regression_pack: "导出评测回放包"};
   names.dispatch = "入口检查";
   names.advisory = "载入公告";
   names.seen = "标为已读";
@@ -216,7 +216,7 @@ function auditPage(log) {
     const row = grid.body.insertRow();
     row.insertCell().textContent = time(item.at.replace(/\.\d+Z$/, "Z"));
     row.insertCell().textContent = item.actor + " · " + item.role;
-    row.insertCell().textContent = copy(item.action, names[item.action] || item.action);
+    row.insertCell().textContent = copy(item.action==="regression_pack" ? "Export regression replay" : item.action, names[item.action] || item.action);
     row.insertCell().textContent = item.target || "+" + (item.added || 0);
     const c = workspace.cases.find(c => c.id === item.case_id);
     const cell = row.insertCell();
