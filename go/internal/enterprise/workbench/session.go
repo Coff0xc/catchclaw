@@ -48,6 +48,7 @@ type snapshot struct {
 	analyses       map[string]analysis
 	refunds        map[string][]refundRecord
 	refundBytes    int
+	inbox          inbox
 	dispatchDigest string
 }
 
@@ -138,6 +139,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	next.analyses = old.analyses
 	next.refunds, next.refundBytes = old.refunds, old.refundBytes
 	next.dispatchDigest = old.dispatchDigest
+	next.inbox = old.inbox
 	return next, nil
 }
 

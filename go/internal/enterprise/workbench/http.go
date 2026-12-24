@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-//go:embed web/index.html web/*.js web/style.css
+//go:embed web/index.html web/*.js web/style.css web/home.css
 var web embed.FS
 
 // Handler serves a loaded workspace. The caller binds the exact loopback host
@@ -47,6 +47,9 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/crm.js", "crm.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/impact.js", "impact.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/navigation.js", "navigation.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/home.js", "home.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/home.css", "home.css", "text/css; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
 	api := func(pattern, permission string, fn http.HandlerFunc) {
@@ -57,6 +60,7 @@ func (s *session) handler(host string) http.Handler {
 			writeJSON(res, actor(req))
 		})
 		api("POST /api/sample", manage, s.importReports)
+		api("POST /api/cases/{id}/read", readCases, s.markRead)
 		api("POST /api/reports", manage, s.importReports)
 		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)
 		api("POST /api/cases/{id}/refund/{source}", verify, s.compareRefund)
@@ -79,6 +83,7 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/analysis/{module}/compare/{scenario}", manage, s.compareAnalysis)
 		api("POST /api/analysis/{module}/{source}", manage, s.runAnalysis)
 	}
+	api("GET /api/home", readCases, s.listCases)
 	api("GET /api/cases", readCases, s.listCases)
 	api("GET /api/cases/{id}", readCases, s.caseView)
 	api("GET /api/reports/{id}", evidenceAccess, s.original)
@@ -121,13 +126,14 @@ type workspaceView struct {
 	Reports     int                   `json:"reports"`
 	Cases       []Summary             `json:"cases"`
 	Assignments map[string]assignment `json:"assignments,omitempty"`
+	Overview    *overview             `json:"overview,omitempty"`
 	Assignees   []string              `json:"assignees,omitempty"`
 }
 
 func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
-	w := s.read()
 	p := actor(req)
-	view := workspaceView{Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil, Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts), Cases: w.summaries, Assignments: w.assignments}
+	w, home := s.overviewSnapshot(req.URL.Path == "/api/home" && s.interactive, p)
+	view := workspaceView{Overview: home, Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil, Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts), Cases: w.summaries, Assignments: w.assignments}
 	view.Checks = s.checks != nil
 	if view.Protected {
 		view.Scope = &s.access.scope

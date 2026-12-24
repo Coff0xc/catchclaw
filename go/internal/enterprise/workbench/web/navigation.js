@@ -1,0 +1,81 @@
+"use strict";
+
+const navPaths = {
+  home: "M3 4h7v9H3zM14 4h7v5h-7zM3 17h7v3H3zM14 13h7v7h-7z",
+  checks: "M5 4h14v17H5zM9 2h6v4H9zM8 13l3 3 5-6",
+  cases: "M5 5h14v14H5zM9 9h6M9 13h4M9 16h2",
+  reviews: "M20 10V5l-5-2H4v8q0 7 8 10 8-3 8-10M8 11l3 3 5-6",
+  advisories: "M3 9v6h4l11 4V5L7 9zM7 15l2 5h3l-2-4M21 10v4",
+  assets:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9",
+  controls:"M3 6h8m4 0h6M3 12h3m4 0h11M3 18h10m4 0h4M11 4h4v4h-4zM6 10h4v4H6zM13 16h4v4h-4z",
+  relations:"M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
+  sources:"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
+  delegation:"M3 8h16l-4-4m4 4-4 4M21 16H5l4-4m-4 4 4 4",
+  portable:"M3 12h4l3-8 4 16 3-8h4",
+  sharing:"M13 5h6v6M19 5 9 15M10 5H4v15h15v-6",
+  crm:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2",
+  impact:"M5 20V10m7 10V4m7 16v-6M3 20h18",
+  audit:"M4 11a8 8 0 1 1 2 7M4 5v6h5M12 7v5l3 2",
+  reload:"M4 11a8 8 0 1 1 2 7M4 5v6h5",
+  menu:"M4 6h16M4 12h16M4 18h16",
+  arrow:"M4 12h15m-6-6 6 6-6 6",
+  seen:"M5 12l5 5 9-10"
+};
+
+function glyph(id) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("class","glyph");
+  const line = document.createElementNS(ns, "path");
+  line.setAttribute("d",navPaths[id] || navPaths.cases);
+  svg.append(line);
+  return svg;
+}
+
+function navigation(route) {
+  const t = strings[lang];
+  const live = workspace.interactive;
+  const operations = [];
+  if (live) operations.push(["home",copy("Overview","工作概览")]);
+  if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")]);
+  operations.push(["cases",t.cases],["reviews",t.reviews]);
+  if (live) operations.push(["advisories",copy("Advisories","供应链公告")]);
+  const groups = [[copy("Workspace","处置工作区"), operations]];
+  if (live) {
+    groups.push([copy("Inventory","资产与证据"),Object.entries(catalogLabels())]);
+    groups.push([copy("Investigations","专项核对"),Array.from(reportViews, ([id,v]) => [id,v.title()])]);
+    if (permitted("audit")) groups.push([copy("Administration","管理"),[["audit",copy("Activity log","操作日志")]]]);
+  }
+  const selected = ({case:"cases",review:"reviews",asset:"assets"})[route] || route || (live ? "home" : "cases");
+  const nav = byId("nav");
+  nav.setAttribute("aria-label", t.workbench);
+  const links = make("div",undefined,"nav-panel");
+  links.id = "nav-panel";
+  const toggle = make("button",undefined,"nav-toggle");
+  toggle.type = "button";
+  toggle.id = "nav-toggle";
+  toggle.setAttribute("aria-expanded","false");
+  toggle.setAttribute("aria-controls",links.id);
+  toggle.append(glyph("menu"),copy("Menu","导航"));
+  toggle.onclick = () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  for (const [title,items] of groups) {
+    if (live) links.append(make("div",title,"nav-group"));
+    for (const [id,label] of items) {
+      const item = link("", "#" + id);
+      item.id = id + "-link";
+      item.append(glyph(id),label);
+      if (selected === id) {
+        item.setAttribute("aria-current","page");
+        toggle.append(make("span",label));
+      }
+      item.addEventListener("click", () => toggle.setAttribute("aria-expanded","false"));
+      links.append(item);
+    }
+  }
+  if (workspace.scope) {
+    links.append(make("small", [workspace.scope.tenant_id,workspace.scope.region,workspace.scope.environment].join(" / "), "scope-note"));
+  }
+  nav.replaceChildren(toggle, links);
+}

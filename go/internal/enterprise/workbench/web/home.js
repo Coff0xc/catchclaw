@@ -1,0 +1,286 @@
+"use strict";
+
+function shortUTC(value) {
+  return time(value?.replace(/\.\d+Z$/, "Z"));
+}
+
+function homePage() {
+  const o = workspace.overview;
+  const empty = !workspace.cases.length && !Object.keys(o.analyses).length && !o.checks?.round;
+  const {wrap,head} = page(empty ? copy("Start an investigation","从一条风险开始") : copy("Risk overview","风险概览"));
+  wrap.classList.add("home");
+  const refresh = button(copy("Refresh","刷新"), () => render());
+  refresh.prepend(glyph("reload"));
+  const bar = make("div",undefined,"panel-title");
+  bar.append(head.firstElementChild,refresh);
+  head.append(bar);
+  if (empty) {
+    head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. No external systems are contacted.",
+      "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。整个过程不连接外部系统。")));
+    if (permitted("operate")) importPanel(wrap);
+    else wrap.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
+      "当前工作区还没有报告。处置人员导入材料或启动检查后，你可以在这里查看结果。"),"notice"));
+    wrap.append(startPaths());
+    return wrap;
+  }
+  const names = {sample:copy("Built-in exercise","内置演练"),import:copy("Local reports","本地报告"),
+    verify:copy("Recalculation","复算"),dispatch:copy("Scheduled or manual check","入口检查"),advisory:copy("Advisory exercise","公告演练")};
+  const title = o.last ? [copy("Last report import","最近导入"),names[o.last.source] || o.last.source,shortUTC(o.last.at)].join(" · ") :
+    copy("No case reports loaded. Analyses have their own evidence windows.","尚未载入案件报告。专项核对单独列出证据时点。");
+  head.append(make("p",title,"overview-date"));
+  if (workspace.cases.length) {
+    const rows = noticeRows(o);
+    const list = inboxPanel(rows);
+    wrap.append(list.indicators);
+    if (feedback?.error) wrap.append(make("p",feedback.error,"notice"));
+    const columns=make("div",undefined,"overview-columns");
+    const side=make("div",undefined,"overview-side");
+    if (o.checks) side.append(checkCoverage(o.checks));
+    side.append(homeSources(o));
+    columns.append(list.panel,side);
+    wrap.append(columns);
+  } else {
+    if (o.checks) wrap.append(checkCoverage(o.checks));
+    wrap.append(homeSources(o));
+    if (permitted("operate")) importPanel(wrap);
+  }
+  wrap.append(analysisWindows(o),startPaths());
+  return wrap;
+}
+
+function startPaths() {
+  const section = make("section",undefined,"intro-paths");
+  section.append(make("h2",copy("Follow a case","按场景核查")));
+  const grid = make("div",undefined,"path-grid");
+  function path(id, title, note) {
+    const a = link("","#"+id,"scenario");
+    a.append(glyph(id),make("strong",title),make("span",note),glyph("arrow"));
+    grid.append(a);
+  }
+  if (workspace.checks) path("checks",copy("Gateway policy changed","网关策略变更"),
+    copy("Check five endpoints, resolve a missing receipt and claim a new lead.","核对五个入口，追查一份缺失回执，认领新线索。"));
+  if (workspace.checks) path("advisories",copy("One advisory, three deployments","一条公告，三个部署"),
+    copy("Find the running versions and trace an upgrade that was rolled back.","查清实际运行版本，追踪一次修复后的回退。"));
+  if (!workspace.scope || (workspace.scope.tenant_id==="demo-eu" && workspace.scope.region==="eu-demo" && workspace.scope.environment==="prod-sim")) path("crm",copy("Reduce CRM write access","收回多余的 CRM 写权限"),
+    copy("Check the approved change, readback and legitimate customer requests.","核实事前批准、生效权限和原有业务能否正常办理。"));
+  else path("assets",copy("Review your AI inventory","核对 AI 资产"),
+    copy("Trace a deployment to its owner, active controls and evidence sources.","从部署追溯责任人、控制措施和证据来源。"));
+  section.append(grid);
+  return section;
+}
+
+function noticeRows(o) {
+  const cases = new Map(workspace.cases.map(c => [c.id,c]));
+  return o.notices.map(n => {
+    const c=cases.get(n.id), a=workspace.assignments?.[n.id];
+    const current=a && (!a.round || a.round===c.lifecycle?.round);
+    return {n,c,a,mine:current && a.assignee===workspace.actor.name,
+      overdue:current && Date.parse(a.due_at)<=Date.now()};
+  });
+}
+
+function inboxPanel(rows) {
+  const t = strings[lang];
+  const names = {
+    recurrence:copy("Investigate the recurrence","核查修复后复发的原因"),business:copy("Check the business impact","核实违规造成的业务影响"),
+    risk:copy("Plan a fix","安排修复"),incomplete:copy("Resolve evidence gaps","补齐缺失或冲突的证据"),
+    review:copy("Request independent verification","安排独立复核"),monitor:copy("Monitor for changes","持续观察")
+  };
+  const matches = {
+    latest:r=>r.n.latest, unread:r=>r.n.unread, mine:r=>r.mine, overdue:r=>r.overdue,
+    all:()=>true, critical:r=>r.n.priority<=1, confirmed:r=>r.n.priority===2,
+    incomplete:r=>r.n.reason==="incomplete", review:r=>r.n.reason==="review"
+  };
+  const labels = {latest:copy("Latest batch","本次变化"),unread:copy("Unread","我的未读"),mine:copy("Assigned to me","分给我"),
+    overdue:copy("Overdue","已逾期"),all:t.all,critical:copy("Reopened or business violation","复发或业务异常"),
+    confirmed:copy("Other confirmed risks","其他已确认风险"),incomplete:t.pending,review:copy("Awaiting review","待复核")};
+  const indicators = make("div",undefined,"overview-stats");
+  const list=make("section",undefined,"panel inbox");
+  const bar = make("div",undefined,"panel-title inbox-title");
+  const count = make("span");
+  count.setAttribute("role","status");
+  const go = link(t.cases + " · " + rows.length,"#cases");
+  go.append(glyph("arrow"));
+  bar.append(make("h2",copy("Case updates","案件变化")),go);
+  const choices=make("div",undefined,"inbox-tabs");
+  const body=make("div",undefined,"inbox-list");
+  const more=make("div",undefined,"actions pager");
+  const explanation=make("div",undefined,"inbox-note");
+  explanation.append(count,make("small",copy("Marking as read only affects your view.","标为已读只改变个人阅读进度。")));
+  list.append(bar,choices,explanation,body,more);
+  let filter="latest", start=0;
+  const size=7;
+  function refresh() {
+    const visible=rows.filter(matches[filter]);
+    if (start>=visible.length) start=Math.max(0,start-size);
+    for (const f of [indicators,choices]) {
+      for (const b of f.children) b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
+    }
+    count.textContent=["latest","all"].includes(filter)
+      ? copy("Monitoring · ","持续观察 · ")+visible.filter(r=>r.n.reason==="monitor").length
+      : labels[filter]+" · "+visible.length;
+    body.replaceChildren();
+    if (!visible.length) body.append(make("p",filter==="latest" ?
+      copy("No case changed in the last report batch. Check coverage and earlier unread items.","最近一批报告没有改变案件结论。仍可查看来源覆盖和以前的未读提醒。") :
+      copy("No matching updates.","没有符合条件的变化。"),"empty"));
+    for (const row of visible.slice(start,start+size)) body.append(inboxRow(row,names,refresh));
+    more.replaceChildren();
+    if (visible.length>size) {
+      const prev=button(copy("Previous","上一页"),()=>{start-=size;refresh()});
+      const next=button(copy("Next","下一页"),()=>{start+=size;refresh()});
+      prev.disabled=start===0;
+      next.disabled=start+size>=visible.length;
+      more.append(prev,make("small",(start+1)+"–"+Math.min(visible.length,start+size)+" / "+visible.length),next);
+    }
+    for (const b of choices.children) b.textContent=labels[b.dataset.filter]+" "+rows.filter(matches[b.dataset.filter]).length;
+  }
+  for (const id of ["critical","confirmed","incomplete","review","latest","unread","mine","overdue","all"]) {
+    const b=button("",()=>{filter=id;start=0;refresh()});
+    b.dataset.filter=id;
+    if (["critical","confirmed","incomplete","review"].includes(id)) {
+      b.append(make("strong",rows.filter(matches[id]).length),make("span",labels[id]));
+      indicators.append(b);
+    } else choices.append(b);
+  }
+  refresh();
+  return {indicators,panel:list};
+}
+
+function inboxRow({n,c,a,overdue},names,refresh) {
+  const row=make("article",undefined,"inbox-item");
+  row.dataset.case=c.id;
+  row.dataset.priority=n.priority;
+  const info=make("div",undefined,"inbox-context");
+  const title=make("div",undefined,"actions");
+  title.append(link(c.subject,"#case/"+c.id,"case-link"),status(c.decision));
+  const label=c.lifecycle.close_recommended ? copy("Confirm closure recommendation","确认关单建议") : names[n.reason];
+  const owner=a ? [a.assignee,assignmentInfo(c,a)].join(" · ") : c.owner;
+  info.append(title, make("span",[label,owner].filter(Boolean).join(" · "),overdue ? "late" : ""),
+    make("small",[strings[lang][c.kind],c.context,shortUTC(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+shortUTC(n.known_at) : null].filter(Boolean).join(" · ")));
+  const seen=make("div",undefined,"seen");
+  row.append(info,seen);
+  if (!n.unread) {
+    seen.append(glyph("seen"),copy("Read","已读"));
+    return row;
+  }
+  const mark=button(copy("Mark read","标为已读"),async()=>{
+    const generation=accessGeneration;
+    mark.disabled=true;
+    try {
+      await submit("/api/cases/"+n.id+"/read",JSON.stringify({revision:n.revision}));
+      if (generation===accessGeneration && row.isConnected) {
+        n.unread=false;
+        refresh();
+      }
+    } catch {
+      if (generation!==accessGeneration || !row.isConnected) return;
+      const error=make("p",copy("Could not save. Refresh and check the latest update.","保存失败，请刷新后核对最新变化。"),"notice");
+      error.setAttribute("role","alert");
+      info.append(error);
+    }
+  });
+  mark.dataset.action="mark-read";
+  mark.setAttribute("aria-label",mark.textContent+" · "+c.subject);
+  seen.append(mark);
+  return row;
+}
+
+function checkCoverage(v) {
+  const box=panel(copy("Ingress coverage","入口覆盖"));
+  box.classList.add("overview-checks");
+  if (v.schedule_error || !v.authorized) box.append(make("p",v.schedule_error ?
+    copy("Update failed. Check the last successful round and source grant.","更新失败。请检查上次成功的结果和来源授权。") :
+    copy("Source access was revoked. Review the scope before renewing.","来源授权已撤销。请先复核范围再续授权。"),"notice"));
+  if (v.authorized && v.round) {
+    const group=new Map();
+    for (const task of v.tasks) for (const r of task.requests || []) {
+      const key=r.role;
+      if (!group.has(key)) group.set(key,{ok:0,total:0,missing:[]});
+      const row=group.get(key);
+      row.total++;
+      if (r.status==="reported") row.ok++;
+      else row.missing.push(task.subject);
+    }
+    const c=v.coverage;
+    box.append(make("strong",c.verified+" / "+c.total+" "+copy("verified","已核实"),"coverage-total"));
+    box.append(make("small",copy("Round ","第 ")+v.round+copy(" · "," 轮 · ")+shortUTC(v.last_at)));
+    const meter=make("progress");
+    meter.max=c.total || 1;
+    meter.value=c.verified;
+    meter.setAttribute("aria-label",copy("Verified endpoints","已核实入口"));
+    box.append(meter);
+    for (const [role,r] of group) {
+      const row=make("div",undefined,"source-count");
+      row.append(make("span",strings[lang].roles[role] || checkLabels()[role] || role),make("strong",r.ok+" / "+r.total));
+      box.append(row);
+      if (r.missing.length) box.append(make("small",copy("Missing · ","缺回执 · ")+r.missing.join(", "),"late"));
+    }
+    if (c.overdue) box.append(make("p",copy("Overdue checks · ","超时检查 · ")+c.overdue,"late"));
+    const leads=(v.leads || []).filter(l=>l.status==="pending").sort((a,b)=>Date.parse(a.first_seen)-Date.parse(b.first_seen));
+    if (leads.length) {
+      const area=make("div",undefined,"home-leads");
+      area.append(make("h3",copy("Unclaimed leads","待认领线索")+" · "+leads.length));
+      for (const l of leads) {
+        const mins=Math.max(0,Math.floor((Date.now()-Date.parse(l.first_seen))/60000));
+        const duration=mins>=1440 ? Math.floor(mins/1440)+copy(" d "," 天 ")+Math.floor(mins%1440/60)+copy(" h"," 小时") :
+          mins>=60 ? Math.floor(mins/60)+copy(" h "," 小时 ")+(mins%60)+copy(" min"," 分钟") : mins+copy(" min"," 分钟");
+        const age=make("small",copy("First seen ","首次发现于 ")+duration+copy(" ago","前")+" · "+l.owner);
+        age.title=shortUTC(l.first_seen);
+        area.append(link(l.subject,"#checks"),age);
+      }
+      box.append(area);
+    }
+  } else if (v.authorized) box.append(make("p",copy("No completed round. Preview the scope and evidence providers first.",
+    "尚无已完成的检查。可先预览纳管入口和证据来源。"),"muted"));
+  box.append(link(copy("View checks","查看检查任务"),"#checks","action"));
+  return box;
+}
+
+function homeSources(o) {
+  const section=panel(copy("Evidence coverage","证据覆盖"));
+  section.classList.add("overview-checks");
+  if (o.assets) {
+    const a=o.assets;
+    const sources=o.sources || [];
+    const missing=sources.filter(s=>s.state!=="reported");
+    section.append(make("strong",(sources.length-missing.length)+" / "+sources.length+" "+copy("current sources","当前有效来源"),"coverage-total"),
+      make("small",copy("At the catalog cutoff · ","资产清单截止时间 · ")+shortUTC(o.analyses.catalog.at)));
+    const states=make("div",undefined,"source-count");
+    states.append(make("span",copy("Assets covered","已核实资产")),make("strong",a.covered+" / "+a.registered));
+    section.append(states);
+    for (const s of missing) section.append(make("small",s.id+" · "+catalogReason("source_"+s.state),"late"));
+    section.append(link(copy("View sources","查看证据来源"),"#sources","action"));
+  } else section.append(make("p",copy("No asset inventory loaded. Source coverage is unknown.","尚未导入资产清单，无法判断来源覆盖。"),"muted"),
+    link(copy("Open inventory","打开资产清单"),"#assets","action"));
+  const uncertain=workspace.cases.filter(c=>c.kind==="supply" && c.lifecycle?.risk==="unknown");
+  if (uncertain.length) {
+    const detail=make("details",undefined,"uncertain-deployments");
+    detail.append(make("summary",copy("Unconfirmed deployments","待核部署")+" · "+uncertain.length));
+    for (const c of uncertain) detail.append(link(c.subject,"#case/"+c.id));
+    section.append(detail);
+  }
+  return section;
+}
+
+function analysisWindows(o) {
+  const box=panel(copy("Separate analyses","专项核对"));
+  const records=Object.entries(o.analyses);
+  if (!records.length) {
+    box.append(make("p",copy("You can compare permissions, delegated actions or sharing records here. These checks have their own scope.",
+      "可单独检查权限、跨 Agent 委托和对外共享。每项分析保留自己的范围和证据时点。"),"muted"));
+    const actions=make("div",undefined,"actions");
+    for (const [id,v] of reportViews) actions.append(link(v.title(),"#"+id,"action"));
+    box.append(actions);
+    return box;
+  }
+  box.append(make("p",copy("These evidence windows are separate from case totals.","以下分析按各自的证据时点展示，结果不计入案件总数。"),"muted"));
+  const grid=make("div",undefined,"analysis-windows");
+  for (const [id,w] of records) {
+    const a=link("",id==="catalog" ? "#assets" : "#"+id);
+    a.append(make("strong",id==="catalog" ? catalogLabels().assets : reportViews.get(id)?.title() || id),
+      make("small",[w.scope.tenant_id,shortUTC(w.known_at),w.transient ? copy("Temporary","临时结果") : ""].filter(Boolean).join(" · ")));
+    grid.append(a);
+  }
+  box.append(grid);
+  return box;
+}

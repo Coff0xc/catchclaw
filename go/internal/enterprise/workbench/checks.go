@@ -53,6 +53,10 @@ type checkView struct {
 func (s *session) viewChecks() checkView {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return s.checkViewLocked()
+}
+
+func (s *session) checkViewLocked() checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
 	scope := result.Scope
 	for _, t := range result.Tasks {

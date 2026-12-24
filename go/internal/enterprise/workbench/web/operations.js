@@ -114,23 +114,7 @@ function loginPage() {
 
 function workspaceNav(route) {
   const t = strings[lang];
-  const links = [["cases", t.cases], ["reviews", t.reviews]];
-  if (workspace.checks) links.unshift(["checks", copy("Checks","检查任务")]);
-  if (workspace.interactive) links.push(["advisories",copy("Advisories","供应链公告")]);
-  if (workspace.interactive) {
-    links.push(...Object.entries(catalogLabels()));
-    for (const [id, view] of reportViews) links.push([id, view.title()]);
-  }
-  if (workspace.interactive && permitted("audit")) links.push(["audit", copy("Activity log", "操作日志")]);
-  const selected = ({case: "cases", review:"reviews", asset:"assets"})[route] || route || "cases";
-  const nav = byId("nav");
-  nav.replaceChildren();
-  for (const [id, label] of links) {
-    const item = link(label, "#" + id);
-    item.id = id + "-link";
-    if (selected === id) item.setAttribute("aria-current", "page");
-    nav.append(item);
-  }
+  navigation(route);
   const out = byId("logout");
   scheduleAccessCheck();
   out.hidden = !workspace.protected;
@@ -138,10 +122,6 @@ function workspaceNav(route) {
   out.onclick = () => { accessError = false; clearAccess(); };
   const environment = workspace.persistent ? copy("Local storage · Synthetic", "本机存储 · 合成数据") : workspace.interactive ? t.session : t.environment;
   byId("environment").textContent = workspace.protected ? workspace.actor.name + " · " + environment : environment;
-  if (workspace.scope) {
-    const note = make("small", [workspace.scope.tenant_id, workspace.scope.region, workspace.scope.environment].join(" / "), "scope-note");
-    nav.append(note);
-  }
 }
 
 function inputField(label, value, type = "text") {
@@ -227,6 +207,7 @@ function auditPage(log) {
   const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件", analysis: "核对输入"};
   names.dispatch = "入口检查";
   names.advisory = "载入公告";
+  names.seen = "标为已读";
   names.refund = "退款复算";
   names["refund-report"] = "读取退款复算结果";
   names.brief = "生成交接摘要";

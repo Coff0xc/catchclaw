@@ -53,6 +53,8 @@ type activity struct {
 type change struct {
 	activity
 	lease          *accessLease
+	Changed        []string      `json:"changed,omitempty"`
+	ReadRevision   uint64        `json:"read_revision,omitempty"`
 	Files          []fileRecord  `json:"files,omitempty"`
 	Run            *reviewRun    `json:"run,omitempty"`
 	Refund         *refundRecord `json:"refund,omitempty"`
@@ -152,6 +154,7 @@ func (s *session) restore(tx *bolt.Tx) error {
 	}
 	next := s.current
 	var files []Artifact
+	publications := map[string]updateStamp{}
 	var past []change
 	latest := map[string]string{}
 	err := events.ForEach(func(key, data []byte) error {
@@ -165,7 +168,11 @@ func (s *session) restore(tx *bolt.Tx) error {
 			if ref.ID != "r"+strconv.Itoa(len(files)+1) || raw == nil || ref.Digest != evidence.HashBytes(raw) || len(files) >= maxReports {
 				return errInvalidState
 			}
+			publications[ref.ID] = record.stamp()
 			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
+		}
+		if err := next.inbox.apply(record, true); err != nil {
+			return err
 		}
 		next.recordActivity(record.activity, evidence.HashBytes(data))
 		if record.Action == "dispatch" {
@@ -193,6 +200,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 	next, err = next.merge(files)
 	if err != nil || len(next.Artifacts) != len(files) || !s.inScope(next) {
 		return errInvalidState
+	}
+	if err := next.migrateInbox(publications); err != nil {
+		return err
 	}
 	for _, record := range past {
 		c := next.byID[record.CaseID]
@@ -282,6 +292,10 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 		record.Files = append(record.Files, fileRecord{a.ID, a.Filename, evidence.HashBytes(a.Raw)})
 	}
 	record.Added = len(record.Files)
+	next.recordChanges(s.current, &record)
+	if err := next.inbox.apply(record, false); err != nil {
+		return err
+	}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err
