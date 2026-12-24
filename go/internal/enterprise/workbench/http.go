@@ -65,6 +65,7 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/session", readCases, func(res http.ResponseWriter, req *http.Request) {
 			writeJSON(res, actor(req))
 		})
+		api("POST /api/exercises/{profile}", manage, s.startExercise)
 		api("POST /api/sample", manage, s.importReports)
 		api("POST /api/cases/{id}/read", readCases, s.markRead)
 		api("GET /api/exceptions", readCases, s.exceptionQueue)

@@ -14,13 +14,15 @@ type analysisWindow struct {
 }
 
 type overview struct {
-	ExceptionCount int                       `json:"exception_count,omitempty"`
-	Notices        []notice                  `json:"notices"`
-	Last           *updateStamp              `json:"last,omitempty"`
-	Checks         *checkView                `json:"checks,omitempty"`
-	Analyses       map[string]analysisWindow `json:"analyses"`
-	Assets         *catalog.Summary          `json:"assets,omitempty"`
-	Sources        []catalog.SourceStatus    `json:"sources,omitempty"`
+	MissingTemporary []string                  `json:"missing_temporary,omitempty"`
+	Exercises        []guidedPlan              `json:"exercises,omitempty"`
+	ExceptionCount   int                       `json:"exception_count,omitempty"`
+	Notices          []notice                  `json:"notices"`
+	Last             *updateStamp              `json:"last,omitempty"`
+	Checks           *checkView                `json:"checks,omitempty"`
+	Analyses         map[string]analysisWindow `json:"analyses"`
+	Assets           *catalog.Summary          `json:"assets,omitempty"`
+	Sources          []catalog.SourceStatus    `json:"sources,omitempty"`
 }
 
 // Return the case list and the corresponding check round from one committed
@@ -38,6 +40,19 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 	}
 	s.mu.RUnlock()
 	o := &overview{ExceptionCount: len(w.exceptions), Notices: w.notices(p), Checks: checks, Analyses: map[string]analysisWindow{}}
+	// Use the bounded recent journal only for reminders. Expired results
+	// cannot be recovered from it or treated as active analyses.
+	missing := map[string]bool{}
+	for _, a := range w.audit {
+		_, active := w.analyses[a.Target]
+		if a.Action == "analysis" && modules[a.Target].transient && !active && !missing[a.Target] {
+			o.MissingTemporary = append(o.MissingTemporary, a.Target)
+			missing[a.Target] = true
+		}
+	}
+	if p.can(manage) {
+		o.Exercises = s.exercises(w)
+	}
 	if w.inbox.last.Revision != 0 {
 		o.Last = &w.inbox.last
 	}

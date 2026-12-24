@@ -190,19 +190,9 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "analysis outside the configured workspace scope", http.StatusForbidden)
 		return
 	}
-	if mod.transient {
-		// Redacted fields must not influence a revision visible to other roles.
-		result.digest, err = evidence.HashValue(struct {
-			Projection any
-			Workspace  bool
-		}{result.report, result.related != nil && result.related.Workspace})
-		if err != nil {
-			http.Error(res, "could not normalize the projection", http.StatusInternalServerError)
-			return
-		}
-	} else {
-		result.digest = evidence.HashBytes(raw)
-		result.raw = raw
+	if err := result.bindInput(mod, raw); err != nil {
+		http.Error(res, "could not normalize the projection", http.StatusInternalServerError)
+		return
 	}
 	next, err := s.saveAnalysis(name, mod, before, result, actor(req))
 	if err != nil {
@@ -236,14 +226,38 @@ func (s *session) saveAnalysis(name string, mod module, before snapshot, result 
 			delete(next.analyses, key)
 		}
 	}
-	event := logChange(p, "analysis", "", name)
-	if !mod.transient {
-		event.Analysis = &analysisRef{name, result.digest}
-	}
+	event := analysisChange(p, name, result)
 	if err := s.commit(next, event); err != nil {
 		return s.current, err
 	}
 	return next, nil
+}
+
+func (r *analysis) bindInput(mod module, raw []byte) error {
+	if mod.transient {
+		// Only the redacted, publishable fields can influence the visible revision.
+		digest, err := evidence.HashValue(struct {
+			Projection any
+			Workspace  bool
+		}{r.report, r.related != nil && r.related.Workspace})
+		if err != nil {
+			return err
+		}
+		r.digest = digest
+		r.raw = nil
+	} else {
+		r.digest = evidence.HashBytes(raw)
+		r.raw = raw
+	}
+	return nil
+}
+
+func analysisChange(p principal, name string, result analysis) change {
+	event := logChange(p, "analysis", "", name)
+	if !modules[name].transient {
+		event.Analysis = &analysisRef{name, result.digest}
+	}
+	return event
 }
 
 var analysisBucket = []byte("analysis-inputs")
