@@ -1,6 +1,7 @@
 package workbench
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"net/http"
@@ -24,36 +25,28 @@ func InteractiveHandler(host string) http.Handler {
 
 func (s *session) handler(host string) http.Handler {
 	mux := http.NewServeMux()
-	serveAsset := func(route, file, media string) {
-		raw, err := web.ReadFile("web/" + file)
-		if err != nil {
-			panic(err) // Compile-time embedded files must be present.
-		}
+	serve := func(route, media string, raw []byte) {
 		mux.HandleFunc("GET "+route, func(res http.ResponseWriter, _ *http.Request) {
 			res.Header().Set("Content-Type", media)
 			_, _ = res.Write(raw)
 		})
 	}
-	serveAsset("/{$}", "index.html", "text/html; charset=utf-8")
+	embedded := func(file string) []byte {
+		raw, err := web.ReadFile("web/" + file)
+		if err != nil {
+			panic(err)
+		}
+		return raw
+	}
+	serveAsset := func(route, file, media string) { serve(route, media, embedded(file)) }
+	scripts := moduleScripts(serveAsset)
+	index := bytes.Replace(embedded("index.html"), []byte("  <!--module-scripts-->"), []byte(scripts), 1)
+	serve("/{$}", "text/html; charset=utf-8", index)
 	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/audit.js", "audit.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/analysis.js", "analysis.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/catalog.js", "catalog.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/checks.js", "checks.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/advisories.js", "advisories.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/delegation.js", "delegation.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/receiver.js", "receiver.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/knowledge.js", "knowledge.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/governance.js", "governance.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/provenance.js", "provenance.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/rehearsal.js", "rehearsal.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/regression.js", "regression.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/usage.js", "usage.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/portable.js", "portable.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/sharing.js", "sharing.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/refund.js", "refund.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/crm.js", "crm.js", "text/javascript; charset=utf-8")
-	serveAsset("/assets/impact.js", "impact.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/navigation.js", "navigation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/exceptions.js", "exceptions.js", "text/javascript; charset=utf-8")

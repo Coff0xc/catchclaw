@@ -43,49 +43,186 @@ function glyph(id) {
   return svg;
 }
 
-function navigation(route) {
-  const t = strings[lang];
-  const live = workspace.interactive;
-  const operations = [];
-  if (live) operations.push(["home",copy("Overview","工作概览")],["triage",triageTitle()]);
+// Keep search local to permitted navigation entries. Never add report
+// evidence, imported labels or hidden administrative links to this index.
+const routeHints={
+  home:"overview start sample guided workspace 样例 演练 工作概览 开始",
+  triage:"all work items inbox assigned missing owner evidence 待办 缺证 认领",
+  checks:"checks dispatch perimeter changes schedule 入口 派发 检查 网关",
+  cases:"cases risk list search import refund 案件 风险 导入 退款",
+  reviews:"reviews repair recovery recurrence 修复 复核 复发",
+  exceptions:"acceptance expiration review 风险例外 到期",
+  advisories:"supply chain advisories plugins mcp dependencies 供应链 公告 插件 依赖",
+  assets:"catalog inventory endpoint deployments mcp 资产 清单 入口 部署",
+  sources:"coverage missing evidence 来源 证据 覆盖",
+  controls:"controls rules findings 配置 控制 规则",
+  relations:"graph relationships impact 关系 关联",
+  delegation:"agent task approval grant revoke handoff 委托 授权 审批 撤权",
+  portable:"spdx cyclonedx sbom otlp trace opentelemetry 清单 追踪 观测",
+  sharing:"external sharing guest tenant 外部共享 访客 租户",
+  crm:"crm permissions access approval revoke 权限 审批 撤权",
+  impact:"deployment business outcomes transfers 部署 影响 业务结果 传输",
+  receiver:"execution type tool limit refusal 工具 执行 额度 拒绝",
+  knowledge:"retrieval memory model document rag knowledge acl 知识库 记忆 文档 检索 撤权",
+  governance:"human review owner approval sign 责任人 变更 复核 签名",
+  provenance:"model provenance datasets build vex sbom 模型 来源 构建 数据集",
+  rehearsal:"recovery drill outage 恢复 演练 断流",
+  regression:"evaluation languages tests regression 多语言 回归 评测",
+  usage:"cost budget token models expense invoice 费用 结算 预算 账单",
+  audit:"audit trail log receipt export 操作日志 审计 回执 交付"
+};
+
+function navGroups() {
+  const t=strings[lang];
+  const operations=[];
+  if (workspace.interactive) operations.push(["home",copy("Overview","工作概览")],["triage",triageTitle()]);
   if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")]);
   operations.push(["cases",t.cases],["reviews",t.reviews]);
-  if (live) operations.push(["advisories",copy("Advisories","供应链公告")]);
-  if (live) operations.push(["exceptions",copy("Exceptions","风险例外")]);
-  const groups = [[copy("Workspace","处置工作区"), operations]];
-  if (live) {
-    groups.push([copy("Inventory","资产与证据"),Object.entries(catalogLabels())]);
-    groups.push([copy("Investigations","专项核对"),Array.from(reportViews, ([id,v]) => [id,v.title()])]);
-    if (permitted("audit")) groups.push([copy("Administration","管理"),[["audit",copy("Activity log","操作日志")]]]);
+  if (!workspace.interactive) return [["",operations]];
+  operations.push(["advisories",copy("Advisories","供应链公告")],["exceptions",copy("Exceptions","风险例外")]);
+  const areas=new Map([
+    ["inventory",[copy("Assets & sources","资产与来源"),Object.entries(catalogLabels())]],
+    ["data",[copy("Data access","数据访问"),[]]],
+    ["operations",[copy("Agent actions","Agent 业务行为"),[]]],
+    ["assurance",[copy("Testing & governance","验证与治理"),[]]]
+  ]);
+  for (const script of document.querySelectorAll("script[data-module]")) {
+    const {module,section,retention}=script.dataset;
+    if (module==="catalog" || section==="case") continue;
+    const view=reportViews.get(module);
+    if (view && areas.has(section)) areas.get(section)[1].push([module,view.title(),retention]);
   }
-  const selected = ({case:"cases",review:"reviews",asset:"assets",exception:"exceptions"})[route] || route || (live ? "home" : "cases");
-  const nav = byId("nav");
-  nav.setAttribute("aria-label", t.workbench);
-  const links = make("div",undefined,"nav-panel");
-  links.id = "nav-panel";
-  const toggle = make("button",undefined,"nav-toggle");
-  toggle.type = "button";
-  toggle.id = "nav-toggle";
+  const groups=[[copy("Workspace","处置工作区"),operations],...areas.values()];
+  if (permitted("audit")) groups.push([copy("Administration","管理"),[["audit",copy("Activity log","操作日志")]]]);
+  return groups;
+}
+
+function navigation(route) {
+  const live=workspace.interactive;
+  const selected=({case:"cases",review:"reviews",asset:"assets",exception:"exceptions"})[route] || route || (live ? "home" : "cases");
+  const nav=byId("nav");
+  nav.setAttribute("aria-label",strings[lang].workbench);
+  const links=make("div",undefined,"nav-panel");
+  links.id="nav-panel";
+  const toggle=make("button",undefined,"nav-toggle");
+  toggle.type="button";
+  toggle.id="nav-toggle";
   toggle.setAttribute("aria-expanded","false");
   toggle.setAttribute("aria-controls",links.id);
   toggle.append(glyph("menu"),copy("Menu","导航"));
-  toggle.onclick = () => toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
-  for (const [title,items] of groups) {
-    if (live) links.append(make("div",title,"nav-group"));
-    for (const [id,label] of items) {
-      const item = link("", "#" + id);
-      item.id = id + "-link";
-      item.append(glyph(id),label);
-      if (selected === id) {
+  toggle.onclick=()=>toggle.setAttribute("aria-expanded",String(toggle.getAttribute("aria-expanded")!=="true"));
+  const groups=[];
+  for (const [title,items] of navGroups()) {
+    const group=make(live ? "details" : "div",undefined,"nav-section");
+    const matched=items.some(([id])=>id===selected);
+    group.open=groups.length===0 || matched || items.length===1;
+    if (live) group.append(make("summary",title,"nav-group"));
+    const entries=[];
+    for (const [id,label,retention] of items) {
+      const item=link("","#"+id);
+      item.id=id+"-link";
+      item.append(glyph(id),make("span",label));
+      if (workspace.persistent && retention==="temporary") {
+        const tag=make("small",copy("Temp","临时"),"nav-temp");
+        tag.title=copy("Clears on restart","重启后需要重新载入");
+        item.append(tag);
+      }
+      if (id===selected) {
         item.setAttribute("aria-current","page");
         toggle.append(make("span",label));
       }
-      item.addEventListener("click", () => toggle.setAttribute("aria-expanded","false"));
-      links.append(item);
+      item.addEventListener("click",()=>toggle.setAttribute("aria-expanded","false"));
+      group.append(item);
+      entries.push({item,terms:[title,label,id,routeHints[id]||""].join(" ").toLowerCase()});
     }
+    groups.push({group,entries});
   }
-  if (workspace.scope) {
-    links.append(make("small", [workspace.scope.tenant_id,workspace.scope.region,workspace.scope.environment].join(" / "), "scope-note"));
+  if (live) links.append(navSearch(groups,toggle));
+  links.append(...groups.map(v=>v.group));
+  if (workspace.scope) links.append(make("small",[workspace.scope.tenant_id,workspace.scope.region,workspace.scope.environment].join(" / "),"scope-note"));
+  nav.replaceChildren(toggle,links);
+  if (live && matchedBelow(links)) {
+    const current=links.querySelector("[aria-current]");
+    links.scrollTop=Math.max(0,current.offsetTop-links.clientHeight*.65);
   }
-  nav.replaceChildren(toggle, links);
 }
+
+function matchedBelow(links) {
+  const current=links.querySelector("[aria-current]");
+  return links.clientHeight && current && current.getBoundingClientRect().bottom>links.getBoundingClientRect().bottom;
+}
+
+function navSearch(groups,toggle) {
+  const box=make("div",undefined,"nav-search");
+  const field=make("input");
+  field.id="nav-search";
+  field.type="search";
+  field.autocomplete="off";
+  field.maxLength=80;
+  field.placeholder=copy("Find a page","搜索页面");
+  field.setAttribute("aria-label",field.placeholder);
+  field.setAttribute("aria-keyshortcuts","/");
+  const note=make("small");
+  note.setAttribute("role","status");
+  const key=make("kbd","/");
+  key.setAttribute("aria-hidden","true");
+  const row=make("label");
+  row.append(field,key);
+  box.append(row,note);
+  let before,first;
+  function refresh() {
+    const words=field.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    first=undefined;
+    let count=0;
+    if (words.length && !before) before=groups.map(g=>g.group.open);
+    groups.forEach(({group,entries},idx)=>{
+      let shown=false;
+      for (const {item,terms} of entries) {
+        item.hidden=!words.every(w=>terms.includes(w));
+        if (!item.hidden) {
+          shown=true;
+          first ||= item;
+          count++;
+        }
+      }
+      group.hidden=!shown;
+      if (before) group.open=words.length ? shown : before[idx];
+    });
+    if (!words.length) before=undefined;
+    key.hidden=!!field.value;
+    note.hidden=!words.length;
+    note.textContent=count ? count+copy(" matches"," 个匹配页面") : copy("No matching pages","没有匹配的页面");
+  }
+  field.oninput=refresh;
+  field.onkeydown=e=>{
+    if (e.isComposing) return;
+    if (e.key==="Escape") {
+      e.preventDefault();
+      if (field.value) {
+        field.value="";
+        refresh();
+      } else {
+        toggle.setAttribute("aria-expanded","false");
+        if (toggle.getClientRects().length) toggle.focus();
+        else main.focus({preventScroll:true});
+      }
+    } else if ((e.key==="Enter" || e.key==="ArrowDown") && first) {
+      e.preventDefault();
+      if (e.key==="Enter") first.click();
+      else first.focus();
+    }
+  };
+  refresh();
+  return box;
+}
+
+document.addEventListener("keydown",e=>{
+  if (e.defaultPrevented || e.isComposing || e.key!=="/" || e.ctrlKey || e.metaKey || e.altKey ||
+    e.target.isContentEditable || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+  const field=byId("nav-search");
+  if (!field) return;
+  e.preventDefault();
+  byId("nav-toggle").setAttribute("aria-expanded","true");
+  field.focus();
+  field.select();
+});
