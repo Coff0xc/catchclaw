@@ -37,6 +37,7 @@ var modules = map[string]module{
 	"crm":        crmModule(),
 	"impact":     impactModule(),
 	"receiver":   receiverModule(),
+	"governance": governanceModule(),
 	"provenance": provenanceModule(),
 	"rehearsal":  rehearsalModule(),
 	"regression": regressionModule(),
