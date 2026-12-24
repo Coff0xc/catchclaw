@@ -1,0 +1,254 @@
+package workbench
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+const (
+	recoveryUsage    = "workbench --recovery backup|restore --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--expect sha256:...]"
+	recoveryFile     = "snapshot.bin"
+	localJournalFile = "workspace.db"
+)
+
+var (
+	errRecoveryInput   = errors.New("expected one private scoped workspace or snapshot directory and an unused destination")
+	errRecoveryAccess  = errors.New("a current, scoped administrator grant from a separate private token file is required")
+	errRecoveryInvalid = errors.New("invalid, unsupported, unavailable or unverified offline workspace snapshot")
+	errRecoveryWrite   = errors.New("could not publish a verified copy into a new private directory")
+)
+
+// An offline drill does not expose an HTTP route or construct a scheduler.
+// Only paths and the required scope go to the reader. Neither credentials nor
+// policy contents belong to the snapshot, command line or result.
+type recoverySource struct {
+	Source    string
+	Access    string
+	TokenFile string
+	Scope     boundary
+}
+
+type recoveryRequest struct {
+	recoverySource
+	Action   string
+	Target   string
+	Expected string
+}
+
+type recoveryReport struct {
+	Schema           string   `json:"schema"`
+	Mode             string   `json:"mode"`
+	Action           string   `json:"action"`
+	Scope            boundary `json:"scope"`
+	Digest           string   `json:"snapshot_digest"`
+	Bytes            int      `json:"snapshot_bytes"`
+	Head             string   `json:"journal_head"`
+	Sequence         uint64   `json:"journal_entries"`
+	Cases            int      `json:"cases"`
+	Originals        int      `json:"originals"`
+	Analyses         int      `json:"analysis_inputs"`
+	DispatchEvents   int      `json:"dispatch_events"`
+	Verified         bool     `json:"verified"`
+	SchedulerStarted bool     `json:"scheduler_started"`
+}
+
+func parseRecovery(args []string) (recoveryRequest, error) {
+	var r recoveryRequest
+	if len(args) == 0 || len(args)%2 == 0 || (args[0] != "backup" && args[0] != "restore") {
+		return r, errors.New(recoveryUsage)
+	}
+	r.Action = args[0]
+	options := map[string]*string{"--source": &r.Source, "--target": &r.Target, "--access": &r.Access, "--token-file": &r.TokenFile,
+		"--tenant": &r.Scope.TenantID, "--region": &r.Scope.Region, "--environment": &r.Scope.Environment}
+	if r.Action == "restore" {
+		options["--expect"] = &r.Expected
+	}
+	for n := 1; n < len(args); n += 2 {
+		field := options[args[n]]
+		if field == nil || args[n+1] == "" || strings.HasPrefix(args[n+1], "--") {
+			return r, errors.New(recoveryUsage)
+		}
+		*field = args[n+1]
+		delete(options, args[n])
+	}
+	if len(options) != 0 || !r.Scope.valid() || (r.Action == "restore" && !evidence.IsHash(r.Expected)) {
+		return r, errors.New(recoveryUsage)
+	}
+	for _, field := range []*string{&r.Source, &r.Target, &r.Access, &r.TokenFile} {
+		path, err := filepath.Abs(*field)
+		if err != nil || !localRecoveryPath(path) {
+			return r, errRecoveryInput
+		}
+		*field = path
+	}
+	return r, nil
+}
+
+// RunRecovery is deliberately separate from browser setup and policy creation.
+func RunRecovery(args []string, output, diagnostics io.Writer) error {
+	if len(args) == 1 && args[0] == "--help" {
+		_, err := fmt.Fprintln(diagnostics, recoveryUsage)
+		return err
+	}
+	if len(args) == 1 && args[0] == recoveryWorker {
+		return runRecoveryReader(os.Stdin, output)
+	}
+	req, err := parseRecovery(args)
+	if err != nil {
+		return err
+	}
+	result, err := req.run()
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(output).Encode(result)
+}
+
+func (r recoveryRequest) run() (recoveryReport, error) {
+	var result recoveryReport
+	guard, err := r.authorize()
+	if err != nil {
+		return result, err
+	}
+	input, output := localJournalFile, recoveryFile
+	if r.Action == "restore" {
+		input, output = recoveryFile, localJournalFile
+	}
+	source, err := r.sourceInfo(input)
+	if err != nil || !r.freshTarget() {
+		return result, errRecoveryInput
+	}
+	var raw []byte
+	if r.Action == "backup" {
+		raw, err = isolatedSnapshot(r.recoverySource)
+	} else {
+		raw, err = readRecoveryFile(filepath.Join(r.Source, input), source, maxRecoveryBytes)
+	}
+	if err != nil || len(raw) == 0 || guard.containsSecrets(raw) {
+		return result, errRecoveryInvalid
+	}
+	digest := evidence.HashBytes(raw)
+	if r.Action == "restore" && r.Expected != digest {
+		return result, errRecoveryInvalid
+	}
+	blocks, err := decodeSnapshot(raw, r.Scope)
+	if err != nil {
+		return result, errRecoveryInvalid
+	}
+	if !guard.current() {
+		return result, errRecoveryAccess
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(r.Target), ".catchclaw-recovery-")
+	if err != nil {
+		return result, errRecoveryWrite
+	}
+	// No recursive deletion. Staging contains only our two fixed filenames.
+	defer os.Remove(stage)
+	defer os.Remove(filepath.Join(stage, localJournalFile))
+	defer os.Remove(filepath.Join(stage, recoveryFile))
+	result, err = verifyRecovery(stage, r.Access, r.Scope, blocks, raw)
+	if err != nil {
+		return recoveryReport{}, errRecoveryInvalid
+	}
+	if r.Action == "backup" {
+		if err := writeRecoveryFile(filepath.Join(stage, output), raw); err != nil {
+			return recoveryReport{}, errRecoveryWrite
+		}
+	}
+	after, err := r.sourceInfo(input)
+	if err != nil || !sameRecoveryFile(source, after) || !r.freshTarget() {
+		return recoveryReport{}, errRecoveryInput
+	}
+	if !guard.current() {
+		return recoveryReport{}, errRecoveryAccess
+	}
+	if err := publishRecovery(stage, r.Target, output, guard); err != nil {
+		return recoveryReport{}, err
+	}
+	result.Schema, result.Mode, result.Action = "catchclaw.workbench-recovery/v1", "synthetic", r.Action
+	result.Scope, result.Bytes, result.Digest, result.Verified = r.Scope, len(raw), digest, true
+	return result, nil
+}
+
+type recoveryGuard struct {
+	source   recoverySource
+	caller   principal
+	modified time.Time
+	token    []byte
+	policy   accessPolicy
+}
+
+func (s recoverySource) authorize() (recoveryGuard, error) {
+	var guard recoveryGuard
+	access := accessControl{path: s.Access, scope: s.Scope}
+	if !s.Scope.valid() || !localRecoveryPath(s.Source) || !localRecoveryPath(s.Access) || !localRecoveryPath(s.TokenFile) || !privateRecoveryFile(s.TokenFile) || !privateRecoveryFile(s.Access) {
+		return guard, errRecoveryAccess
+	}
+	policy, modified, err := access.versionedPolicy()
+	if err != nil {
+		return guard, errRecoveryAccess
+	}
+	info, err := os.Lstat(s.TokenFile)
+	if err != nil {
+		return guard, errRecoveryAccess
+	}
+	raw, err := readRecoveryFile(s.TokenFile, info, 258)
+	if err != nil {
+		return guard, errRecoveryAccess
+	}
+	token := bytes.TrimSuffix(bytes.TrimSuffix(raw, []byte("\n")), []byte("\r"))
+	if len(token) < 26 || len(token) > 256 || bytes.ContainsAny(token, " \t\n\r\x00") {
+		return guard, errRecoveryAccess
+	}
+	digest := evidence.HashBytes(token)
+	for _, u := range policy.Users {
+		if u.Digest == digest && u.can(auditAccess) && u.can(evidenceAccess) && !u.Revoked && time.Now().Before(u.Expires) {
+			p := u.principal
+			p.lease = &accessLease{digest: digest, scope: s.Scope, expires: u.Expires}
+			return recoveryGuard{s, p, modified, token, policy}, nil
+		}
+	}
+	return guard, errRecoveryAccess
+}
+
+func (g recoveryGuard) current() bool {
+	now, err := g.source.authorize()
+	if err != nil || !now.modified.Equal(g.modified) || now.caller.Name != g.caller.Name || now.caller.lease.digest != g.caller.lease.digest {
+		return false
+	}
+	return (accessControl{path: g.source.Access, scope: g.source.Scope}).current(g.caller)
+}
+
+func (g recoveryGuard) containsSecrets(raw []byte) bool {
+	if bytes.Contains(raw, g.token) || bytes.Contains(raw, []byte(accessSchema)) {
+		return true
+	}
+	for _, c := range g.policy.Users {
+		if bytes.Contains(raw, []byte(c.Digest)) {
+			return true
+		}
+	}
+	return false
+}
+
+func privateRecoveryFile(name string) bool {
+	info, err := os.Lstat(name)
+	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0077 == 0)
+}
+
+// Reject explicit UNC/device paths and alternate data streams before any
+// file lookup. Mounted filesystems still require local operator controls.
+func localRecoveryPath(path string) bool {
+	vol := filepath.VolumeName(path)
+	return filepath.IsAbs(path) && !strings.HasPrefix(vol, "\\\\") && !strings.HasPrefix(vol, "//") && !strings.Contains(path[len(vol):], ":")
+}
