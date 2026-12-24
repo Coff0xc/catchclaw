@@ -2,7 +2,7 @@
 
 [计划首页](README.md) · [工程能力](capabilities.md) · [风险覆盖表](risks.md) · [全球企业要求](global-requirements.md) · [演示用例](crm-pilot.md)
 
-**当前顺序见[行为分析与安全验证规划](README.md#roadmap)。** W01–W13 已合入。先并行推进 W24 的业务效果关联和 W26 的查询与全量对照，再以 W15 验收独立复核。其余任务按[重启条件](README.md#backlog)复评。下文保留原始时间估算、前置关系、能力和风险编号，供历史 Issue 与设计引用。
+**当前开工顺序见[风险工作台路线](README.md#roadmap)。** 原 W01–W13、W24 的业务核对和 W26 的历史查询已交付，W15 正在等待现场材料。暂缓项见[恢复条件](README.md#backlog)。下文保留原始时间估算、前置关系、能力和风险编号，供历史 Issue 与设计引用。
 
 **W01–W04 的原始拆分**
 
@@ -227,7 +227,7 @@ W11 与 W12 并行，随后 W13–W15。先交付本地草案和本地复测，�
 
 ### W15　独立复核与交付试点
 
-当前范围见 [#43](https://github.com/Coff0xc/catchclaw/issues/43) 和[试点验收](README.md#pilot)。先准备离线包，使用 #52 与 #54 的结果完成复核。试点方在既有系统中处理例外。
+[#43](https://github.com/Coff0xc/catchclaw/issues/43) 已交付离线包与只读 CRM 工具。[现场验收](README.md#pilot)仍需获准来源、真实配对工时和 30 天随访。
 
 **原主责**　质量　·　**原前置**　[W13](#w13) [W14](#w14)　·　**落点**　verification/export、i18n、离线测试
 
@@ -365,7 +365,7 @@ W11 与 W12 并行，随后 W13–W15。先交付本地草案和本地复测，�
 
 ### W24　多 Agent、业务后果和可用性
 
-当前范围见 [#52](https://github.com/Coff0xc/catchclaw/issues/52) 和[业务用例](README.md#cases)。从 W12、W13 合成基线开始，先区分操作、尝试和交易，再核对累计额度和字段变化。
+[#52](https://github.com/Coff0xc/catchclaw/issues/52) 已交付操作、尝试和交易核对。见[行为分析](README.md#behavior)与[合成验收](roadmap-acceptance.md)。下列扩展按业务依赖和观测条件复评。
 
 **原主责**　核心　·　**原前置**　[W19](#w19) [W20](#w20)　·　**落点**　inventory、exposure、verification
 
@@ -403,7 +403,7 @@ W26–W29 分别评估投入产出，W30 最后决定是否启用模型辅助。
 
 ### W26　策略归因与增量复核
 
-当前范围见 [#54](https://github.com/Coff0xc/catchclaw/issues/54) 和[查询与增量计算](README.md#index)。从 W05、W06、W12 基线开始，先验证查询索引和重放一致性，复用历史判断单独验收。
+[#54](https://github.com/Coff0xc/catchclaw/issues/54) 已交付历史查询和全量对照。[#80](https://github.com/Coff0xc/catchclaw/issues/80) 继续跟踪退款流在新副本和不同存储上的尾延迟。见[查询与增量计算](README.md#index)。
 
 **原主责**　核心　·　**原前置**　[W17](#w17) [W23](#w23) [W25](#w25)　·　**落点**　acceptance、inventory/impact、verification/cache
 

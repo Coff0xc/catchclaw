@@ -1,0 +1,15 @@
+{
+  "schema": "catchclaw.pilot-field-measurements/v1",
+  "freeze_digest": "",
+  "existing_process_revision": "",
+  "catchclaw_build_ref": "",
+  "onboarding": {
+    "person_minutes": null,
+    "evidence_ref": ""
+  },
+  "upkeep": {
+    "person_minutes": null,
+    "evidence_ref": ""
+  },
+  "runs": []
+}

@@ -4,7 +4,7 @@
 
 ## 现有代码与改动边界
 
-本页保留原阶段设计与目标接口，当前顺序和新契约见[工程设计](README.md#design)。W01–W13 已合入，离线风险命令见 [CLI 入口](../../go/internal/cli/risk.go)，已实现的字段与枚举见 [Schema](../../schemas/)。以下表格以早期设计为背景，包含候选接口、状态和目录。
+本页保留原阶段设计与候选接口，当前开工顺序和数据边界见[工作台工程设计](README.md#design)。Go 的 [CLI 入口](../../go/internal/cli/risk.go)提供业务行为、入口、供应链和本地工作台等命令。[工作区](../../go/internal/enterprise/workbench/workspace.go)按范围和案件身份归并报告，[本机只读接口](../../go/internal/enterprise/workbench/http.go)提供列表、详情和原始证据。下文的共享服务和写入接口属于后续设计。
 
 | 现有事实 | 保留 | 需要修改或隔离的边界 |
 |---|---|---|
@@ -91,7 +91,7 @@ web/                              S3 处置工作台，只调用受权服务
 
 ## 接口和部署演进
 
-- **本地**。现有 `risk import / inventory / assess / show / plan / correlate / verify` 处理合成导出。`plan` 生成预演草稿。`verify` 会记录复核结果，`--close` 还要求证据齐备和独立复核人。当前案件状态为 `open`、`pending_verification`、`verified_closed`。如需增加显式 CI 阻断，先核对调用方与退出码兼容性。[复核入口](../../go/internal/cli/risk_verify.go) · [状态转换](../../go/internal/enterprise/ledger/verification.go)
+- **本地**。现有 `risk import / inventory / assess / show / plan / correlate / verify` 处理合成导出。`plan` 生成预演草稿。`verify` 会记录复核结果，`--close` 还要求证据齐备和独立复核人。CRM 台账状态为 `open`、`pending_verification`、`verified_closed`。工作台显示来源报告中的结论和复核建议，实际关单需从相应台账核对。[复核入口](../../go/internal/cli/risk_verify.go) · [状态转换](../../go/internal/enterprise/ledger/verification.go)
 - **持久化**。S1 单写者、本地受限目录、追加事件和原子快照，启动校验尾记录并可由日志重建。S3 PostgreSQL 存目录、关系、案件修订、发件箱和游标，区域对象存储保留受控材料，使用租户复合键和数据库策略双重隔离。按批迁移先演练、核对数量与语义摘要，再切换单一写入方。失败冻结写入，回放新增事件核对后恢复旧版本。不可逆迁移须有备份恢复路径。
 - **API**。建议 `POST /v1/imports`、`GET /v1/cases`、`POST /v1/cases/{id}/plans`、`POST /v1/plans/{id}/approvals`、`POST /v1/cases/{id}/verifications` 与 `POST /v1/cases/{id}/transitions`。异步响应返回操作引用。写请求使用 `Idempotency-Key` 与适用的 `If-Match`。相同键不同请求报冲突，旧修订报前置条件失败，事件有去重标识和递增版本。审核人与调用主体来自服务端鉴权。业务状态不依赖 HTTP 文案。
 - **分权**。观察员只读脱敏材料。案件负责人提案，业务审批人核对必要功能，独立执行身份接收已批准任务，复核人看证据关单。平台管理员只管租户和运行配置，未获数据授权时不能读取原文。AI 助手只能在授权资料内生成带引用的草案。无模型、无外网情况下仍能执行确定性流程。

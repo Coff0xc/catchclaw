@@ -28,11 +28,27 @@ func runRisk(args []string, output, diagnostics io.Writer) error {
 			return runRiskPlan(args[1:], output, diagnostics)
 		case "correlate":
 			return runRiskCorrelate(args[1:], output, diagnostics)
+		case "behavior":
+			return runRiskBehavior(args[1:], output, diagnostics)
+		case "stream":
+			return runRefundStream(args[1:], output, diagnostics)
+		case "perimeter":
+			return runRiskPerimeter(args[1:], output, diagnostics)
+		case "perimeter-verify":
+			return runRiskPerimeterVerify(args[1:], output, diagnostics)
+		case "supply":
+			return runRiskSupply(args[1:], output, diagnostics)
+		case "supply-verify":
+			return runRiskSupplyVerify(args[1:], output, diagnostics)
+		case "workbench":
+			return runRiskWorkbench(args[1:], output, diagnostics)
 		case "verify":
 			return runRiskVerify(args[1:], output, diagnostics)
+		case "review":
+			return runRiskReview(args[1:], output, diagnostics)
 		}
 	}
-	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|verify> [flags]")
+	return errors.New("usage: catchclaw risk <import|inventory|assess|show|plan|correlate|behavior|stream|perimeter|perimeter-verify|supply|supply-verify|workbench|verify|review> [flags]")
 }
 
 func runRiskImport(args []string, output, diagnostics io.Writer) error {

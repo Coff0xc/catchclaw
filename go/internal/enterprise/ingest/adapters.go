@@ -29,6 +29,18 @@ var localAdapters = []adapter{
 	{ToolCallsSchema, toolCallRecords},
 	{ApprovalsSchema, approvalRecords},
 	{BusinessSchema, businessRecords},
+	{BehaviorTasksSchema, behaviorTaskRecords},
+	{BehaviorGrantsSchema, behaviorGrantRecords},
+	{BehaviorInvocationsSchema, behaviorInvocationRecords},
+	{BehaviorLedgerSchema, behaviorEffectRecords},
+	{IngressAssetsSchema, ingressAssetRecords},
+	{IngressGatewaySchema, ingressGatewayRecords},
+	{IngressObserverSchema, ingressObserverRecords},
+	{IngressCanarySchema, ingressCanaryRecords},
+	{SupplyInventorySchema, supplyInventoryRecords},
+	{SupplyRuntimeSchema, supplyRuntimeRecords},
+	{SupplyAdvisorySchema, supplyAdvisoryRecords},
+	{SupplyBusinessSchema, supplyBusinessRecords},
 }
 
 func findAdapter(schema string, available []adapter) (adapter, error) {

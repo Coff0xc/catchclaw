@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/review-disclosure-v1.schema.json",
+  "title": "CatchClaw reviewer disclosure v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "scope", "authorization_ref", "recipient_ref", "retain_until", "source_run_refs"],
+  "properties": {
+    "schema": {"const": "catchclaw.review-disclosure/v1"},
+    "scope": {
+      "type": "object", "maxProperties": 4, "required": ["tenant_id", "region", "environment", "connector"],
+      "additionalProperties": {"type": "string", "minLength": 1}
+    },
+    "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+    "recipient_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+    "retain_until": {"type": "string", "format": "date-time"},
+    "source_run_refs": {
+      "type": "array", "minItems": 1, "maxItems": 509, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+    }
+  }
+}

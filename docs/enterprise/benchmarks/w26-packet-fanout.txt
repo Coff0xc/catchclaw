@@ -1,0 +1,55 @@
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRiskHistoryPacketFanout
+BenchmarkRiskHistoryPacketFanout/packets-0012
+    risk_history_bench_test.go:262: observations=30013 packet_bytes=35331646 index_bytes=12304 candidates=6 output_bytes=2512 output=sha256:975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-1/phases
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-1/phases-16         	      91	   3210276 ns/op	    122709 correlate-ns/op	      4504 encode-ns/op	   3083597 load-ns/op	  868098 B/op	    8764 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-2/phases
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-2/phases-16         	      98	   3005545 ns/op	    140509 correlate-ns/op	     10260 encode-ns/op	   2862226 load-ns/op	  866661 B/op	    8769 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-3/phases
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-3/phases-16         	     100	   3007415 ns/op	    177704 correlate-ns/op	     19990 encode-ns/op	   2808006 load-ns/op	  862214 B/op	    8757 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-4/phases
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-4/phases-16         	     100	   2932067 ns/op	    121306 correlate-ns/op	     10451 encode-ns/op	   2796441 load-ns/op	  860137 B/op	    8757 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-5/phases
+BenchmarkRiskHistoryPacketFanout/packets-0012/trial-5/phases-16         	     100	   3049040 ns/op	     46831 correlate-ns/op	     20003 encode-ns/op	   2980693 load-ns/op	  864624 B/op	    8759 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0306
+    risk_history_bench_test.go:262: observations=30013 packet_bytes=35565768 index_bytes=313707 candidates=6 output_bytes=2512 output=sha256:975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-1/phases
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-1/phases-16         	       7	  40046429 ns/op	    143557 correlate-ns/op	         0 encode-ns/op	  39862543 load-ns/op	 9048299 B/op	   93406 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-2/phases
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-2/phases-16         	       7	  41218486 ns/op	         0 correlate-ns/op	         0 encode-ns/op	  41181129 load-ns/op	 9037324 B/op	   93364 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-3/phases
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-3/phases-16         	       7	  40796071 ns/op	         0 correlate-ns/op	         0 encode-ns/op	  40752700 load-ns/op	 9034734 B/op	   93367 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-4/phases
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-4/phases-16         	       7	  40382543 ns/op	    144571 correlate-ns/op	         0 encode-ns/op	  40230757 load-ns/op	 9043352 B/op	   93396 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-5/phases
+BenchmarkRiskHistoryPacketFanout/packets-0306/trial-5/phases-16         	       7	  40716986 ns/op	    286386 correlate-ns/op	         0 encode-ns/op	  40348343 load-ns/op	 9046286 B/op	   93407 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-1206
+    risk_history_bench_test.go:262: observations=30013 packet_bytes=36282468 index_bytes=1235217 candidates=6 output_bytes=2512 output=sha256:975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-1/phases
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-1/phases-16         	       2	 163006450 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 163137100 load-ns/op	33092608 B/op	  352069 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-2/phases
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-2/phases-16         	       2	 156436450 ns/op	    500650 correlate-ns/op	         0 encode-ns/op	 155985950 load-ns/op	33128492 B/op	  352184 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-3/phases
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-3/phases-16         	       2	 156534600 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 156501150 load-ns/op	33070980 B/op	  351995 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-4/phases
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-4/phases-16         	       2	 155217400 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 155096750 load-ns/op	33034740 B/op	  351879 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-5/phases
+BenchmarkRiskHistoryPacketFanout/packets-1206/trial-5/phases-16         	       2	 162208100 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 162591900 load-ns/op	33097516 B/op	  352077 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-3006
+    risk_history_bench_test.go:262: observations=30013 packet_bytes=37715868 index_bytes=3078804 candidates=6 output_bytes=2512 output=sha256:975eac7646eca029bef3f18a135fbed3e9ded6a237fd1637ae5c566c6e0a3246
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-1/phases
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-1/phases-16         	       1	 392367300 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 393341100 load-ns/op	81558168 B/op	  868684 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-2/phases
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-2/phases-16         	       1	 385448700 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 384586500 load-ns/op	81678600 B/op	  869070 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-3/phases
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-3/phases-16         	       1	 406518500 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 406347500 load-ns/op	81710336 B/op	  869211 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-4/phases
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-4/phases-16         	       1	 398904600 ns/op	         0 correlate-ns/op	         0 encode-ns/op	 399109200 load-ns/op	81636880 B/op	  868919 allocs/op
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-5/phases
+BenchmarkRiskHistoryPacketFanout/packets-3006/trial-5/phases-16         	       1	 389959300 ns/op	   1000500 correlate-ns/op	         0 encode-ns/op	 389102000 load-ns/op	81655248 B/op	  868978 allocs/op
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	80.451s

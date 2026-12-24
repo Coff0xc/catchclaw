@@ -56,6 +56,12 @@ type correlation struct {
 // Correlate retains independent claims for the configuration snapshot, the
 // approval decision, invocation order and observed business effects.
 func Correlate(catalog inventory.Snapshot, config exposure.Report, sources []ingest.Source, batches []ingest.Batch) (ActivityReport, error) {
+	return CorrelateWithReuse(catalog, config, sources, batches, nil)
+}
+
+// CorrelateWithReuse resolves independent activity claims from the current
+// evidence, reusing rows only when their complete input dependencies match.
+func CorrelateWithReuse(catalog inventory.Snapshot, config exposure.Report, sources []ingest.Source, batches []ingest.Batch, reuse *ActivityReuse) (ActivityReport, error) {
 	if catalog.Schema != inventory.Schema || config.Schema != exposure.Schema || catalog.TenantID == "" || catalog.Region == "" ||
 		catalog.TenantID != config.TenantID || catalog.Region != config.Region || catalog.Scope != config.Scope ||
 		catalog.At.IsZero() || !catalog.At.Equal(config.At) {
@@ -86,7 +92,7 @@ func Correlate(catalog inventory.Snapshot, config exposure.Report, sources []ing
 	for _, call := range calls {
 		id := call.value.CorrelationID
 		if id == "" {
-			report.Activity = append(report.Activity, correlateOne("", &correlation{calls: []observation[ingest.ToolCall]{call}}, settings))
+			report.Activity = append(report.Activity, reuse.correlate("", &correlation{calls: []observation[ingest.ToolCall]{call}}, settings))
 			continue
 		}
 		g := group(id)
@@ -106,7 +112,7 @@ func Correlate(catalog inventory.Snapshot, config exposure.Report, sources []ing
 	}
 	slices.Sort(keys)
 	for _, id := range keys {
-		report.Activity = append(report.Activity, correlateOne(id, groups[id], settings))
+		report.Activity = append(report.Activity, reuse.correlate(id, groups[id], settings))
 	}
 	return report, nil
 }

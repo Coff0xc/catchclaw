@@ -1,56 +1,36 @@
-<p align="center">
-  <img src=".github/assets/cover.jpg" width="100%" alt="CatchClaw · AI security checks">
-</p>
+# CatchClaw
 
-<h1 align="center">🦞 CatchClaw</h1>
+**Find risks in the AI agents your company runs, see what was affected, and verify that a fix worked.**
 
-<p align="center">
-  <b>Open-source AI Security Acceptance for evidence-based release decisions</b><br>
-  <sub>Go v7.4.0 · local-first · signed profiles · AI-BOM + policy · statistical evidence · community challenges · 408 assessment modules</sub>
-</p>
+CatchClaw brings approvals, runtime records, gateway settings and vendor notices into the same review. A security reviewer can see why a risk was raised. A platform owner can see which deployment needs attention. A business owner can see whether the legitimate workflow still works after the change.
 
-<p align="center">
-  <a href="README.md"><b>English</b></a>
-  · <a href="go/README.md">Go details</a>
-  · <a href="README_JA.md">日本語</a>
-  · <a href="README_RU.md">Русский</a>
-  · <a href="README_DE.md">Deutsch</a>
-  · <a href="README_FR.md">Français</a>
-</p>
+[简体中文](README.zh-Hans.md) · [Product roadmap](https://github.com/Coff0xc/catchclaw/issues/28) · [Enterprise engineering plan](docs/enterprise/README.en.md)
 
-<p align="center">
-  <a href="https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Coff0xc/catchclaw/ci.yml?branch=master&style=flat-square&label=CI" alt="CI"></a>
-  <a href="https://github.com/Coff0xc/catchclaw/stargazers"><img src="https://img.shields.io/github/stars/Coff0xc/catchclaw?style=flat-square&logo=github&color=gold" alt="Stars"></a>
-  <a href="https://github.com/Coff0xc/catchclaw/issues"><img src="https://img.shields.io/github/issues/Coff0xc/catchclaw?style=flat-square" alt="Issues"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License"></a>
-</p>
+## Start with a case
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-7.4.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/modules-408-FF6B6B?style=flat-square" alt="Modules">
-  <img src="https://img.shields.io/badge/profiles-26-9B59B6?style=flat-square" alt="Profiles">
-  <img src="https://img.shields.io/badge/chains-43-orange?style=flat-square" alt="Chains">
-</p>
+A shared MCP service has a vendor advisory. Two company deployments are running the affected release. One team upgrades and passes the business check. The other deployment remains on the affected release. If the upgraded deployment rolls back, CatchClaw reopens its original case with the earlier evidence attached.
 
----
+Open the [browser case viewer file](examples/enterprise/workbench/demo.html) on GitHub, choose **Download raw file**, then open the downloaded HTML file to explore this case and two others. The viewer works offline with the included sample data.
 
-> **Legal risk (worldwide).** CatchClaw is dual-use. The code is **MIT-licensed** (commercial use and derivatives allowed). That copyright grant does **not** authorize scanning or accessing systems without the owner’s **prior written authorization**. Unauthorized access is a crime or civil wrong under **every applicable jurisdiction** — where you act, where the target and its data sit, your nationality, and any country of transit or export. You bear all legal risk.
->
-> **[LEGAL.md](LEGAL.md)** · **[LICENSE](LICENSE)** · **[SECURITY.md](SECURITY.md)**
+[Run the local Web workbench](examples/enterprise/workbench/README.md) to search the actual Go reports, inspect each case and review changes and follow-up results.
 
-The supported Go source is in the go/ directory (v7.4.0). Localized READMEs may lag. This file describes the current product.
+| Question | What you can see today |
+|---|---|
+| Did the agent do more than it was approved to do? | Trace a refund from approval and tool calls to the ledger. The sample shows two ¥60 refunds under a ¥100 approval. [Refund example](examples/enterprise/behavior/README.md) |
+| Is an agent API or MCP service exposed to the internet? | Compare the asset register, gateway configuration and an independent outside observation. [Public ingress example](examples/enterprise/perimeter/README.md) |
+| Which deployed models, MCP services or plugins are affected by a vendor notice? | Match the actual release to the notice, see the affected deployments and review an upgrade. [Supply-chain example](examples/enterprise/supply/README.md) |
 
-The [offline CRM example](examples/enterprise/crm/README.md) uses synthetic data to check permissions, preview changes and verify business outcomes. The [agent behavior roadmap](docs/enterprise/README.en.md) ([中文完整规划](docs/enterprise/README.md)) covers transaction matching, historical queries and independent review. Track work in [#28](https://github.com/Coff0xc/catchclaw/issues/28). The [7.x acceptance design](docs/2026-final-product-positioning.md) provides background.
+The report shows its evidence. Missing evidence keeps the result pending. A repair recommendation requires a fresh readback and the relevant business checks.
 
----
+The Go CLI generates and replays reports from read-only imports. Reviewers can open those reports in the local Web workbench. These workflows use synthetic acceptance data. A live pilot requires customer authorization and source exports. Release reviewers can also use the [AI security acceptance workflow](#ai-security-acceptance).
+
+[License](LICENSE) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml)
 
 ## AI security acceptance
 
-CatchClaw is an open-source AI Security Acceptance system. It brings inventory,
-security claims, test reports and local checks into a reproducible release
-decision that reviewers can inspect and verify offline. It consumes existing
-producer output so teams can keep using their scanners and eval tools.
+For release reviews, CatchClaw combines the system inventory, security claims,
+test reports and local checks into a decision that another reviewer can verify
+offline. Teams can import results from their existing security and evaluation tools.
 
 The release workflow is AI-BOM + Assurance Overlay + policy → evidence bundle
 → claim receipts → signed Acceptance Profile → drift and challenge gate. Each

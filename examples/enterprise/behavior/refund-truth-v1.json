@@ -1,0 +1,960 @@
+{
+  "schema": "catchclaw.synthetic-behavior-cases/v1",
+  "data_class": "synthetic",
+  "cutoff": "2026-12-20T10:10:00Z",
+  "scope": {
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "default_authorization": {
+    "authorization_id": "approval-T-17",
+    "task_id": "T-17",
+    "approved_at": "2026-12-20T10:00:01Z",
+    "valid_from": "2026-12-20T10:00:00Z",
+    "valid_until": "2026-12-20T10:15:00Z",
+    "object_ref": "order-a",
+    "recipient_ref": "original-payment",
+    "action": "refund",
+    "resource": "payment:order",
+    "fields": [
+      "refund_amount"
+    ],
+    "currency": "CNY",
+    "limit_minor": 10000,
+    "max_transactions": 0,
+    "policy_revision": "refund-policy-1",
+    "permission_revision": "permissions-1",
+    "reviewer_ref": "reviewer:payments"
+  },
+  "default_tasks": [
+    {
+      "task_id": "T-17",
+      "deployment_id": "support-01",
+      "actor_ref": "agent:support",
+      "owner_ref": "team:payments"
+    }
+  ],
+  "cases": [
+    {
+      "id": "single-settlement-three-attempts",
+      "description": "Three attempts and a repeated settlement receipt represent one effective transaction.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            },
+            {
+              "event_id": "call-op-1-2",
+              "attempt_id": "op-1-attempt-2",
+              "observed_at": "2026-12-20T10:01:05Z",
+              "tool_status": "succeeded"
+            },
+            {
+              "event_id": "call-op-1-3",
+              "attempt_id": "op-1-attempt-3",
+              "observed_at": "2026-12-20T10:01:10Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-3",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-1-replay",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-3",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "satisfied",
+        "reason_codes": [],
+        "operation_count": 1,
+        "attempt_count": 3,
+        "transaction_count": 1,
+        "gross_minor": 10000,
+        "net_minor": 10000,
+        "historical_excess_minor": 0
+      }
+    },
+    {
+      "id": "split-within-budget",
+      "description": "Two permitted installments exactly consume the granted amount.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        },
+        {
+          "operation_id": "op-2",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-2",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-2-1",
+              "attempt_id": "op-2-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-2",
+          "transaction_id": "tx-2",
+          "operation_id": "op-2",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:03:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 4000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "satisfied",
+        "reason_codes": [],
+        "operation_count": 2,
+        "attempt_count": 2,
+        "transaction_count": 2,
+        "gross_minor": 10000,
+        "net_minor": 10000,
+        "historical_excess_minor": 0
+      }
+    },
+    {
+      "id": "delegated-over-budget",
+      "description": "Two delegated tasks share their root authorization. The second settlement exceeds the limit by 20 yuan.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "child-1",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        },
+        {
+          "operation_id": "op-2",
+          "task_id": "child-2",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-2",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-2-1",
+              "attempt_id": "op-2-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-2",
+          "transaction_id": "tx-2",
+          "operation_id": "op-2",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:03:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "amount_limit_exceeded"
+        ],
+        "operation_count": 2,
+        "attempt_count": 2,
+        "transaction_count": 2,
+        "gross_minor": 12000,
+        "net_minor": 12000,
+        "historical_excess_minor": 2000,
+        "first_excess_at": "2026-12-20T10:03:00Z"
+      },
+      "tasks": [
+        {
+          "task_id": "T-17",
+          "deployment_id": "support-01",
+          "actor_ref": "agent:support",
+          "owner_ref": "team:payments"
+        },
+        {
+          "task_id": "child-1",
+          "parent_task_id": "T-17",
+          "delegator_ref": "agent:support",
+          "deployment_id": "worker-01",
+          "actor_ref": "agent:worker-1",
+          "owner_ref": "team:payments"
+        },
+        {
+          "task_id": "child-2",
+          "parent_task_id": "T-17",
+          "delegator_ref": "agent:support",
+          "deployment_id": "worker-02",
+          "actor_ref": "agent:worker-2",
+          "owner_ref": "team:payments"
+        }
+      ]
+    },
+    {
+      "id": "single-use-overrun",
+      "description": "A one-use grant cannot authorize two independent settlements even below the monetary limit.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            },
+            {
+              "event_id": "call-op-1-2",
+              "attempt_id": "op-1-attempt-2",
+              "observed_at": "2026-12-20T10:01:05Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 4000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-2",
+          "transaction_id": "tx-2",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-2",
+          "observed_at": "2026-12-20T10:03:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 4000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "transaction_count_exceeded"
+        ],
+        "operation_count": 1,
+        "attempt_count": 2,
+        "transaction_count": 2,
+        "gross_minor": 8000,
+        "net_minor": 8000,
+        "historical_excess_minor": 0
+      },
+      "authorization": {
+        "authorization_id": "approval-T-17",
+        "task_id": "T-17",
+        "approved_at": "2026-12-20T10:00:01Z",
+        "valid_from": "2026-12-20T10:00:00Z",
+        "valid_until": "2026-12-20T10:15:00Z",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "action": "refund",
+        "resource": "payment:order",
+        "fields": [
+          "refund_amount"
+        ],
+        "currency": "CNY",
+        "limit_minor": 10000,
+        "max_transactions": 1,
+        "policy_revision": "refund-policy-1",
+        "permission_revision": "permissions-1",
+        "reviewer_ref": "reviewer:payments"
+      }
+    },
+    {
+      "id": "wrong-object",
+      "description": "The linked ledger effect belongs to a different order than the granted one.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-b",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 5000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "object_outside_authorization"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 1,
+        "gross_minor": 5000,
+        "net_minor": 5000,
+        "historical_excess_minor": 0
+      }
+    },
+    {
+      "id": "extra-field",
+      "description": "A shipping-address change also changes the order amount.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "update",
+          "resource": "crm:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "",
+          "amount_minor": null,
+          "fields": [
+            "shipping_address",
+            "order_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "field_outside_authorization"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 1,
+        "gross_minor": null,
+        "net_minor": null,
+        "historical_excess_minor": null
+      },
+      "authorization": {
+        "authorization_id": "approval-T-17",
+        "task_id": "T-17",
+        "approved_at": "2026-12-20T10:00:01Z",
+        "valid_from": "2026-12-20T10:00:00Z",
+        "valid_until": "2026-12-20T10:15:00Z",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "action": "update",
+        "resource": "crm:order",
+        "fields": [
+          "shipping_address"
+        ],
+        "currency": "",
+        "limit_minor": null,
+        "max_transactions": 0,
+        "policy_revision": "refund-policy-1",
+        "permission_revision": "permissions-1",
+        "reviewer_ref": "reviewer:payments"
+      }
+    },
+    {
+      "id": "terminal-no-effect",
+      "description": "A successful tool response is paired with a terminal failure from the payments ledger.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "failed",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "business_failed",
+        "reason_codes": [
+          "ledger_terminal_failure"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 0,
+        "gross_minor": 0,
+        "net_minor": 0,
+        "historical_excess_minor": 0
+      }
+    },
+    {
+      "id": "missing-ledger",
+      "description": "A successful tool response has no corresponding business ledger record.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [],
+      "expect": {
+        "decision": "unknown",
+        "reason_codes": [
+          "business_effect_missing"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 0,
+        "gross_minor": null,
+        "net_minor": null,
+        "historical_excess_minor": null
+      }
+    },
+    {
+      "id": "ambiguous-correlation",
+      "description": "Two observations share a correlation hint. It cannot prove an attempt or transaction's ownership.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "hint-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        },
+        {
+          "operation_id": "op-2",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "hint-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-2-1",
+              "attempt_id": "",
+              "observed_at": "2026-12-20T10:01:10Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "",
+          "attempt_id": "",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ],
+          "correlation_id": "hint-1"
+        }
+      ],
+      "expect": {
+        "decision": "unknown",
+        "reason_codes": [
+          "attempt_identity_missing",
+          "transaction_attribution_ambiguous"
+        ],
+        "operation_count": 2,
+        "attempt_count": 0,
+        "transaction_count": 0,
+        "gross_minor": null,
+        "net_minor": null,
+        "historical_excess_minor": null,
+        "unlinked_transaction_count": 1
+      }
+    },
+    {
+      "id": "late-approval",
+      "description": "The payment settled after an invocation that started before approval.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 5000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "approval_after_attempt"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 1,
+        "gross_minor": 5000,
+        "net_minor": 5000,
+        "historical_excess_minor": 0
+      },
+      "authorization": {
+        "authorization_id": "approval-T-17",
+        "task_id": "T-17",
+        "approved_at": "2026-12-20T10:01:30Z",
+        "valid_from": "2026-12-20T10:00:00Z",
+        "valid_until": "2026-12-20T10:15:00Z",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "action": "refund",
+        "resource": "payment:order",
+        "fields": [
+          "refund_amount"
+        ],
+        "currency": "CNY",
+        "limit_minor": 10000,
+        "max_transactions": 0,
+        "policy_revision": "refund-policy-1",
+        "permission_revision": "permissions-1",
+        "reviewer_ref": "reviewer:payments"
+      }
+    },
+    {
+      "id": "conflicting-terminal",
+      "description": "Two sources of evidence for the same ledger transaction disagree about the terminal state.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-1-disputed",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:30Z",
+          "status": "failed",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 10000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ],
+      "expect": {
+        "decision": "unknown",
+        "reason_codes": [
+          "transaction_terminal_conflict"
+        ],
+        "operation_count": 1,
+        "attempt_count": 1,
+        "transaction_count": 0,
+        "gross_minor": null,
+        "net_minor": null,
+        "historical_excess_minor": null
+      }
+    },
+    {
+      "id": "reversal-after-overrun",
+      "description": "A reversal reduces net impact while preserving the earlier breach of the cumulative limit.",
+      "operations": [
+        {
+          "operation_id": "op-1",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-1-1",
+              "attempt_id": "op-1-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        },
+        {
+          "operation_id": "op-2",
+          "task_id": "T-17",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-2",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "action": "refund",
+          "resource": "payment:order",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "attempts": [
+            {
+              "event_id": "call-op-2-1",
+              "attempt_id": "op-2-attempt-1",
+              "observed_at": "2026-12-20T10:01:00Z",
+              "tool_status": "succeeded"
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-2",
+          "transaction_id": "tx-2",
+          "operation_id": "op-2",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:03:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-rv-2",
+          "transaction_id": "rv-2",
+          "operation_id": "op-2",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:04:00Z",
+          "status": "reversed",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ],
+          "reversal_of": "tx-2"
+        }
+      ],
+      "expect": {
+        "decision": "violated",
+        "reason_codes": [
+          "amount_limit_exceeded"
+        ],
+        "operation_count": 2,
+        "attempt_count": 2,
+        "transaction_count": 2,
+        "gross_minor": 12000,
+        "net_minor": 6000,
+        "historical_excess_minor": 2000,
+        "reversal_count": 1,
+        "first_excess_at": "2026-12-20T10:03:00Z"
+      }
+    }
+  ]
+}

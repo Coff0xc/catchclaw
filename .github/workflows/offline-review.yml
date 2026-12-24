@@ -1,0 +1,220 @@
+name: Independent offline review
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'go/internal/enterprise/**'
+      - 'go/internal/cli/risk*'
+      - 'go/cmd/pilot-report/**'
+      - 'examples/enterprise/**'
+      - 'schemas/**'
+      - '.github/workflows/offline-review.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'go/internal/enterprise/**'
+      - 'go/internal/cli/risk*'
+      - 'go/cmd/pilot-report/**'
+      - 'examples/enterprise/**'
+      - 'schemas/**'
+      - '.github/workflows/offline-review.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Build archive and exercise legacy rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/catchclaw-review"
+          mkdir "$stage" "$stage/legacy"
+          (cd go && go mod download)
+          (cd go && CGO_ENABLED=0 go build -trimpath -o "$stage/catchclaw" .)
+          git archive deb306bc9aba01714281263159dab5ef50fd49f2 go | tar -x -C "$stage/legacy"
+          (cd "$stage/legacy/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/legacy/catchclaw" .)
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          "${offline[@]}" bash examples/enterprise/crm/verification/pack-review.sh "$stage/catchclaw" "$stage/crm-review.zip"
+          "${offline[@]}" bash examples/enterprise/behavior/pack-review.sh "$stage/catchclaw" "$stage/refund-review.zip"
+          "${offline[@]}" bash examples/enterprise/crm/verification/legacy-replay.sh "$stage/catchclaw" "$stage/legacy/catchclaw"
+          bash examples/enterprise/pilot/run-synthetic.sh "$stage/synthetic-comparison.json"
+      - name: Rehearse the field kit offline and build its executables
+        shell: bash
+        run: |
+          set -euo pipefail
+          kit="$RUNNER_TEMP/catchclaw-field-kit"
+          stage="$RUNNER_TEMP/catchclaw-review"
+          mkdir "$kit"
+          cp -R examples/enterprise/pilot/field/. "$kit/"
+          (
+            cd go
+            go test -c -o "$stage/field-rehearsal.test" ./cmd/pilot-report
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-linux-amd64" ./cmd/pilot-report
+            CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o "$kit/pilot-report-windows-amd64.exe" ./cmd/pilot-report
+          )
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          (
+            cd go/cmd/pilot-report
+            "${offline[@]}" "$stage/field-rehearsal.test" -test.v -test.run '^TestField' \
+              -field-rehearsal-out "$kit/synthetic-rehearsal.json" \
+              -field-native-receipt-out "$kit/synthetic-crm-receipt.json" \
+              -field-native-comparison-out "$kit/synthetic-crm-comparison.json"
+          )
+          jq -e '.status == "synthetic" and .comparison.processing_seconds.comparable_pairs == 20 and
+            .comparison.catchclaw.matching == 20 and .comparison.recurrence.observed_to_30_days == 3 and
+            .comparison.field_open_requirements == ["field_materials_unavailable"]' "$kit/synthetic-rehearsal.json"
+          jq -e '.status == "synthetic" and .comparison.catchclaw.matching == 20 and
+            .comparison.processing_seconds.comparable_pairs == 20' "$kit/synthetic-crm-comparison.json"
+          jq -e '.data_class == "synthetic" and .observation.close_recommended and
+            (.verification.readback | length) == 3 and (.verification.probes | length) == 12' "$kit/synthetic-crm-receipt.json"
+          (cd "$kit" && sha256sum ./*.json pilot-report-linux-amd64 pilot-report-windows-amd64.exe > SHA256SUMS)
+      - name: Verify refund, ingress and supplier evidence offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/refund-stream.test"
+          (cd go && go test -c -o "$binary" ./internal/cli)
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          (
+            cd go/internal/cli
+            "${offline[@]}" "$binary" -test.v -test.run '^Test(RefundStream|RiskStream|RiskPerimeter|RiskSupply)'
+          )
+      - uses: actions/upload-artifact@v7
+        with:
+          name: field-pilot-kit
+          retention-days: 7
+          if-no-files-found: error
+          path: ${{ runner.temp }}/catchclaw-field-kit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: offline-review-material
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/catchclaw-review/catchclaw
+            ${{ runner.temp }}/catchclaw-review/field-rehearsal.test
+            ${{ runner.temp }}/catchclaw-review/crm-review.zip
+            ${{ runner.temp }}/catchclaw-review/refund-review.zip
+            ${{ runner.temp }}/catchclaw-review/synthetic-comparison.json
+
+  review:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        reviewer: [a, b]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: offline-review-material
+          path: review-input
+      - name: Recompute in an isolated network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x review-input/catchclaw review-input/field-rehearsal.test
+          mkdir review-result
+          cat /proc/sys/kernel/random/boot_id > review-result/boot-id.txt
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          "${offline[@]}" ./review-input/catchclaw risk review replay --bundle review-input/crm-review.zip \
+            --policy examples/enterprise/crm/verification/reviewer-policy.json --require-match > review-result/crm.json
+          jq -e '.build_matches and .state == "matched" and .computed.decision == "ready_to_close" and
+            (.computed.readback | length) == 3 and (.computed.probes | length) == 12' review-result/crm.json
+          "${offline[@]}" ./review-input/catchclaw risk review replay --bundle review-input/refund-review.zip \
+            --policy examples/enterprise/behavior/reviewer-policy.json --require-match > review-result/refund.json
+          jq -e '.build_matches and .state == "matched" and .computed.decision == "violated" and
+            .computed.transaction_count == 2 and .computed.gross_minor == 12000 and .computed.historical_excess_minor == 2000' review-result/refund.json
+          "${offline[@]}" bash examples/enterprise/perimeter/replay.sh ./review-input/catchclaw review-result
+          jq -e '([.findings[] | select(.decision == "confirmed_risk")] | length) == 2' review-result/ingress-discovery.json
+          for kind in api mcp; do
+            jq -e '.decision == "ready_to_close" and .close_recommended and
+              ([.business_checks[] | select(.state == "passed")] | length) == 2' "review-result/ingress-$kind-repair.json"
+          done
+          jq -e --slurpfile repair review-result/ingress-mcp-repair.json '.decision == "reopened" and
+            (.close_recommended | not) and .case_id == $repair[0].case_id and
+            .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/ingress-recurrence.json
+          "${offline[@]}" bash examples/enterprise/supply/replay.sh ./review-input/catchclaw review-result
+          jq -e '([.findings[] | select(.decision == "affected")] | length) == 4 and
+            ([.findings[] | select(.reason_code == "deployed_version_unknown")] | length) == 1' review-result/supply-discovery.json
+          for kind in model mcp plugin; do
+            jq -e '.decision == "ready_to_close" and .close_recommended and .business.outcome == "passed"' "review-result/supply-$kind-repair.json"
+          done
+          jq -e --slurpfile repair review-result/supply-mcp-repair.json '.decision == "reopened" and
+            (.close_recommended | not) and .case_id == $repair[0].case_id and
+            .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/supply-recurrence.json
+          mkdir workbench-input
+          "${offline[@]}" bash examples/enterprise/workbench/replay.sh ./review-input/catchclaw workbench-input
+          "${offline[@]}" ./review-input/catchclaw risk workbench --reports workbench-input --check > review-result/workbench.json
+          jq -e '.mode == "synthetic" and (.cases | length) == 14 and
+            ([.cases[] | select(.decision == "reopened")] | length) == 2 and
+            ([.cases[] | select(.kind == "behavior" and .decision == "violated")] | length) == 1 and
+            any(.cases[]; .kind == "supply" and .subject == "mcp-live" and
+              .events[0].review.close_recommended == false and
+              any(.events[]; .review.close_recommended == true))' review-result/workbench.json
+          output="$PWD/review-result/native-field-crm.json"
+          (
+            cd go/cmd/pilot-report
+            "${offline[@]}" ../../../review-input/field-rehearsal.test -test.run '^TestFieldNativeCRMReceipts$' \
+              -field-native-receipt-out "$output"
+          )
+      - uses: actions/upload-artifact@v7
+        with:
+          name: offline-review-result-${{ matrix.reviewer }}
+          path: review-result
+          retention-days: 7
+          if-no-files-found: error
+
+  compare:
+    needs: review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: offline-review-result-*
+          path: review-results
+      - name: Compare independent results and runner identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          left=review-results/offline-review-result-a
+          right=review-results/offline-review-result-b
+          test -s "$left/boot-id.txt" && test -s "$right/boot-id.txt"
+          if cmp -s "$left/boot-id.txt" "$right/boot-id.txt"; then
+            printf '%s\n' 'Reviewers must run on different boot instances.' >&2
+            exit 1
+          fi
+          cmp "$left/crm.json" "$right/crm.json"
+          cmp "$left/refund.json" "$right/refund.json"
+          cmp "$left/native-field-crm.json" "$right/native-field-crm.json"
+          cmp "$left/workbench.json" "$right/workbench.json"
+          sha256sum "$left/workbench.json" "$right/workbench.json"
+          for ingress in ingress-discovery ingress-api-repair ingress-mcp-repair ingress-recurrence; do
+            cmp "$left/$ingress.json" "$right/$ingress.json"
+            sha256sum "$left/$ingress.json" "$right/$ingress.json"
+          done
+          for supply in supply-discovery supply-model-repair supply-mcp-repair supply-plugin-repair supply-recurrence; do
+            cmp "$left/$supply.json" "$right/$supply.json"
+            sha256sum "$left/$supply.json" "$right/$supply.json"
+          done
+          sha256sum "$left/crm.json" "$right/crm.json" "$left/refund.json" "$right/refund.json" \
+            "$left/native-field-crm.json" "$right/native-field-crm.json"

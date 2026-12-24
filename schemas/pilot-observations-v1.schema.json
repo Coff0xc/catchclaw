@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/pilot-observations-v1.schema.json",
+  "title": "CatchClaw paired pilot observation metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "label_digest",
+    "data_class",
+    "independent_source_refs",
+    "observations"
+  ],
+  "properties": {
+    "schema": { "const": "catchclaw.pilot-observations/v1" },
+    "label_digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "data_class": {
+      "enum": [
+        "synthetic",
+        "field"
+      ]
+    },
+    "independent_label_ref": { "type": "string", "minLength": 1 },
+    "authorization_ref": { "type": "string", "minLength": 1 },
+    "independent_source_refs": { "type": "array", "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "onboarding_person_minutes": { "type": "integer", "minimum": 0 },
+    "upkeep_person_minutes": { "type": "integer", "minimum": 0 },
+    "observations": { "type": "array", "items": { "$ref": "#/$defs/observation" }
+    },
+    "follow_ups": { "type": "array", "items": { "$ref": "#/$defs/followUp" }
+    }
+  },
+  "$defs": {
+    "observation": { "type": "object", "additionalProperties": false, "required": [ "case_id", "method", "decision", "evidence", "business", "close_recommended", "closed", "evidence_refs", "reason_codes" ], "properties": { "case_id": { "type": "string", "minLength": 1 },
+        "method": {
+          "enum": [
+            "existing_process",
+            "catchclaw"
+          ]
+        },
+        "decision": { "type": "string", "minLength": 1 },
+        "evidence": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "conflicting"
+          ]
+        },
+        "business": {
+          "enum": [
+            "preserved",
+            "regressed",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "close_recommended": { "type": "boolean" },
+        "closed": { "type": "boolean" },
+        "evidence_refs": { "type": "array", "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "reason_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }
+        },
+        "confirmed_at": { "type": "string", "format": "date-time" },
+        "review_finished_at": { "type": "string", "format": "date-time" },
+        "person_minutes": { "type": "integer", "minimum": 0 },
+        "waiting_source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "followUp": { "type": "object", "additionalProperties": false, "required": [ "root_cause_id", "closed_at", "observed_through", "evidence_ref" ], "properties": { "root_cause_id": { "type": "string", "minLength": 1 },
+        "closed_at": { "type": "string", "format": "date-time" },
+        "observed_through": { "type": "string", "format": "date-time" },
+        "reopened_at": { "type": "string", "format": "date-time" },
+        "evidence_ref": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

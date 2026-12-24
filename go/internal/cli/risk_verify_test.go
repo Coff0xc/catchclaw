@@ -8,9 +8,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ledger"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/remediation"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/review"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/risk"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/verification"
 )
@@ -47,9 +49,17 @@ func TestRiskVerifiesClosesAndReopensCRMCase(t *testing.T) {
 	}
 	policy := write("policy.json", read("import-policy.json"))
 	scope := []string{"--policy", policy, "--region", "eu-demo", "--environment", "prod-sim", "--connector", "crm-shared"}
+	var runRefs []string
 	load := func(source, path string) {
 		t.Helper()
-		run("import", "--policy", policy, "--region", "eu-demo", "--source", source, "--input", filepath.Join(fixture, path))
+		data := run("import", "--policy", policy, "--region", "eu-demo", "--source", source, "--input", filepath.Join(fixture, path))
+		var imported struct {
+			RunRef string `json:"run_id"`
+		}
+		if err := json.Unmarshal(data, &imported); err != nil || imported.RunRef == "" {
+			t.Fatalf("invalid import receipt: %s (%v)", data, err)
+		}
+		runRefs = append(runRefs, imported.RunRef)
 	}
 	getCase := func() risk.Case {
 		t.Helper()
@@ -132,6 +142,28 @@ func TestRiskVerifiesClosesAndReopensCRMCase(t *testing.T) {
 	}
 	if r := verify(cutoff, changePath, true); r.ID != closed.ID || getCase().Revision != closedCase.Revision {
 		t.Fatal("repeating verification rewrote a closed case")
+	}
+	disclosure, err := json.Marshal(review.Disclosure{Schema: review.DisclosureSchema, Scope: closed.Scope,
+		AuthorizationRef: "synthetic:crm-review", RecipientRef: "reviewer:crm-independent", RunRefs: runRefs, RetainUntil: time.Now().Add(time.Hour).UTC()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(work, "review.zip")
+	packArgs := []string{"review", "pack", "--at", cutoff, "--plan", planPath, "--change", changePath,
+		"--disclosure", write("disclosure.json", disclosure), "--out", bundle}
+	run(append(packArgs, scope...)...)
+	replayArgs := []string{"review", "replay", "--bundle", bundle, "--policy", policy, "--require-match"}
+	firstReplay := run(replayArgs...)
+	var replayed reviewReplayResult
+	if err := json.Unmarshal(firstReplay, &replayed); err != nil || replayed.State != "matched" || !replayed.BuildMatch || len(replayed.MissingMembers) != 0 {
+		t.Fatalf("offline review did not match: %s (%v)", firstReplay, err)
+	}
+	var computed verification.Record
+	if err := json.Unmarshal(replayed.Computed, &computed); err != nil || computed.ID != closed.ID || len(computed.Probes) != 12 {
+		t.Fatalf("offline review differs from case: %+v (%v)", computed, err)
+	}
+	if replay := run(replayArgs...); !bytes.Equal(firstReplay, replay) || getCase().Revision != closedCase.Revision {
+		t.Fatal("offline review changed the result or the source ledger")
 	}
 	stale := strings.NewReplacer("permissions-drift-r19", "permissions-stale-r19", `"r19"`, `"r18-replayed"`, "10:11:00Z", "10:10:00Z",
 		"10:11:30Z", "10:10:30Z", "10:11:10Z", "10:04:19Z").Replace(string(read("verification/permission-drift.json")))

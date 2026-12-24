@@ -1,0 +1,30 @@
+{
+  "schema": "catchclaw.pilot-ledger-export/v1",
+  "pilot_id": "",
+  "data_class": "field",
+  "scope": {
+    "tenant_id": "",
+    "region": "",
+    "environment": "",
+    "connector": ""
+  },
+  "workflow": "",
+  "system_of_record": "",
+  "export_ref": "",
+  "audit_ref": "",
+  "exported_at": null,
+  "rows": [
+    {
+      "change_id": "",
+      "object_ref": "",
+      "change_version": "",
+      "evidence_ref": "",
+      "coverage": "",
+      "occurred_at": null,
+      "available_at": null,
+      "effect": "",
+      "outcome_ref": "",
+      "captures": []
+    }
+  ]
+}

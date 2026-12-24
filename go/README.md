@@ -1,7 +1,7 @@
 <h1 align="center">🦞 CatchClaw v7.4.0 (Go)</h1>
 
 <p align="center">
-  <b>Open-source AI Security Acceptance with a local-first Go engine</b><br>
+  <b>Local Go engine for AI agent risk review and release acceptance</b><br>
   <sub>Signed profiles · CycloneDX/SPDX inventory · semantic drift · statistical evidence · challenge receipts · 408 evidence collectors · <a href="../README.md">root README</a></sub>
 </p>
 
@@ -21,13 +21,13 @@
 
 ## What is CatchClaw?
 
-**CatchClaw** is an open-source AI Security Acceptance system. It turns an AI product's inventory, release policy, test reports and locally collected checks into evidence-bound receipts, signed acceptance profiles and reproducible release gates. Its existing probes and scan modules are evidence collectors that feed this workflow.
+**CatchClaw** helps teams identify affected AI agent deployments and verify repairs. The `risk` commands reconcile read-only exports and generate reports. The [local Web workbench](../examples/enterprise/workbench/README.md) displays synthetic cases, evidence and repair history. See the [product roadmap](../docs/enterprise/README.en.md) and [中文完整规划](../docs/enterprise/README.md).
 
 The public acceptance packages cover evidence envelopes and bundles, claim compilation, two-axis adjudication, statistical trials, producer adapters, offline Ed25519 attestations, semantic drift, challenges and release gates. The workflow does not upload evidence or require a hosted service.
 
 ### Acceptance workflow
 
-The [offline risk workflow](../examples/enterprise/crm/README.md) uses synthetic CRM exports. For the next changes to activity correlation, query performance and independent verification, see the [engineering overview](../docs/enterprise/README.en.md) and [中文完整规划](../docs/enterprise/README.md).
+Use the [acceptance examples](../examples/acceptance/README.md) to reproduce a release decision. The separate [CRM exercise](../examples/enterprise/crm/README.md) covers permission changes and business checks.
 
 ~~~bash
 catchclaw accept init --bom examples/acceptance/bom.cdx.json \

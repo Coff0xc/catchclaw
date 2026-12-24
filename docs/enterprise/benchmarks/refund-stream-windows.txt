@@ -1,0 +1,45 @@
+go version go1.27.3 windows/amd64
+CPU: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+RAM bytes: 16948453376
+Peak sampled working set bytes (resumed scale process): 2364567552
+High-packet measurement and original scale checkpoint:
+=== RUN   TestMeasureRefundStreamFanout
+=== RUN   TestMeasureRefundStreamFanout/packets-12
+    risk_stream_fanout_test.go:44: packets=12 candidates=7 future_events=3000 bytes=10326 digest=sha256:babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 legacy_ns=[2674300 3312900 4188400 2703500 2629000] stream_ns=[0 559600 530100 566700 535200]
+    risk_stream_fanout_test.go:44: legacy_median_ms=2.704 stream_median_ms=0.535
+=== RUN   TestMeasureRefundStreamFanout/packets-3007
+    risk_stream_fanout_test.go:44: packets=3007 candidates=7 future_events=3000 bytes=10326 digest=sha256:babc0c882e06d4d5b683468055c2496aae0c273bd880b534fede7e5183a6a822 legacy_ns=[359202900 359305000 407443500 369381200 351312200] stream_ns=[0 552300 1516600 0 552200]
+    risk_stream_fanout_test.go:44: legacy_median_ms=359.305 stream_median_ms=0.552
+--- PASS: TestMeasureRefundStreamFanout (390.69s)
+    --- PASS: TestMeasureRefundStreamFanout/packets-12 (2.06s)
+    --- PASS: TestMeasureRefundStreamFanout/packets-3007 (388.52s)
+=== RUN   TestMeasureRefundStreamScale
+    risk_stream_scale_test.go:69: first batch compared with full replay: violated, 32 transactions
+    risk_stream_scale_test.go:72: committed 200000 business observations
+Scale resumed on the same database with grouped commits:
+=== RUN   TestMeasureRefundStreamScale
+    risk_stream_scale_test.go:100: committed 10000 business observations (10009 total replayed)
+    risk_stream_scale_test.go:100: committed 60000 business observations (60009 total replayed)
+    risk_stream_scale_test.go:100: committed 110000 business observations (110009 total replayed)
+    risk_stream_scale_test.go:100: committed 160000 business observations (160009 total replayed)
+    risk_stream_scale_test.go:100: committed 210000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 260000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 310000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 360000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 410000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 460000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 510000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 560000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 610000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 660000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 710000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 760000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 810000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 860000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 910000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 960000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:100: committed 1000000 business observations (206809 total replayed)
+    risk_stream_scale_test.go:198: os=windows arch=amd64 go=go1.27.3 gomaxprocs=16 roots=10000 config_observations=9 business_observations=1000000 replayed_observations=206809 corpus_sha256=c25e7657bd6787542cbcff976468051f85cdf1c2cbb884bb47911b3f397b28c0 database_bytes=3221225472 setup_ms=630844.691 reopen_first_ms=944.390
+    risk_stream_scale_test.go:201: readers=20 samples=500 max_refs=50 median_ms=3854.896 p95_ms=63535.535 max_ms=95778.791 mean_alloc_bytes=5507627
+--- PASS: TestMeasureRefundStreamScale (1085.93s)
+PASS

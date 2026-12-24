@@ -1,8 +1,8 @@
-# 首个可验收流程　共享 CRM 连接器
+# 共享 CRM 连接器复核规格
 
 [计划首页](README.md) · [W08 识别](delivery.md#w08) · [W11 预演](delivery.md#w11) · [W13 复核](delivery.md#w13) · [风险 R-C2](risks.md#area-c)
 
-本页保留早期测试规格和扩展用例。当前[离线演示](../../examples/enterprise/crm/README.zh-Hans.md)使用合成数据，预演比较全局收紧与拆分绑定两种方案，现状作为对照。后续退款、字段变化和独立试点按[主计划](README.md#cases)验收。
+本页保留早期测试规格和扩展用例。当前[离线演示](../../examples/enterprise/crm/README.zh-Hans.md)使用合成数据，预演比较全局收紧与拆分绑定两种方案，现状作为对照。真实变更和工时由 [#43 现场试点](README.md#pilot)独立验收。
 
 <a id="s0"></a>
 

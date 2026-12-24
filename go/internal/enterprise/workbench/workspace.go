@@ -1,0 +1,239 @@
+// Package workbench presents existing Go reports in a local read-only workspace.
+package workbench
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+const schema = "catchclaw.workbench-input/v1"
+
+type manifest struct {
+	Schema  string   `json:"schema"`
+	Mode    string   `json:"mode"`
+	Reports []string `json:"reports"`
+}
+
+type Workspace struct {
+	Mode      string              `json:"mode"`
+	Cases     []Case              `json:"cases"`
+	Artifacts map[string]Artifact `json:"-"`
+}
+
+type Artifact struct {
+	ID       string
+	Filename string
+	Raw      json.RawMessage
+}
+
+type Scope struct {
+	TenantID string `json:"tenant_id"`
+	Region   string `json:"region"`
+	ingest.Scope
+}
+
+type Summary struct {
+	ID       string    `json:"id"`
+	Kind     string    `json:"kind"`
+	Subject  string    `json:"subject"`
+	Context  string    `json:"context,omitempty"`
+	Owner    string    `json:"owner,omitempty"`
+	Scope    Scope     `json:"scope"`
+	Decision string    `json:"decision"`
+	At       time.Time `json:"at"`
+	Reviewed bool      `json:"reviewed"`
+}
+
+type Case struct {
+	Summary
+	Events []Event `json:"events"`
+}
+
+type Event struct {
+	At       time.Time   `json:"at"`
+	KnownAt  time.Time   `json:"known_at"`
+	Owner    string      `json:"owner,omitempty"`
+	Decision string      `json:"decision"`
+	Reasons  []string    `json:"reasons"`
+	Facts    []Fact      `json:"facts"`
+	Evidence []Reference `json:"evidence"`
+	Coverage []Coverage  `json:"coverage"`
+	Artifact string      `json:"artifact"`
+	Filename string      `json:"filename"`
+	Review   *Review     `json:"review,omitempty"`
+}
+
+type Fact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+type Reference struct {
+	Role        string `json:"role,omitempty"`
+	Observation string `json:"observation"`
+	Run         string `json:"run"`
+	Revision    string `json:"revision,omitempty"`
+}
+
+type Coverage struct {
+	Role  string `json:"role"`
+	State string `json:"state"`
+}
+
+type Review struct {
+	KernelCaseID     string    `json:"kernel_case_id"`
+	ChangeRef        string    `json:"change_ref"`
+	AppliedAt        time.Time `json:"applied_at"`
+	Baseline         string    `json:"baseline"`
+	Readback         string    `json:"readback"`
+	FollowUp         string    `json:"follow_up,omitempty"`
+	CloseRecommended bool      `json:"close_recommended"`
+	Checks           []Check   `json:"checks"`
+}
+
+type Check struct {
+	Label    string     `json:"label"`
+	State    string     `json:"state"`
+	Reason   string     `json:"reason,omitempty"`
+	Evidence *Reference `json:"evidence,omitempty"`
+}
+
+type caseKey struct {
+	Scope   Scope
+	Kind    string
+	Subject string
+	Context string
+	Binding string
+	Route   string
+	Slot    string
+	Origin  ingest.SupplyComponent
+}
+
+type entry struct {
+	key   caseKey
+	owner string
+	event Event
+}
+
+func Load(dir string) (Workspace, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return Workspace{}, err
+	}
+	defer root.Close()
+	raw, err := readRegular(root, "workspace.json")
+	if err != nil {
+		return Workspace{}, err
+	}
+	var m manifest
+	if err := ingest.DecodeDocument(raw, &m); err != nil {
+		return Workspace{}, fmt.Errorf("decode workspace.json: %w", err)
+	}
+	if m.Schema != schema || m.Mode != "synthetic" || len(m.Reports) == 0 || len(m.Reports) > 32 {
+		return Workspace{}, fmt.Errorf("workspace must declare 1 to 32 synthetic reports using %s", schema)
+	}
+	w := Workspace{Mode: m.Mode, Artifacts: make(map[string]Artifact), Cases: []Case{}}
+	byCase := map[caseKey]int{}
+	names := map[string]bool{}
+	total := 0
+	for i, name := range m.Reports {
+		key := strings.ToLower(name)
+		if name == "" || filepath.Base(name) != name || filepath.Ext(name) != ".json" || strings.ContainsAny(name, `:/\`) ||
+			!ingest.EvidenceReference(name) || key == "workspace.json" || names[key] {
+			return Workspace{}, fmt.Errorf("invalid or duplicate report filename in workspace manifest")
+		}
+		names[key] = true
+		raw, err := readRegular(root, name)
+		if err != nil {
+			return Workspace{}, err
+		}
+		total += len(raw)
+		if total > 32<<20 {
+			return Workspace{}, fmt.Errorf("workspace reports exceed 32 MiB")
+		}
+		a := Artifact{ID: "r" + strconv.Itoa(i+1), Filename: name, Raw: raw}
+		rows, err := decodeArtifact(a)
+		if err != nil {
+			return Workspace{}, fmt.Errorf("report %s: %w", name, err)
+		}
+		w.Artifacts[a.ID] = a
+		for _, row := range rows {
+			if err := w.add(byCase, row); err != nil {
+				return Workspace{}, fmt.Errorf("report %s: %w", name, err)
+			}
+		}
+	}
+	w.finish()
+	return w, nil
+}
+
+func readRegular(root *os.Root, name string) ([]byte, error) {
+	info, err := root.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s must be a regular file", name)
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err = f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s must open as a regular file", name)
+	}
+	return ingest.ReadBounded(f)
+}
+
+func (w *Workspace) add(index map[caseKey]int, row entry) error {
+	k, event := row.key, row.event
+	event.Owner = row.owner
+	if k.Scope.TenantID == "" || k.Scope.Region == "" || k.Scope.Environment == "" || k.Scope.Connector == "" ||
+		k.Subject == "" || event.At.IsZero() || event.KnownAt.Before(event.At) || event.Decision == "" {
+		return fmt.Errorf("case is missing scope, identity, cutoff or decision")
+	}
+	if i, ok := index[k]; ok {
+		w.Cases[i].Events = append(w.Cases[i].Events, event)
+		return nil
+	}
+	id, err := evidence.HashValue(k)
+	if err != nil {
+		return err
+	}
+	index[k] = len(w.Cases)
+	w.Cases = append(w.Cases, Case{Summary: Summary{ID: strings.TrimPrefix(id, evidence.HashPrefix), Kind: k.Kind,
+		Subject: k.Subject, Context: k.Context, Scope: k.Scope}, Events: []Event{event}})
+	return nil
+}
+
+func (w *Workspace) finish() {
+	for i := range w.Cases {
+		c := &w.Cases[i]
+		slices.SortStableFunc(c.Events, func(a, b Event) int {
+			return cmp.Or(b.At.Compare(a.At), b.KnownAt.Compare(a.KnownAt))
+		})
+		latest := c.Events[0]
+		c.Decision, c.At, c.Owner = latest.Decision, latest.At, latest.Owner
+		for _, e := range c.Events {
+			c.Reviewed = c.Reviewed || e.Review != nil
+			if latest.At.Equal(e.At) && latest.KnownAt.Equal(e.KnownAt) && latest.Decision != e.Decision {
+				c.Decision = "conflicting_reports"
+			}
+		}
+	}
+	slices.SortFunc(w.Cases, func(a, b Case) int {
+		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.ID, b.ID))
+	})
+}

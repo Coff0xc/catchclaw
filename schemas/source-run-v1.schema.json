@@ -5,7 +5,7 @@
   "type": "object",
   "if": {
     "required": ["format"],
-    "properties": { "format": { "const": "catchclaw.otel-tool-calls-export/v1" } }
+    "properties": { "format": { "enum": ["catchclaw.otel-tool-calls-export/v1", "catchclaw.operation-attempts-export/v1"] } }
   },
   "then": { "required": ["sampling"] },
   "else": { "properties": { "sampling": false } },

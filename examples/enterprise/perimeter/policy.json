@@ -1,0 +1,46 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "purpose": "risk_assessment",
+  "data_class": "synthetic",
+  "output_dir": "packets",
+  "sources": [
+    {
+      "source_id": "assets",
+      "schema": "catchclaw.ingress-assets-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "public-ingress"
+      },
+      "authority_ref": "asset-team"
+    },
+    {
+      "source_id": "gateway",
+      "schema": "catchclaw.ingress-gateway-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "public-ingress"
+      },
+      "authority_ref": "platform-team"
+    },
+    {
+      "source_id": "external",
+      "schema": "catchclaw.ingress-observer-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "public-ingress"
+      },
+      "authority_ref": "external-assurance"
+    },
+    {
+      "source_id": "business",
+      "schema": "catchclaw.ingress-canary-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "public-ingress"
+      },
+      "authority_ref": "business-assurance"
+    }
+  ]
+}
