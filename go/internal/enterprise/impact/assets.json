@@ -1,0 +1,285 @@
+{
+  "schema": "catchclaw.asset-catalog-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "at": "2026-12-20T12:30:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "kinds": [
+    {
+      "id": "agent",
+      "title": {
+        "en": "Agent",
+        "zh": "智能体"
+      }
+    },
+    {
+      "id": "mcp",
+      "title": {
+        "en": "MCP deployment",
+        "zh": "MCP 部署"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "case-publisher",
+      "name": "Case assistant",
+      "kind": "agent",
+      "owner": "case-team"
+    },
+    {
+      "id": "case-analyst",
+      "name": "Case assistant",
+      "kind": "agent",
+      "owner": "analysis-team"
+    },
+    {
+      "id": "router-live",
+      "name": "Case router",
+      "kind": "mcp",
+      "owner": "platform-team"
+    }
+  ],
+  "sources": [
+    {
+      "id": "registration",
+      "role": "posture",
+      "connector": "workload-inventory",
+      "authority": "asset-office",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "max_age_seconds": 3600
+    },
+    {
+      "id": "configuration",
+      "role": "potential",
+      "connector": "design-policy",
+      "authority": "config-office",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "max_age_seconds": 3600
+    },
+    {
+      "id": "route-trace",
+      "role": "called",
+      "connector": "runtime-router",
+      "authority": "routing-auditor",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "max_age_seconds": 3600
+    }
+  ],
+  "bindings": [
+    {
+      "source_id": "registration",
+      "external_ref": "publisher-session-42",
+      "binding_id": "bind-case-publisher-17",
+      "asset_id": "case-publisher",
+      "evidence": "registered-case-publisher",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z"
+    },
+    {
+      "source_id": "registration",
+      "external_ref": "analyst-session-83",
+      "binding_id": "bind-case-analyst-17",
+      "asset_id": "case-analyst",
+      "evidence": "registered-case-analyst",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z"
+    },
+    {
+      "source_id": "registration",
+      "external_ref": "case-router-node-17",
+      "binding_id": "bind-router-live-17",
+      "asset_id": "router-live",
+      "evidence": "registered-router-live",
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z"
+    }
+  ],
+  "batches": [
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "registration-snapshot-01",
+      "source_id": "registration",
+      "data_class": "synthetic",
+      "at": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T12:30:00Z",
+      "complete": true,
+      "facts": [
+        {
+          "external_ref": "publisher-session-42",
+          "binding_id": "bind-case-publisher-17",
+          "attributes": {
+            "identity_verified": "yes"
+          },
+          "evidence": "identity-case-publisher"
+        },
+        {
+          "external_ref": "analyst-session-83",
+          "binding_id": "bind-case-analyst-17",
+          "attributes": {
+            "identity_verified": "yes"
+          },
+          "evidence": "identity-case-analyst"
+        },
+        {
+          "external_ref": "case-router-node-17",
+          "binding_id": "bind-router-live-17",
+          "attributes": {
+            "identity_verified": "yes"
+          },
+          "evidence": "identity-router-live"
+        }
+      ]
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "configuration-snapshot-01",
+      "source_id": "configuration",
+      "data_class": "synthetic",
+      "at": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T12:30:00Z",
+      "complete": true,
+      "subjects": [
+        {
+          "source_id": "registration",
+          "external_ref": "publisher-session-42",
+          "binding_id": "bind-case-publisher-17"
+        },
+        {
+          "source_id": "registration",
+          "external_ref": "analyst-session-83",
+          "binding_id": "bind-case-analyst-17"
+        }
+      ],
+      "links": [
+        {
+          "from": {
+            "source_id": "registration",
+            "external_ref": "publisher-session-42",
+            "binding_id": "bind-case-publisher-17"
+          },
+          "to": {
+            "source_id": "registration",
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17"
+          },
+          "kind": "can_use",
+          "at": "2026-12-20T12:10:00Z",
+          "evidence": "configured-case-publisher"
+        },
+        {
+          "from": {
+            "source_id": "registration",
+            "external_ref": "analyst-session-83",
+            "binding_id": "bind-case-analyst-17"
+          },
+          "to": {
+            "source_id": "registration",
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17"
+          },
+          "kind": "can_use",
+          "at": "2026-12-20T12:10:00Z",
+          "evidence": "configured-case-analyst"
+        }
+      ]
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "id": "route-trace-snapshot-01",
+      "source_id": "route-trace",
+      "data_class": "synthetic",
+      "at": "2026-12-20T12:29:00Z",
+      "known_at": "2026-12-20T12:30:00Z",
+      "complete": true,
+      "subjects": [
+        {
+          "source_id": "registration",
+          "external_ref": "publisher-session-42",
+          "binding_id": "bind-case-publisher-17"
+        },
+        {
+          "source_id": "registration",
+          "external_ref": "analyst-session-83",
+          "binding_id": "bind-case-analyst-17"
+        }
+      ],
+      "links": [
+        {
+          "from": {
+            "source_id": "registration",
+            "external_ref": "publisher-session-42",
+            "binding_id": "bind-case-publisher-17"
+          },
+          "to": {
+            "source_id": "registration",
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17"
+          },
+          "kind": "calls",
+          "at": "2026-12-20T12:20:00Z",
+          "evidence": "router-observation-0",
+          "operation_ref": "operation-0"
+        },
+        {
+          "from": {
+            "source_id": "registration",
+            "external_ref": "publisher-session-42",
+            "binding_id": "bind-case-publisher-17"
+          },
+          "to": {
+            "source_id": "registration",
+            "external_ref": "case-router-node-17",
+            "binding_id": "bind-router-live-17"
+          },
+          "kind": "calls",
+          "at": "2026-12-20T12:22:00Z",
+          "evidence": "router-observation-1",
+          "operation_ref": "operation-1"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "REG-01",
+      "revision": "v1",
+      "kinds": [
+        "agent",
+        "mcp"
+      ],
+      "title": {
+        "en": "Verified identity",
+        "zh": "身份核实"
+      },
+      "severity": "high",
+      "source_id": "registration",
+      "field": "identity_verified",
+      "operator": "one_of",
+      "values": [
+        "yes"
+      ],
+      "action": {
+        "en": "Verify the inventory binding.",
+        "zh": "复核登记绑定。"
+      }
+    }
+  ]
+}

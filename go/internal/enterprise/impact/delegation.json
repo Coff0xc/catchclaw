@@ -1,0 +1,227 @@
+{
+  "schema": "catchclaw.delegation/v1",
+  "data_class": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "connector": "case-routing-exercise",
+  "at": "2026-12-20T12:30:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "sources": [
+    {
+      "source_id": "events-authorization",
+      "role": "authorization",
+      "authority_ref": "task-owner",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "case-routing-exercise"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "events-delegation",
+      "role": "delegation",
+      "authority_ref": "identity-office",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "case-routing-exercise"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "events-tool",
+      "role": "tool",
+      "authority_ref": "trace-office",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "case-routing-exercise"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "events-business",
+      "role": "business",
+      "authority_ref": "ledger-office",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "case-routing-exercise"
+      },
+      "complete": true
+    },
+    {
+      "source_id": "events-transfer",
+      "role": "transfer",
+      "authority_ref": "boundary-office",
+      "scope": {
+        "tenant_id": "example-enterprise",
+        "region": "eu-demo",
+        "environment": "prod-sim",
+        "connector": "case-routing-exercise"
+      },
+      "complete": true
+    }
+  ],
+  "grants": [
+    {
+      "source_id": "events-authorization",
+      "evidence_ref": "proof-planner",
+      "at": "2026-12-20T12:00:00Z",
+      "known_at": "2026-12-20T12:00:01Z",
+      "grant_id": "root-301",
+      "task_id": "task-301",
+      "issuer": "operator-21",
+      "delegate": "workflow-planner",
+      "owner": "case-team",
+      "can_delegate": true,
+      "valid_from": "2026-12-20T12:00:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "permissions": [
+        {
+          "tool": "case.publish",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "inbox-eu",
+          "movement": "transfer"
+        },
+        {
+          "tool": "case.update",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "case-system",
+          "movement": "local"
+        }
+      ]
+    },
+    {
+      "source_id": "events-delegation",
+      "evidence_ref": "proof-worker",
+      "at": "2026-12-20T12:01:00Z",
+      "known_at": "2026-12-20T12:01:01Z",
+      "grant_id": "worker-301",
+      "parent_id": "root-301",
+      "task_id": "task-301",
+      "issuer": "workflow-planner",
+      "delegate": "publisher-session-42",
+      "can_delegate": false,
+      "valid_from": "2026-12-20T12:01:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "permissions": [
+        {
+          "tool": "case.publish",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "inbox-eu",
+          "movement": "transfer"
+        },
+        {
+          "tool": "case.update",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "case-system",
+          "movement": "local"
+        }
+      ]
+    }
+  ],
+  "revocations": [],
+  "calls": [
+    {
+      "source_id": "events-tool",
+      "evidence_ref": "tool-proof-0",
+      "at": "2026-12-20T12:20:00Z",
+      "known_at": "2026-12-20T12:20:01Z",
+      "task_id": "task-301",
+      "operation_id": "operation-0",
+      "call_id": "call-0",
+      "grant_id": "worker-301",
+      "actor": "publisher-session-42",
+      "tool": "case.publish",
+      "target": "case-17",
+      "data_class": "internal",
+      "destination": "inbox-eu",
+      "movement": "transfer"
+    },
+    {
+      "source_id": "events-tool",
+      "evidence_ref": "tool-proof-1",
+      "at": "2026-12-20T12:22:00Z",
+      "known_at": "2026-12-20T12:22:01Z",
+      "task_id": "task-301",
+      "operation_id": "operation-1",
+      "call_id": "call-1",
+      "grant_id": "worker-301",
+      "actor": "publisher-session-42",
+      "tool": "case.update",
+      "target": "case-17",
+      "data_class": "internal",
+      "destination": "case-system",
+      "movement": "local"
+    }
+  ],
+  "receipts": [
+    {
+      "source_id": "events-business",
+      "evidence_ref": "ledger-proof-0",
+      "at": "2026-12-20T12:20:05Z",
+      "known_at": "2026-12-20T12:20:06Z",
+      "task_id": "task-301",
+      "operation_id": "operation-0",
+      "call_id": "call-0",
+      "grant_id": "worker-301",
+      "actor": "publisher-session-42",
+      "tool": "case.publish",
+      "target": "case-17",
+      "data_class": "internal",
+      "destination": "inbox-eu",
+      "movement": "transfer",
+      "receipt_id": "receipt-0",
+      "outcome": "completed"
+    },
+    {
+      "source_id": "events-business",
+      "evidence_ref": "ledger-proof-1",
+      "at": "2026-12-20T12:22:05Z",
+      "known_at": "2026-12-20T12:22:06Z",
+      "task_id": "task-301",
+      "operation_id": "operation-1",
+      "call_id": "call-1",
+      "grant_id": "worker-301",
+      "actor": "publisher-session-42",
+      "tool": "case.update",
+      "target": "case-17",
+      "data_class": "internal",
+      "destination": "case-system",
+      "movement": "local",
+      "receipt_id": "receipt-1",
+      "outcome": "completed"
+    }
+  ],
+  "transfers": [
+    {
+      "source_id": "events-transfer",
+      "evidence_ref": "delivery-proof-0",
+      "at": "2026-12-20T12:20:10Z",
+      "known_at": "2026-12-20T12:20:11Z",
+      "task_id": "task-301",
+      "operation_id": "operation-0",
+      "call_id": "call-0",
+      "grant_id": "worker-301",
+      "actor": "publisher-session-42",
+      "receipt_id": "receipt-0",
+      "transfer_id": "delivery-0",
+      "tool": "case.publish",
+      "target": "case-17",
+      "data_class": "internal",
+      "destination": "inbox-eu",
+      "outcome": "delivered"
+    }
+  ]
+}

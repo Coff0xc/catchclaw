@@ -83,6 +83,8 @@ function assetPage(data, route, id) {
     checks.append(showChecks(r.findings.filter(f=>f.asset_id===id)));
     const graph=panel(label.relations);
     graph.append(showRelations((r.relations || []).filter(e=>e.from===id || e.to===id)));
+    const impact = (data.impact_links || []).filter(row=>row.deployment_id===id || row.agent_id===id);
+    if (impact.length) wrap.append(impactLinksPanel(impact,true));
     wrap.append(detail,checks,graph);
     return wrap;
   }

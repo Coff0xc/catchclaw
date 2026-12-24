@@ -1,0 +1,140 @@
+{
+  "schema": "catchclaw.impact-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "connector": "case-routing-exercise",
+  "at": "2026-12-20T12:30:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "permit": {
+    "valid_from": "2026-12-20T11:30:00Z",
+    "valid_until": "2026-12-20T13:30:00Z",
+    "known_at": "2026-12-20T11:30:00Z",
+    "evidence_ref": "impact-approval-01",
+    "authority_ref": "review-owner",
+    "deployment_id": "router-live",
+    "deployment": {
+      "source_id": "registration",
+      "external_ref": "case-router-node-17",
+      "binding_id": "bind-router-live-17"
+    },
+    "inventory": {
+      "source_id": "registration",
+      "connector": "workload-inventory",
+      "authority": "asset-office"
+    },
+    "runtime": {
+      "source_id": "route-trace",
+      "connector": "runtime-router",
+      "authority": "routing-auditor"
+    },
+    "authorization": {
+      "source_id": "events-authorization",
+      "authority_ref": "task-owner"
+    },
+    "delegation": {
+      "source_id": "events-delegation",
+      "authority_ref": "identity-office"
+    }
+  },
+  "mappings": [
+    {
+      "id": "mapping-0",
+      "revision": 1,
+      "known_at": "2026-12-20T12:35:00Z",
+      "evidence_ref": "mapping-approval-0",
+      "action": "bind",
+      "claim": {
+        "agent_id": "case-publisher",
+        "actor": {
+          "source_id": "registration",
+          "external_ref": "publisher-session-42",
+          "binding_id": "bind-case-publisher-17"
+        },
+        "runtime_ref": "router-observation-0",
+        "task_id": "task-301",
+        "operation_id": "operation-0",
+        "call_id": "call-0",
+        "grant_id": "worker-301",
+        "permission": {
+          "tool": "case.publish",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "inbox-eu",
+          "movement": "transfer"
+        },
+        "call": {
+          "source_id": "events-tool",
+          "evidence_ref": "tool-proof-0",
+          "at": "2026-12-20T12:20:00Z",
+          "known_at": "2026-12-20T12:20:01Z",
+          "authority_ref": "trace-office"
+        },
+        "receipt": {
+          "source_id": "events-business",
+          "evidence_ref": "ledger-proof-0",
+          "at": "2026-12-20T12:20:05Z",
+          "known_at": "2026-12-20T12:20:06Z",
+          "authority_ref": "ledger-office",
+          "receipt_id": "receipt-0",
+          "outcome": "completed"
+        },
+        "transfer": {
+          "source_id": "events-transfer",
+          "evidence_ref": "delivery-proof-0",
+          "at": "2026-12-20T12:20:10Z",
+          "known_at": "2026-12-20T12:20:11Z",
+          "authority_ref": "boundary-office",
+          "transfer_id": "delivery-0",
+          "outcome": "delivered",
+          "destination": "inbox-eu",
+          "data_class": "internal"
+        }
+      }
+    },
+    {
+      "id": "mapping-1",
+      "revision": 1,
+      "known_at": "2026-12-20T12:35:00Z",
+      "evidence_ref": "mapping-approval-1",
+      "action": "bind",
+      "claim": {
+        "agent_id": "case-publisher",
+        "actor": {
+          "source_id": "registration",
+          "external_ref": "publisher-session-42",
+          "binding_id": "bind-case-publisher-17"
+        },
+        "runtime_ref": "router-observation-1",
+        "task_id": "task-301",
+        "operation_id": "operation-1",
+        "call_id": "call-1",
+        "grant_id": "worker-301",
+        "permission": {
+          "tool": "case.update",
+          "target": "case-17",
+          "data_class": "internal",
+          "destination": "case-system",
+          "movement": "local"
+        },
+        "call": {
+          "source_id": "events-tool",
+          "evidence_ref": "tool-proof-1",
+          "at": "2026-12-20T12:22:00Z",
+          "known_at": "2026-12-20T12:22:01Z",
+          "authority_ref": "trace-office"
+        },
+        "receipt": {
+          "source_id": "events-business",
+          "evidence_ref": "ledger-proof-1",
+          "at": "2026-12-20T12:22:05Z",
+          "known_at": "2026-12-20T12:22:06Z",
+          "authority_ref": "ledger-office",
+          "receipt_id": "receipt-1",
+          "outcome": "completed"
+        }
+      }
+    }
+  ]
+}
