@@ -3,6 +3,7 @@ package workbench
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -56,7 +57,7 @@ func (w snapshot) linkAssets() []assetLink {
 		}
 		id, err := k.id()
 		c := w.byID[id]
-		if err != nil || c == nil || len(c.Events) == 0 || c.At.After(r.At) || c.Events[0].KnownAt.After(r.KnownAt) || !b.Covers(c.At, r.KnownAt) {
+		if err != nil || !caseVisibleAt(c, r.At, r.KnownAt) || !b.Covers(c.At, r.KnownAt) {
 			continue
 		}
 		if prior, exists := links[id]; exists && prior.AssetID != b.AssetID {
@@ -74,4 +75,23 @@ func (w snapshot) linkAssets() []assetLink {
 		return cmp.Or(cmp.Compare(a.AssetID, b.AssetID), cmp.Compare(a.CaseID, b.CaseID))
 	})
 	return joined
+}
+
+// The linked decision reflects the entire case history. An earlier effective
+// event can be learned after a later one, even inside a compound verification.
+func caseVisibleAt(c *Case, at, known time.Time) bool {
+	if c == nil || len(c.Events) == 0 || c.At.After(at) {
+		return false
+	}
+	for _, e := range c.Events {
+		if e.At.After(at) || e.KnownAt.After(known) || e.signal.At.After(at) || e.signal.KnownAt.After(known) {
+			return false
+		}
+		for _, prior := range e.prior {
+			if prior.At.After(at) || prior.KnownAt.After(known) {
+				return false
+			}
+		}
+	}
+	return true
 }

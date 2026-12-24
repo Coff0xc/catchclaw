@@ -161,6 +161,7 @@ function button(label, action, primary = false) {
 async function addReports(files) {
   if (busy) return;
   busy = true;
+  const generation = accessGeneration;
   feedback = { loading: true };
   render();
   try {
@@ -171,12 +172,15 @@ async function addReports(files) {
       body = new FormData();
       for (const f of files) body.append("reports", f);
     }
-    feedback = { result: await submit(files ? "/api/reports" : "/api/sample", body), sample: !files };
+    const result = await submit(files ? "/api/reports" : "/api/sample", body);
+    if (generation === accessGeneration) feedback = { result, sample: !files };
   } catch (error) {
-    feedback = { error: error.message };
+    if (generation === accessGeneration) feedback = { error: error.message };
   } finally {
-    busy = false;
-    render();
+    if (generation === accessGeneration) {
+      busy = false;
+      render();
+    }
   }
 }
 
@@ -442,19 +446,23 @@ async function runReview(c, source, file) {
   if (busy) return;
   const from = location.hash;
   busy = true;
+  const generation = accessGeneration;
   verification = { id: c.id, loading: true };
   render();
   try {
     if (file && file.size > 8 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
     const result = await submit(`/api/cases/${c.id}/verify/${source}`, file);
+    requireCurrentAccess(generation);
     verification = { id: c.id, result };
     const target = `#review/${c.id}/${result.artifact}`;
     if (location.hash === from && target !== from) location.hash = target;
   } catch (error) {
-    verification = { id: c.id, error: error.message };
+    if (generation === accessGeneration) verification = { id: c.id, error: error.message };
   } finally {
-    busy = false;
-    render();
+    if (generation === accessGeneration) {
+      busy = false;
+      render();
+    }
   }
 }
 

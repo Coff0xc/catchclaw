@@ -110,6 +110,9 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 		return errors.New("dispatch is outside the current scope")
 	}
 	action := "periodic"
+	if cmd == nil && !s.activeTimer(p) || cmd != nil && p.Role == "service" {
+		return errAccessChanged
+	}
 	if cmd != nil {
 		action = cmd.Action
 		if grant != strconv.FormatUint(s.checkState.Grant, 10) {
@@ -178,13 +181,7 @@ func (s *session) pulse(now time.Time) {
 	if !s.due(now) {
 		return
 	}
-	if s.access.path != "" && len(s.access.assignees()) == 0 {
-		s.mu.Lock()
-		s.checkError = true
-		s.mu.Unlock()
-		return
-	}
-	if err := s.advance(nil, now, principal{"scheduler", "service"}, ""); err != nil {
+	if err := s.advance(nil, now, s.timerPrincipal(), ""); err != nil {
 		s.mu.Lock()
 		s.checkError = true
 		s.mu.Unlock()

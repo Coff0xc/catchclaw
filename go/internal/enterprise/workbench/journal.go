@@ -52,6 +52,7 @@ type activity struct {
 
 type change struct {
 	activity
+	lease          *accessLease
 	Files          []fileRecord  `json:"files,omitempty"`
 	Run            *reviewRun    `json:"run,omitempty"`
 	Refund         *refundRecord `json:"refund,omitempty"`
@@ -61,7 +62,7 @@ type change struct {
 }
 
 func logChange(p principal, action, caseID, target string) change {
-	return change{activity: activity{Actor: p.Name, Role: p.Role, At: time.Now().UTC(), Action: action, CaseID: caseID, Target: target}}
+	return change{lease: p.lease, activity: activity{Actor: p.Name, Role: p.Role, At: time.Now().UTC(), Action: action, CaseID: caseID, Target: target}}
 }
 
 func newSession(path, policyPath string) (*session, error) {
@@ -302,6 +303,11 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 		if err := putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope, Head: head, Sequence: record.Sequence}); err != nil {
 			return err
 		}
+	}
+	// The disk writes above are still staged in the caller's transaction.
+	// A changed lease aborts them together with any staged dispatch update.
+	if !s.canPublish(record) {
+		return errAccessChanged
 	}
 	next.recordActivity(record.activity, head)
 	return nil

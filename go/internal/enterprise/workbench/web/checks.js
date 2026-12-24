@@ -43,7 +43,7 @@ function checkPage(v) {
   head.append(notice);
   let pending = false;
   async function apply(cmd) {
-    if (pending) return;
+    if (!wrap.isConnected || pending) return;
     pending = true;
     notice.hidden = true;
     const buttons = wrap.querySelectorAll("button:not(:disabled)");
