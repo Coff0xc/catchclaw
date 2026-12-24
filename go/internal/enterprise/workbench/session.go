@@ -11,6 +11,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	bolt "go.etcd.io/bbolt"
+
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -24,14 +26,21 @@ type session struct {
 	interactive bool
 	mu          sync.RWMutex
 	current     snapshot
+	db          *bolt.DB
+	access      accessControl
 }
 
 type snapshot struct {
 	Workspace
-	runs      map[string][]reviewRun
-	byID      map[string]*Case
-	summaries []Summary
-	rows      []entry
+	runs        map[string][]reviewRun
+	byID        map[string]*Case
+	summaries   []Summary
+	rows        []entry
+	assignments map[string]assignment
+	history     map[string][]assignment
+	audit       []activity
+	sequence    uint64
+	head        string
 }
 
 func indexWorkspace(w Workspace, rows []entry) snapshot {
@@ -57,7 +66,7 @@ type receipt struct {
 	Cases   int `json:"cases"`
 }
 
-func (s *session) publish(files []Artifact) (receipt, error) {
+func (s *session) publish(files []Artifact, p principal, action string) (receipt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next, err := s.current.merge(files)
@@ -65,7 +74,9 @@ func (s *session) publish(files []Artifact) (receipt, error) {
 		return receipt{}, err
 	}
 	added := len(next.Artifacts) - len(s.current.Artifacts)
-	s.current = next
+	if err := s.commit(next, logChange(p, action, "", "")); err != nil {
+		return receipt{}, err
+	}
 	return receipt{added, len(files) - added, len(next.Artifacts), len(next.Cases)}, nil
 }
 
@@ -114,6 +125,8 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	w.finish()
 	next := indexWorkspace(w, rows)
 	next.runs = old.runs
+	next.assignments, next.history = old.assignments, old.history
+	next.audit, next.sequence, next.head = old.audit, old.sequence, old.head
 	return next, nil
 }
 
@@ -168,14 +181,19 @@ func uploadedReports(res http.ResponseWriter, req *http.Request) ([]Artifact, er
 func (s *session) importReports(res http.ResponseWriter, req *http.Request) {
 	var files []Artifact
 	var err error
-	if req.URL.Path == "/api/sample" {
+	action := "import"
+	if req.Pattern == "POST /api/sample" {
+		action = "sample"
 		files, err = sampleReports()
+		if err == nil {
+			files, err = s.access.scope.filterSamples(files)
+		}
 	} else {
 		files, err = uploadedReports(res, req)
 	}
 	if err == nil {
 		var result receipt
-		result, err = s.publish(files)
+		result, err = s.publish(files, actor(req), action)
 		if err == nil {
 			writeJSON(res, result)
 			return

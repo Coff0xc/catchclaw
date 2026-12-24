@@ -1,0 +1,273 @@
+package workbench
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
+
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+const storeSchema = "catchclaw.local-workspace/v1"
+
+var (
+	metadata     = []byte("metadata")
+	journal      = []byte("journal")
+	originals    = []byte("originals")
+	invalidState = errors.New("invalid local workspace, restore a verified backup")
+)
+
+type workspaceHeader struct {
+	Schema   string   `json:"schema"`
+	Scope    boundary `json:"scope"`
+	Head     string   `json:"head"`
+	Sequence uint64   `json:"sequence"`
+}
+
+type fileRecord struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
+}
+
+type activity struct {
+	Sequence uint64    `json:"sequence"`
+	At       time.Time `json:"at"`
+	Actor    string    `json:"actor"`
+	Role     string    `json:"role"`
+	Action   string    `json:"action"`
+	CaseID   string    `json:"case_id,omitempty"`
+	Target   string    `json:"target,omitempty"`
+	Added    int       `json:"added,omitempty"`
+	Previous string    `json:"previous,omitempty"`
+}
+
+type change struct {
+	activity
+	Files      []fileRecord `json:"files,omitempty"`
+	Run        *reviewRun   `json:"run,omitempty"`
+	Assignment *assignment  `json:"assignment,omitempty"`
+}
+
+func logChange(p principal, action, caseID, target string) change {
+	return change{activity: activity{Actor: p.Name, Role: p.Role, At: time.Now().UTC(), Action: action, CaseID: caseID, Target: target}}
+}
+
+func newSession(path, policyPath string) (*session, error) {
+	s := &session{interactive: true, current: indexWorkspace(Workspace{Mode: "synthetic"}, nil)}
+	if policyPath != "" {
+		policy, err := readPolicy(policyPath)
+		if err != nil {
+			return nil, err
+		}
+		s.access = accessControl{path: policyPath, scope: policy.Scope}
+	}
+	if path == "" {
+		return s, nil
+	}
+	if err := os.MkdirAll(path, 0700); err != nil {
+		return nil, err
+	}
+	file := filepath.Join(path, "workspace.db")
+	_, statErr := os.Stat(file)
+	fresh := errors.Is(statErr, os.ErrNotExist)
+	if statErr != nil && !fresh {
+		return nil, statErr
+	}
+	if !fresh {
+		info, err := os.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, invalidState
+		}
+	}
+	db, err := bolt.Open(file, 0600, &bolt.Options{Timeout: 500 * time.Millisecond})
+	if err != nil {
+		return nil, fmt.Errorf("open local workspace: %w", err)
+	}
+	s.db = db
+	if fresh {
+		err = db.Update(func(tx *bolt.Tx) error {
+			for _, bucket := range [][]byte{metadata, journal, originals} {
+				if _, err := tx.CreateBucket(bucket); err != nil {
+					return err
+				}
+			}
+			return putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope})
+		})
+	}
+	if err == nil {
+		err = db.View(s.restore)
+	}
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("restore local workspace: %w", err)
+	}
+	return s, nil
+}
+
+func (s *session) close() error {
+	if s.db != nil {
+		return s.db.Close()
+	}
+	return nil
+}
+
+func putHeader(tx *bolt.Tx, h workspaceHeader) error {
+	data, err := json.Marshal(h)
+	if err != nil {
+		return err
+	}
+	return tx.Bucket(metadata).Put([]byte("format"), data)
+}
+
+// An application-level integrity chain detects accidental edits, gaps and
+// truncation. This does not defend against a hostile administrator of the host.
+func (s *session) restore(tx *bolt.Tx) error {
+	meta, events, blobs := tx.Bucket(metadata), tx.Bucket(journal), tx.Bucket(originals)
+	var header workspaceHeader
+	if meta == nil || events == nil || blobs == nil || json.Unmarshal(meta.Get([]byte("format")), &header) != nil || header.Schema != storeSchema {
+		return invalidState
+	}
+	if header.Scope != s.access.scope {
+		return errors.New("workspace access scope changed, open the original policy and state together")
+	}
+	next := s.current
+	var files []Artifact
+	var past []change
+	err := events.ForEach(func(key, data []byte) error {
+		var record change
+		if len(key) != 8 || binary.BigEndian.Uint64(key) != next.sequence+1 || json.Unmarshal(data, &record) != nil ||
+			record.Sequence != next.sequence+1 || record.Previous != next.head || record.At.IsZero() || record.Added != len(record.Files) {
+			return invalidState
+		}
+		for _, ref := range record.Files {
+			raw := blobs.Get([]byte(ref.ID))
+			if ref.ID != "r"+strconv.Itoa(len(files)+1) || raw == nil || ref.Digest != evidence.HashBytes(raw) || len(files) >= maxReports {
+				return invalidState
+			}
+			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
+		}
+		next.recordActivity(record.activity, evidence.HashBytes(data))
+		if record.Run != nil || record.Assignment != nil {
+			past = append(past, record)
+		}
+		return nil
+	})
+	if err != nil || header.Head != next.head || header.Sequence != next.sequence || blobs.Stats().KeyN != len(files) {
+		return invalidState
+	}
+	// Revalidate original Go reports under the running version. Rebuild the
+	// current projection once without scheduling or replaying any action.
+	next, err = next.merge(files)
+	if err != nil || len(next.Artifacts) != len(files) || !s.inScope(next) {
+		return invalidState
+	}
+	for _, record := range past {
+		c := next.byID[record.CaseID]
+		if c == nil {
+			return invalidState
+		}
+		if record.Run != nil {
+			run := *record.Run
+			if run.Number != len(next.runs[c.ID])+1 || findDecision(c, run.Artifact) != run.Decision || run.Decision == "" {
+				return invalidState
+			}
+			next.addRun(c.ID, run)
+		}
+		if record.Assignment != nil {
+			if record.Assignment.Version != next.assignments[c.ID].Version+1 {
+				return invalidState
+			}
+			next.setAssignment(c.ID, *record.Assignment)
+		}
+	}
+	s.current = next
+	return nil
+}
+
+func findDecision(c *Case, id string) string {
+	for _, e := range c.Events {
+		if e.Artifact == id && e.Review != nil {
+			return e.Decision
+		}
+	}
+	return ""
+}
+
+func (s *session) inScope(w snapshot) bool {
+	if s.access.scope == (boundary{}) {
+		return true
+	}
+	for _, row := range w.rows {
+		if !s.access.scope.allows(row.key.Scope) {
+			return false
+		}
+	}
+	return true
+}
+
+func (w *snapshot) recordActivity(a activity, head string) {
+	w.sequence, w.head = a.Sequence, head
+	// Older entries remain in the local journal. Only the latest 256 are
+	// returned to the UI. No original bytes or credentials enter this list.
+	if len(w.audit) >= 256 {
+		w.audit = append([]activity(nil), w.audit[len(w.audit)-255:]...)
+	}
+	w.audit = append(w.audit, a)
+}
+
+// commit runs with s.mu held. Neither raw reports, operator history nor the
+// derived case list become visible until the entire transaction succeeds.
+func (s *session) commit(next snapshot, record change) error {
+	if !s.inScope(next) {
+		return errors.New("report outside the configured workspace scope")
+	}
+	record.Sequence, record.Previous = s.current.sequence+1, s.current.head
+	for i := len(s.current.Artifacts) + 1; i <= len(next.Artifacts); i++ {
+		a := next.Artifacts["r"+strconv.Itoa(i)]
+		record.Files = append(record.Files, fileRecord{a.ID, a.Filename, evidence.HashBytes(a.Raw)})
+	}
+	record.Added = len(record.Files)
+	data, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	head := evidence.HashBytes(data)
+	if s.db != nil {
+		err = s.db.Update(func(tx *bolt.Tx) error {
+			for _, ref := range record.Files {
+				if err := tx.Bucket(originals).Put([]byte(ref.ID), next.Artifacts[ref.ID].Raw); err != nil {
+					return err
+				}
+			}
+			key := binary.BigEndian.AppendUint64(nil, record.Sequence)
+			if err := tx.Bucket(journal).Put(key, data); err != nil {
+				return err
+			}
+			return putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope, Head: head, Sequence: record.Sequence})
+		})
+		if err != nil {
+			return errors.New("local write failed, workspace unchanged")
+		}
+	}
+	next.recordActivity(record.activity, head)
+	s.current = next
+	return nil
+}
+
+func (s *session) auditRead(p principal, action, id string) error {
+	if !s.interactive {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.commit(s.current, logChange(p, action, "", id))
+}

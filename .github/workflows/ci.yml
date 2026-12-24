@@ -122,6 +122,19 @@ jobs:
       - name: Build host binary
         run: go build -trimpath -ldflags="-s -w" -o catchclaw .
 
+      - name: Standalone enterprise workbench
+        run: |
+          set -euo pipefail
+          go list -deps ./cmd/catchclaw-workbench > "$RUNNER_TEMP/workbench-deps"
+          if grep -E '^github.com/Coff0xc/catchclaw/go/internal/' "$RUNNER_TEMP/workbench-deps" | grep -v '/internal/enterprise/'; then
+            echo "The workbench must remain independent of the general command registry"
+            exit 1
+          fi
+          go build -trimpath -o "$RUNNER_TEMP/workbench" ./cmd/catchclaw-workbench
+          ./catchclaw risk workbench --reports internal/enterprise/workbench/sample --check > "$RUNNER_TEMP/cli.json"
+          "$RUNNER_TEMP/workbench" --reports internal/enterprise/workbench/sample --check > "$RUNNER_TEMP/workbench.json"
+          cmp "$RUNNER_TEMP/cli.json" "$RUNNER_TEMP/workbench.json"
+
       - name: Smoke
         run: |
           set -euo pipefail

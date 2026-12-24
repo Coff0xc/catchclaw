@@ -28,7 +28,7 @@ button, select { cursor: pointer; }
 .workspace-name { color: var(--muted); font-size: .9rem; border-left: 1px solid var(--line); padding-left: 16px; }
 .top-actions { margin-left: auto; }
 .environment { color: var(--muted); font-size: .83rem; }
-#language { border: 1px solid var(--line); background: white; color: var(--accent); padding: 5px 10px; border-radius: 7px; }
+#language, #logout { border: 1px solid var(--line); background: white; color: var(--accent); padding: 5px 10px; border-radius: 7px; }
 .layout { display: grid; grid-template-columns: 176px minmax(0, 1fr); max-width: 1480px; min-height: calc(100vh - 65px); margin: 0 auto; }
 .sidebar { border-right: 1px solid var(--line); padding: 25px 14px; }
 .sidebar a { display: block; margin-bottom: 6px; padding: 10px 12px; color: #263c31; border-radius: 8px; font-size: .94rem; text-decoration: none; }
@@ -127,4 +127,29 @@ details[open] small { display: block; margin-top: 6px; }
   .cases-table th:nth-child(n+3), .cases-table td:nth-child(n+3) { display: none; }
   td, th { padding: 8px 10px; }
   .filter { min-width: 0; }
+}
+
+/* Local access and work assignment */
+.scope-note { display: block; margin: 16px 12px; color: var(--muted); overflow-wrap: anywhere; }
+.login { max-width: 520px; margin: 9vh auto; }
+.login .actions, .handoff-controls { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.login .filter, .handoff-controls .filter { flex: 1 1 145px; min-width: 0; }
+.handoff-controls { margin-top: 12px; }
+.handoff details { margin-top: 12px; font-size: .86rem; }
+.handoff details p { overflow-wrap: anywhere; }
+@media (max-width: 810px) {
+  .sidebar { flex-wrap: wrap; }
+  .scope-note { flex-basis: 100%; margin: 4px 12px; }
+  .audit-table, .audit-table tbody, .audit-table tr { display: block; }
+  .audit-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
+  .audit-table tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .audit-table tr:first-child { border-top: 0; }
+  .audit-table td { padding: 3px 0; display: grid; grid-template-columns: 33% minmax(0, 1fr); border: 0; overflow-wrap: anywhere; }
+  .audit-table td:empty { display: none; }
+  .audit-table td::before { content: attr(data-label); color: var(--muted); }
+}
+@media (max-width: 560px) {
+  .top-inner { flex-wrap: wrap; }
+  .top-actions { max-width: 100%; }
+  .environment { overflow-wrap: anywhere; }
 }

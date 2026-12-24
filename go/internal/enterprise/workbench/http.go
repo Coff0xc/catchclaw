@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-//go:embed web/index.html web/app.js web/style.css
+//go:embed web/index.html web/app.js web/operations.js web/style.css
 var web embed.FS
 
 // Handler serves a loaded workspace. The caller binds the exact loopback host
@@ -18,8 +18,8 @@ func (w Workspace) Handler(host string) http.Handler {
 // InteractiveHandler starts an empty process-local workspace. No path on the
 // host filesystem is accepted from the browser.
 func InteractiveHandler(host string) http.Handler {
-	w := Workspace{Mode: "synthetic"}
-	return (&session{interactive: true, current: indexWorkspace(w, nil)}).handler(host)
+	s, _ := newSession("", "")
+	return s.handler(host)
 }
 
 func (s *session) handler(host string) http.Handler {
@@ -35,34 +35,24 @@ func (s *session) handler(host string) http.Handler {
 		})
 	}
 	serveAsset("/{$}", "index.html", "text/html; charset=utf-8")
+	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
-	if s.interactive {
-		mux.HandleFunc("POST /api/sample", s.importReports)
-		mux.HandleFunc("POST /api/reports", s.importReports)
-		mux.HandleFunc("POST /api/cases/{id}/verify/{source}", s.verifyCase)
-		mux.HandleFunc("GET /api/cases/{id}/material", s.downloadInput)
+	api := func(pattern, permission string, fn http.HandlerFunc) {
+		mux.HandleFunc(pattern, s.guard(permission, fn))
 	}
-	mux.HandleFunc("GET /api/cases", func(res http.ResponseWriter, _ *http.Request) {
-		w := s.read()
-		writeJSON(res, struct {
-			Mode        string    `json:"mode"`
-			Interactive bool      `json:"interactive"`
-			Reports     int       `json:"reports"`
-			Cases       []Summary `json:"cases"`
-		}{w.Mode, s.interactive, len(w.Artifacts), w.summaries})
-	})
-	mux.HandleFunc("GET /api/cases/{id}", s.caseView)
-	mux.HandleFunc("GET /api/reports/{id}", func(res http.ResponseWriter, req *http.Request) {
-		artifact, ok := s.read().Artifacts[req.PathValue("id")]
-		if !ok {
-			http.NotFound(res, req)
-			return
-		}
-		res.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_, _ = res.Write(artifact.Raw)
-	})
+	if s.interactive {
+		api("POST /api/sample", manage, s.importReports)
+		api("POST /api/reports", manage, s.importReports)
+		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)
+		api("GET /api/cases/{id}/material", verify, s.downloadInput)
+		api("POST /api/cases/{id}/handoff", manage, s.handoff)
+		api("GET /api/audit", auditAccess, s.activityLog)
+	}
+	api("GET /api/cases", readCases, s.listCases)
+	api("GET /api/cases/{id}", readCases, s.caseView)
+	api("GET /api/reports/{id}", evidenceAccess, s.original)
 	return http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
 		res.Header().Set("Cache-Control", "no-store")
 		res.Header().Set("X-Content-Type-Options", "nosniff")
@@ -88,4 +78,45 @@ func (s *session) handler(host string) http.Handler {
 func writeJSON(res http.ResponseWriter, value any) {
 	res.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(res).Encode(value)
+}
+
+type workspaceView struct {
+	Mode        string                `json:"mode"`
+	Interactive bool                  `json:"interactive"`
+	Persistent  bool                  `json:"persistent"`
+	Protected   bool                  `json:"protected"`
+	Scope       *boundary             `json:"scope,omitempty"`
+	Actor       principal             `json:"actor"`
+	Permissions []string              `json:"permissions"`
+	Reports     int                   `json:"reports"`
+	Cases       []Summary             `json:"cases"`
+	Assignments map[string]assignment `json:"assignments,omitempty"`
+	Assignees   []string              `json:"assignees,omitempty"`
+}
+
+func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
+	w := s.read()
+	p := actor(req)
+	view := workspaceView{Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil, Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts), Cases: w.summaries, Assignments: w.assignments}
+	if view.Protected {
+		view.Scope = &s.access.scope
+		if p.can(manage) {
+			view.Assignees = s.access.assignees()
+		}
+	}
+	writeJSON(res, view)
+}
+
+func (s *session) original(res http.ResponseWriter, req *http.Request) {
+	artifact, ok := s.read().Artifacts[req.PathValue("id")]
+	if !ok {
+		http.NotFound(res, req)
+		return
+	}
+	if err := s.auditRead(actor(req), "original", artifact.ID); err != nil {
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	res.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = res.Write(artifact.Raw)
 }
