@@ -2,6 +2,7 @@
 
 const navPaths = {
   home: "M3 4h7v9H3zM14 4h7v5h-7zM3 17h7v3H3zM14 13h7v7h-7z",
+  triage:"M3 4h12M3 9h9M3 14h5M16 11a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 18l3 3",
   checks: "M5 4h14v17H5zM9 2h6v4H9zM8 13l3 3 5-6",
   cases: "M5 5h14v14H5zM9 9h6M9 13h4M9 16h2",
   exceptions: "M5 3h14v3c0 3-3 5-5 6 2 1 5 3 5 6v3H5v-3c0-3 3-5 5-6-2-1-5-3-5-6zM9 7h6M8 18h8",
@@ -40,7 +41,7 @@ function navigation(route) {
   const t = strings[lang];
   const live = workspace.interactive;
   const operations = [];
-  if (live) operations.push(["home",copy("Overview","工作概览")]);
+  if (live) operations.push(["home",copy("Overview","工作概览")],["triage",triageTitle()]);
   if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")]);
   operations.push(["cases",t.cases],["reviews",t.reviews]);
   if (live) operations.push(["advisories",copy("Advisories","供应链公告")]);

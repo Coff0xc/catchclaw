@@ -50,6 +50,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/navigation.js", "navigation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/exceptions.js", "exceptions.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/triage.js", "triage.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/home.js", "home.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/home.css", "home.css", "text/css; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
@@ -58,6 +59,8 @@ func (s *session) handler(host string) http.Handler {
 		mux.HandleFunc(pattern, s.guard(permission, fn))
 	}
 	if s.interactive {
+		api("GET /api/triage", readCases, s.searchTriage)
+		api("POST /api/triage", readCases, s.searchTriage)
 		api("GET /api/session", readCases, func(res http.ResponseWriter, req *http.Request) {
 			writeJSON(res, actor(req))
 		})

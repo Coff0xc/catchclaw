@@ -1,0 +1,198 @@
+package workbench
+
+import (
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+const triageSize = 25
+
+// Keep case identity and independent analysis findings in distinct lanes.
+// The order expresses follow-up urgency, not a normalized probability.
+var triageOrder = []string{"recurrence", "business", "risk", "limit", "incomplete", "review", "monitor"}
+
+type triageFilter struct {
+	Revision     string    `json:"revision"`
+	Page         int       `json:"page"`
+	Domain       string    `json:"domain"`
+	Group        string    `json:"group"`
+	Scope        *boundary `json:"scope"`
+	Search       string    `json:"search"`
+	MissingOwner bool      `json:"missing_owner"`
+}
+
+func (q triageFilter) valid() bool {
+	if q.Page < 0 || q.Page > 1000000 || q.Page > 0 && q.Revision == "" ||
+		q.Revision != "" && len(q.Revision) != len(evidence.HashPrefix)+64 || utf8.RuneCountInString(q.Search) > 160 {
+		return false
+	}
+	if q.Domain != "" && q.Domain != "cases" {
+		if _, ok := modules[q.Domain]; !ok {
+			return false
+		}
+	}
+	if q.Scope != nil && (q.Scope.TenantID == "" || q.Scope.Region == "" || q.Scope.Environment == "") {
+		return false
+	}
+	return q.Group == "" || slices.Contains(triageOrder, q.Group)
+}
+
+type triageRow struct {
+	Domain   string        `json:"domain"`
+	Group    string        `json:"group"`
+	Scope    boundary      `json:"scope"`
+	At       time.Time     `json:"at"`
+	KnownAt  time.Time     `json:"known_at"`
+	Subject  string        `json:"subject"`
+	Context  string        `json:"context,omitempty"`
+	Owner    string        `json:"owner,omitempty"`
+	Assignee string        `json:"assignee,omitempty"`
+	Decision string        `json:"decision"`
+	Reason   string        `json:"reason,omitempty"`
+	Label    *catalog.Text `json:"label,omitempty"`
+	CaseID   string        `json:"case_id,omitempty"`
+	TargetID string        `json:"target_id,omitempty"`
+}
+
+type triageWindow struct {
+	Domain    string `json:"domain"`
+	Loaded    bool   `json:"loaded"`
+	Transient bool   `json:"transient"`
+	Signals   int    `json:"signals"`
+}
+
+type triagePage struct {
+	Revision string         `json:"revision"`
+	Page     int            `json:"page"`
+	Size     int            `json:"size"`
+	Cases    int            `json:"cases"`
+	Signals  int            `json:"signals"`
+	Unowned  int            `json:"unowned"`
+	Gaps     int            `json:"gaps"`
+	Matched  int            `json:"matched"`
+	Windows  []triageWindow `json:"windows"`
+	Scopes   []boundary     `json:"scopes"`
+	Rows     []triageRow    `json:"rows"`
+}
+
+// A journal head alone survives restart, while redacted, transient
+// projections disappear. Bind page cursors to both parts of this snapshot.
+func (w snapshot) triageRevision() string {
+	parts := []string{w.head}
+	for _, k := range slices.Sorted(maps.Keys(w.analyses)) {
+		parts = append(parts, k, w.analyses[k].digest)
+	}
+	return evidence.HashBytes([]byte(strings.Join(parts, "/")))
+}
+
+func (q triageFilter) matches(r triageRow) bool {
+	if q.Domain != "" && q.Domain != r.Domain || q.Group != "" && q.Group != r.Group ||
+		q.Scope != nil && *q.Scope != r.Scope || q.MissingOwner && r.Owner != "" {
+		return false
+	}
+	if q.Search == "" {
+		return true
+	}
+	fields := []string{r.Subject, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	if r.Label != nil {
+		fields = append(fields, r.Label.EN, r.Label.ZH)
+	}
+	for _, f := range fields {
+		if strings.Contains(strings.ToLower(f), q.Search) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w snapshot) triage(q triageFilter) triagePage {
+	q.Search = strings.ToLower(strings.TrimSpace(q.Search))
+	out := triagePage{Revision: w.triageRevision(), Page: q.Page, Size: triageSize, Cases: len(w.Cases), Scopes: []boundary{}, Rows: []triageRow{}}
+	seen := map[boundary]bool{}
+	addScope := func(b boundary) {
+		if !seen[b] {
+			seen[b] = true
+			out.Scopes = append(out.Scopes, b)
+		}
+	}
+	groups := make(map[string][]triageRow, len(triageOrder))
+	collect := func(row triageRow) {
+		if row.Group == "incomplete" {
+			out.Gaps++
+		}
+		if row.Owner == "" {
+			out.Unowned++
+		}
+		if q.matches(row) {
+			groups[row.Group] = append(groups[row.Group], row)
+			out.Matched++
+		}
+	}
+	for _, c := range w.Cases {
+		scope := boundary{c.Scope.TenantID, c.Scope.Region, c.Scope.Environment}
+		addScope(scope)
+		_, group := rank(c.Summary)
+		row := triageRow{Domain: "cases", Group: group, Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
+			Scope: scope, At: c.At, KnownAt: c.Events[0].KnownAt, Decision: c.Decision, Reason: c.Kind}
+		if a, ok := w.assignments[c.ID]; ok && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
+			row.Assignee = a.Assignee
+		}
+		collect(row)
+	}
+	for _, name := range slices.Sorted(maps.Keys(modules)) {
+		a, ok := w.analyses[name]
+		window := triageWindow{Domain: name, Loaded: ok, Transient: modules[name].transient}
+		if ok {
+			addScope(a.scope)
+			a.eachSignal(func(row triageRow) {
+				row.Domain, row.Scope, row.At, row.KnownAt = name, a.scope, a.at, a.knownAt
+				window.Signals++
+				collect(row)
+			})
+		}
+		out.Signals += window.Signals
+		out.Windows = append(out.Windows, window)
+	}
+	skip := q.Page * triageSize
+	for _, key := range triageOrder {
+		rows := groups[key]
+		if skip >= len(rows) {
+			skip -= len(rows)
+			continue
+		}
+		count := min(triageSize-len(out.Rows), len(rows)-skip)
+		out.Rows = append(out.Rows, rows[skip:skip+count]...)
+		if len(out.Rows) == triageSize {
+			break
+		}
+		skip = 0
+	}
+	return out
+}
+
+// POST keeps searches for task and owner references out of URL histories.
+// The operation only reads a published snapshot and never updates the inbox.
+func (s *session) searchTriage(res http.ResponseWriter, req *http.Request) {
+	var q triageFilter
+	if req.Method == http.MethodPost {
+		raw, err := ingest.ReadBounded(http.MaxBytesReader(res, req.Body, 4096))
+		if err != nil || ingest.DecodeDocument(raw, &q) != nil || !q.valid() {
+			http.Error(res, "invalid triage filter", http.StatusBadRequest)
+			return
+		}
+	}
+	w := s.read()
+	if q.Revision != "" && q.Revision != w.triageRevision() {
+		http.Error(res, "workspace changed, refresh the list", http.StatusConflict)
+		return
+	}
+	writeJSON(res, w.triage(q))
+}

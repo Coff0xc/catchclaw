@@ -12,7 +12,10 @@ function homePage() {
   const refresh = button(copy("Refresh","刷新"), () => render());
   refresh.prepend(glyph("reload"));
   const bar = make("div",undefined,"panel-title");
-  bar.append(head.firstElementChild,refresh);
+  const actions = make("div",undefined,"actions");
+  if (!empty) actions.append(link(triageTitle(),"#triage","action"));
+  actions.append(refresh);
+  bar.append(head.firstElementChild,actions);
   head.append(bar);
   if (empty) {
     head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. No external systems are contacted.",
