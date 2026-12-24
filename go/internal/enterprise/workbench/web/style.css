@@ -157,6 +157,18 @@ details[open] small { display: block; margin-top: 6px; }
 .data-table { table-layout: fixed; }
 .data-table td { overflow-wrap: anywhere; }
 .data-table td .action { white-space: normal; }
+.brief { border: 1px solid var(--line); border-radius: 14px; color: inherit; padding: 24px; width: min(660px, 95vw); }
+.brief::backdrop { background: #0e281f66; }
+.brief textarea { color: inherit; width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 12px; margin: 12px 0; height: min(360px, 50vh); resize: vertical; line-height: 1.6; font-size: .88rem; }
+.panel-inner .actions .filter { min-width: 0; }
+.deployment { padding: 20px 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.deployment .case-link { font-size: 1.12rem; }
+.deployment-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 10px; margin: 12px 0; }
+.deployment-facts small { display: block; color: var(--muted); }
+.deployment .actions { margin-top: 14px; }
+.deployment > small { display: block; margin-top: 8px; }
+.advisory-heading .actions { gap: 16px; }
+.advisory-heading .actions > div { display: grid; gap: 4px; }
 @media (max-width: 700px) {
   .data-table, .data-table tbody, .data-table tr { display: block; }
   .data-table thead { display: block; overflow: hidden; position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }

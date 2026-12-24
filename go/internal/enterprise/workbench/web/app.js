@@ -534,6 +534,7 @@ function detailPage(c, reviewing, selectedId) {
   for (const item of c.assets || []) actions.append(link(copy("View asset", "查看关联资产") + " · " + item.asset_id, "#asset/" + item.asset_id, "action"));
   if (reviewing) actions.append(link(t.details, `#case/${c.id}`, "action"));
   else if (c.reviewed) actions.append(link(t.review, `#review/${c.id}`, "action primary"));
+  if (workspace.interactive && permitted("original")) actions.append(briefButton(c.id));
   head.append(actions);
 
   const events = reviewing ? c.events.filter(e => e.review) : c.events;
@@ -578,7 +579,9 @@ async function render() {
     workspace = data;
     workspaceNav(route);
     let view;
-    if (workspace.checks && route === "checks") {
+    if (workspace.interactive && route === "advisories") {
+      view = advisoryPage(await fetchJSON("/api/advisories"), id);
+    } else if (workspace.checks && route === "checks") {
       view = checkPage(await fetchJSON("/api/checks"));
     } else if (workspace.interactive && catalogRoutes.includes(route)) {
       view = assetPage(await fetchJSON("/api/analysis/catalog"), route, id);
