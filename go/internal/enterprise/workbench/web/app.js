@@ -70,7 +70,7 @@ const strings = {
     running: "正在核对来源导出与业务结果…", runError: "复算未完成。", computed: "Go 内核复算完成", runs: "复算记录", digest: "输入摘要", runSource: { repair: "样例修复", follow: "样例含随访", upload: "导入材料" },
     session: "本机 · 合成数据会话", start: "从第一起风险开始", intro: "一键体验样例，或导入 Go 命令行生成的合成 JSON 报告。",
     sample: "加载合成样例", import: "导入 Go 报告", adding: "正在校验报告…", reports: "份报告", added: "份新增", skipped: "份重复已跳过",
-    example: "看看修复后为什么又重开了", exampleInfo: "样例含 14 个案件，覆盖公网入口、供应链和退款。打开 support-mcp，查看入口修复和策略回退前后的证据。",
+    example: "追踪一次修复后的复发", exampleInfo: "样例含 14 个案件，覆盖公网入口、供应链和退款。打开 support-mcp，查看入口修复和策略回退前后的证据。",
     own: "已有合成报告", inputHelp: "可多选行为、入口、供应链及相应的复核 JSON 报告。请直接选择报告文件，跳过清单 workspace.json。",
     limits: "仅限合成数据。每次会话最多 32 份报告，单份 8 MiB，合计 32 MiB。数据只保存在本机内存，服务退出后清空。",
     invalid: "导入失败，原工作区保持不变。", retry: "请核对文件后重试。", openExample: "查看 support-mcp", checkFiles: "请检查文件数量、格式和大小。",
@@ -584,12 +584,15 @@ async function render() {
   const reviewing = route === "review" || route === "reviews";
   main.setAttribute("aria-busy", "true");
   try {
-    const data = await fetchJSON("/api/cases");
+    const home = !route || route === "home";
+    const data = await fetchJSON(home ? "/api/home" : "/api/cases");
     if (seq !== request) return;
     workspace = data;
     workspaceNav(route);
     let view;
-    if (workspace.interactive && reportViews.has(route)) {
+    if (workspace.interactive && home) {
+      view = homePage();
+    } else if (workspace.interactive && reportViews.has(route)) {
       const preview = id === "compare" && /^[a-z0-9-]{1,64}$/.test(artifact || "");
       const endpoint = "/api/analysis/" + route + (preview ? "/compare/" + artifact : "");
       view = reportViews.get(route).show(await fetchJSON(endpoint), preview ? "" : id);
