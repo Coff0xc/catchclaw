@@ -593,6 +593,10 @@ async function render() {
     let view;
     if (workspace.interactive && home) {
       view = homePage();
+    } else if (workspace.interactive && route === "triage") {
+      const results = await fetchJSON("/api/triage");
+      if (seq !== request) return;
+      view = triagePage(results);
     } else if (workspace.interactive && reportViews.has(route)) {
       const preview = id === "compare" && /^[a-z0-9-]{1,64}$/.test(artifact || "");
       const endpoint = "/api/analysis/" + route + (preview ? "/compare/" + artifact : "");

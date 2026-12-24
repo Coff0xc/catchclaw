@@ -34,8 +34,7 @@ function portablePage(data) {
     [copy("Recorded calls","调用记录"),s.calls],[copy("Mapped to assets","映射到资产"),s.mapped]]), note);
   if (report.trace_coverage) wrap.append(traceCoverage(report));
   const level = {inventory:copy("Inventory","清单"),potential:copy("Configured","已配置"),called:copy("Call","已调用")};
-  const reasons = {unknown_version:copy("Unknown version","版本未知"), catalog_required:copy("Catalog required","需要目录"),
-    binding_unavailable:copy("No valid binding","缺少有效绑定"), binding_matched:copy("Binding matched","绑定已核对")};
+  const reasons = mappingReasons();
   const target = (id, ref) => id ? richCell(link(id, "#asset/" + id, "case-link"), ref !== id ? ref : "") : ref || "—";
   const pending = strings[lang].status.needs_evidence;
   const label = c => c.state === "mapped" ? make("span",copy("Mapped","已映射"),"badge ok") : status(c.state);
@@ -62,16 +61,7 @@ function traceCoverage(report) {
   const box=panel(copy("Trace coverage","轨迹覆盖"));
   box.classList.add("trace-coverage","stack");
   box.dataset.gaps=s.gaps;
-  const label = {
-    root:copy("Root","根节点"),matched:copy("Parent found","已找到父节点"),missing:copy("Missing parent","缺少父节点"),
-    cycle:copy("Cycle","存在环路"),conflict:copy("Conflicting evidence","证据冲突"),other_trace:copy("Different trace","不在同一轨迹"),
-    sampled:copy("Sampled bit set","标记已采样"),flag_unset:copy("Sampled bit clear","未标记采样"),unknown:copy("Sampling unknown","采样未知"),
-    parent_missing:copy("Parent missing","父节点缺失"),parent_other_trace:copy("Parent only in a different trace","父节点仅见于别的轨迹"),
-    parent_cycle:copy("Parent cycle","父子关系成环"),parent_conflict:copy("Parent conflict","父节点冲突"),
-    ancestor_gap:copy("Upstream gap","上游链路有缺口"),multiple_roots:copy("Multiple roots","多个根节点"),
-    span_conflict:copy("Conflicting records","同一节点记录冲突"),sampling_unknown:copy("Sampling unknown","采样未知"),
-    sampling_flag_unset:copy("Sampled bit clear","采样位未置位"),kind_conflict:copy("Span kind conflict","节点类型冲突")
-  };
+  const label = traceLabels();
   const order = new Map(spans.map((v,i)=>[v.id,i+1]));
   const groups = new Map(Array.from(new Set(spans.map(v=>v.trace_key)),(k,i)=>[k,i+1]));
   const calls = new Map((report.candidates||[]).map(c=>[c.id,c]));
@@ -109,4 +99,22 @@ function traceCoverage(report) {
       search:r=>[r.id,r.trace_key,r.candidate_id,r.operation,r.openinference_kind,parent(r),translated(label,r.sampling),...r.evidence,...(r.reasons||[]).map(k=>translated(label,k))],
       hint:copy("Operation, span, gap or evidence","操作、节点、缺口或证据")}));
   return box;
+}
+
+function mappingReasons() {
+  return {unknown_version:copy("Unknown version","版本未知"), catalog_required:copy("Catalog required","需要目录"),
+    binding_unavailable:copy("No valid binding","缺少有效绑定"), binding_matched:copy("Binding matched","绑定已核对")};
+}
+
+function traceLabels() {
+  return {
+    root:copy("Root","根节点"),matched:copy("Parent found","已找到父节点"),missing:copy("Missing parent","缺少父节点"),
+    cycle:copy("Cycle","存在环路"),conflict:copy("Conflicting evidence","证据冲突"),other_trace:copy("Different trace","不在同一轨迹"),
+    sampled:copy("Sampled bit set","标记已采样"),flag_unset:copy("Sampled bit clear","未标记采样"),unknown:copy("Sampling unknown","采样未知"),
+    parent_missing:copy("Parent missing","父节点缺失"),parent_other_trace:copy("Parent only in a different trace","父节点仅见于别的轨迹"),
+    parent_cycle:copy("Parent cycle","父子关系成环"),parent_conflict:copy("Parent conflict","父节点冲突"),
+    ancestor_gap:copy("Upstream gap","上游链路有缺口"),multiple_roots:copy("Multiple roots","多个根节点"),
+    span_conflict:copy("Conflicting records","同一节点记录冲突"),sampling_unknown:copy("Sampling unknown","采样未知"),
+    sampling_flag_unset:copy("Sampled bit clear","采样位未置位"),kind_conflict:copy("Span kind conflict","节点类型冲突")
+  };
 }

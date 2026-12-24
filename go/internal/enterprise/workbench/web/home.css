@@ -121,3 +121,15 @@
 .exception-controls select { width: 100%; max-width: 100%; }
 .exception-link { white-space: normal; }
 #content .exception-outcome [data-exception-state] { white-space: normal; }
+.triage-sources summary { cursor: pointer; font-weight: 650; color: var(--accent); }
+.triage-sources .analysis-windows { margin-top: 12px; }
+.triage-list .filter { min-width: 0; max-width: 100%; }
+.triage-list select { width: 100%; }
+.triage-list .filter:has(select) { flex: 1 1 9rem; }
+.triage-list .filter.search { flex: 1.8 1 13rem; }
+.triage-list .triage-summary { padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); }
+.triage-list .triage-summary span { font-size: .9rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+.triage-list .data-table .badge { white-space: normal; }
+@media (min-width: 811px) {
+  .nav-panel { position: sticky; top: 8px; overflow-y: auto; max-height: calc(100vh - 16px); scrollbar-width: thin; }
+}
