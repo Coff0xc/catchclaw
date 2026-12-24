@@ -28,7 +28,8 @@ function assetPage(data, route, id) {
   };
   const r = data.report;
   const key = route === "asset" ? "assets" : route;
-  const root = analysisHeader(data, label[key], intro[key], copy("21 assets across 16 types, including agents, models, memory and identity.", "16 类、21 个资产，含 Agent、模型、记忆、身份等组件。"));
+  const root = analysisHeader(data, label[key], intro[key], copy("21 assets across 16 types, including agents, models, memory and identity.", "16 类、21 个资产，含 Agent、模型、记忆、身份等组件。"),[],!r && key==="assets" ? {
+      label:copy("Load budget inventory","加载预算配套清单"),download:copy("Budget inventory template","预算清单模板")} : undefined);
   if (!r) return root;
   const types = new Map(r.kinds.map(k => [k.id, bilingual(k.title)]));
   const assets = new Map(r.assets.map(a => [a.id, a]));
@@ -85,6 +86,7 @@ function assetPage(data, route, id) {
     graph.append(showRelations((r.relations || []).filter(e=>e.from===id || e.to===id)));
     const impact = (data.impact_links || []).filter(row=>row.deployment_id===id || row.agent_id===id);
     if (impact.length) wrap.append(impactLinksPanel(impact,true));
+    if (data.usage_deployment===id) head.append(link(copy("Usage and service limits","查看用量与预算"),"#usage","action usage-link"));
     wrap.append(detail,checks,graph);
     return wrap;
   }

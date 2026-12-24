@@ -7,15 +7,20 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 func catalogModule() module {
-	return module{sample: catalog.Sample, evaluate: func(raw []byte, _ snapshot) (analysis, error) {
+	return module{sample: catalog.Sample, alternate: sampleUsageInventory, evaluate: func(raw []byte, _ snapshot) (analysis, error) {
 		r, err := catalog.Evaluate(raw)
 		if err != nil {
 			return analysis{}, err
 		}
-		return analysis{scope: boundary{r.TenantID, r.Region, r.Environment}, at: r.At, knownAt: r.KnownAt, report: r}, nil
+		ref, err := evidence.HashJSON(raw)
+		if err != nil {
+			return analysis{}, err
+		}
+		return analysis{scope: boundary{r.TenantID, r.Region, r.Environment}, at: r.At, knownAt: r.KnownAt, report: r, inventoryRef: ref}, nil
 	}}
 }
 
