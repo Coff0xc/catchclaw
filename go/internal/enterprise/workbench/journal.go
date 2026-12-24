@@ -72,7 +72,7 @@ func newSession(path, policyPath string) (*session, error) {
 		s.access = accessControl{path: policyPath, scope: policy.Scope}
 	}
 	if path == "" {
-		return s, nil
+		return s, s.attachChecks()
 	}
 	if err := os.MkdirAll(path, 0700); err != nil {
 		return nil, err
@@ -107,6 +107,9 @@ func newSession(path, policyPath string) (*session, error) {
 	if err == nil {
 		err = db.View(s.restore)
 	}
+	if err == nil {
+		err = s.attachChecks()
+	}
 	if err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("restore local workspace: %w", err)
@@ -115,10 +118,14 @@ func newSession(path, policyPath string) (*session, error) {
 }
 
 func (s *session) close() error {
-	if s.db != nil {
-		return s.db.Close()
+	var err error
+	if s.checks != nil {
+		err = s.checks.Close()
 	}
-	return nil
+	if s.db != nil {
+		return errors.Join(err, s.db.Close())
+	}
+	return err
 }
 
 func putHeader(tx *bolt.Tx, h workspaceHeader) error {
@@ -235,7 +242,21 @@ func (w *snapshot) recordActivity(a activity, head string) {
 // commit runs with s.mu held. Neither raw reports, operator history nor the
 // derived case list become visible until the entire transaction succeeds.
 func (s *session) commit(next snapshot, record change) error {
-	if !s.inScope(next) {
+	if s.db != nil {
+		if err := s.db.Update(func(tx *bolt.Tx) error { return s.writeChange(tx, &next, record) }); err != nil {
+			return errors.New("local write failed, workspace unchanged")
+		}
+	} else if err := s.writeChange(nil, &next, record); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
+}
+
+// writeChange stages the case mutation in the caller's transaction. A queue
+// round and its case evidence must never be committed independently.
+func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error {
+	if !s.inScope(*next) {
 		return errors.New("report outside the configured workspace scope")
 	}
 	record.Sequence, record.Previous = s.current.sequence+1, s.current.head
@@ -249,28 +270,24 @@ func (s *session) commit(next snapshot, record change) error {
 		return err
 	}
 	head := evidence.HashBytes(data)
-	if s.db != nil {
-		err = s.db.Update(func(tx *bolt.Tx) error {
-			for _, ref := range record.Files {
-				if err := tx.Bucket(originals).Put([]byte(ref.ID), next.Artifacts[ref.ID].Raw); err != nil {
-					return err
-				}
-			}
-			if err := persistAnalysis(tx, next, record.Analysis); err != nil {
+	if tx != nil {
+		for _, ref := range record.Files {
+			if err := tx.Bucket(originals).Put([]byte(ref.ID), next.Artifacts[ref.ID].Raw); err != nil {
 				return err
 			}
-			key := binary.BigEndian.AppendUint64(nil, record.Sequence)
-			if err := tx.Bucket(journal).Put(key, data); err != nil {
-				return err
-			}
-			return putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope, Head: head, Sequence: record.Sequence})
-		})
-		if err != nil {
-			return errors.New("local write failed, workspace unchanged")
+		}
+		if err := persistAnalysis(tx, *next, record.Analysis); err != nil {
+			return err
+		}
+		key := binary.BigEndian.AppendUint64(nil, record.Sequence)
+		if err := tx.Bucket(journal).Put(key, data); err != nil {
+			return err
+		}
+		if err := putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope, Head: head, Sequence: record.Sequence}); err != nil {
+			return err
 		}
 	}
 	next.recordActivity(record.activity, head)
-	s.current = next
 	return nil
 }
 

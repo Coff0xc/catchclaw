@@ -578,7 +578,9 @@ async function render() {
     workspace = data;
     workspaceNav(route);
     let view;
-    if (workspace.interactive && catalogRoutes.includes(route)) {
+    if (workspace.checks && route === "checks") {
+      view = checkPage(await fetchJSON("/api/checks"));
+    } else if (workspace.interactive && catalogRoutes.includes(route)) {
       view = assetPage(await fetchJSON("/api/analysis/catalog"), route, id);
     } else if (route === "audit" && workspace.interactive && permitted("audit")) {
       view = auditPage(await fetchJSON("/api/audit"));

@@ -38,6 +38,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/analysis.js", "analysis.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/catalog.js", "catalog.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/checks.js", "checks.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
@@ -51,6 +52,12 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/cases/{id}/material", verify, s.downloadInput)
 		api("POST /api/cases/{id}/handoff", manage, s.handoff)
 		api("GET /api/audit", auditAccess, s.activityLog)
+		if s.checks != nil {
+			api("GET /api/checks", readCases, s.getChecks)
+			api("POST /api/checks", manage, s.applyChecks)
+			api("GET /api/checks/example", manage, s.exampleReceipt)
+			api("POST /api/checks/receipt", manage, s.applyChecks)
+		}
 		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
 		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)
 		api("POST /api/analysis/{module}/{source}", manage, s.runAnalysis)
@@ -89,6 +96,7 @@ type workspaceView struct {
 	Mode        string                `json:"mode"`
 	Interactive bool                  `json:"interactive"`
 	Persistent  bool                  `json:"persistent"`
+	Checks      bool                  `json:"checks"`
 	Protected   bool                  `json:"protected"`
 	Scope       *boundary             `json:"scope,omitempty"`
 	Actor       principal             `json:"actor"`
@@ -103,6 +111,7 @@ func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
 	w := s.read()
 	p := actor(req)
 	view := workspaceView{Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil, Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts), Cases: w.summaries, Assignments: w.assignments}
+	view.Checks = s.checks != nil
 	if view.Protected {
 		view.Scope = &s.access.scope
 		if p.can(manage) {
