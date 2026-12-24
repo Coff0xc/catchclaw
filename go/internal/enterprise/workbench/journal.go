@@ -19,10 +19,10 @@ import (
 const storeSchema = "catchclaw.local-workspace/v1"
 
 var (
-	metadata     = []byte("metadata")
-	journal      = []byte("journal")
-	originals    = []byte("originals")
-	invalidState = errors.New("invalid local workspace, restore a verified backup")
+	metadata        = []byte("metadata")
+	journal         = []byte("journal")
+	originals       = []byte("originals")
+	errInvalidState = errors.New("invalid local workspace, restore a verified backup")
 )
 
 type workspaceHeader struct {
@@ -85,7 +85,7 @@ func newSession(path, policyPath string) (*session, error) {
 	if !fresh {
 		info, err := os.Lstat(file)
 		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
-			return nil, invalidState
+			return nil, errInvalidState
 		}
 	}
 	db, err := bolt.Open(file, 0600, &bolt.Options{Timeout: 500 * time.Millisecond})
@@ -134,7 +134,7 @@ func (s *session) restore(tx *bolt.Tx) error {
 	meta, events, blobs := tx.Bucket(metadata), tx.Bucket(journal), tx.Bucket(originals)
 	var header workspaceHeader
 	if meta == nil || events == nil || blobs == nil || json.Unmarshal(meta.Get([]byte("format")), &header) != nil || header.Schema != storeSchema {
-		return invalidState
+		return errInvalidState
 	}
 	if header.Scope != s.access.scope {
 		return errors.New("workspace access scope changed, open the original policy and state together")
@@ -146,12 +146,12 @@ func (s *session) restore(tx *bolt.Tx) error {
 		var record change
 		if len(key) != 8 || binary.BigEndian.Uint64(key) != next.sequence+1 || json.Unmarshal(data, &record) != nil ||
 			record.Sequence != next.sequence+1 || record.Previous != next.head || record.At.IsZero() || record.Added != len(record.Files) {
-			return invalidState
+			return errInvalidState
 		}
 		for _, ref := range record.Files {
 			raw := blobs.Get([]byte(ref.ID))
 			if ref.ID != "r"+strconv.Itoa(len(files)+1) || raw == nil || ref.Digest != evidence.HashBytes(raw) || len(files) >= maxReports {
-				return invalidState
+				return errInvalidState
 			}
 			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
 		}
@@ -162,29 +162,29 @@ func (s *session) restore(tx *bolt.Tx) error {
 		return nil
 	})
 	if err != nil || header.Head != next.head || header.Sequence != next.sequence || blobs.Stats().KeyN != len(files) {
-		return invalidState
+		return errInvalidState
 	}
 	// Revalidate original Go reports under the running version. Rebuild the
 	// current projection once without scheduling or replaying any action.
 	next, err = next.merge(files)
 	if err != nil || len(next.Artifacts) != len(files) || !s.inScope(next) {
-		return invalidState
+		return errInvalidState
 	}
 	for _, record := range past {
 		c := next.byID[record.CaseID]
 		if c == nil {
-			return invalidState
+			return errInvalidState
 		}
 		if record.Run != nil {
 			run := *record.Run
 			if run.Number != len(next.runs[c.ID])+1 || findDecision(c, run.Artifact) != run.Decision || run.Decision == "" {
-				return invalidState
+				return errInvalidState
 			}
 			next.addRun(c.ID, run)
 		}
 		if record.Assignment != nil {
 			if record.Assignment.Version != next.assignments[c.ID].Version+1 {
-				return invalidState
+				return errInvalidState
 			}
 			next.setAssignment(c.ID, *record.Assignment)
 		}
