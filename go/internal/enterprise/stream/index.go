@@ -38,6 +38,13 @@ func availableAt(run ingest.SourceRun) time.Time {
 // Index every exact identity used by the evaluator. A correlation hint only
 // retrieves possible evidence. Attribution remains entirely in the #52 rules.
 func relationships(o ingest.Observation) ([]relationKey, error) {
+	refs, _, err := links(o)
+	return refs, err
+}
+
+// Task and parent identities precede the other edges, so a packed component
+// can be located by either without maintaining a second list of link fields.
+func links(o ingest.Observation) ([]relationKey, int, error) {
 	var facts struct {
 		TaskID          string `json:"task_id"`
 		ParentTaskID    string `json:"parent_task_id"`
@@ -51,12 +58,13 @@ func relationships(o ingest.Observation) ([]relationKey, error) {
 	switch o.Kind {
 	case ingest.BehaviorTaskKind, ingest.BehaviorGrantKind, ingest.BehaviorInvocationKind, ingest.BehaviorEffectKind:
 		if err := json.Unmarshal(o.Facts, &facts); err != nil {
-			return nil, fmt.Errorf("decode stream relationship: %w", err)
+			return nil, 0, fmt.Errorf("decode stream relationship: %w", err)
 		}
 	default:
-		return nil, nil
+		return nil, 0, nil
 	}
-	var refs []relationKey
+	refs := make([]relationKey, 0, 9)
+	tasks := 0
 	for _, field := range []struct {
 		kind byte
 		id   string
@@ -67,7 +75,10 @@ func relationships(o ingest.Observation) ([]relationKey, error) {
 	} {
 		if field.id != "" {
 			refs = append(refs, relation(field.kind, field.id))
+			if field.kind == 't' {
+				tasks++
+			}
 		}
 	}
-	return refs, nil
+	return refs, tasks, nil
 }

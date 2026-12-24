@@ -35,6 +35,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	knownFlag := set.String("known-at", "", "Collection cutoff (RFC3339); defaults to the business cutoff")
 	full := set.Bool("full-report", false, "Include the full behavior report")
 	compare := set.Bool("compare-full", false, "Check the indexed result against full replay")
+	build := set.Bool("build-task-index", false, "Build a packed read index in an existing refund database")
+	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
+	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -42,8 +45,14 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		return err
 	}
 	if set.NArg() != 0 || *policyPath == "" || *db == "" || *region == "" || *environment == "" || *connector == "" ||
-		(*input == "" && (*task == "" || *atFlag == "")) || (*task == "" && (*atFlag != "" || *knownFlag != "" || *full || *compare)) {
-		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input or a timed --task")
+		(!*build && *input == "" && (*task == "" || *atFlag == "")) || (*task == "" && (*atFlag != "" || *knownFlag != "" || *full || *compare || *eventOnly)) {
+		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input, a timed --task or --build-task-index")
+	}
+	if *build && (*input != "" || *task != "" || *preload != 0) {
+		return fmt.Errorf("--build-task-index cannot be combined with ingestion or queries")
+	}
+	if *preload < 0 || *preload > (1<<63-1)>>20 || (*preload != 0 && (*input != "" || *eventOnly)) {
+		return fmt.Errorf("preloading requires a positive MiB budget and a packed read-only query")
 	}
 	at, err := optionalCutoff(*atFlag)
 	if err != nil {
@@ -64,23 +73,41 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	if *region != policy.Region {
 		return fmt.Errorf("stream region differs from current import policy")
 	}
-	store, err := stream.Open(*db, policy, ingest.Scope{Environment: *environment, Connector: *connector}, *input == "")
+	scope := ingest.Scope{Environment: *environment, Connector: *connector}
+	encoder := json.NewEncoder(output)
+	if *build {
+		store, err := stream.OpenForTaskIndex(*db, policy, scope)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		report, err := store.BuildTaskIndex(context.Background())
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(report)
+	}
+	store, err := stream.Open(*db, policy, scope, *input == "")
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	if *preload > 0 {
+		if _, err := store.PreloadTaskIndex(context.Background(), *preload<<20); err != nil {
+			return err
+		}
+	}
 	view := func() (any, error) {
 		when := at
 		if when.IsZero() {
 			when = time.Now().UTC()
 		}
-		snapshot, err := store.Query(context.Background(), *task, when, known, *compare)
+		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly})
 		if err != nil || *full {
 			return snapshot, err
 		}
 		return snapshot.FirstPage()
 	}
-	encoder := json.NewEncoder(output)
 	if *input == "" {
 		result, err := view()
 		if err != nil {

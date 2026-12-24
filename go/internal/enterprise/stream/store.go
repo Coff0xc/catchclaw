@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -28,13 +29,31 @@ var (
 )
 
 type Store struct {
-	db      *bolt.DB
-	policy  ingest.Policy
-	scope   ingest.Scope
-	visible atomic.Pointer[runSnapshot]
+	db        *bolt.DB
+	policy    ingest.Policy
+	scope     ingest.Scope
+	visible   atomic.Pointer[runSnapshot]
+	preloaded atomic.Pointer[taskCache]
 }
 
 func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) (*Store, error) {
+	return open(path, policy, scope, readOnly, !readOnly)
+}
+
+// OpenForTaskIndex checks the existing store before allowing maintenance. It
+// must never initialize an empty file or an unrelated database as a feed.
+func OpenForTaskIndex(path string, policy ingest.Policy, scope ingest.Scope) (*Store, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return nil, fmt.Errorf("task indexing requires an existing refund database")
+	}
+	return open(path, policy, scope, false, false)
+}
+
+func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initialize bool) (*Store, error) {
 	if scope.Environment == "" || scope.Connector == "" || policy.DataClass != "synthetic" || policy.Purpose != "risk_assessment" {
 		return nil, fmt.Errorf("refund stream requires an authorized synthetic connector scope")
 	}
@@ -77,7 +96,7 @@ func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) 
 		}
 		return nil
 	}
-	if readOnly {
+	if !initialize {
 		err = db.View(check)
 	} else {
 		err = db.Update(func(tx *bolt.Tx) error {
@@ -154,6 +173,9 @@ func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, e
 	})
 	if err != nil {
 		return nil, err
+	}
+	if slices.ContainsFunc(results, func(c Commit) bool { return !c.Replayed }) {
+		s.preloaded.Store(nil)
 	}
 	return results, nil
 }
