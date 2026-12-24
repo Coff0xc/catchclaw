@@ -9,6 +9,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/delegation"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/impact"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/portable"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/receiver"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sharing"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/usage"
 )
@@ -45,6 +46,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 		}
 	case crmreview.Report:
 		emit(crmSignal(r))
+	case receiver.Report:
+		receiverSignals(r, emit)
 	case usage.Report:
 		usageSignals(r, emit)
 	}

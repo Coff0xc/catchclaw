@@ -36,6 +36,7 @@ var modules = map[string]module{
 	"sharing":    sharingModule(),
 	"crm":        crmModule(),
 	"impact":     impactModule(),
+	"receiver":   receiverModule(),
 	"usage":      usageModule(),
 }
 

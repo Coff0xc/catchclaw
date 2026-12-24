@@ -14,6 +14,7 @@
   --ok-bg: #e6f2e9;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; line-height: 1.5; }
 button, input, select { font: inherit; }
 a { color: var(--accent); text-underline-offset: .22em; }
