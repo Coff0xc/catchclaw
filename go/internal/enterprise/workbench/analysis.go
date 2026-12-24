@@ -29,6 +29,7 @@ var modules = map[string]module{
 	"catalog":    catalogModule(),
 	"delegation": delegationModule(),
 	"portable":   portableModule(),
+	"sharing":    sharingModule(),
 }
 
 type analysis struct {
