@@ -33,7 +33,7 @@ function triageDomain(id) {
 function triageTarget(row) {
   if (row.domain==="cases") return "#case/"+row.case_id;
   if (row.domain==="catalog") return row.target_id ? "#asset/"+row.target_id : "#sources";
-  if (["delegation","sharing"].includes(row.domain) && row.target_id) return "#"+row.domain+"/"+row.target_id;
+  if (["delegation","sharing","receiver"].includes(row.domain) && row.target_id) return "#"+row.domain+"/"+row.target_id;
   return "#"+row.domain;
 }
 
