@@ -139,13 +139,13 @@ function scope(value) {
 }
 
 async function fetchJSON(path) {
-  const response = await fetch(path);
+  const response = await localRequest(path);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
 async function submit(path, body) {
-  const response = await fetch(path, { method: "POST", headers: { "X-CatchClaw-Session": "synthetic" }, body });
+  const response = await localRequest(path, { method: "POST", headers: { "X-CatchClaw-Session": "synthetic" }, body });
   if (!response.ok) throw new Error((await response.text()).trim());
   return response.json();
 }
@@ -181,7 +181,9 @@ async function addReports(files) {
 }
 
 function importPanel(wrap) {
-  const t = strings[lang];
+  const t = { ...strings[lang] };
+  if (workspace.persistent) t.limits = copy("Synthetic reports only. Up to 32 files, 8 MiB each and 32 MiB total, saved in the local workspace.", "仅限合成报告。最多 32 份，每份 8 MiB，合计 32 MiB，保存到本机工作区。");
+  if (workspace.protected) t.exampleInfo = copy("Load only the reports matching this workspace scope.", "只加载与当前工作区范围完全一致的样例报告。");
   const empty = workspace.reports === 0;
   const file = make("input");
   file.type = "file";
@@ -274,9 +276,9 @@ function priority(c) {
 
 function listPage(reviews) {
   const t = strings[lang];
-  const start = workspace.interactive && !workspace.reports;
+  const start = workspace.interactive && permitted("operate") && !workspace.reports;
   const { wrap } = start ? page(t.start, t.intro) : page(reviews ? t.reviews : t.cases, reviews ? t.reviewsIntro : t.casesIntro);
-  if (workspace.interactive && (!reviews || start)) importPanel(wrap);
+  if (workspace.interactive && permitted("operate") && (!reviews || start)) importPanel(wrap);
   if (start) return wrap;
   const items = workspace.cases.filter(c => !reviews || c.reviewed).sort((a, b) => priority(a) - priority(b));
   const stats = make("div", undefined, "stats");
@@ -308,7 +310,7 @@ function listPage(reviews) {
   function renderRows() {
     const q = search.value.trim().toLocaleLowerCase();
     const visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
-      [c.subject, c.context, c.owner, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
+      [c.subject, c.context, c.owner, workspace.assignments?.[c.id]?.assignee, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
     grid.body.replaceChildren();
     for (const c of visible) {
       const row = grid.body.insertRow();
@@ -317,7 +319,10 @@ function listPage(reviews) {
       const outcome = row.insertCell();
       outcome.append(status(c.decision));
       if (matchState(c, "waiting")) outcome.append(make("small", t.waiting));
-      row.insertCell().textContent = c.owner || t.notRecorded;
+      const owner = row.insertCell();
+      owner.textContent = c.owner || t.notRecorded;
+      const item = workspace.assignments?.[c.id];
+      if (item) owner.append(make("small", item.assignee + " · " + assignmentInfo(c, item)));
       row.insertCell().textContent = scope(c.scope);
       row.insertCell().textContent = time(c.at);
     }
@@ -372,7 +377,8 @@ function factsPanel(event) {
   const p = panel(t.facts);
   const title = p.firstElementChild;
   const bar = make("div", undefined, "panel-title");
-  bar.append(title, link(t.raw, `/api/reports/${event.artifact}`, "action"));
+  bar.append(title);
+  if (permitted("original")) bar.append(link(t.raw, `/api/reports/${event.artifact}`, "action"));
   p.append(bar, attributes([
     [t.result, status(event.decision)], [t.at, time(event.at)], [t.known, time(event.known_at)],
     ...event.facts.map(f => [t.labels[f.label] || f.label, t.values[f.value] || f.value])
@@ -538,7 +544,8 @@ function detailPage(c, reviewing, selectedId) {
   if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle));
   else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
   if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
-  if (workspace.interactive) wrap.append(verificationPanel(c, event));
+  if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
+  if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");
   if (reviewing) stack.append(reviewPanel(event));
@@ -558,22 +565,21 @@ async function render() {
   document.title = `CatchClaw · ${t.workbench}`;
   byId("language").textContent = lang === "zh" ? "English" : "中文";
   byId("language").lang = lang === "zh" ? "en" : "zh-Hans";
-  for (const [id, text] of [["workspace-name", t.workbench], ["skip", t.skip], ["cases-link", t.cases], ["reviews-link", t.reviews], ["environment", t.environment]]) {
+  for (const [id, text] of [["workspace-name", t.workbench], ["skip", t.skip], ["environment", t.environment]]) {
     byId(id).textContent = text;
   }
   const [route, id, artifact] = location.hash.slice(1).split("/");
   const reviewing = route === "review" || route === "reviews";
-  byId("cases-link").removeAttribute("aria-current");
-  byId("reviews-link").removeAttribute("aria-current");
-  byId(reviewing ? "reviews-link" : "cases-link").setAttribute("aria-current", "page");
   main.setAttribute("aria-busy", "true");
   try {
     const data = await fetchJSON("/api/cases");
     if (seq !== request) return;
     workspace = data;
-    byId("environment").textContent = workspace.interactive ? t.session : t.environment;
+    workspaceNav(route);
     let view;
-    if (route === "case" || route === "review") {
+    if (route === "audit" && workspace.interactive && permitted("audit")) {
+      view = auditPage(await fetchJSON("/api/audit"));
+    } else if (route === "case" || route === "review") {
       if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
       const c = await fetchJSON(`/api/cases/${id}`);
       if (seq !== request) return;

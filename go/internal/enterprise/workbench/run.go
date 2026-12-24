@@ -1,0 +1,106 @@
+package workbench
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"time"
+)
+
+// Run serves the standalone application and the existing risk workbench command.
+func Run(args []string, output, diagnostics io.Writer) error {
+	set := flag.NewFlagSet("risk workbench", flag.ContinueOnError)
+	set.SetOutput(diagnostics)
+	dir := set.String("reports", "", "Open a read-only manifest directory instead of an interactive session")
+	check := set.Bool("check", false, "Print the normalized case workspace as JSON")
+	port := set.Int("port", 0, "Loopback port (0 selects a free port)")
+	state := set.String("state", "", "Optional local data directory (default keeps data in memory)")
+	policy := set.String("access", "", "Path to a scoped local access policy")
+	initPath := set.String("init-access", "", "Create a new example access policy and print temporary tokens once")
+	tenant := set.String("tenant", "example-enterprise", "Tenant for --init-access")
+	region := set.String("region", "eu-demo", "Region for --init-access")
+	environment := set.String("environment", "prod-sim", "Environment for --init-access")
+	if err := set.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if set.NArg() != 0 || *port < 0 || *port > 65535 {
+		return errors.New("risk workbench accepts a port in [0,65535] and no positional arguments")
+	}
+	if *initPath != "" {
+		if *policy != "" || *dir != "" || *state != "" || *check || *port != 0 {
+			return errors.New("--init-access must run separately")
+		}
+		return initializeAccess(*initPath, boundary{*tenant, *region, *environment}, output)
+	}
+	flags := false
+	set.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "tenant", "region", "environment":
+			flags = true
+		}
+	})
+	if flags {
+		return errors.New("--tenant, --region and --environment configure --init-access only")
+	}
+	if *dir == "" {
+		if *check {
+			return errors.New("--check requires --reports")
+		}
+		s, err := newSession(*state, *policy)
+		if err != nil {
+			return err
+		}
+		return errors.Join(serveRiskWorkbench(s.handler, *port, output), s.close())
+	}
+	if *state != "" || *policy != "" {
+		return errors.New("--reports is a separate read-only mode without state or access options")
+	}
+	w, err := Load(*dir)
+	if err != nil {
+		return err
+	}
+	if *check {
+		return json.NewEncoder(output).Encode(w.Check())
+	}
+	return serveRiskWorkbench(w.Handler, *port, output)
+}
+
+func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer) error {
+	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	host := listener.Addr().String()
+	if _, err := fmt.Fprintf(output, "CatchClaw workbench: http://%s/\n", host); err != nil {
+		return err
+	}
+	server := &http.Server{Handler: handler(host), ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	done := make(chan error, 1)
+	go func() { done <- server.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdown); err != nil {
+			return err
+		}
+		return nil
+	}
+}

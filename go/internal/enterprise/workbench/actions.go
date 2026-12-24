@@ -22,8 +22,9 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
-	Actions []string    `json:"actions,omitempty"`
-	Runs    []reviewRun `json:"runs,omitempty"`
+	Actions  []string     `json:"actions,omitempty"`
+	Runs     []reviewRun  `json:"runs,omitempty"`
+	Handoffs []assignment `json:"handoffs,omitempty"`
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
@@ -33,8 +34,8 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	view := caseView{Case: c, Runs: w.runs[c.ID]}
-	if s.interactive && (c.Kind == "ingress" || c.Kind == "supply") {
+	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
+	if s.interactive && actor(req).can(verify) && (c.Kind == "ingress" || c.Kind == "supply") {
 		if in, ok := sampleInput(c); ok {
 			view.Actions = append(view.Actions, "repair")
 			if !in.FollowAt.IsZero() {
@@ -55,6 +56,10 @@ func (s *session) downloadInput(res http.ResponseWriter, req *http.Request) {
 	in, ok := sampleInput(c)
 	if !ok {
 		http.NotFound(res, req)
+		return
+	}
+	if err := s.auditRead(actor(req), "material", c.ID); err != nil {
+		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	res.Header().Set("Content-Disposition", `attachment; filename="review-input.json"`)
@@ -99,7 +104,7 @@ func (s *session) verifyCase(res http.ResponseWriter, req *http.Request) {
 		var raw []byte
 		raw, err = in.compute(c)
 		if err == nil {
-			run, err = s.record(c.ID, raw, run)
+			run, err = s.record(c.ID, raw, run, actor(req))
 		}
 	}
 	if err != nil {
@@ -111,7 +116,7 @@ func (s *session) verifyCase(res http.ResponseWriter, req *http.Request) {
 
 // Publish the report and run together. A repeat calculation still gets a
 // separate run even if its report already exists in the timeline.
-func (s *session) record(id string, raw json.RawMessage, run reviewRun) (reviewRun, error) {
+func (s *session) record(id string, raw json.RawMessage, run reviewRun, p principal) (reviewRun, error) {
 	digest, err := evidence.HashJSON(raw)
 	if err != nil {
 		return run, err
@@ -140,11 +145,17 @@ func (s *session) record(id string, raw json.RawMessage, run reviewRun) (reviewR
 		return run, fmt.Errorf("kernel report does not match the selected case")
 	}
 	run.Number = len(old.runs[id]) + 1
-	next.runs = make(map[string][]reviewRun, len(old.runs)+1)
-	for key, v := range old.runs {
+	next.addRun(id, run)
+	entry := logChange(p, "verify", id, run.Artifact)
+	entry.Run = &run
+	return run, s.commit(next, entry)
+}
+
+func (next *snapshot) addRun(id string, run reviewRun) {
+	old := next.runs
+	next.runs = make(map[string][]reviewRun, len(old)+1)
+	for key, v := range old {
 		next.runs[key] = v
 	}
-	next.runs[id] = append([]reviewRun{run}, old.runs[id]...)
-	s.current = next
-	return run, nil
+	next.runs[id] = append([]reviewRun{run}, old[id]...)
 }

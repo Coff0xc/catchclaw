@@ -1,0 +1,202 @@
+"use strict";
+
+let accessToken = "";
+let accessError = false;
+const copy = (en, zh) => lang === "zh" ? zh : en;
+const permitted = permission => workspace?.permissions?.includes(permission) === true;
+
+async function localRequest(path, init = {}) {
+  if (!/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
+  const headers = new Headers(init.headers);
+  const token = accessToken;
+  if (token) headers.set("Authorization", "Bearer " + token);
+  const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit" });
+  if (token !== accessToken) throw new Error("Access changed");
+  if (response.status === 401) {
+    accessError = Boolean(accessToken);
+    clearAccess();
+    throw new Error("Access required");
+  }
+  if (response.status === 403) throw new Error(copy("Your current role cannot perform this action.", "当前角色没有此操作权限。"));
+  return response;
+}
+
+function clearAccess() {
+  request++;
+  accessToken = "";
+  workspace = feedback = verification = undefined;
+  byId("nav").replaceChildren();
+  byId("environment").textContent = copy("Local access", "本机访问");
+  byId("logout").hidden = true;
+  main.replaceChildren(loginPage());
+  main.setAttribute("aria-busy", "false");
+}
+
+function loginPage() {
+  const p = panel(copy("Open your workspace", "打开工作区"));
+  p.classList.add("login");
+  p.append(make("p", copy("Use the temporary token provided by the local operator. Refreshing this page clears it.", "请输入本机管理员提供的临时访问令牌。刷新页面会清除令牌。")));
+  const form = make("form", undefined, "actions");
+  const label = make("label", copy("Access token", "访问令牌"), "filter");
+  const input = make("input");
+  input.type = "password";
+  input.autocomplete = "off";
+  input.required = true;
+  input.maxLength = 256;
+  label.append(input);
+  const enter = make("button", copy("Sign in", "进入工作区"), "action primary");
+  enter.type = "submit";
+  form.append(label, enter);
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    accessToken = input.value.trim();
+    input.value = "";
+    enter.disabled = true;
+    render();
+  });
+  p.append(form);
+  if (accessError) p.append(make("p", copy("Access expired, was revoked or is unavailable. Request a current token.", "令牌无效、已过期或访问已撤销。请获取有效令牌。"), "notice"));
+  return p;
+}
+
+function workspaceNav(route) {
+  const t = strings[lang];
+  const links = [["cases", t.cases], ["reviews", t.reviews]];
+  if (workspace.interactive && permitted("audit")) links.push(["audit", copy("Activity log", "操作日志")]);
+  const selected = ({case: "cases", review:"reviews"})[route] || route || "cases";
+  const nav = byId("nav");
+  nav.replaceChildren();
+  for (const [id, label] of links) {
+    const item = link(label, "#" + id);
+    item.id = id + "-link";
+    if (selected === id) item.setAttribute("aria-current", "page");
+    nav.append(item);
+  }
+  const out = byId("logout");
+  out.hidden = !workspace.protected;
+  out.textContent = copy("Sign out", "退出");
+  out.onclick = () => { accessError = false; clearAccess(); };
+  const environment = workspace.persistent ? copy("Local storage · Synthetic", "本机存储 · 合成数据") : workspace.interactive ? t.session : t.environment;
+  byId("environment").textContent = workspace.protected ? workspace.actor.name + " · " + environment : environment;
+  if (workspace.scope) {
+    const note = make("small", [workspace.scope.tenant_id, workspace.scope.region, workspace.scope.environment].join(" / "), "scope-note");
+    nav.append(note);
+  }
+}
+
+function inputField(label, value, type = "text") {
+  const wrap = make("label", label, "filter");
+  const field = make("input");
+  field.type = type;
+  field.value = value;
+  field.required = true;
+  field.maxLength = 128;
+  wrap.append(field);
+  return {wrap, field};
+}
+
+function assignmentInfo(c, item) {
+  if (item.round && item.round !== c.lifecycle?.round) return copy("Reassign for this round", "新一轮待重新分派");
+  if (Date.parse(item.due_at) <= Date.now()) return copy("Overdue", "已逾期");
+  return item.status === "acknowledged" ? copy("Acknowledged", "已接手") : copy("Assigned", "已分派");
+}
+
+function handoffPanel(c) {
+  const p = panel(copy("Case handoff", "案件交接"));
+  p.classList.add("handoff");
+  const current = c.handoffs?.[0];
+  if (current) {
+    p.append(attributes([[copy("Assignee", "接手人"), current.assignee], [copy("Handoff", "进度"), assignmentInfo(c, current)],
+      [copy("Due", "到期"), time(current.due_at)], [copy("Reference", "交接编号"), current.reference]]));
+  }
+  if (permitted("operate")) {
+    const form = make("div", undefined, "handoff-controls");
+    const title = copy("Assignee ID", "接手人 ID");
+    const assignee = workspace.protected ? selectFilter(title, (workspace.assignees || []).map(n => [n, n])) :
+      inputField(title, current?.assignee || c.owner || workspace.actor.name);
+    if (workspace.protected) {
+      assignee.field.required = true;
+      assignee.field.value = workspace.assignees?.includes(current?.assignee) ? current.assignee : workspace.actor.name;
+    }
+    const due = inputField(copy("Due in hours", "处置时限（小时）"), 24, "number");
+    due.field.min = 1;
+    due.field.max = 8760;
+    const ref = inputField(copy("Work reference", "交接编号"), "");
+    ref.field.placeholder = "OPS-42";
+    const response = make("p", "", "results");
+    response.setAttribute("role", "status");
+    async function save(action) {
+      if (busy || !ref.field.reportValidity()) return;
+      if (action === "assign" && (!assignee.field.reportValidity() || !due.field.reportValidity())) return;
+      const cmd = {action, reference: ref.field.value.trim(), version: current?.version || 0};
+      if (action === "assign") {
+        cmd.assignee = assignee.field.value.trim();
+        cmd.due_at = new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
+      }
+      busy = true;
+      try {
+        await submit("/api/cases/" + c.id + "/handoff", JSON.stringify(cmd));
+        busy = false;
+        await render();
+      } catch (error) {
+        response.textContent = error.message;
+      } finally { busy = false; }
+    }
+    form.append(assignee.wrap, due.wrap, ref.wrap, button(current ? copy("Reassign", "改派") : copy("Assign", "分派"), () => save("assign"), true));
+    if (current?.status === "assigned" && current.round === c.lifecycle?.round && (!workspace.protected || current.assignee === workspace.actor.name)) {
+      form.append(button(copy("Acknowledge", "确认接手"), () => save("acknowledge")));
+    }
+    p.append(form, response);
+  }
+  if (c.handoffs?.length) {
+    const log = make("details");
+    log.append(make("summary", copy("Handoff history", "交接历史") + " · " + c.handoffs.length));
+    for (const h of c.handoffs) {
+      log.append(make("p", [time(h.updated_at), h.actor, h.status === "assigned" ? copy("assigned", "分派") : copy("acknowledged", "确认接手"), h.assignee, h.reference].join(" · ")));
+    }
+    p.append(log);
+  }
+  return p;
+}
+
+function auditPage(log) {
+  const {wrap} = page(copy("Activity log", "操作日志"), copy("Latest 256 recorded actions. Total recorded ", "展示最近 256 项操作，已记录总数为 ") + log.total);
+  const grid = table([copy("Time (UTC)", "时间（UTC）"), copy("Actor", "操作人"), copy("Action", "动作"), copy("Target", "对象"), strings[lang].subject], "audit-table");
+  const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件"};
+  for (const item of log.entries || []) {
+    const row = grid.body.insertRow();
+    row.insertCell().textContent = time(item.at.replace(/\.\d+Z$/, "Z"));
+    row.insertCell().textContent = item.actor + " · " + item.role;
+    row.insertCell().textContent = copy(item.action, names[item.action] || item.action);
+    row.insertCell().textContent = item.target || "+" + (item.added || 0);
+    const c = workspace.cases.find(c => c.id === item.case_id);
+    const cell = row.insertCell();
+    if (c) cell.append(link(c.subject, "#case/" + c.id));
+    for (const td of row.cells) td.dataset.label = row.closest("table").tHead.rows[0].cells[td.cellIndex].textContent;
+  }
+  const p = make("section", undefined, "panel");
+  p.append(log.entries?.length ? grid.wrap : make("p", copy("No actions recorded yet.", "尚无操作记录。"), "empty"));
+  wrap.append(p);
+  return wrap;
+}
+
+// Keep credentials in the request header even for a protected download.
+// No token is placed in a link, persistent browser storage or a report.
+async function protectedDownload(event) {
+  const a = event.target.closest("a");
+  if (!workspace?.protected || !a?.getAttribute("href")?.startsWith("/api/")) return;
+  event.preventDefault();
+  try {
+    const path = a.getAttribute("href");
+    const response = await localRequest(path);
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const url = URL.createObjectURL(await response.blob());
+    const download = link("", url);
+    download.download = path.endsWith("/material") ? "review-input.json" : "go-report.json";
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch (err) {
+    if (workspace) main.prepend(make("p", err.message, "notice"));
+  }
+}
+document.addEventListener("click", protectedDownload);
