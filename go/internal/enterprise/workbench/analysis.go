@@ -29,22 +29,6 @@ type module struct {
 	dependsOn []string
 }
 
-var modules = map[string]module{
-	"catalog":    catalogModule(),
-	"delegation": delegationModule(),
-	"portable":   portableModule(),
-	"sharing":    sharingModule(),
-	"crm":        crmModule(),
-	"impact":     impactModule(),
-	"receiver":   receiverModule(),
-	"knowledge":  knowledgeModule(),
-	"governance": governanceModule(),
-	"provenance": provenanceModule(),
-	"rehearsal":  rehearsalModule(),
-	"regression": regressionModule(),
-	"usage":      usageModule(),
-}
-
 type analysis struct {
 	match        string
 	embedded     pairInput
@@ -309,11 +293,7 @@ func restoreAnalyses(tx *bolt.Tx, w *snapshot, scope boundary, latest map[string
 }
 
 func analyzeFile(name, file string, out io.Writer) error {
-	mod, ok := modules[name]
-	// Interactive refund comparisons require the reviewer permission and a case.
-	if name == "refund" {
-		mod, ok = refundModule(), true
-	}
+	mod, ok := commands[name]
 	if !ok {
 		return errors.New("unknown analysis module")
 	}

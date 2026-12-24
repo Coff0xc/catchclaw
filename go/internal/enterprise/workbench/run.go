@@ -34,7 +34,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	tenant := set.String("tenant", "example-enterprise", "Tenant for --init-access")
 	region := set.String("region", "eu-demo", "Region for --init-access")
 	environment := set.String("environment", "prod-sim", "Environment for --init-access")
-	moduleName := set.String("analyze", "", "Offline analysis module (catalog). Without --input, print the synthetic input template")
+	moduleName := set.String("analyze", "", analysisHelp())
 	input := set.String("input", "", "Read and evaluate this synthetic analysis input")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

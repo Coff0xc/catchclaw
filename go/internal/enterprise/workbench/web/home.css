@@ -169,3 +169,45 @@
   .guided .actions { gap: 5px; }
   .guided .action[aria-pressed] { font-size: .78rem; padding: 5px 8px; }
 }
+
+/* Only show pages available to the active workspace and role. */
+.nav-search { position: sticky; top: 0; background: #fcfdfc; padding: 4px 0 9px; z-index: 1; }
+.nav-search label { position: relative; display: block; }
+.nav-search input {
+  width: 100%; min-width: 0; border: 1px solid #c5d6ce; border-radius: 8px;
+  color: #162f26; padding: 8px 10px; font-size: .88rem; background: white;
+}
+.nav-search kbd {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  color: #506a60; border: 1px solid #d2e0d8; background: #f6faf8;
+  border-radius: 4px; font-size: .76rem; padding: 0 5px; pointer-events: none;
+}
+.nav-search small { display: block; padding: 7px 6px 0; color: var(--muted); }
+.nav-section { min-width: 0; }
+details.nav-section { border-bottom: 1px solid #e3ebe6; padding-bottom: 5px; }
+.nav-section:last-of-type { border: 0; }
+.nav-section .nav-group {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  list-style: none; min-height: 34px; margin: 4px 2px; padding: 6px 8px;
+  color: #47665b; border-radius: 6px; font-size: .72rem; cursor: pointer;
+}
+.nav-section summary::-webkit-details-marker { display: none; }
+.nav-section .nav-group:hover { background: #edf3ef; }
+.nav-section summary::after {
+  content: ""; display: block; width: 6px; height: 6px; flex: none; margin-right: 3px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.nav-section[open] summary::after { transform: rotate(45deg) translate(-1px,-1px); }
+.nav-section a span { min-width: 0; overflow-wrap: anywhere; }
+.nav-temp { color: #53695f; font-size: .68rem; margin-left: auto; }
+.nav-section a[aria-current] .nav-temp { color: #cdf3dd; }
+.nav-panel a, .nav-panel summary { scroll-margin-top: 58px; }
+@media (max-width: 810px) {
+  .nav-search, .nav-section { grid-column: 1 / -1; }
+  .nav-search input { font-size: 1rem; }
+  .nav-search kbd { display: none; }
+  details.nav-section[open] { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr)); }
+  .nav-section .nav-group { grid-column: 1 / -1; }
+  .nav-section a { min-width: 0; }
+}
