@@ -39,19 +39,21 @@ func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 	var commit Commit
 	err = s.db.Update(func(tx *bolt.Tx) error {
 		markers, meta := tx.Bucket(gapBucket), tx.Bucket(metaBucket)
+		delta := pendingDelta(tx)
 		if markers.Get([]byte(digest)) != nil {
 			commit.Generation, commit.Replayed = meta.Sequence(), true
-			return nil
+			return delta.publish(tx)
 		}
 		if err := putJSON(markers, []byte(digest), signal); err != nil {
 			return err
 		}
+		// Coverage is always read from this generation, outside task blocks.
 		commit.Generation, err = meta.NextSequence()
-		return err
+		if err != nil {
+			return err
+		}
+		return delta.publish(tx)
 	})
-	if err == nil && !commit.Replayed {
-		s.preloaded.Store(nil)
-	}
 	return commit, err
 }
 

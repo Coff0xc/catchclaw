@@ -4,12 +4,14 @@ package stream
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -33,7 +35,10 @@ type Store struct {
 	policy    ingest.Policy
 	scope     ingest.Scope
 	visible   atomic.Pointer[runSnapshot]
+	visibleMu sync.Mutex
 	preloaded atomic.Pointer[taskCache]
+	delta     atomic.Pointer[taskDelta]
+	segments  segmentReads
 }
 
 func Open(path string, policy ingest.Policy, scope ingest.Scope, readOnly bool) (*Store, error) {
@@ -96,13 +101,18 @@ func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initi
 		}
 		return nil
 	}
-	if !initialize {
-		err = db.View(check)
-	} else {
+	// Opening an existing writer must not commit an empty transaction.
+	// A summary for the latest observed transaction remains valid on restart.
+	create := false
+	err = db.View(func(tx *bolt.Tx) error {
+		create = initialize && tx.Bucket(metaBucket) == nil
+		if create {
+			return nil
+		}
+		return check(tx)
+	})
+	if err == nil && create {
 		err = db.Update(func(tx *bolt.Tx) error {
-			if tx.Bucket(metaBucket) != nil {
-				return check(tx)
-			}
 			for _, name := range [][]byte{metaBucket, runsBucket, timeBucket, factBucket, joinBucket, gapBucket} {
 				if _, err := tx.CreateBucket(name); err != nil {
 					return err
@@ -162,25 +172,23 @@ func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, e
 	}
 	results := make([]Commit, 0, len(batches))
 	err := s.db.Update(func(tx *bolt.Tx) error {
+		delta := pendingDelta(tx)
 		for _, batch := range batches {
-			result, err := persistRun(tx, batch)
+			result, err := persistRun(tx, batch, delta)
 			if err != nil {
 				return err
 			}
 			results = append(results, result)
 		}
-		return nil
+		return delta.publish(tx)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(results, func(c Commit) bool { return !c.Replayed }) {
-		s.preloaded.Store(nil)
-	}
 	return results, nil
 }
 
-func persistRun(tx *bolt.Tx, batch ingest.Batch) (Commit, error) {
+func persistRun(tx *bolt.Tx, batch ingest.Batch, delta *taskDelta) (Commit, error) {
 	var key runKey
 	if _, err := hex.Decode(key[:], []byte(batch.Run.RunID[len(evidence.HashPrefix):])); err != nil {
 		return Commit{}, err
@@ -206,21 +214,38 @@ func persistRun(tx *bolt.Tx, batch ingest.Batch) (Commit, error) {
 		return Commit{}, err
 	}
 	facts, joins := tx.Bucket(factBucket), tx.Bucket(joinBucket)
+	trackTail := delta != nil && delta.runs != nil && behaviorFormat(batch.Run.Format)
+	hash := sha256.New()
 	for i, observation := range batch.Observations {
 		var record factKey
 		copy(record[:], key[:])
 		binary.BigEndian.PutUint64(record[len(key):], uint64(i))
-		if err := putJSON(facts, record[:], observation); err != nil {
+		raw, err := json.Marshal(observation)
+		if err != nil {
 			return Commit{}, err
+		}
+		if err := facts.Put(record[:], raw); err != nil {
+			return Commit{}, err
+		}
+		if trackTail {
+			_, _ = hash.Write(raw)
 		}
 		keys, err := relationships(observation)
 		if err != nil {
 			return Commit{}, err
 		}
+		delta.add(keys)
 		for _, field := range keys {
 			if err := joins.Put(append(field[:], record[:]...), nil); err != nil {
 				return Commit{}, err
 			}
+		}
+	}
+	if trackTail {
+		if len(delta.runs) >= maxTailRuns {
+			delta.runs = nil
+		} else {
+			delta.runs = append(delta.runs, tailRun{key, [sha256.Size]byte(hash.Sum(nil))})
 		}
 	}
 	generation, err := meta.NextSequence()
