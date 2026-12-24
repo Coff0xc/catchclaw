@@ -25,12 +25,14 @@ func TestCRMPublishedAndIsolatedComparisons(t *testing.T) {
 	}
 	start := s.read()
 	expected := start.analyses["crm"].report.(crmreview.Report)
-	if !expected.ReadOnly || !expected.CloseRecommended || len(expected.Checks) != 12 {
+	if !expected.ReadOnly || expected.Approval.State != "accepted" || !expected.CloseRecommended || len(expected.Checks) != 12 {
 		t.Fatal("readback")
 	}
 	for _, ex := range []struct{ scenario, decision string }{
 		{"recurrence", "reopened"}, {"recovery", "ready_to_close"}, {"partial-fix", "failed"}, {"missing-evidence", "needs_evidence"},
 		{"self-review", "needs_evidence"}, {"version-mismatch", "needs_evidence"}, {"business-regression", "failed"},
+		{"missing-approval", "needs_evidence"}, {"wrong-plan", "needs_evidence"}, {"revoked-authority", "needs_evidence"},
+		{"self-approval", "needs_evidence"}, {"late-approval", "needs_evidence"}, {"withdrawn-approval", "needs_evidence"},
 	} {
 		res = request(h, "GET", path+"/compare/"+ex.scenario)
 		var view struct {
@@ -99,5 +101,62 @@ func TestAnalysesGateExamplesAndExercisesByScope(t *testing.T) {
 	}
 	if protectedRequest(h, tokens["viewer"], "GET", "/api/analysis/crm/compare/recovery", "").Code != 403 {
 		t.Fatal("unauthorized exercise")
+	}
+}
+
+func TestCRMOldWorkspaceReviewRequiresApprovalAfterRestart(t *testing.T) {
+	var legacy map[string]json.RawMessage
+	if err := json.Unmarshal(crmreview.Sample(), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	delete(legacy, "approval_authority")
+	delete(legacy, "change_approval")
+	raw, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	first, err := newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := updateAnalysis(first.handler(localHost), "crm", "", raw)
+	if err := first.close(); err != nil {
+		t.Fatal(err)
+	}
+	if res.Code != http.StatusOK {
+		t.Fatal(res.Code, res.Body)
+	}
+
+	next, err := newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.close()
+	stored := next.read().analyses["crm"]
+	pending := stored.report.(crmreview.Report)
+	if pending.Decision != "needs_evidence" || pending.CloseRecommended ||
+		pending.Approval.State != "pending" || pending.Approval.Reason != "approval_missing" ||
+		pending.Verification.Decision != "ready_to_close" {
+		t.Fatalf("missing approval after recovery: %s / %s / %s", pending.Decision, pending.Approval.Reason, pending.Verification.Decision)
+	}
+	h := next.handler(localHost)
+	if updateAnalysis(h, "crm", stored.digest, crmreview.Sample()).Code != http.StatusOK {
+		t.Fatal("independently approved evidence rejected")
+	}
+	current := next.read().analyses["crm"].report.(crmreview.Report)
+	if !current.CloseRecommended || current.Approval.State != "accepted" {
+		t.Fatal("approval missing after update")
+	}
+	before, err := json.Marshal(pending.Verification)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := json.Marshal(current.Verification)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("approval changed native verification")
+	}
+	if updateAnalysis(h, "crm", stored.digest, raw).Code != http.StatusConflict {
+		t.Fatal("stale form replaced approved review")
 	}
 }

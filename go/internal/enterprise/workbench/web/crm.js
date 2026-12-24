@@ -21,6 +21,24 @@ const crmLabels = {
   review_superseded: ["New evidence preceded the review","复核前已有新证据"],
   verification_failed: ["A required check failed","必要检查未通过"],
   verification_incomplete: ["Required evidence is incomplete","必要证据不完整"],
+  approval_verified: ["Approval verified","变更批准已核实"],
+  approval_missing: ["Approval receipt missing","缺少变更批准记录"],
+  approval_authority_missing: ["Approval authority missing","缺少审批权限登记"],
+  approval_scope_mismatch: ["Different scope","批准范围不符"],
+  approval_not_visible: ["Evidence outside the cutoff","批准材料超出截止时间"],
+  approval_stale: ["Current approval status missing","缺少当前批准或授权状态"],
+  approval_authority_revoked: ["Approver authority revoked","审批权限已撤销"],
+  approval_withdrawn: ["Approval withdrawn","批准已撤回"],
+  approval_not_independent: ["Approver is not independent","审批人不独立"],
+  approval_source_mismatch: ["Invalid approval source","批准来源无效"],
+  approval_not_authorized: ["Grant or policy does not match","授权或策略不符"],
+  approval_not_granted: ["No affirmative approval","未明确批准"],
+  approval_plan_mismatch: ["Wrong plan or case","批准方案或案件不符"],
+  approval_change_mismatch: ["Change or executor mismatch","变更或执行人不符"],
+  approval_revision_mismatch: ["Permission revision mismatch","批准的权限版本不符"],
+  approval_binding_mismatch: ["Deployment or binding mismatch","批准的部署或绑定不符"],
+  approval_not_before_execution: ["Prior approval unproven","无法证明事前已获批准"],
+  approval_window_invalid: ["Approval or grant outside valid period","批准或授权不在有效期内"],
   effective_readback_incomplete: ["Incomplete permission readback","权限回读不完整"],
   effective_revision_mismatch: ["Effective revision differs from the receipt","生效权限版本与回执不符"],
   directory_readback_incomplete: ["Incomplete directory readback","目录回读不完整"],
@@ -61,7 +79,13 @@ function crmPage(data, id) {
       ["business-regression",copy("Business regression","正常业务受阻")],
       ["version-mismatch",copy("Revision mismatch","版本不符")],
       ["self-review",copy("Self-review","执行人自审")],
-      ["recurrence",copy("Risk returns","风险复发")]
+      ["recurrence",copy("Risk returns","风险复发")],
+      ["missing-approval",copy("Missing approval","缺少变更批准")],
+      ["wrong-plan",copy("Different approved plan","错批其他方案")],
+      ["revoked-authority",copy("Authority revoked","审批权限撤销")],
+      ["self-approval",copy("Executor self-approval","执行人自批")],
+      ["late-approval",copy("Approval after execution","事后补批")],
+      ["withdrawn-approval",copy("Approval withdrawn","批准已撤回")]
     ]);
   const r = data.report;
   if (!r) return wrap;
@@ -75,16 +99,20 @@ function crmPage(data, id) {
 
 // A verified historical round must never replace the current recommendation.
 function crmOutcome(r) {
-  const prior = !!r.followup || (r.review.state === "accepted" && !r.close_recommended);
-  const headline = r.close_recommended ? copy("Closure supported in this exercise", "本次演练支持关单") :
+  const prior = !!r.followup;
+  const supported = r.close_recommended && r.approval?.state === "accepted";
+  const decision = !supported && r.decision === "ready_to_close" ? "needs_evidence" : r.decision;
+  const headline = supported ? copy("Closure supported in this exercise", "本次演练支持关单") :
     r.decision === "reopened" ? copy("Risk returned · keep the case open", "原案重开，暂不可关单") :
     copy("Keep the case open", "暂不可关单");
   const box = panel(headline);
   box.classList.add("crm-outcome", "lifecycle");
-  box.dataset.decision = r.decision;
+  box.dataset.decision = decision;
   const bar = make("div", undefined, "panel-title");
-  bar.append(box.querySelector("h2"), status(r.decision));
-  box.append(bar, make("p", lang === "zh" ? r.action_zh : r.action_en));
+  bar.append(box.querySelector("h2"), status(decision));
+  const action = decision !== r.decision ? copy("Confirm independent pre-change approval before considering closure.",
+    "请先核对事前独立批准记录，暂缓关单。") : copy(r.action_en, r.action_zh);
+  box.append(bar, make("p", action), crmApproval(r));
   if (r.decision === "reopened") {
     box.append(make("p", copy("Affected again · ", "再次受影响 · ") +
       r.current.affected.map(item => item.deployment_id).join(", "), "notice"));
@@ -99,6 +127,53 @@ function crmOutcome(r) {
       richCell(crmLabel(r.review.state), crmLabel(r.review.reason_code))]
   ]));
   return box;
+}
+
+function crmApproval(r) {
+  // Older saved reports may have no change approval at all. Never infer one
+  // from a successful readback, an executor receipt or a business probe.
+  const gate = r.approval || {state:"pending", reason_code:"approval_missing"};
+  const title = r.followup ? copy("Approval for the earlier plan", "上轮方案的变更批准") :
+    copy("Pre-change approval", "事前变更批准");
+  const details = crmDetails(title + " · ", "crm-approval");
+  details.dataset.state = gate.state;
+  const tone = gate.state === "accepted" ? "ok" : gate.state === "blocked" ? "risk" : "pending";
+  details.querySelector("summary").append(make("span", crmLabel(gate.reason_code), "badge " + tone));
+  details.append(make("p", copy("This local exercise checks synthetic records. It cannot authenticate a real approver or grant approval. Each business operation is checked separately below.",
+    "本机仅核对合成记录，无法验证真实审批人身份，也不会签发批准。业务操作的逐笔审批在下方另行核对。"), "muted"));
+  const c = gate.receipt, a = gate.authority;
+  if (!c || !a) return details;
+  details.append(attributes([
+    [copy("Decision source", "批准记录来源"),richCell(c.source_id,c.authority_ref)],
+    [copy("Approval reference", "批准记录编号"),c.approval_ref || "—"],
+    [copy("Approver", "审批人"),c.approver_ref || "—"],
+    [copy("Executor named in approval", "批准记录中的执行人"),c.executor_ref || "—"],
+    [copy("Executor on receipt", "执行回执中的执行人"),r.verification.change.executor_ref],
+    [copy("Independent reviewer", "独立复核人"),r.review.reviewer_ref || "—"],
+    [copy("Approved at", "批准时间"),time(c.approved_at)],
+    [copy("Approval record available", "批准记录获知时间"),time(c.available_at)],
+    [copy("Executed per receipt", "回执中的执行时间"),time(r.verification.change.executed_at)],
+    [copy("Approval expires", "批准到期"),time(c.expires_at)],
+    ...(c.withdrawn_at ? [[copy("Approval withdrawn", "批准撤回时间"),time(c.withdrawn_at)]] : []),
+    [copy("Approval status observed", "批准状态核对时间"),time(c.observed_at)],
+    [copy("Authority registry", "授权登记来源"),richCell(a.source_id,a.authority_ref)],
+    [copy("Authorized approver", "获授权审批人"),richCell(a.approver_ref,a.review_role)],
+    [copy("Grant / revision on approval", "批准引用的授权 / 策略版本"),richCell(c.grant_ref,c.policy_revision)],
+    [copy("Grant / revision on registry", "登记的授权 / 策略版本"),richCell(a.grant_ref,a.revision)],
+    [copy("Authority observed", "授权核对时间"),time(a.observed_at)],
+    [copy("Authority expires", "权限到期"),time(a.valid_until)],
+    ...(a.revoked_at ? [[copy("Authority revoked", "审批权限撤销时间"),time(a.revoked_at)]] : []),
+    [copy("Approved change", "批准的变更"),richCell(c.change_id,[c.previous_revision,c.effective_revision].join(" → "))],
+    [copy("Executed change", "回执中的变更"),richCell(r.verification.change.change_id,r.verification.change.effective_revision)],
+    [copy("Approved plan", "批准的方案"),c.plan_ref || "—"],
+    [copy("Recomputed plan", "重新计算的方案"),r.plan.plan_id]
+  ]));
+  if (c.bindings?.length) {
+    details.append(resultTable([copy("Deployment", "部署"), copy("App release", "应用版本"),
+      copy("Previous binding", "原绑定"), copy("Approved binding", "批准的绑定")],
+      c.bindings, b => [b.deployment_id,b.release,b.from,b.to]));
+  }
+  return details;
 }
 
 function crmRights(rows, field) {
@@ -162,7 +237,7 @@ function crmDetails(title, className, expanded = false) {
 function crmVerification(r) {
   const v = r.verification;
   const s = r.summary;
-  const previous = !!r.followup || (r.review.state === "accepted" && !r.close_recommended);
+  const previous = !!r.followup;
   const box = panel(previous ? copy("Earlier verification", "历史复核") : copy("Verification results", "修复复核结果"));
   box.classList.add("crm-verification", "verify");
   const ratio = item => item.passed + " / " + item.total;

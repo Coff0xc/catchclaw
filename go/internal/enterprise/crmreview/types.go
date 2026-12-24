@@ -30,18 +30,20 @@ type Export struct {
 }
 
 type Input struct {
-	Schema     string                     `json:"schema"`
-	Mode       string                     `json:"mode"`
-	Scope      risk.Scope                 `json:"scope"`
-	BaselineAt time.Time                  `json:"baseline_at"`
-	VerifyAt   time.Time                  `json:"verify_at"`
-	At         time.Time                  `json:"at"`
-	KnownAt    time.Time                  `json:"known_at"`
-	Policy     json.RawMessage            `json:"policy"`
-	Template   remediation.Template       `json:"template"`
-	Change     verification.ChangeReceipt `json:"change"`
-	Exports    []Export                   `json:"exports"`
-	Review     *Receipt                   `json:"review,omitempty"`
+	Schema            string                     `json:"schema"`
+	Mode              string                     `json:"mode"`
+	Scope             risk.Scope                 `json:"scope"`
+	BaselineAt        time.Time                  `json:"baseline_at"`
+	VerifyAt          time.Time                  `json:"verify_at"`
+	At                time.Time                  `json:"at"`
+	KnownAt           time.Time                  `json:"known_at"`
+	Policy            json.RawMessage            `json:"policy"`
+	Template          remediation.Template       `json:"template"`
+	Change            verification.ChangeReceipt `json:"change"`
+	Exports           []Export                   `json:"exports"`
+	Review            *Receipt                   `json:"review,omitempty"`
+	ApprovalAuthority *ApprovalAuthority         `json:"approval_authority,omitempty"`
+	ChangeApproval    *ChangeApproval            `json:"change_approval,omitempty"`
 }
 
 // Receipt binds a synthetic review to a native record and the exact source
@@ -137,6 +139,7 @@ type Report struct {
 	Activity          verification.ActivityReport `json:"activity"`
 	Verification      verification.Record         `json:"verification"`
 	Review            Review                      `json:"review"`
+	Approval          ApprovalCheck               `json:"approval"`
 	Reviewed          risk.Case                   `json:"reviewed"`
 	Followup          *Followup                   `json:"followup,omitempty"`
 	Current           risk.Case                   `json:"current"`

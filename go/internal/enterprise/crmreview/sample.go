@@ -29,7 +29,8 @@ func Scenario(name string) ([]byte, error) {
 	if err := json.Unmarshal(sample, &in); err != nil {
 		return nil, err
 	}
-	if name != "recurrence" && name != "self_review" {
+	switch name {
+	case "partial_fix", "missing_evidence", "business_regression", "version_mismatch":
 		in.Review = nil
 	}
 	switch name {
@@ -59,9 +60,24 @@ func Scenario(name string) ([]byte, error) {
 		in.Change.EffectiveRevision = "r99"
 	case "self_review":
 		in.Review.ReviewerRef = in.Change.ExecutorRef
+	case "missing_approval":
+		in.ChangeApproval = nil
+	case "wrong_plan":
+		in.ChangeApproval.PlanRef = in.Review.VerificationRef
+	case "revoked_authority":
+		in.ApprovalAuthority.RevokedAt = in.Change.ExecutedAt.Add(time.Minute)
+	case "self_approval":
+		in.ChangeApproval.ApproverRef = in.Change.ExecutorRef
+	case "late_approval":
+		in.ChangeApproval.ApprovedAt = in.Change.ExecutedAt.Add(time.Second)
+		in.ChangeApproval.AvailableAt = in.ChangeApproval.ApprovedAt
+	case "withdrawn_approval":
+		in.ChangeApproval.WithdrawnAt = in.Change.ExecutedAt.Add(-time.Second)
 	case "recurrence":
 		in.At = in.VerifyAt.Add(3 * time.Minute)
 		in.KnownAt = in.At
+		in.ApprovalAuthority.ObservedAt, in.ApprovalAuthority.KnownAt = in.At, in.KnownAt
+		in.ChangeApproval.ObservedAt, in.ChangeApproval.KnownAt = in.At, in.KnownAt
 		var h struct {
 			EndedAt time.Time `json:"ended_at"`
 		}
