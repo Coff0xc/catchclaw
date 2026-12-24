@@ -164,6 +164,9 @@ jobs:
             .baseline == $repair[0].baseline and .readback == $repair[0].readback' review-result/supply-recurrence.json
           mkdir workbench-input
           "${offline[@]}" bash examples/enterprise/workbench/replay.sh ./review-input/catchclaw workbench-input
+          for report in workbench-input/*.json; do
+            cmp "$report" "go/internal/enterprise/workbench/sample/${report##*/}"
+          done
           "${offline[@]}" ./review-input/catchclaw risk workbench --reports workbench-input --check > review-result/workbench.json
           jq -e '.mode == "synthetic" and (.cases | length) == 14 and
             ([.cases[] | select(.decision == "reopened")] | length) == 2 and

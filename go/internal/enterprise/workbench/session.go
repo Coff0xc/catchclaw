@@ -1,0 +1,182 @@
+package workbench
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+//go:embed sample/*.json
+var samples embed.FS
+
+// Readers keep an immutable snapshot, including the original report bytes.
+// Only writers serialize. A failed batch never publishes any of its entries.
+type session struct {
+	interactive bool
+	mu          sync.RWMutex
+	current     snapshot
+}
+
+type snapshot struct {
+	Workspace
+	byID      map[string]*Case
+	summaries []Summary
+	rows      []entry
+}
+
+func indexWorkspace(w Workspace, rows []entry) snapshot {
+	s := snapshot{Workspace: w, rows: rows, byID: make(map[string]*Case), summaries: make([]Summary, 0, len(w.Cases))}
+	for i := range w.Cases {
+		c := &w.Cases[i]
+		s.byID[c.ID] = c
+		s.summaries = append(s.summaries, c.Summary)
+	}
+	return s
+}
+
+func (s *session) read() snapshot {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.current
+}
+
+type receipt struct {
+	Added   int `json:"added"`
+	Skipped int `json:"skipped"`
+	Reports int `json:"reports"`
+	Cases   int `json:"cases"`
+}
+
+func (s *session) publish(files []Artifact) (receipt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next, err := s.current.merge(files)
+	if err != nil {
+		return receipt{}, err
+	}
+	added := len(next.Artifacts) - len(s.current.Artifacts)
+	s.current = next
+	return receipt{added, len(files) - added, len(next.Artifacts), len(next.Cases)}, nil
+}
+
+func (old snapshot) merge(files []Artifact) (snapshot, error) {
+	w := Workspace{Mode: "synthetic", Artifacts: make(map[string]Artifact)}
+	rows := append([]entry(nil), old.rows...)
+	seen := map[string]bool{}
+	total := 0
+	for id, a := range old.Artifacts {
+		w.Artifacts[id] = a
+		seen[a.digest] = true
+		total += len(a.Raw)
+	}
+	for _, a := range files {
+		if !utf8.Valid(a.Raw) || !json.Valid(a.Raw) {
+			return old, fmt.Errorf("%s: expected a single UTF-8 JSON report", a.Filename)
+		}
+		digest, err := evidence.HashJSON(a.Raw)
+		if err != nil {
+			return old, fmt.Errorf("%s: ambiguous JSON", a.Filename)
+		}
+		if seen[digest] {
+			continue
+		}
+		total += len(a.Raw)
+		if len(w.Artifacts) >= maxReports || total > maxTotal || len(a.Raw) > ingest.MaxInputBytes {
+			return old, fmt.Errorf("session limit is 32 reports, 8 MiB each and 32 MiB total")
+		}
+		a.ID, a.digest = "r"+strconv.Itoa(len(w.Artifacts)+1), digest
+		entries, err := decodeArtifact(a)
+		if err != nil {
+			return old, fmt.Errorf("%s: %.200s", a.Filename, err.Error())
+		}
+		if err := validateEntries(entries); err != nil {
+			return old, fmt.Errorf("%s: %w", a.Filename, err)
+		}
+		seen[digest], w.Artifacts[a.ID] = true, a
+		rows = append(rows, entries...)
+	}
+	index := map[caseKey]int{}
+	for _, row := range rows {
+		if err := w.add(index, row); err != nil {
+			return old, fmt.Errorf("%s: %w", row.event.Filename, err)
+		}
+	}
+	w.finish()
+	return indexWorkspace(w, rows), nil
+}
+
+func sampleReports() ([]Artifact, error) {
+	raw, err := samples.ReadFile("sample/workspace.json")
+	if err != nil {
+		return nil, err
+	}
+	var m manifest
+	if err := ingest.DecodeDocument(raw, &m); err != nil || m.Schema != schema || m.Mode != "synthetic" {
+		return nil, fmt.Errorf("invalid sample manifest")
+	}
+	var files []Artifact
+	for _, name := range m.Reports {
+		data, err := samples.ReadFile("sample/" + name)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, Artifact{Filename: name, Raw: data})
+	}
+	return files, nil
+}
+
+func uploadedReports(res http.ResponseWriter, req *http.Request) ([]Artifact, error) {
+	req.Body = http.MaxBytesReader(res, req.Body, maxTotal+(1<<20))
+	reader, err := req.MultipartReader()
+	if err != nil {
+		return nil, fmt.Errorf("expected a multipart report upload")
+	}
+	var files []Artifact
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF && len(files) > 0 {
+			return files, nil
+		}
+		if err != nil || len(files) >= maxReports {
+			return nil, fmt.Errorf("expected 1 to 32 JSON reports, up to 32 MiB total")
+		}
+		name := part.FileName()
+		if part.FormName() != "reports" || len(name) > 255 || strings.ContainsAny(name, ":/\\") ||
+			!strings.HasSuffix(strings.ToLower(name), ".json") || !utf8.ValidString(name) {
+			return nil, fmt.Errorf("select .json report files")
+		}
+		raw, err := ingest.ReadBounded(part)
+		if err != nil {
+			return nil, fmt.Errorf("%s: cannot read report, limit 8 MiB", name)
+		}
+		files = append(files, Artifact{Filename: name, Raw: raw})
+	}
+}
+
+func (s *session) importReports(res http.ResponseWriter, req *http.Request) {
+	var files []Artifact
+	var err error
+	if req.URL.Path == "/api/sample" {
+		files, err = sampleReports()
+	} else {
+		files, err = uploadedReports(res, req)
+	}
+	if err == nil {
+		var result receipt
+		result, err = s.publish(files)
+		if err == nil {
+			writeJSON(res, result)
+			return
+		}
+	}
+	http.Error(res, err.Error(), http.StatusBadRequest)
+}

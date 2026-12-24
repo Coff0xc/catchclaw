@@ -12,7 +12,7 @@ A shared MCP service has a vendor advisory. Two company deployments are running 
 
 Open the [browser case viewer file](examples/enterprise/workbench/demo.html) on GitHub, choose **Download raw file**, then open the downloaded HTML file to explore this case and two others. The viewer works offline with the included sample data.
 
-[Run the local Web workbench](examples/enterprise/workbench/README.md) to search the actual Go reports, inspect each case and review changes and follow-up results.
+From the repository’s `go` directory run `go run . risk workbench` and open the printed local URL. Choose **Load sample**, then **Open support-mcp** to see why a repair didn't hold. You can also [import Go reports](examples/enterprise/workbench/README.md) to update cases immediately.
 
 | Question | What you can see today |
 |---|---|

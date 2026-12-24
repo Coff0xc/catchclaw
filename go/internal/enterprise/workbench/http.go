@@ -12,6 +12,17 @@ var web embed.FS
 // Handler serves a loaded workspace. The caller binds the exact loopback host
 // supplied here. Each allowed asset and report is selected from memory.
 func (w Workspace) Handler(host string) http.Handler {
+	return (&session{current: indexWorkspace(w, nil)}).handler(host)
+}
+
+// InteractiveHandler starts an empty process-local workspace. No path on the
+// host filesystem is accepted from the browser.
+func InteractiveHandler(host string) http.Handler {
+	w := Workspace{Mode: "synthetic"}
+	return (&session{interactive: true, current: indexWorkspace(w, nil)}).handler(host)
+}
+
+func (s *session) handler(host string) http.Handler {
 	mux := http.NewServeMux()
 	serveAsset := func(route, file, media string) {
 		raw, err := web.ReadFile("web/" + file)
@@ -27,21 +38,21 @@ func (w Workspace) Handler(host string) http.Handler {
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
-	summaries := make([]Summary, 0, len(w.Cases))
-	cases := make(map[string]*Case, len(w.Cases))
-	for i := range w.Cases {
-		c := &w.Cases[i]
-		summaries = append(summaries, c.Summary)
-		cases[c.ID] = c
+	if s.interactive {
+		mux.HandleFunc("POST /api/sample", s.importReports)
+		mux.HandleFunc("POST /api/reports", s.importReports)
 	}
 	mux.HandleFunc("GET /api/cases", func(res http.ResponseWriter, _ *http.Request) {
+		w := s.read()
 		writeJSON(res, struct {
-			Mode  string    `json:"mode"`
-			Cases []Summary `json:"cases"`
-		}{w.Mode, summaries})
+			Mode        string    `json:"mode"`
+			Interactive bool      `json:"interactive"`
+			Reports     int       `json:"reports"`
+			Cases       []Summary `json:"cases"`
+		}{w.Mode, s.interactive, len(w.Artifacts), w.summaries})
 	})
 	mux.HandleFunc("GET /api/cases/{id}", func(res http.ResponseWriter, req *http.Request) {
-		c := cases[req.PathValue("id")]
+		c := s.read().byID[req.PathValue("id")]
 		if c == nil {
 			http.NotFound(res, req)
 			return
@@ -49,7 +60,7 @@ func (w Workspace) Handler(host string) http.Handler {
 		writeJSON(res, c)
 	})
 	mux.HandleFunc("GET /api/reports/{id}", func(res http.ResponseWriter, req *http.Request) {
-		artifact, ok := w.Artifacts[req.PathValue("id")]
+		artifact, ok := s.read().Artifacts[req.PathValue("id")]
 		if !ok {
 			http.NotFound(res, req)
 			return
@@ -67,6 +78,10 @@ func (w Workspace) Handler(host string) http.Handler {
 			return
 		}
 		origin, site := req.Header.Get("Origin"), req.Header.Get("Sec-Fetch-Site")
+		if s.interactive && req.Method == http.MethodPost && (origin != "http://"+host || req.Header.Get("X-CatchClaw-Session") != "synthetic") {
+			http.Error(res, "expected a same-origin synthetic workspace action", http.StatusForbidden)
+			return
+		}
 		if (origin != "" && origin != "http://"+host) || (site != "" && site != "none" && site != "same-origin") {
 			http.Error(res, "workbench request is outside the local origin", http.StatusForbidden)
 			return

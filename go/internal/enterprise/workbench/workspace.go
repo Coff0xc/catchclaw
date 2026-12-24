@@ -1,4 +1,4 @@
-// Package workbench presents existing Go reports in a local read-only workspace.
+// Package workbench presents synthetic Go reports in local workspaces.
 package workbench
 
 import (
@@ -16,7 +16,11 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
-const schema = "catchclaw.workbench-input/v1"
+const (
+	schema     = "catchclaw.workbench-input/v1"
+	maxReports = 32
+	maxTotal   = 32 << 20
+)
 
 type manifest struct {
 	Schema  string   `json:"schema"`
@@ -34,6 +38,7 @@ type Artifact struct {
 	ID       string
 	Filename string
 	Raw      json.RawMessage
+	digest   string // Interactive imports only. The original bytes stay intact.
 }
 
 type Scope struct {
@@ -139,7 +144,7 @@ func Load(dir string) (Workspace, error) {
 	if err := ingest.DecodeDocument(raw, &m); err != nil {
 		return Workspace{}, fmt.Errorf("decode workspace.json: %w", err)
 	}
-	if m.Schema != schema || m.Mode != "synthetic" || len(m.Reports) == 0 || len(m.Reports) > 32 {
+	if m.Schema != schema || m.Mode != "synthetic" || len(m.Reports) == 0 || len(m.Reports) > maxReports {
 		return Workspace{}, fmt.Errorf("workspace must declare 1 to 32 synthetic reports using %s", schema)
 	}
 	w := Workspace{Mode: m.Mode, Artifacts: make(map[string]Artifact), Cases: []Case{}}
@@ -158,7 +163,7 @@ func Load(dir string) (Workspace, error) {
 			return Workspace{}, err
 		}
 		total += len(raw)
-		if total > 32<<20 {
+		if total > maxTotal {
 			return Workspace{}, fmt.Errorf("workspace reports exceed 32 MiB")
 		}
 		a := Artifact{ID: "r" + strconv.Itoa(i+1), Filename: name, Raw: raw}

@@ -1,0 +1,16 @@
+{
+  "schema": "catchclaw.workbench-input/v1",
+  "mode": "synthetic",
+  "reports": [
+    "refund-behavior.json",
+    "ingress-discovery.json",
+    "ingress-api-repair.json",
+    "ingress-mcp-repair.json",
+    "ingress-recurrence.json",
+    "supply-discovery.json",
+    "supply-model-repair.json",
+    "supply-mcp-repair.json",
+    "supply-plugin-repair.json",
+    "supply-recurrence.json"
+  ]
+}

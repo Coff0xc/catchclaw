@@ -12,7 +12,7 @@
 
 把[浏览器案例演示](examples/enterprise/workbench/demo.html)保存为 HTML 文件后双击打开。在 GitHub 文件页可以选择 **Download raw file**。演示包含供应链、公网入口和退款三个案例，可以直接查看结论、证据和复核结果。
 
-[启动本地 Web 工作台](examples/enterprise/workbench/README.zh-Hans.md)，可以在真实 Go 合成报告中搜索风险、查看案件和跟进修复复核。
+在仓库根目录进入 `go`，运行 `go run . risk workbench`，打开打印的本地网址。点击 **加载合成样例**，再打开 **support-mcp**，看看一次修复为什么没能持续生效。也可以[直接导入 Go 报告](examples/enterprise/workbench/README.zh-Hans.md)，网页会自动更新案件。
 
 | 你要回答的问题 | 可复跑样例 |
 |---|---|
