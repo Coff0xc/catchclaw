@@ -198,3 +198,5 @@ details[open] small { display: block; margin-top: 6px; }
 .refund-entry > :not(summary) { margin-block: 8px; }
 .refund-comparison .actions { align-items: end; }
 .refund-comparison .filter { max-width: 100%; }
+.analysis-exercises { align-items: end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.analysis-exercises .filter { max-width: 100%; }

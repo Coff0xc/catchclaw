@@ -44,6 +44,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/portable.js", "portable.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/sharing.js", "sharing.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/refund.js", "refund.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/crm.js", "crm.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
@@ -71,6 +72,7 @@ func (s *session) handler(host string) http.Handler {
 		}
 		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
 		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)
+		api("GET /api/analysis/{module}/compare/{scenario}", manage, s.compareAnalysis)
 		api("POST /api/analysis/{module}/{source}", manage, s.runAnalysis)
 	}
 	api("GET /api/cases", readCases, s.listCases)
