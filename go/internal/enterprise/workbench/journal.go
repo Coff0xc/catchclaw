@@ -55,6 +55,7 @@ type change struct {
 	Files      []fileRecord `json:"files,omitempty"`
 	Run        *reviewRun   `json:"run,omitempty"`
 	Assignment *assignment  `json:"assignment,omitempty"`
+	Analysis   *analysisRef `json:"analysis,omitempty"`
 }
 
 func logChange(p principal, action, caseID, target string) change {
@@ -142,6 +143,7 @@ func (s *session) restore(tx *bolt.Tx) error {
 	next := s.current
 	var files []Artifact
 	var past []change
+	latest := map[string]string{}
 	err := events.ForEach(func(key, data []byte) error {
 		var record change
 		if len(key) != 8 || binary.BigEndian.Uint64(key) != next.sequence+1 || json.Unmarshal(data, &record) != nil ||
@@ -156,6 +158,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
 		}
 		next.recordActivity(record.activity, evidence.HashBytes(data))
+		if record.Analysis != nil {
+			latest[record.Analysis.Module] = record.Analysis.Digest
+		}
 		if record.Run != nil || record.Assignment != nil {
 			past = append(past, record)
 		}
@@ -188,6 +193,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 			}
 			next.setAssignment(c.ID, *record.Assignment)
 		}
+	}
+	if err := restoreAnalyses(tx, &next, s.access.scope, latest); err != nil {
+		return err
 	}
 	s.current = next
 	return nil
@@ -247,6 +255,9 @@ func (s *session) commit(next snapshot, record change) error {
 				if err := tx.Bucket(originals).Put([]byte(ref.ID), next.Artifacts[ref.ID].Raw); err != nil {
 					return err
 				}
+			}
+			if err := persistAnalysis(tx, next, record.Analysis); err != nil {
+				return err
 			}
 			key := binary.BigEndian.AppendUint64(nil, record.Sequence)
 			if err := tx.Bucket(journal).Put(key, data); err != nil {

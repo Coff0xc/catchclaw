@@ -28,6 +28,8 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	tenant := set.String("tenant", "example-enterprise", "Tenant for --init-access")
 	region := set.String("region", "eu-demo", "Region for --init-access")
 	environment := set.String("environment", "prod-sim", "Environment for --init-access")
+	moduleName := set.String("analyze", "", "Offline analysis module (catalog). Without --input, print the synthetic input template")
+	input := set.String("input", "", "Read and evaluate this synthetic analysis input")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -36,6 +38,18 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	}
 	if set.NArg() != 0 || *port < 0 || *port > 65535 {
 		return errors.New("risk workbench accepts a port in [0,65535] and no positional arguments")
+	}
+	if *moduleName != "" || *input != "" {
+		other := false
+		set.Visit(func(f *flag.Flag) {
+			if f.Name != "analyze" && f.Name != "input" {
+				other = true
+			}
+		})
+		if other || *moduleName == "" {
+			return errors.New("use --analyze MODULE with only an optional --input FILE")
+		}
+		return analyzeFile(*moduleName, *input, output)
 	}
 	if *initPath != "" {
 		if *policy != "" || *dir != "" || *state != "" || *check || *port != 0 {

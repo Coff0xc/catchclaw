@@ -62,8 +62,9 @@ function loginPage() {
 function workspaceNav(route) {
   const t = strings[lang];
   const links = [["cases", t.cases], ["reviews", t.reviews]];
+  if (workspace.interactive) links.push(...Object.entries(catalogLabels()));
   if (workspace.interactive && permitted("audit")) links.push(["audit", copy("Activity log", "操作日志")]);
-  const selected = ({case: "cases", review:"reviews"})[route] || route || "cases";
+  const selected = ({case: "cases", review:"reviews", asset:"assets"})[route] || route || "cases";
   const nav = byId("nav");
   nav.replaceChildren();
   for (const [id, label] of links) {
@@ -162,7 +163,7 @@ function handoffPanel(c) {
 function auditPage(log) {
   const {wrap} = page(copy("Activity log", "操作日志"), copy("Latest 256 recorded actions. Total recorded ", "展示最近 256 项操作，已记录总数为 ") + log.total);
   const grid = table([copy("Time (UTC)", "时间（UTC）"), copy("Actor", "操作人"), copy("Action", "动作"), copy("Target", "对象"), strings[lang].subject], "audit-table");
-  const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件"};
+  const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件", analysis: "核对输入"};
   for (const item of log.entries || []) {
     const row = grid.body.insertRow();
     row.insertCell().textContent = time(item.at.replace(/\.\d+Z$/, "Z"));
@@ -192,7 +193,7 @@ async function protectedDownload(event) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const url = URL.createObjectURL(await response.blob());
     const download = link("", url);
-    download.download = path.endsWith("/material") ? "review-input.json" : "go-report.json";
+    download.download = path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
     download.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {

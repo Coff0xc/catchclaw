@@ -25,6 +25,7 @@ type caseView struct {
 	Actions  []string     `json:"actions,omitempty"`
 	Runs     []reviewRun  `json:"runs,omitempty"`
 	Handoffs []assignment `json:"handoffs,omitempty"`
+	Assets   []assetLink  `json:"assets,omitempty"`
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
@@ -35,6 +36,11 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
+	for _, link := range w.linkAssets() {
+		if link.CaseID == c.ID {
+			view.Assets = append(view.Assets, link)
+		}
+	}
 	if s.interactive && actor(req).can(verify) && (c.Kind == "ingress" || c.Kind == "supply") {
 		if in, ok := sampleInput(c); ok {
 			view.Actions = append(view.Actions, "repair")

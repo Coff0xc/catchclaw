@@ -531,6 +531,7 @@ function detailPage(c, reviewing, selectedId) {
   head.append(heading, make("p", [t[c.kind], c.context, scope(c.scope)].filter(Boolean).join(" · ")));
   if (c.owner) head.append(make("p", `${t.owner} · ${c.owner}`));
   const actions = make("div", undefined, "actions");
+  for (const item of c.assets || []) actions.append(link(copy("View asset", "查看关联资产") + " · " + item.asset_id, "#asset/" + item.asset_id, "action"));
   if (reviewing) actions.append(link(t.details, `#case/${c.id}`, "action"));
   else if (c.reviewed) actions.append(link(t.review, `#review/${c.id}`, "action primary"));
   head.append(actions);
@@ -577,7 +578,9 @@ async function render() {
     workspace = data;
     workspaceNav(route);
     let view;
-    if (route === "audit" && workspace.interactive && permitted("audit")) {
+    if (workspace.interactive && catalogRoutes.includes(route)) {
+      view = assetPage(await fetchJSON("/api/analysis/catalog"), route, id);
+    } else if (route === "audit" && workspace.interactive && permitted("audit")) {
       view = auditPage(await fetchJSON("/api/audit"));
     } else if (route === "case" || route === "review") {
       if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");

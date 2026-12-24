@@ -6,7 +6,7 @@ import (
 	"net/http"
 )
 
-//go:embed web/index.html web/app.js web/operations.js web/style.css
+//go:embed web/index.html web/*.js web/style.css
 var web embed.FS
 
 // Handler serves a loaded workspace. The caller binds the exact loopback host
@@ -36,6 +36,8 @@ func (s *session) handler(host string) http.Handler {
 	}
 	serveAsset("/{$}", "index.html", "text/html; charset=utf-8")
 	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/analysis.js", "analysis.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/catalog.js", "catalog.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
@@ -49,6 +51,9 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/cases/{id}/material", verify, s.downloadInput)
 		api("POST /api/cases/{id}/handoff", manage, s.handoff)
 		api("GET /api/audit", auditAccess, s.activityLog)
+		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
+		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)
+		api("POST /api/analysis/{module}/{source}", manage, s.runAnalysis)
 	}
 	api("GET /api/cases", readCases, s.listCases)
 	api("GET /api/cases/{id}", readCases, s.caseView)
