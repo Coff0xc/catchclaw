@@ -28,6 +28,7 @@ type module struct {
 var modules = map[string]module{
 	"catalog":    catalogModule(),
 	"delegation": delegationModule(),
+	"portable":   portableModule(),
 }
 
 type analysis struct {
@@ -44,16 +45,18 @@ type analysisRef struct {
 }
 
 type analysisView struct {
-	Module    string      `json:"module"`
-	Revision  string      `json:"revision"`
-	Transient bool        `json:"transient"`
-	Report    any         `json:"report,omitempty"`
-	Links     []assetLink `json:"links,omitempty"`
+	Module     string      `json:"module"`
+	Revision   string      `json:"revision"`
+	Dependency string      `json:"dependency_revision,omitempty"`
+	Transient  bool        `json:"transient"`
+	Report     any         `json:"report,omitempty"`
+	Links      []assetLink `json:"links,omitempty"`
 }
 
 func (w snapshot) analysisView(name string) analysisView {
 	result := w.analyses[name]
 	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
+	view.Dependency = w.analyses[modules[name].dependsOn].digest
 	if name == "catalog" {
 		view.Links = w.linkAssets()
 	}
@@ -105,7 +108,7 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 	}
 	before := s.read()
 	revision := req.Header.Get("X-CatchClaw-Revision")
-	if revision != before.analyses[name].digest {
+	if revision != before.analyses[name].digest || req.Header.Get("X-CatchClaw-Dependency") != before.analyses[mod.dependsOn].digest {
 		http.Error(res, "analysis changed, reload before replacing it", http.StatusConflict)
 		return
 	}
@@ -118,8 +121,15 @@ func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "analysis outside the configured workspace scope", http.StatusForbidden)
 		return
 	}
-	result.digest = evidence.HashBytes(raw)
-	if !mod.transient {
+	if mod.transient {
+		// Redacted fields must not influence a revision visible to other roles.
+		result.digest, err = evidence.HashValue(result.report)
+		if err != nil {
+			http.Error(res, "could not normalize the projection", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		result.digest = evidence.HashBytes(raw)
 		result.raw = raw
 	}
 	next, err := s.saveAnalysis(name, mod, before, result, actor(req))
