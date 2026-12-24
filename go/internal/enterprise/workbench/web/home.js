@@ -36,6 +36,13 @@ function homePage() {
     const columns=make("div",undefined,"overview-columns");
     const side=make("div",undefined,"overview-side");
     if (o.checks) side.append(checkCoverage(o.checks));
+    if (o.exception_count) {
+      const registry=panel(copy("Exceptions & incidents","风险例外与事件"));
+      registry.classList.add("overview-checks");
+      registry.append(make("p",copy("Check the earliest expiry and any open incidents.","核对最早截止时间并跟进未结事件。"),"muted"),
+        link(copy("Cases on record · ","已登记案件 · ")+o.exception_count,"#exceptions","action"));
+      side.append(registry);
+    }
     side.append(homeSources(o));
     columns.append(list.panel,side);
     wrap.append(columns);

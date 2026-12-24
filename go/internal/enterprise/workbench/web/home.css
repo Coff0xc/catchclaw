@@ -115,3 +115,9 @@
 @media (max-width:380px) {
   .inbox-item { grid-template-columns: minmax(0,1fr); }
 }
+.exception-outcome { display: grid; gap: 13px; }
+.exception-controls { align-items: end; padding-block: 12px; }
+.exception-controls label { min-width: 0; max-width: 100%; }
+.exception-controls select { width: 100%; max-width: 100%; }
+.exception-link { white-space: normal; }
+#content .exception-outcome [data-exception-state] { white-space: normal; }

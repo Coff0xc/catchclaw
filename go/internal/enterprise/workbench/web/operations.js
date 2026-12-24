@@ -208,6 +208,7 @@ function auditPage(log) {
   names.dispatch = "入口检查";
   names.advisory = "载入公告";
   names.seen = "标为已读";
+  names.exception = "核对限时例外";
   names.refund = "退款复算";
   names["refund-report"] = "读取退款复算结果";
   names.brief = "生成交接摘要";
@@ -243,7 +244,7 @@ async function protectedDownload(event) {
     requireCurrentAccess(generation);
     const url = URL.createObjectURL(file);
     const download = link("", url);
-    download.download = path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
+    download.download = path.includes("/exception/example/") ? "exception-sample.json" : path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
     download.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {

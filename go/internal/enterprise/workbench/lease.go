@@ -3,8 +3,11 @@ package workbench
 import (
 	"errors"
 	"net/http"
+	"os"
 	"slices"
 	"time"
+
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 // A lease belongs to one authorized request, or to one scheduler tick.
@@ -29,14 +32,74 @@ func (a accessControl) current(p principal) bool {
 // The acting principal and any proposed assignee must be active in the
 // same policy snapshot at the time of publication.
 func (a accessControl) currentAssignment(p principal, assignee string) bool {
+	return a.currentBinding(p, assignee, "")
+}
+
+// The v1 local policy has no permanent account IDs. Bind explicit exception
+// handoffs to non-secret account attributes and the observed policy revision.
+// Any normal policy rewrite invalidates affected approvals conservatively.
+// No token, credential digest or hash derived from a credential is retained.
+func (a accessControl) versionedPolicy() (accessPolicy, time.Time, error) {
+	before, err := os.Stat(a.path)
+	if err != nil {
+		return accessPolicy{}, time.Time{}, errAccessChanged
+	}
+	p, err := readPolicy(a.path)
+	if err != nil || p.Scope != a.scope {
+		return accessPolicy{}, time.Time{}, errAccessChanged
+	}
+	after, err := os.Stat(a.path)
+	if err != nil || !os.SameFile(before, after) || before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) || after.ModTime().IsZero() {
+		return accessPolicy{}, time.Time{}, errAccessChanged
+	}
+	return p, after.ModTime().UTC(), nil
+}
+
+func assignmentRevision(u credential, modified time.Time) string {
+	ref, err := evidence.HashValue(struct {
+		Name, Role        string
+		Expires, Modified time.Time
+	}{u.Name, u.Role, u.Expires.UTC(), modified})
+	if err != nil {
+		return ""
+	}
+	return ref
+}
+
+func (a accessControl) operatorRevisions() map[string]string {
 	if a.path == "" {
-		return p.lease == nil
+		return nil
+	}
+	p, modified, err := a.versionedPolicy()
+	if err != nil {
+		return nil
+	}
+	now := time.Now()
+	revisions := make(map[string]string)
+	for _, u := range p.Users {
+		if u.can(manage) && !u.Revoked && now.Before(u.Expires) {
+			revisions[u.Name] = assignmentRevision(u, modified)
+		}
+	}
+	return revisions
+}
+
+func (a accessControl) currentBinding(p principal, assignee, revision string) bool {
+	if a.path == "" {
+		return p.lease == nil && revision == ""
 	}
 	l := p.lease
 	if l == nil || l.scheduler != nil || l.scope != a.scope || l.digest == "" {
 		return false
 	}
-	policy, err := readPolicy(a.path)
+	var policy accessPolicy
+	var modified time.Time
+	var err error
+	if revision != "" {
+		policy, modified, err = a.versionedPolicy()
+	} else {
+		policy, err = readPolicy(a.path)
+	}
 	if err != nil || policy.Scope != l.scope {
 		return false
 	}
@@ -47,7 +110,8 @@ func (a accessControl) currentAssignment(p principal, assignee string) bool {
 	}
 	now := time.Now()
 	if assignee != "" && !slices.ContainsFunc(policy.Users, func(u credential) bool {
-		return u.Name == assignee && u.can(manage) && !u.Revoked && now.Before(u.Expires)
+		return u.Name == assignee && u.can(manage) && !u.Revoked && now.Before(u.Expires) &&
+			(revision == "" || assignmentRevision(u, modified) == revision)
 	}) {
 		return false
 	}
@@ -80,11 +144,24 @@ func (s *session) activeTimer(p principal) bool {
 
 func (s *session) canPublish(record change) bool {
 	p := principal{Name: record.Actor, Role: record.Role, lease: record.lease}
+	if record.Exception != nil || record.Action == "exception" {
+		if record.Exception == nil || record.Action != "exception" || !p.can(manage) || record.Assignment != nil ||
+			record.CaseID != record.Exception.Record.Input.Subject.CaseID {
+			return false
+		}
+	}
 	if p.Role == "service" {
 		return record.Action == "dispatch" && record.Target == "periodic" && s.activeTimer(p)
 	}
 	if record.Assignment != nil {
 		return s.access.currentAssignment(p, record.Assignment.Assignee)
+	}
+	if e := record.Exception; e != nil {
+		subject := e.Record.Input.Subject
+		if subject.AssignmentVersion > 0 && subject.Acknowledged {
+			return subject.AssigneeRef != "" && (s.access.path == "" || subject.AssigneeRevision != "") &&
+				s.access.currentBinding(p, subject.AssigneeRef, subject.AssigneeRevision)
+		}
 	}
 	return s.access.current(p)
 }

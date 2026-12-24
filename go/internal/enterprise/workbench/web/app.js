@@ -543,6 +543,7 @@ function detailPage(c, reviewing, selectedId) {
   if (reviewing) actions.append(link(t.details, `#case/${c.id}`, "action"));
   else if (c.reviewed) actions.append(link(t.review, `#review/${c.id}`, "action primary"));
   if (workspace.interactive && permitted("original")) actions.append(briefButton(c.id));
+  if (workspace.interactive) actions.append(link(copy("Exceptions & incidents","例外与历史事件"),"#exception/"+c.id,"action exception-link"));
   head.append(actions);
 
   const events = reviewing ? c.events.filter(e => e.review) : c.events;
@@ -596,6 +597,13 @@ async function render() {
       const preview = id === "compare" && /^[a-z0-9-]{1,64}$/.test(artifact || "");
       const endpoint = "/api/analysis/" + route + (preview ? "/compare/" + artifact : "");
       view = reportViews.get(route).show(await fetchJSON(endpoint), preview ? "" : id);
+    } else if (workspace.interactive && route === "exceptions") {
+      view = exceptionQueue(await fetchJSON("/api/exceptions"));
+    } else if (workspace.interactive && route === "exception") {
+      if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
+      const result = await fetchJSON("/api/cases/"+id+"/exception");
+      if (seq !== request) return;
+      view = exceptionPage(result);
     } else if (workspace.interactive && route === "advisories") {
       view = advisoryPage(await fetchJSON("/api/advisories"), id);
     } else if (workspace.checks && route === "checks") {

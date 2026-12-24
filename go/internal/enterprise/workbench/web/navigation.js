@@ -4,6 +4,7 @@ const navPaths = {
   home: "M3 4h7v9H3zM14 4h7v5h-7zM3 17h7v3H3zM14 13h7v7h-7z",
   checks: "M5 4h14v17H5zM9 2h6v4H9zM8 13l3 3 5-6",
   cases: "M5 5h14v14H5zM9 9h6M9 13h4M9 16h2",
+  exceptions: "M5 3h14v3c0 3-3 5-5 6 2 1 5 3 5 6v3H5v-3c0-3 3-5 5-6-2-1-5-3-5-6zM9 7h6M8 18h8",
   reviews: "M20 10V5l-5-2H4v8q0 7 8 10 8-3 8-10M8 11l3 3 5-6",
   advisories: "M3 9v6h4l11 4V5L7 9zM7 15l2 5h3l-2-4M21 10v4",
   assets:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9",
@@ -42,13 +43,14 @@ function navigation(route) {
   if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")]);
   operations.push(["cases",t.cases],["reviews",t.reviews]);
   if (live) operations.push(["advisories",copy("Advisories","供应链公告")]);
+  if (live) operations.push(["exceptions",copy("Exceptions","风险例外")]);
   const groups = [[copy("Workspace","处置工作区"), operations]];
   if (live) {
     groups.push([copy("Inventory","资产与证据"),Object.entries(catalogLabels())]);
     groups.push([copy("Investigations","专项核对"),Array.from(reportViews, ([id,v]) => [id,v.title()])]);
     if (permitted("audit")) groups.push([copy("Administration","管理"),[["audit",copy("Activity log","操作日志")]]]);
   }
-  const selected = ({case:"cases",review:"reviews",asset:"assets"})[route] || route || (live ? "home" : "cases");
+  const selected = ({case:"cases",review:"reviews",asset:"assets",exception:"exceptions"})[route] || route || (live ? "home" : "cases");
   const nav = byId("nav");
   nav.setAttribute("aria-label", t.workbench);
   const links = make("div",undefined,"nav-panel");
