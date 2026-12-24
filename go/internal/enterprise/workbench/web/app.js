@@ -624,7 +624,15 @@ async function render() {
     } else if (workspace.interactive && catalogRoutes.includes(route)) {
       view = assetPage(await fetchJSON("/api/analysis/catalog"), route, id);
     } else if (route === "audit" && workspace.interactive && permitted("audit")) {
-      view = auditPage(await fetchJSON("/api/audit"));
+      const log=await fetchJSON("/api/audit");
+      if (seq !== request) return;
+      let status=null;
+      if (workspace.protected && workspace.persistent) {
+        try { status=await fetchJSON("/api/audit/export"); }
+        catch { if (seq !== request || !workspace) return; }
+      }
+      if (seq !== request) return;
+      view=auditPage(log,status);
     } else if (route === "case" || route === "review") {
       if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
       const c = await fetchJSON(`/api/cases/${id}`);

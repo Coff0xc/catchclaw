@@ -20,6 +20,9 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	if len(args) > 0 && args[0] == "--recovery" {
 		return RunRecovery(args[1:], output, diagnostics)
 	}
+	if len(args) > 0 && args[0] == "--audit-receipt" {
+		return auditReceiptCommand(args[1:], output)
+	}
 	set := flag.NewFlagSet("risk workbench", flag.ContinueOnError)
 	set.SetOutput(diagnostics)
 	dir := set.String("reports", "", "Open a read-only manifest directory instead of an interactive session")
