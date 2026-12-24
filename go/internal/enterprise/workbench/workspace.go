@@ -11,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/risk"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -34,11 +36,21 @@ type Workspace struct {
 	Artifacts map[string]Artifact `json:"-"`
 }
 
+// Check keeps the existing manifest JSON envelope byte-compatible for
+// unchanged cases. The API additionally exposes the separate lifecycle axes.
+func (w Workspace) Check() Workspace {
+	w.Cases = slices.Clone(w.Cases)
+	for i := range w.Cases {
+		w.Cases[i].Lifecycle = nil
+	}
+	return w
+}
+
 type Artifact struct {
 	ID       string
 	Filename string
 	Raw      json.RawMessage
-	digest   string // Interactive imports only. The original bytes stay intact.
+	digest   string // Canonical input digest. The original bytes stay intact.
 }
 
 type Scope struct {
@@ -48,15 +60,16 @@ type Scope struct {
 }
 
 type Summary struct {
-	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`
-	Subject  string    `json:"subject"`
-	Context  string    `json:"context,omitempty"`
-	Owner    string    `json:"owner,omitempty"`
-	Scope    Scope     `json:"scope"`
-	Decision string    `json:"decision"`
-	At       time.Time `json:"at"`
-	Reviewed bool      `json:"reviewed"`
+	ID        string           `json:"id"`
+	Kind      string           `json:"kind"`
+	Subject   string           `json:"subject"`
+	Context   string           `json:"context,omitempty"`
+	Owner     string           `json:"owner,omitempty"`
+	Scope     Scope            `json:"scope"`
+	Decision  string           `json:"decision"`
+	At        time.Time        `json:"at"`
+	Reviewed  bool             `json:"reviewed"`
+	Lifecycle *risk.Projection `json:"lifecycle,omitempty"`
 }
 
 type Case struct {
@@ -76,6 +89,8 @@ type Event struct {
 	Artifact string      `json:"artifact"`
 	Filename string      `json:"filename"`
 	Review   *Review     `json:"review,omitempty"`
+	signal   risk.Signal
+	prior    []risk.Signal
 }
 
 type Fact struct {
@@ -171,10 +186,19 @@ func Load(dir string) (Workspace, error) {
 		if total > maxTotal {
 			return Workspace{}, fmt.Errorf("workspace reports exceed 32 MiB")
 		}
-		a := Artifact{ID: "r" + strconv.Itoa(i+1), Filename: name, Raw: raw}
+		digest, err := evidence.HashJSON(raw)
+		if err != nil || !utf8.Valid(raw) || !json.Valid(raw) {
+			return Workspace{}, fmt.Errorf("report %s: expected one unambiguous JSON document", name)
+		}
+		a := Artifact{ID: "r" + strconv.Itoa(i+1), Filename: name, Raw: raw, digest: digest}
 		rows, err := decodeArtifact(a)
 		if err != nil {
 			return Workspace{}, fmt.Errorf("report %s: %w", name, err)
+		}
+		if len(rows) > 0 {
+			if err := validateEntries(rows); err != nil {
+				return Workspace{}, fmt.Errorf("report %s: %w", name, err)
+			}
 		}
 		w.Artifacts[a.ID] = a
 		for _, row := range rows {
@@ -231,17 +255,29 @@ func (w *Workspace) add(index map[caseKey]int, row entry) error {
 func (w *Workspace) finish() {
 	for i := range w.Cases {
 		c := &w.Cases[i]
-		slices.SortStableFunc(c.Events, func(a, b Event) int {
-			return cmp.Or(b.At.Compare(a.At), b.KnownAt.Compare(a.KnownAt))
+		slices.SortFunc(c.Events, func(a, b Event) int {
+			if order := cmp.Or(b.At.Compare(a.At), b.KnownAt.Compare(a.KnownAt)); order != 0 {
+				return order
+			}
+			// For tied compatible evidence, show the independent review first.
+			if (a.Review == nil) != (b.Review == nil) {
+				if a.Review == nil {
+					return 1
+				}
+				return -1
+			}
+			return cmp.Compare(w.Artifacts[a.Artifact].digest, w.Artifacts[b.Artifact].digest)
 		})
 		latest := c.Events[0]
-		c.Decision, c.At, c.Owner = latest.Decision, latest.At, latest.Owner
+		c.At, c.Owner = latest.At, latest.Owner
+		signals := make([]risk.Signal, 0, len(c.Events))
 		for _, e := range c.Events {
 			c.Reviewed = c.Reviewed || e.Review != nil
-			if latest.At.Equal(e.At) && latest.KnownAt.Equal(e.KnownAt) && latest.Decision != e.Decision {
-				c.Decision = "conflicting_reports"
-			}
+			signals = append(signals, e.prior...)
+			signals = append(signals, e.signal)
 		}
+		projection, decision := risk.Project(signals)
+		c.Lifecycle, c.Decision = &projection, decision
 	}
 	slices.SortFunc(w.Cases, func(a, b Case) int {
 		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.ID, b.ID))

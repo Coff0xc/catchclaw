@@ -73,8 +73,24 @@ func TestRiskPerimeterVerifyRecoveryAndRecurrence(t *testing.T) {
 		t.Fatal("follow-up altered baseline or repair evidence")
 	}
 	requirePerimeterFinding(t, *after.FollowUp, "support-mcp", "confirmed_risk", "public_authentication_weakened")
-	if clean := verifyIngress(t, policy, "agent-admin", "--follow-at", "2026-12-20T12:31:00Z"); !clean.CloseRecommended || clean.Reason != "follow_up_controls_as_expected" {
-		t.Fatalf("unaffected Agent API reopened: %+v", clean)
+	if changed := verifyIngress(t, policy, "agent-admin", "--follow-at", "2026-12-20T12:31:00Z"); changed.CloseRecommended || changed.Decision != "needs_evidence" || changed.Reason != "follow_up_revision_requires_review" {
+		t.Fatalf("different gateway revision reused old business checks: %+v", changed)
+	}
+}
+
+func TestRiskPerimeterVerifySameRevisionFollowUp(t *testing.T) {
+	policy := perimeterPolicy(t, nil)
+	seedPerimeter(t, policy, "assets", "gateway", "external")
+	for _, source := range []string{"gateway", "external", "business"} {
+		importIngressFixture(t, policy, source, source+"-repaired", nil)
+	}
+	importIngressFixture(t, policy, "gateway", "gateway-recurrence", func(raw []byte) []byte {
+		return bytes.ReplaceAll(raw, []byte("gateway-v3"), []byte("gateway-v2"))
+	})
+	importIngressFixture(t, policy, "external", "external-recurrence", nil)
+	got := verifyIngress(t, policy, "agent-admin", "--follow-at", "2026-12-20T12:31:00Z")
+	if !got.CloseRecommended || got.Decision != "ready_to_close" || got.Reason != "follow_up_controls_as_expected" {
+		t.Fatalf("same gateway revision lost verified business checks: %+v", got)
 	}
 }
 

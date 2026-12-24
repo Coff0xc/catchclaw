@@ -23,6 +23,14 @@ type Change struct {
 	AppliedAt        time.Time `json:"applied_at"`
 }
 
+func (c Change) caseID() (string, error) {
+	return evidence.HashValue(struct {
+		Tenant, Region string
+		Scope          ingest.Scope
+		Binding        ingest.IngressBinding
+	}{c.TenantID, c.Region, c.Scope, c.IngressBinding})
+}
+
 type Check struct {
 	Profile  string    `json:"profile"`
 	Expected string    `json:"expected"`
@@ -72,11 +80,7 @@ func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest
 	if err != nil {
 		return Verification{}, err
 	}
-	id, err := evidence.HashValue(struct {
-		Tenant, Region string
-		Scope          ingest.Scope
-		Binding        ingest.IngressBinding
-	}{q.TenantID, q.Region, q.Scope, change.IngressBinding})
+	id, err := change.caseID()
 	if err != nil {
 		return Verification{}, err
 	}
@@ -140,13 +144,29 @@ func (v Verification) evaluate() (decision, reason string) {
 // ConsistentDecision checks a report's decision against its embedded evidence.
 // This does not establish provenance. Verify needs the original source batches.
 func (v Verification) ConsistentDecision() bool {
-	if len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 || len(v.BusinessChecks) != 2 {
+	id, err := v.Change.caseID()
+	if err != nil || id != v.CaseID || !ingest.EvidenceReference(v.Change.ExpectedRevision) ||
+		len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 || len(v.BusinessChecks) != 2 {
 		return false
 	}
 	for i, expected := range []string{"allowed", "denied"} {
 		check := v.BusinessChecks[i]
-		if check.Profile != [2]string{"authorized", "unauthorized"}[i] || check.Expected != expected ||
-			(check.State == "passed" && (check.Outcome != expected || check.Evidence == nil || !check.Evidence.ObservedAt.After(v.Change.AppliedAt))) {
+		if check.Profile != [2]string{"authorized", "unauthorized"}[i] || check.Expected != expected {
+			return false
+		}
+		switch check.State {
+		case "passed", "failed":
+			if check.Evidence == nil || !check.Evidence.ObservedAt.After(v.Change.AppliedAt) ||
+				(check.Outcome != "allowed" && check.Outcome != "denied") || (check.Outcome == expected) != (check.State == "passed") ||
+				(check.State == "passed" && check.Reason != "business_result_matches") ||
+				(check.State == "failed" && check.Reason != "business_result_mismatch") {
+				return false
+			}
+		case "needs_evidence":
+			if check.Reason == "" {
+				return false
+			}
+		default:
 			return false
 		}
 	}
@@ -220,6 +240,11 @@ func assessFollowUp(verified Finding, verifiedAt time.Time, f Finding) (decision
 	case "confirmed_risk":
 		return "reopened", "confirmed_ingress_risk_recurred"
 	case "expected":
+		// Business checks cover the verified revision only. Even healthy
+		// controls on a later rollout need their own business evidence.
+		if verified.Gateway == nil || f.Gateway.EffectiveRevision != verified.Gateway.EffectiveRevision {
+			return "needs_evidence", "follow_up_revision_requires_review"
+		}
 		return "ready_to_close", "follow_up_controls_as_expected"
 	default:
 		return "needs_evidence", "follow_up_controls_unreconciled"

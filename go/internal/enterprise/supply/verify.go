@@ -27,6 +27,16 @@ type Change struct {
 	AppliedAt        time.Time `json:"applied_at"`
 }
 
+func (c Change) caseID() (string, error) {
+	return evidence.HashValue(struct {
+		Tenant, Region string
+		Scope          ingest.Scope
+		Binding        ingest.SupplyBinding
+		Component      ingest.SupplyComponent
+		Advisory       string
+	}{c.TenantID, c.Region, c.Scope, c.SupplyBinding, c.SupplyComponent, c.AdvisoryID})
+}
+
 type BusinessResult struct {
 	Coverage sourceview.Coverage  `json:"coverage"`
 	Outcome  string               `json:"outcome,omitempty"`
@@ -78,13 +88,7 @@ func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest
 	if err != nil {
 		return Verification{}, err
 	}
-	id, err := evidence.HashValue(struct {
-		Tenant, Region string
-		Scope          ingest.Scope
-		Binding        ingest.SupplyBinding
-		Component      ingest.SupplyComponent
-		Advisory       string
-	}{q.TenantID, q.Region, q.Scope, change.SupplyBinding, change.SupplyComponent, change.AdvisoryID})
+	id, err := change.caseID()
 	if err != nil {
 		return Verification{}, err
 	}
@@ -132,8 +136,22 @@ func (v Verification) assess() (string, string) {
 // ConsistentDecision checks the claimed decision using the report's evidence.
 // Independent verification still requires the original exports.
 func (v Verification) ConsistentDecision() bool {
-	if len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 ||
-		(v.Business.Outcome == "passed" && (v.Business.Evidence == nil || !v.Business.Evidence.ObservedAt.After(v.Change.AppliedAt))) {
+	id, err := v.Change.caseID()
+	if err != nil || id != v.CaseID || !ingest.EvidenceReference(v.Change.ExpectedRevision) ||
+		!ingest.EvidenceReference(v.Change.ExpectedVersion) || !ingest.EvidenceReference(v.Change.BusinessCheck) ||
+		!ingest.EvidenceReference(v.Change.AdvisoryID) || len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 {
+		return false
+	}
+	switch v.Business.Outcome {
+	case "passed", "failed", "unknown":
+		if v.Business.Reason != "independent_business_result" || v.Business.Evidence == nil || !v.Business.Evidence.ObservedAt.After(v.Change.AppliedAt) {
+			return false
+		}
+	case "":
+		if v.Business.Reason == "" {
+			return false
+		}
+	default:
 		return false
 	}
 	decision, reason := v.assess()
