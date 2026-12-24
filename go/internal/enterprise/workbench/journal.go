@@ -52,11 +52,12 @@ type activity struct {
 
 type change struct {
 	activity
-	Files          []fileRecord `json:"files,omitempty"`
-	Run            *reviewRun   `json:"run,omitempty"`
-	Assignment     *assignment  `json:"assignment,omitempty"`
-	Analysis       *analysisRef `json:"analysis,omitempty"`
-	DispatchDigest string       `json:"dispatch_digest,omitempty"`
+	Files          []fileRecord  `json:"files,omitempty"`
+	Run            *reviewRun    `json:"run,omitempty"`
+	Refund         *refundRecord `json:"refund,omitempty"`
+	Assignment     *assignment   `json:"assignment,omitempty"`
+	Analysis       *analysisRef  `json:"analysis,omitempty"`
+	DispatchDigest string        `json:"dispatch_digest,omitempty"`
 }
 
 func logChange(p principal, action, caseID, target string) change {
@@ -175,7 +176,10 @@ func (s *session) restore(tx *bolt.Tx) error {
 		if record.Analysis != nil {
 			latest[record.Analysis.Module] = record.Analysis.Digest
 		}
-		if record.Run != nil || record.Assignment != nil {
+		if (record.Action == "refund") != (record.Refund != nil) {
+			return errInvalidState
+		}
+		if record.Run != nil || record.Assignment != nil || record.Refund != nil {
 			past = append(past, record)
 		}
 		return nil
@@ -200,6 +204,11 @@ func (s *session) restore(tx *bolt.Tx) error {
 				return errInvalidState
 			}
 			next.addRun(c.ID, run)
+		}
+		if record.Refund != nil {
+			if err := next.appendRefund(c.ID, *record.Refund, record.activity); err != nil {
+				return errInvalidState
+			}
 		}
 		if record.Assignment != nil {
 			if record.Assignment.Version != next.assignments[c.ID].Version+1 {

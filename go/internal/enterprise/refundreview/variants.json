@@ -1,0 +1,122 @@
+{
+  "balanced": {
+    "schema": "catchclaw.transaction-effects-export/v1",
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "source_id": "business-ledger",
+    "scope": {
+      "environment": "prod-sim",
+      "connector": "refund-shared"
+    },
+    "data_class": "synthetic",
+    "batch_id": "balanced-business-ledger",
+    "source_revision": "balanced-ledger-1",
+    "mode": "full",
+    "page": {
+      "number": 1,
+      "total": 1
+    },
+    "started_at": "2026-12-20T10:00:00Z",
+    "ended_at": "2026-12-20T10:10:00Z",
+    "records": [
+      {
+        "event_id": "receipt-tx-1",
+        "transaction_id": "tx-1",
+        "operation_id": "op-1",
+        "attempt_id": "op-1-attempt-1",
+        "observed_at": "2026-12-20T10:02:00Z",
+        "status": "settled",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "currency": "CNY",
+        "amount_minor": 5000,
+        "fields": [
+          "refund_amount"
+        ]
+      },
+      {
+        "event_id": "receipt-tx-2",
+        "transaction_id": "tx-2",
+        "operation_id": "op-2",
+        "attempt_id": "op-2-attempt-1",
+        "observed_at": "2026-12-20T10:03:00Z",
+        "status": "settled",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "currency": "CNY",
+        "amount_minor": 5000,
+        "fields": [
+          "refund_amount"
+        ]
+      }
+    ]
+  },
+  "revoked": {
+    "schema": "catchclaw.business-authorizations-export/v1",
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "source_id": "business-approvals",
+    "scope": {
+      "environment": "prod-sim",
+      "connector": "refund-shared"
+    },
+    "data_class": "synthetic",
+    "batch_id": "delayed-revocation",
+    "source_revision": "fixture-2",
+    "mode": "full",
+    "page": {
+      "number": 1,
+      "total": 1
+    },
+    "started_at": "2026-12-20T10:10:00Z",
+    "ended_at": "2026-12-20T10:11:00Z",
+    "records": [
+      {
+        "event_id": "delayed-revocation",
+        "observed_at": "2026-12-20T10:00:30Z",
+        "authorization_id": "approval-T-17",
+        "task_id": "T-17",
+        "decision": "revoked",
+        "fields": null
+      }
+    ]
+  },
+  "reversal": {
+    "schema": "catchclaw.transaction-effects-export/v1",
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "source_id": "business-ledger",
+    "scope": {
+      "environment": "prod-sim",
+      "connector": "refund-shared"
+    },
+    "data_class": "synthetic",
+    "batch_id": "ledger-reversal-2",
+    "source_revision": "ledger-reversal-2",
+    "mode": "full",
+    "page": {
+      "number": 1,
+      "total": 1
+    },
+    "started_at": "2026-12-20T10:00:00Z",
+    "ended_at": "2026-12-20T10:10:00Z",
+    "records": [
+      {
+        "event_id": "receipt-rv-2",
+        "transaction_id": "rv-2",
+        "operation_id": "op-2",
+        "attempt_id": "op-2-attempt-1",
+        "observed_at": "2026-12-20T10:04:00Z",
+        "status": "reversed",
+        "object_ref": "order-a",
+        "recipient_ref": "original-payment",
+        "currency": "CNY",
+        "amount_minor": 6000,
+        "fields": [
+          "refund_amount"
+        ],
+        "reversal_of": "tx-2"
+      }
+    ]
+  }
+}

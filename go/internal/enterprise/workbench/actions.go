@@ -22,10 +22,12 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
-	Actions  []string     `json:"actions,omitempty"`
-	Runs     []reviewRun  `json:"runs,omitempty"`
-	Handoffs []assignment `json:"handoffs,omitempty"`
-	Assets   []assetLink  `json:"assets,omitempty"`
+	Actions      []string        `json:"actions,omitempty"`
+	Runs         []reviewRun     `json:"runs,omitempty"`
+	Handoffs     []assignment    `json:"handoffs,omitempty"`
+	Assets       []assetLink     `json:"assets,omitempty"`
+	RefundSample bool            `json:"refund_sample,omitempty"`
+	Comparisons  []refundSummary `json:"comparisons,omitempty"`
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
@@ -49,6 +51,12 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 			}
 		}
 		view.Actions = append(view.Actions, "upload")
+	}
+	if s.interactive && c.Kind == "behavior" {
+		view.RefundSample = actor(req).can(verify) && hasRefundSample(c)
+		for _, row := range w.refunds[c.ID] {
+			view.Comparisons = append(view.Comparisons, row.summary)
+		}
 	}
 	writeJSON(res, view)
 }

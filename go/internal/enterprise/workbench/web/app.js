@@ -17,7 +17,7 @@ const strings = {
     },
     verify: "Recalculate a repair", verifyIntro: "Run the Go verifier on the sample source exports and change record. No live systems are contacted.",
     noSample: "No built-in change matches this case. Provide a synthetic evidence file for the same scope and binding.",
-    unsupported: "Activity cases show the reported outcome. Repair verification is available for ingress and supplier cases.",
+    unsupported: "No repair review is available for this case.",
     repair: "Verify the repair", withFollow: "Verify with follow-up", upload: "Verify my evidence", template: "Download sample evidence",
     checkReasons: { business_result_matches: "The request got the expected response.", business_result_mismatch: "The response differed from the expected outcome.", business_checks_incomplete: "The authorized and unauthorized checks are incomplete.", business_check_failed: "A business check failed.", business_check_missing: "A required business check is missing.", business_cutoff_or_revision_mismatch: "The evidence time or revision does not match the change.", effective_revision_mismatch: "The gateway is running a different revision.", effective_version_or_revision_mismatch: "The running version or revision differs from the change.", business_result_not_confirmed: "An independent business result is still required.", business_regression: "The business check failed after the upgrade.", independent_business_result: "Independent business result.", business_source_not_independent: "The business check shares a source with other evidence.", not_observed: "No observation is available." },
     materialHelp: "Use one workbench-review-input/v1 JSON file (up to 8 MiB) with the synthetic policy, source exports, change and cutoffs. A report alone cannot be recalculated.",
@@ -63,7 +63,7 @@ const strings = {
     },
     verify: "复算修复结果", verifyIntro: "用合成样例的原始导出和变更记录调用 Go 内核复核，全程离线。",
     noSample: "此案件没有匹配的内置变更记录。请提供同一范围、同一绑定的合成复核材料。",
-    unsupported: "行为案件可查看已报告的业务结果。当前支持对公网入口和供应链案件复算修复结果。",
+    unsupported: "当前案件没有可用的修复复核。",
     repair: "复算修复结果", withFollow: "复算并纳入随访", upload: "导入材料并复算", template: "下载样例复核材料",
     checkReasons: { business_result_matches: "请求结果符合预期。", business_result_mismatch: "请求结果不符合预期。", business_checks_incomplete: "获准和未获准请求的检查尚不完整。", business_check_failed: "业务检查未通过。", business_check_missing: "缺少必需的业务检查。", business_cutoff_or_revision_mismatch: "证据时点或生效修订与变更不符。", effective_revision_mismatch: "网关生效修订与变更不符。", effective_version_or_revision_mismatch: "运行版本或生效修订与变更不符。", business_result_not_confirmed: "仍需独立的业务验证结果。", business_regression: "升级后业务检查失败。", independent_business_result: "来自独立业务检查。", business_source_not_independent: "业务检查与其他证据的来源重合。", not_observed: "尚未取得观测记录。" },
     materialHelp: "请选择一份 workbench-review-input/v1 JSON 文件（最多 8 MiB），包含合成策略、来源导出、变更记录和复核时点。只有结果报告无法复算。",
@@ -127,7 +127,7 @@ function status(value) {
 }
 
 function reason(value) {
-  return strings[lang].reasons[value] || strings[lang].checkReasons[value] || value;
+  return strings[lang].reasons[value] || strings[lang].checkReasons[value] || refundReason(value);
 }
 
 function time(value) {
@@ -546,7 +546,9 @@ function detailPage(c, reviewing, selectedId) {
   if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle));
   else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
   if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
-  if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
+  if (workspace.interactive && c.kind === "behavior") {
+    if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c));
+  } else if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
   if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");

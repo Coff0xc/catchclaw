@@ -192,3 +192,9 @@ details[open] small { display: block; margin-top: 6px; }
   .top-actions { max-width: 100%; }
   .environment { overflow-wrap: anywhere; }
 }
+.refund-entry { border-top: 1px solid var(--line); padding-block: 10px; min-width: 0; }
+.refund-entry summary { cursor: pointer; font-weight: 600; line-height: 1.9; }
+.refund-entry summary small { display: block; font-weight: 400; }
+.refund-entry > :not(summary) { margin-block: 8px; }
+.refund-comparison .actions { align-items: end; }
+.refund-comparison .filter { max-width: 100%; }

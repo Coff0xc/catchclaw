@@ -216,6 +216,10 @@ func restoreAnalyses(tx *bolt.Tx, w *snapshot, scope boundary, latest map[string
 
 func analyzeFile(name, file string, out io.Writer) error {
 	mod, ok := modules[name]
+	// Interactive refund comparisons require the reviewer permission and a case.
+	if name == "refund" {
+		mod, ok = refundModule(), true
+	}
 	if !ok {
 		return errors.New("unknown analysis module")
 	}

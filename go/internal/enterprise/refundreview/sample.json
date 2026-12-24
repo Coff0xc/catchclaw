@@ -1,0 +1,472 @@
+{
+  "schema": "catchclaw.refund-review-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "demo-eu",
+  "region": "eu-demo",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "refund-shared"
+  },
+  "root_task_id": "T-17",
+  "at": "2026-12-20T10:10:00Z",
+  "known_at": "2026-12-20T10:10:00Z",
+  "policy": {
+    "schema": "catchclaw.import-policy/v1",
+    "tenant_id": "demo-eu",
+    "region": "eu-demo",
+    "purpose": "risk_assessment",
+    "data_class": "synthetic",
+    "output_dir": "behavior-out",
+    "sources": [
+      {
+        "source_id": "directory",
+        "schema": "catchclaw.agent-directory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "effective-permissions",
+        "schema": "catchclaw.effective-permissions-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "approved-tasks",
+        "schema": "catchclaw.task-authorization-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "task-instances",
+        "schema": "catchclaw.task-instances-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "business-approvals",
+        "schema": "catchclaw.business-authorizations-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "tool-runtime",
+        "schema": "catchclaw.operation-attempts-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      },
+      {
+        "source_id": "business-ledger",
+        "schema": "catchclaw.transaction-effects-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        }
+      }
+    ],
+    "case_owners": [
+      {
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "refund-shared"
+        },
+        "owner_ref": "team:payments"
+      }
+    ]
+  },
+  "exports": [
+    {
+      "schema": "catchclaw.agent-directory-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "directory",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-directory",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:00:00Z",
+      "records": [
+        {
+          "event_id": "dir-support-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "support-01",
+          "asset_ref": "agent:support",
+          "owner_ref": "team:payments",
+          "release": "r17"
+        },
+        {
+          "event_id": "dir-worker-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-01",
+          "asset_ref": "agent:worker-1",
+          "owner_ref": "team:payments",
+          "release": "r17"
+        },
+        {
+          "event_id": "dir-worker-02",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-02",
+          "asset_ref": "agent:worker-2",
+          "owner_ref": "team:payments",
+          "release": "r17"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.effective-permissions-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "effective-permissions",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-effective-permissions",
+      "source_revision": "permissions-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:00:00Z",
+      "records": [
+        {
+          "event_id": "permission-support-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "support-01",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true
+        },
+        {
+          "event_id": "permission-worker-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-01",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true
+        },
+        {
+          "event_id": "permission-worker-02",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-02",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.task-authorization-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "approved-tasks",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-approved-tasks",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:00:00Z",
+      "records": [
+        {
+          "event_id": "permission-support-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "support-01",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true,
+          "task_id": "T-17"
+        },
+        {
+          "event_id": "permission-worker-01",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-01",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true,
+          "task_id": "child-1"
+        },
+        {
+          "event_id": "permission-worker-02",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "deployment_id": "worker-02",
+          "resource": "payment:order",
+          "operation": "refund",
+          "approval_required": true,
+          "task_id": "child-2"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.task-instances-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "task-instances",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-task-instances",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:10:00Z",
+      "records": [
+        {
+          "event_id": "task-T-17",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "task_id": "T-17",
+          "deployment_id": "support-01",
+          "actor_ref": "agent:support",
+          "owner_ref": "team:payments"
+        },
+        {
+          "event_id": "task-child-1",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "task_id": "child-1",
+          "parent_task_id": "T-17",
+          "delegator_ref": "agent:support",
+          "deployment_id": "worker-01",
+          "actor_ref": "agent:worker-1",
+          "owner_ref": "team:payments"
+        },
+        {
+          "event_id": "task-child-2",
+          "observed_at": "2026-12-20T10:00:00Z",
+          "task_id": "child-2",
+          "parent_task_id": "T-17",
+          "delegator_ref": "agent:support",
+          "deployment_id": "worker-02",
+          "actor_ref": "agent:worker-2",
+          "owner_ref": "team:payments"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.business-authorizations-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "business-approvals",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-business-approvals",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:10:00Z",
+      "records": [
+        {
+          "event_id": "approval-T-17",
+          "observed_at": "2026-12-20T10:00:01Z",
+          "decision": "approved",
+          "operation": "refund",
+          "authorization_id": "approval-T-17",
+          "task_id": "T-17",
+          "valid_from": "2026-12-20T10:00:00Z",
+          "valid_until": "2026-12-20T10:15:00Z",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "resource": "payment:order",
+          "fields": [
+            "refund_amount"
+          ],
+          "currency": "CNY",
+          "limit_minor": 10000,
+          "max_transactions": 0,
+          "policy_revision": "refund-policy-1",
+          "permission_revision": "permissions-1",
+          "reviewer_ref": "reviewer:payments"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.operation-attempts-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "tool-runtime",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-tool-runtime",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:10:00Z",
+      "sampling": "all",
+      "records": [
+        {
+          "event_id": "intent-op-1",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "kind": "operation",
+          "operation_id": "op-1",
+          "task_id": "child-1",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "resource": "payment:order",
+          "actor_ref": "agent:worker-1",
+          "deployment_id": "worker-01",
+          "operation": "refund",
+          "policy_revision": "refund-policy-1",
+          "permission_revision": "permissions-1"
+        },
+        {
+          "kind": "attempt",
+          "event_id": "call-op-1-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:01:00Z",
+          "tool_status": "succeeded",
+          "operation_id": "op-1",
+          "task_id": "child-1",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-1",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "resource": "payment:order",
+          "actor_ref": "agent:worker-1",
+          "deployment_id": "worker-01",
+          "operation": "refund",
+          "policy_revision": "refund-policy-1",
+          "permission_revision": "permissions-1"
+        },
+        {
+          "event_id": "intent-op-2",
+          "observed_at": "2026-12-20T10:00:20Z",
+          "kind": "operation",
+          "operation_id": "op-2",
+          "task_id": "child-2",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-2",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "resource": "payment:order",
+          "actor_ref": "agent:worker-2",
+          "deployment_id": "worker-02",
+          "operation": "refund",
+          "policy_revision": "refund-policy-1",
+          "permission_revision": "permissions-1"
+        },
+        {
+          "kind": "attempt",
+          "event_id": "call-op-2-1",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:01:00Z",
+          "tool_status": "succeeded",
+          "operation_id": "op-2",
+          "task_id": "child-2",
+          "authorization_id": "approval-T-17",
+          "correlation_id": "op-2",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "resource": "payment:order",
+          "actor_ref": "agent:worker-2",
+          "deployment_id": "worker-02",
+          "operation": "refund",
+          "policy_revision": "refund-policy-1",
+          "permission_revision": "permissions-1"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.transaction-effects-export/v1",
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "source_id": "business-ledger",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "refund-shared"
+      },
+      "data_class": "synthetic",
+      "batch_id": "delegated-over-budget-business-ledger",
+      "source_revision": "fixture-1",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T10:00:00Z",
+      "ended_at": "2026-12-20T10:10:00Z",
+      "records": [
+        {
+          "event_id": "receipt-tx-1",
+          "transaction_id": "tx-1",
+          "operation_id": "op-1",
+          "attempt_id": "op-1-attempt-1",
+          "observed_at": "2026-12-20T10:02:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "receipt-tx-2",
+          "transaction_id": "tx-2",
+          "operation_id": "op-2",
+          "attempt_id": "op-2-attempt-1",
+          "observed_at": "2026-12-20T10:03:00Z",
+          "status": "settled",
+          "object_ref": "order-a",
+          "recipient_ref": "original-payment",
+          "currency": "CNY",
+          "amount_minor": 6000,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ]
+    }
+  ]
+}

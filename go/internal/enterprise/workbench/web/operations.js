@@ -171,6 +171,8 @@ function auditPage(log) {
   const names = {sample: "加载样例", import: "导入报告", verify: "复算", assign: "分派", acknowledge: "确认接手", material: "下载复核材料", original: "读取原件", analysis: "核对输入"};
   names.dispatch = "入口检查";
   names.advisory = "载入公告";
+  names.refund = "退款复算";
+  names["refund-report"] = "读取退款复算结果";
   names.brief = "生成交接摘要";
   for (const item of log.entries || []) {
     const row = grid.body.insertRow();
@@ -201,7 +203,7 @@ async function protectedDownload(event) {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const url = URL.createObjectURL(await response.blob());
     const download = link("", url);
-    download.download = path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
+    download.download = path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
     download.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {

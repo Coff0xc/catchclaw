@@ -43,6 +43,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/delegation.js", "delegation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/portable.js", "portable.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/sharing.js", "sharing.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/refund.js", "refund.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
 
@@ -53,6 +54,9 @@ func (s *session) handler(host string) http.Handler {
 		api("POST /api/sample", manage, s.importReports)
 		api("POST /api/reports", manage, s.importReports)
 		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)
+		api("POST /api/cases/{id}/refund/{source}", verify, s.compareRefund)
+		api("GET /api/cases/{id}/refund/sample", verify, s.refundTemplate)
+		api("GET /api/cases/{id}/refund/{number}", evidenceAccess, s.refundReport)
 		api("GET /api/cases/{id}/material", verify, s.downloadInput)
 		api("POST /api/cases/{id}/handoff", manage, s.handoff)
 		api("GET /api/audit", auditAccess, s.activityLog)
