@@ -600,7 +600,16 @@ async function render() {
     } else if (workspace.interactive && reportViews.has(route)) {
       const preview = id === "compare" && /^[a-z0-9-]{1,64}$/.test(artifact || "");
       const endpoint = "/api/analysis/" + route + (preview ? "/compare/" + artifact : "");
-      view = reportViews.get(route).show(await fetchJSON(endpoint), preview ? "" : id);
+      const current = await fetchJSON(endpoint);
+      if (id === "pair" && (!artifact || current.pair?.revision !== artifact)) {
+        const stale = page(copy("Linked inputs changed","关联材料已变化"));
+        stale.wrap.append(make("p",copy("The previous pair is no longer current. Refresh both reports before comparing them.",
+          "原关联已失效，请重新核对两份报告。"),"notice"),
+          link(copy("See current report","查看当前报告"),"#"+route,"action"));
+        view=stale.wrap;
+      } else {
+        view = reportViews.get(route).show(current, preview || id === "pair" ? "" : id);
+      }
     } else if (workspace.interactive && route === "exceptions") {
       view = exceptionQueue(await fetchJSON("/api/exceptions"));
     } else if (workspace.interactive && route === "exception") {
