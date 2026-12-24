@@ -65,6 +65,7 @@ func Evaluate(raw []byte) (Report, error) {
 		r.CloseRecommended = false
 		r.Decision = "needs_evidence"
 	}
+	r.checkApproval(in, m.policy)
 	r.describe()
 	return r, nil
 }

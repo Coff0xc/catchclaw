@@ -79,8 +79,8 @@ func (r *Report) guidance() {
 		r.ActionEN = "A later permission snapshot confirmed the original risk again. Keep the earlier review and prepare a new plan for the reopened case."
 		r.ActionZH = "后续权限快照再次确认原风险。保留上轮复核记录，为重开的原案重新生成修复预览。"
 	case r.Decision == "ready_to_close":
-		r.ActionEN = "The independent synthetic review matches the effective version and all business checks. The simulation supports closure. No live authorization or production closure is implied."
-		r.ActionZH = "独立合成复核已核对生效版本，业务正反用例全部通过。演练支持关单，未授权现场操作或关闭生产案件。"
+		r.ActionEN = "The synthetic change approval, effective revision and independent business checks agree. Closure is supported in this exercise only."
+		r.ActionZH = "合成变更批准与修复预览、生效版本和独立业务复核一致。仅本次演练支持关单。"
 	case r.Summary.Readback.Failed > 0:
 		r.ActionEN = "The running permissions still diverge from the plan. Compare the failed deployment with its intended binding and repeat independent readback."
 		r.ActionZH = "运行权限仍与预览不符。按部署核对未通过的绑定，再从独立来源回读。"
@@ -90,6 +90,9 @@ func (r *Report) guidance() {
 	case !r.KnownAt.Before(r.Plan.Template.ReviewExpiresAt):
 		r.ActionEN = "The synthetic review window has expired. Refresh the plan and evidence before considering closure."
 		r.ActionZH = "合成复核窗口已过期。请重新生成修复预览并更新证据，暂缓关单。"
+	case r.Review.State == "accepted" && r.Followup == nil && r.Approval.State != "accepted":
+		r.ActionEN = "Keep the case open. Check the original pre-change approval and the approver's current authority against this plan, executor, deployments and revision."
+		r.ActionZH = "暂缓关单。请核对执行前的独立批准记录和审批人的当前授权，逐项确认修复预览、执行人、部署与版本。"
 	case r.Review.State == "accepted" || r.Review.Reason == "review_superseded":
 		r.ActionEN = "New evidence arrived after the verification cutoff. Repeat the review with the latest export before considering closure."
 		r.ActionZH = "复核截止后收到新证据。请纳入最新导出重新复核，暂缓关单。"

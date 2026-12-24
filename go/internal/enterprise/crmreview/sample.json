@@ -1093,5 +1093,78 @@
     "verification_ref": "sha256:22769b43de5a4f7db7962caae80e44907c783a7060accebac906801f4fe7c2f8",
     "evidence_ref": "sha256:81d54404ad1d664014710a9f9db3781fd9ec65057866fb7145b13ed1b9e7f931",
     "at": "2026-12-20T10:09:00Z"
+  },
+  "approval_authority": {
+    "schema": "catchclaw.crm-approval-authority/v1",
+    "source_id": "change-policy",
+    "authority_ref": "team:crm-governance",
+    "scope": {
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "connector": "crm-shared"
+    },
+    "grant_ref": "crm-approval-grant-7",
+    "revision": "policy-r7",
+    "permission": "approve_binding_change",
+    "resource": "crm:account",
+    "review_role": "team:crm-change-review",
+    "approver_ref": "reviewer:crm-change-board",
+    "targets": [
+      {
+        "deployment_id": "analytics-01",
+        "release": "r17"
+      },
+      {
+        "deployment_id": "support-01",
+        "release": "r17"
+      }
+    ],
+    "valid_from": "2026-12-20T09:00:00Z",
+    "valid_until": "2026-12-20T11:00:00Z",
+    "observed_at": "2026-12-20T10:09:00Z",
+    "known_at": "2026-12-20T10:09:00Z"
+  },
+  "change_approval": {
+    "schema": "catchclaw.crm-change-approval/v1",
+    "source_id": "change-decisions",
+    "authority_ref": "team:crm-approvals",
+    "scope": {
+      "tenant_id": "demo-eu",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "connector": "crm-shared"
+    },
+    "approval_ref": "crm-approval-42",
+    "grant_ref": "crm-approval-grant-7",
+    "policy_revision": "policy-r7",
+    "approver_ref": "reviewer:crm-change-board",
+    "decision": "approved",
+    "case_ref": "sha256:9362da8f02aee1a9921804204a6f02fb7c6ad85eae548508b7a1288e616d2529",
+    "plan_ref": "sha256:d8a8fd16342cf1499f6eb3ac8c1b6d1e6aca10f348b02faec6376ad58a5a9043",
+    "strategy": "split_by_task",
+    "change_id": "crm-repair-1",
+    "executor_ref": "executor:crm-change",
+    "previous_revision": "r17",
+    "effective_revision": "r18",
+    "bindings": [
+      {
+        "deployment_id": "analytics-01",
+        "release": "r17",
+        "from": "crm:shared-update",
+        "to": "crm:read-only"
+      },
+      {
+        "deployment_id": "support-01",
+        "release": "r17",
+        "from": "crm:shared-update",
+        "to": "crm:read-only"
+      }
+    ],
+    "approved_at": "2026-12-20T10:03:20Z",
+    "available_at": "2026-12-20T10:03:30Z",
+    "expires_at": "2026-12-20T10:15:00Z",
+    "observed_at": "2026-12-20T10:09:00Z",
+    "known_at": "2026-12-20T10:09:00Z"
   }
 }

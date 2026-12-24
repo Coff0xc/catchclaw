@@ -99,10 +99,10 @@ func safeValues(key string, v any, depth int) bool {
 			return x == "read" || x == "update"
 		case "resource":
 			return x == "crm:account"
-		case "plan_ref", "verification_ref", "evidence_ref":
+		case "plan_ref", "verification_ref", "evidence_ref", "case_ref":
 			return evidence.IsHash(x)
 		}
-		if key == "at" || key == "valid_to" || strings.HasSuffix(key, "_at") {
+		if key == "at" || key == "valid_to" || key == "valid_from" || key == "valid_until" || strings.HasSuffix(key, "_at") {
 			t, err := time.Parse(time.RFC3339Nano, x)
 			return err == nil && !t.IsZero() && strings.HasSuffix(x, "Z")
 		}
