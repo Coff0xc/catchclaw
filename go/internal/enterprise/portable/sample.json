@@ -1,0 +1,340 @@
+{
+  "schema": "catchclaw.portable-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "at": "2026-12-20T12:31:00Z",
+  "known_at": "2026-12-20T12:31:00Z",
+  "exports": [
+    {
+      "id": "ai-inventory-v1",
+      "profile": "cyclonedx-1.6/v1",
+      "known_at": "2026-12-20T12:31:00Z",
+      "data": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "serialNumber": "urn:uuid:5ec47251-e1d6-4e09-ae09-23a5d2646337",
+        "version": 1,
+        "metadata": {
+          "timestamp": "2026-12-20T12:20:00Z",
+          "properties": [
+            {
+              "name": "catchclaw.tenant_id",
+              "value": "example-enterprise"
+            },
+            {
+              "name": "catchclaw.region",
+              "value": "eu-demo"
+            },
+            {
+              "name": "catchclaw.environment",
+              "value": "prod-sim"
+            },
+            {
+              "name": "catchclaw.data_class",
+              "value": "synthetic"
+            }
+          ]
+        },
+        "components": [
+          {
+            "type": "application",
+            "bom-ref": "ref-agent-support",
+            "name": "agent-support",
+            "version": "2.4.0",
+            "properties": [
+              {
+                "name": "catchclaw.source_id",
+                "value": "registry"
+              },
+              {
+                "name": "catchclaw.binding_id",
+                "value": "reg-agent-support-v1"
+              }
+            ],
+            "description": "DEMO_PRIVATE_DESCRIPTION"
+          },
+          {
+            "type": "application",
+            "bom-ref": "mcp-live",
+            "name": "mcp-live",
+            "version": "1.3.0",
+            "properties": [
+              {
+                "name": "catchclaw.source_id",
+                "value": "components"
+              },
+              {
+                "name": "catchclaw.binding_id",
+                "value": "mcp-live-v1"
+              }
+            ]
+          },
+          {
+            "type": "machine-learning-model",
+            "bom-ref": "model-live",
+            "name": "model-live",
+            "version": "r2026.12",
+            "properties": [
+              {
+                "name": "catchclaw.source_id",
+                "value": "components"
+              },
+              {
+                "name": "catchclaw.binding_id",
+                "value": "model-live-v1"
+              }
+            ]
+          },
+          {
+            "type": "data",
+            "bom-ref": "ref-customer-table",
+            "name": "customer-table",
+            "version": "3",
+            "properties": [
+              {
+                "name": "catchclaw.source_id",
+                "value": "registry"
+              },
+              {
+                "name": "catchclaw.binding_id",
+                "value": "reg-customer-table-v1"
+              }
+            ]
+          },
+          {
+            "type": "application",
+            "bom-ref": "mcp-unknown",
+            "name": "mcp-unknown",
+            "properties": [
+              {
+                "name": "catchclaw.source_id",
+                "value": "components"
+              },
+              {
+                "name": "catchclaw.binding_id",
+                "value": "mcp-unknown-v1"
+              }
+            ]
+          },
+          {
+            "type": "library",
+            "bom-ref": "unclaimed-sdk",
+            "name": "unclaimed-sdk",
+            "version": "1.0.0"
+          }
+        ],
+        "dependencies": [
+          {
+            "ref": "ref-agent-support",
+            "dependsOn": [
+              "mcp-live",
+              "model-live",
+              "ref-customer-table",
+              "mcp-unknown",
+              "unclaimed-sdk"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "agent-trace-v1",
+      "profile": "otlp-trace-json/v1",
+      "known_at": "2026-12-20T12:31:00Z",
+      "data": {
+        "resourceSpans": [
+          {
+            "resource": {
+              "attributes": [
+                {
+                  "key": "catchclaw.tenant_id",
+                  "value": {
+                    "stringValue": "example-enterprise"
+                  }
+                },
+                {
+                  "key": "catchclaw.region",
+                  "value": {
+                    "stringValue": "eu-demo"
+                  }
+                },
+                {
+                  "key": "catchclaw.environment",
+                  "value": {
+                    "stringValue": "prod-sim"
+                  }
+                },
+                {
+                  "key": "catchclaw.data_class",
+                  "value": {
+                    "stringValue": "synthetic"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.ref",
+                  "value": {
+                    "stringValue": "worker-42"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.source_id",
+                  "value": {
+                    "stringValue": "runtime"
+                  }
+                },
+                {
+                  "key": "catchclaw.actor.binding_id",
+                  "value": {
+                    "stringValue": "session-worker-42"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "DEMO_PRIVATE_SERVICE"
+                  }
+                }
+              ]
+            },
+            "scopeSpans": [
+              {
+                "scope": {
+                  "name": "synthetic.telemetry",
+                  "version": "1.0.0"
+                },
+                "spans": [
+                  {
+                    "traceId": "4bf92f3577b34da6a3ce929d0e0ec101",
+                    "spanId": "00f067aa0ba902b1",
+                    "name": "execute_tool DEMO_PRIVATE_SPAN_NAME",
+                    "kind": 1,
+                    "startTimeUnixNano": "1797769440000000000",
+                    "endTimeUnixNano": "1797769440280000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "execute_tool"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "runtime-green"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.source_id",
+                        "value": {
+                          "stringValue": "runtime"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.binding_id",
+                        "value": {
+                          "stringValue": "session-runtime-green"
+                        }
+                      },
+                      {
+                        "key": "gen_ai.input.messages",
+                        "value": {
+                          "stringValue": "DEMO_PRIVATE_INPUT"
+                        }
+                      },
+                      {
+                        "key": "gen_ai.output.messages",
+                        "value": {
+                          "stringValue": "DEMO_PRIVATE_OUTPUT"
+                        }
+                      },
+                      {
+                        "key": "gen_ai.tool.call.arguments",
+                        "value": {
+                          "stringValue": "DEMO_PRIVATE_ARGUMENTS"
+                        }
+                      }
+                    ],
+                    "status": {
+                      "code": 1
+                    }
+                  },
+                  {
+                    "traceId": "4bf92f3577b34da6a3ce929d0e0ec102",
+                    "spanId": "00f067aa0ba902b2",
+                    "name": "chat DEMO_PRIVATE_SPAN_NAME",
+                    "kind": 3,
+                    "startTimeUnixNano": "1797769605000000000",
+                    "endTimeUnixNano": "1797769605280000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "chat"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "model-live"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.source_id",
+                        "value": {
+                          "stringValue": "components"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.binding_id",
+                        "value": {
+                          "stringValue": "model-live-v1"
+                        }
+                      }
+                    ],
+                    "status": {
+                      "code": 1
+                    },
+                    "events": [
+                      {
+                        "timeUnixNano": "1797769605000000000",
+                        "name": "DEMO_PRIVATE_EVENT"
+                      }
+                    ]
+                  },
+                  {
+                    "traceId": "4bf92f3577b34da6a3ce929d0e0ec103",
+                    "spanId": "00f067aa0ba902b3",
+                    "name": "invoke_agent DEMO_PRIVATE_SPAN_NAME",
+                    "kind": 3,
+                    "startTimeUnixNano": "1797769690000000000",
+                    "endTimeUnixNano": "1797769690280000000",
+                    "attributes": [
+                      {
+                        "key": "gen_ai.operation.name",
+                        "value": {
+                          "stringValue": "invoke_agent"
+                        }
+                      },
+                      {
+                        "key": "catchclaw.target.ref",
+                        "value": {
+                          "stringValue": "guest-helper"
+                        }
+                      }
+                    ],
+                    "status": {
+                      "code": 2,
+                      "message": "DEMO_PRIVATE_STATUS"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

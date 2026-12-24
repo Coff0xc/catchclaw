@@ -87,7 +87,8 @@ function analysisHeader(data, title, intro, example) {
       try {
         if (input?.size > 8 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
         const response = await localRequest(path + (input ? "/upload" : "/sample"), {
-          method: "POST", headers: {"X-CatchClaw-Session":"synthetic", "X-CatchClaw-Revision":data.revision}, body: input
+          method: "POST", headers: {"X-CatchClaw-Session":"synthetic", "X-CatchClaw-Revision": data.revision,
+            "X-CatchClaw-Dependency": data.dependency_revision || ""}, body: input
         });
         if (!response.ok) throw new Error((await response.text()).trim());
         await render();
