@@ -98,11 +98,11 @@ func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	s.count()
-	if err := e.persist(&s, previous, c.RequestID, hash, func(tx *bolt.Tx) error {
+	if err := e.persist(&s, previous, c.RequestID, hash, func(tx *bolt.Tx, digest string) error {
 		if join == nil {
 			return nil
 		}
-		return join(tx, s.Reports[offset:])
+		return join(tx, s.Reports[offset:], digest)
 	}); err != nil {
 		return Snapshot{}, err
 	}

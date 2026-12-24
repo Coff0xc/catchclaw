@@ -25,7 +25,7 @@ func (s *session) attachChecks() error {
 	if err != nil {
 		return err
 	}
-	engine, err := dispatch.Attach(s.db, raw)
+	engine, err := dispatch.Attach(s.db, raw, s.current.dispatchDigest)
 	if err != nil {
 		return err
 	}
@@ -112,12 +112,12 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 	action := "periodic"
 	if cmd != nil {
 		action = cmd.Action
-		if grant != "" && grant != strconv.FormatUint(s.checkState.Grant, 10) {
+		if grant != strconv.FormatUint(s.checkState.Grant, 10) {
 			return errors.New("the source grant changed")
 		}
 	}
 	next := s.current
-	join := func(tx *bolt.Tx, reports []json.RawMessage) error {
+	join := func(tx *bolt.Tx, reports []json.RawMessage, digest string) error {
 		if len(reports) > 0 {
 			files := make([]Artifact, 0, len(reports))
 			for _, raw := range reports {
@@ -130,6 +130,8 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 			next = merged
 		}
 		record := logChange(p, "dispatch", "", action)
+		record.DispatchDigest = digest
+		next.dispatchDigest = digest
 		record.At = now.UTC()
 		return s.writeChange(tx, &next, record)
 	}

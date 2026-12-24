@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strconv"
 	"strings"
@@ -12,11 +13,30 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/dispatch"
+	bolt "go.etcd.io/bbolt"
 )
+
+func postedCheck(h http.Handler, token, path, body string) *httptest.ResponseRecorder {
+	view := protectedRequest(h, token, "GET", "/api/checks", "")
+	var v checkView
+	if view.Code == 200 {
+		_ = json.Unmarshal(view.Body.Bytes(), &v)
+	}
+	req := httptest.NewRequest("POST", "http://"+localHost+path, strings.NewReader(body))
+	req.Header.Set("Origin", "http://"+localHost)
+	req.Header.Set("X-CatchClaw-Session", "synthetic")
+	req.Header.Set("X-CatchClaw-Grant", strconv.FormatUint(v.Grant, 10))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, req)
+	return res
+}
 
 func checkCommand(t *testing.T, h http.Handler, body string) checkView {
 	t.Helper()
-	res := protectedRequest(h, "", "POST", "/api/checks", body)
+	res := postedCheck(h, "", "/api/checks", body)
 	var state checkView
 	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &state) != nil {
 		t.Fatalf("check action %s: %d %.256s", body, res.Code, res.Body.String())
@@ -92,7 +112,7 @@ func TestSharedTransactionRollsBackQueueOnWorkspaceRejection(t *testing.T) {
 		}
 		h := s.handler(localHost)
 		body := `{"action":"manual","request_id":"request-1"}`
-		if res := protectedRequest(h, "", "POST", "/api/checks", body); res.Code != 409 {
+		if res := postedCheck(h, "", "/api/checks", body); res.Code != 409 {
 			t.Fatal("expected report limit")
 		}
 		if v, err := s.checks.View(); err != nil || v.Round != 0 || s.current.sequence != 0 || len(v.Events) != 0 {
@@ -127,7 +147,7 @@ func TestPeriodicChecksWithoutBrowserAndRevocation(t *testing.T) {
 	p := principal{"local", "admin"}
 	cmd := dispatch.Command{Action: "enable", IntervalSeconds: 60}
 	now := time.Now().UTC().Add(-61 * time.Second)
-	if err := s.advance(&cmd, now, p, ""); err != nil {
+	if err := s.advance(&cmd, now, p, "1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.close(); err != nil {
@@ -150,7 +170,7 @@ func TestPeriodicChecksWithoutBrowserAndRevocation(t *testing.T) {
 	}
 	for _, task := range v.Tasks {
 		if task.Status == "assigned" {
-			if err := s.advance(&dispatch.Command{Action: "reassign", TaskID: task.ID, Reason: "handover"}, time.Now().UTC(), p, ""); err != nil {
+			if err := s.advance(&dispatch.Command{Action: "reassign", TaskID: task.ID, Reason: "handover"}, time.Now().UTC(), p, "1"); err != nil {
 				t.Fatal(err)
 			}
 			break
@@ -170,7 +190,7 @@ func TestPeriodicChecksWithoutBrowserAndRevocation(t *testing.T) {
 	if revoked.Authorized || revoked.Enabled || len(revoked.Tasks) > 0 || len(revoked.Links) > 0 {
 		t.Fatal("revoked queue visible")
 	}
-	if res := protectedRequest(h, "", "POST", "/api/checks", `{"action":"manual"}`); res.Code != 409 {
+	if res := postedCheck(h, "", "/api/checks", `{"action":"manual"}`); res.Code != 409 {
 		t.Fatal("revoked check ran")
 	}
 	restored := checkCommand(t, h, `{"action":"resume"}`)
@@ -191,7 +211,7 @@ func TestScheduledSourceRecoveryAndRoleGuards(t *testing.T) {
 	defer s.close()
 	h := s.handler(localHost)
 	act := func(role, action string) int {
-		return protectedRequest(h, tokens[role], "POST", "/api/checks", action).Code
+		return postedCheck(h, tokens[role], "/api/checks", action).Code
 	}
 	if act("viewer", `{"action":"manual"}`) != 403 || act("reviewer", `{"action":"enable"}`) != 403 || act("operator", `{"action":"resume"}`) != 403 || act("operator", `{"action":"enable","interval_seconds":60}`) != 200 {
 		t.Fatal("invalid role grants")
@@ -214,7 +234,7 @@ func TestScheduledSourceRecoveryAndRoleGuards(t *testing.T) {
 		}
 		in := dispatch.Command{Action: "receipt", Receipt: &dispatch.Receipt{Grant: v.Grant, Revision: task.Revision, TaskID: task.ID, AuthorityRef: "external-assurance", KnownAt: task.At.Add(time.Minute), Export: raw}}
 		b, _ := json.Marshal(in)
-		if code := protectedRequest(h, tokens["operator"], "POST", "/api/checks/receipt", string(b)).Code; code != 200 {
+		if code := postedCheck(h, tokens["operator"], "/api/checks/receipt", string(b)).Code; code != 200 {
 			t.Fatal("late evidence rejected", code)
 		}
 	}
@@ -240,5 +260,46 @@ func TestScheduledSourceRecoveryAndRoleGuards(t *testing.T) {
 	}
 	if outsider.checks != nil {
 		t.Fatal("wrong scope mounted sample driver")
+	}
+}
+
+func TestDispatchHistoryCannotRestoreAsFreshGrant(t *testing.T) {
+	dir := t.TempDir()
+	s, err := newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.handler(localHost)
+	if protectedRequest(h, "", "POST", "/api/checks", `{"action":"manual"}`).Code != 409 {
+		t.Fatal("missing source grant")
+	}
+	checkCommand(t, h, `{"action":"manual"}`)
+	checkCommand(t, h, `{"action":"revoke"}`)
+	if err := s.close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = newSession(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.viewChecks().Authorized {
+		t.Fatal("lost revocation")
+	}
+	if err := s.db.Update(func(tx *bolt.Tx) error {
+		for _, bucket := range []string{"dispatch/v1", "dispatch/requests/v1", "dispatch/events/v1"} {
+			if err := tx.DeleteBucket([]byte(bucket)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.close(); err != nil {
+		t.Fatal(err)
+	}
+	if stale, err := newSession(dir, ""); err == nil {
+		_ = stale.close()
+		t.Fatal("missing queue became a fresh authorization")
 	}
 }

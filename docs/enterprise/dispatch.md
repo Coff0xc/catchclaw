@@ -17,7 +17,7 @@ The standalone workbench uses a single transaction for the queue, idempotency ke
 | `GET /api/checks/example` | Operator-only synthetic independent receipt for the outstanding discovery task, when eligible. |
 | `POST /api/checks/receipt` | Only an external observation, gateway event or task receipt. Uploaded JSON cannot pause, revoke, claim or change the plan. |
 
-The same origin, session and optional token checks apply. A scoped workspace with a different tenant, region or environment does not mount this driver. The registered sources are offline fixtures. A periodic replay records a new check window without manufacturing a new source observation.
+The same origin, session and optional token checks apply. Both POST routes require the grant number from the current preview in `X-CatchClaw-Grant`. A scoped workspace with a different tenant, region or environment does not mount this driver. The registered sources are offline fixtures. A periodic replay records a new check window without manufacturing a new source observation. A missing queue or a snapshot that disagrees with the recorded digest blocks recovery, including after revocation.
 
 使用[合成材料](../../go/internal/enterprise/workbench/material/perimeter.json)和[另行登记的线索](../../go/internal/enterprise/dispatch/lead.json)。下表是未补证、未认领时独立计算的三个时间点。五个登记对象始终计入应查分母，另有一条待认领线索。
 

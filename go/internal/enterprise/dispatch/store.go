@@ -79,13 +79,25 @@ func Open(path string, material []byte) (*Engine, error) {
 
 // Attach joins a host-owned database. The caller must close the engine
 // before closing the host DB. The three dispatch buckets are namespaced.
-func Attach(db *bolt.DB, material []byte) (*Engine, error) {
+func Attach(db *bolt.DB, material []byte, expected string) (*Engine, error) {
 	e, err := Open("", material)
 	if err != nil || db == nil {
 		return e, err
 	}
 	e.db, e.shared = db, true
-	if err := db.Update(e.initialize); err != nil {
+	if err := db.Update(func(tx *bolt.Tx) error {
+		if err := e.initialize(tx); err != nil {
+			return err
+		}
+		st, err := e.decode()
+		if err != nil {
+			return err
+		}
+		if (expected == "" && st.Sequence != 0) || (expected != "" && expected != evidence.HashBytes(e.raw)) {
+			return errors.New("dispatch state and workspace journal differ")
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return e, nil
@@ -94,7 +106,7 @@ func Attach(db *bolt.DB, material []byte) (*Engine, error) {
 // A Join runs inside the same transaction as the queue. In memory the
 // transaction argument is nil. Do not publish a new host view until ApplyTo
 // or TickTo succeeds. A rollback also rolls back the request ID.
-type Join func(*bolt.Tx, []json.RawMessage) error
+type Join func(*bolt.Tx, []json.RawMessage, string) error
 
 func (e *Engine) initialize(tx *bolt.Tx) error {
 	meta := tx.Bucket(metaBucket)
@@ -210,7 +222,7 @@ func (e *Engine) replayed(id, hash string) (bool, error) {
 
 // persist commits the idempotency key, all new audit records and the next
 // timer/queue state together. On failure the previous view stays usable.
-func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*bolt.Tx) error) error {
+func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*bolt.Tx, string) error) error {
 	n := int(s.Sequence - previous)
 	if n == 0 && id == "" {
 		return nil
@@ -245,7 +257,7 @@ func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*
 				}
 			}
 			if n > 0 && join != nil {
-				if err := join(tx); err != nil {
+				if err := join(tx, evidence.HashBytes(raw)); err != nil {
 					return err
 				}
 			}
@@ -256,7 +268,7 @@ func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*
 		}
 	} else {
 		if n > 0 && join != nil {
-			if err := join(nil); err != nil {
+			if err := join(nil, evidence.HashBytes(raw)); err != nil {
 				return err
 			}
 		}

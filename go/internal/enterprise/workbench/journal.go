@@ -52,10 +52,11 @@ type activity struct {
 
 type change struct {
 	activity
-	Files      []fileRecord `json:"files,omitempty"`
-	Run        *reviewRun   `json:"run,omitempty"`
-	Assignment *assignment  `json:"assignment,omitempty"`
-	Analysis   *analysisRef `json:"analysis,omitempty"`
+	Files          []fileRecord `json:"files,omitempty"`
+	Run            *reviewRun   `json:"run,omitempty"`
+	Assignment     *assignment  `json:"assignment,omitempty"`
+	Analysis       *analysisRef `json:"analysis,omitempty"`
+	DispatchDigest string       `json:"dispatch_digest,omitempty"`
 }
 
 func logChange(p principal, action, caseID, target string) change {
@@ -165,6 +166,12 @@ func (s *session) restore(tx *bolt.Tx) error {
 			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
 		}
 		next.recordActivity(record.activity, evidence.HashBytes(data))
+		if record.Action == "dispatch" {
+			if !evidence.IsHash(record.DispatchDigest) {
+				return errInvalidState
+			}
+			next.dispatchDigest = record.DispatchDigest
+		}
 		if record.Analysis != nil {
 			latest[record.Analysis.Module] = record.Analysis.Digest
 		}
