@@ -75,7 +75,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return errors.Join(serveRiskWorkbench(s.handler, *port, output), s.close())
+		return errors.Join(serveRiskWorkbench(s.handler, *port, output, s.schedule), s.close())
 	}
 	if *state != "" || *policy != "" {
 		return errors.New("--reports is a separate read-only mode without state or access options")
@@ -87,10 +87,10 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	if *check {
 		return json.NewEncoder(output).Encode(w.Check())
 	}
-	return serveRiskWorkbench(w.Handler, *port, output)
+	return serveRiskWorkbench(w.Handler, *port, output, nil)
 }
 
-func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer) error {
+func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer, background func(context.Context) func()) error {
 	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return err
@@ -104,6 +104,10 @@ func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.W
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if background != nil {
+		finish := background(ctx)
+		defer finish()
+	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
 	select {

@@ -13,6 +13,7 @@ import (
 
 	bolt "go.etcd.io/bbolt"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/dispatch"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -28,20 +29,24 @@ type session struct {
 	current     snapshot
 	db          *bolt.DB
 	access      accessControl
+	checks      *dispatch.Engine
+	checkState  dispatch.Snapshot
+	checkError  bool
 }
 
 type snapshot struct {
 	Workspace
-	runs        map[string][]reviewRun
-	byID        map[string]*Case
-	summaries   []Summary
-	rows        []entry
-	assignments map[string]assignment
-	history     map[string][]assignment
-	audit       []activity
-	sequence    uint64
-	head        string
-	analyses    map[string]analysis
+	runs           map[string][]reviewRun
+	byID           map[string]*Case
+	summaries      []Summary
+	rows           []entry
+	assignments    map[string]assignment
+	history        map[string][]assignment
+	audit          []activity
+	sequence       uint64
+	head           string
+	analyses       map[string]analysis
+	dispatchDigest string
 }
 
 func indexWorkspace(w Workspace, rows []entry) snapshot {
@@ -129,6 +134,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	next.assignments, next.history = old.assignments, old.history
 	next.audit, next.sequence, next.head = old.audit, old.sequence, old.head
 	next.analyses = old.analyses
+	next.dispatchDigest = old.dispatchDigest
 	return next, nil
 }
 

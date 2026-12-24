@@ -1,0 +1,31 @@
+{
+  "schema": "catchclaw.ingress-observer-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "source_id": "external",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "data_class": "synthetic",
+  "batch_id": "external-unobserved-mcp-recovered",
+  "source_revision": "recovered",
+  "mode": "full",
+  "started_at": "2026-12-20T12:00:00Z",
+  "ended_at": "2026-12-20T12:00:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "external-unobserved-mcp-recovered",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "unobserved-mcp",
+      "binding_id": "unobserved-mcp-binding-v1",
+      "route_ref": "unobserved-mcp.entry.example",
+      "visibility": "private",
+      "authentication": "unknown"
+    }
+  ]
+}
