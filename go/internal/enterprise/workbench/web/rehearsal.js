@@ -1,6 +1,6 @@
 "use strict";
 
-reportViews.set("rehearsal",{title:()=>copy("Recovery drill","恢复演练"),show:rehearsalPage});
+reportViews.set("rehearsal",{title:()=>copy("Recovery drill","恢复演练"),show:rehearsalPage,decision:code=>rehearsalWord(code.replace(/^drill_/,""))});
 
 const rehearsalLabels={
   "passed":["Passed in simulation","演练通过"],

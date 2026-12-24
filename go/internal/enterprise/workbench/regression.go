@@ -13,7 +13,7 @@ func regressionModule() module {
 		if err != nil {
 			return analysis{}, err
 		}
-		return analysis{scope: boundary{r.TenantID, r.Region, r.Environment}, at: r.At, knownAt: r.KnownAt, report: r}, nil
+		return analysis{scope: boundary{r.TenantID, r.Region, r.Environment}, at: r.At, knownAt: r.KnownAt, report: r, match: matchDigest(raw)}, nil
 	}}
 }
 

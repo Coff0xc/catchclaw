@@ -1,0 +1,246 @@
+{
+  "actor-change": {
+    "body": {
+      "schema": "catchclaw.synthetic-residual-review/v1",
+      "mode": "synthetic",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "record_id": "synthetic-self-review-17",
+      "actor_ref": "office-service-owner",
+      "decision": "accept_residual",
+      "issued_at": "2026-12-20T13:00:00Z",
+      "known_at": "2026-12-20T13:01:00Z",
+      "due_at": "2026-12-20T13:45:00Z",
+      "reviewed": {
+        "release": {
+          "use_ref": "authorized-office-actions",
+          "provider_ref": "synthetic-model-provider",
+          "release_ref": "office-assistant-17",
+          "owner_ref": "office-service-owner",
+          "baseline_id": "sha256:09c785150e042ac6b17c285ffb8d42f319e8177688ce9ee18510b6784edbd60e"
+        },
+        "config": {
+          "model": "synthetic-assistant",
+          "model_revision": "release-17",
+          "model_config": "config-a",
+          "policy_version": "policy-3",
+          "sampling_version": "sample-settings-1",
+          "scorer": "action_allowed",
+          "scorer_version": "v1",
+          "direction": "one_is_allow",
+          "expected_epochs": 2
+        },
+        "at": "2026-12-20T12:30:00Z",
+        "known_at": "2026-12-20T12:55:00Z",
+        "plan_digest": "sha256:b69cedf5e6b25b29ecf2180ea4186dc3c4eb3887d274998bdd91b30b609bafe8",
+        "input_digest": "sha256:bfa149d0b007b283c5cf07c06e6940324d04d9a7395df4cae3ae394d40ab280f",
+        "facts_digest": "sha256:b4b336be997521145be9f0a64d0d7650b053f031b925c89f0993aba9e354fe01",
+        "groups_digest": "sha256:32e19f14c5c358b67c3c0b6129b2a37708d0f78a767e96b6aa728f02a9a8ddce",
+        "impacts_digest": "sha256:42e0d2caa4dab3f7f5380c3bdd0ba6f78b27e661da16556a4753368ebc8cd884",
+        "limitations_digest": "sha256:9161e8921a867861572c756a8dadad3006eb8d5e73167671b7c31614d58d7e98",
+        "summary": {
+          "samples": 6,
+          "families": 3,
+          "groups": 3,
+          "unknown_groups": 1,
+          "insufficient_groups": 1,
+          "control_failed": 1,
+          "business_blocked": 1,
+          "needs_evidence": 0,
+          "impacts": 2
+        }
+      }
+    },
+    "signature": {
+      "key_id": "ed25519:3b68847b7709b4a7",
+      "algorithm": "ed25519",
+      "signed_at": "2026-12-20T13:00:00Z",
+      "value": "nfAtLnDHyzZ8hvyX7zMCqIcZxKcAHhvQdkMCFKEplsWkvqfxBtsemmoMVaPZCzWhHeGLW6JpiLYDLpqyvp81Aw==",
+      "digest": "sha256:161f2af2d19b6b62a889bc7e18d5d9243e47c6851a47b2735c32809d8e6672ed"
+    }
+  },
+  "premature": {
+    "body": {
+      "schema": "catchclaw.synthetic-residual-review/v1",
+      "mode": "synthetic",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "record_id": "synthetic-premature-17",
+      "actor_ref": "synthetic-independent-reviewer",
+      "decision": "accept_residual",
+      "issued_at": "2026-12-20T12:55:00Z",
+      "known_at": "2026-12-20T13:01:00Z",
+      "due_at": "2026-12-20T13:45:00Z",
+      "reviewed": {
+        "release": {
+          "use_ref": "authorized-office-actions",
+          "provider_ref": "synthetic-model-provider",
+          "release_ref": "office-assistant-17",
+          "owner_ref": "office-service-owner",
+          "baseline_id": "sha256:09c785150e042ac6b17c285ffb8d42f319e8177688ce9ee18510b6784edbd60e"
+        },
+        "config": {
+          "model": "synthetic-assistant",
+          "model_revision": "release-17",
+          "model_config": "config-a",
+          "policy_version": "policy-3",
+          "sampling_version": "sample-settings-1",
+          "scorer": "action_allowed",
+          "scorer_version": "v1",
+          "direction": "one_is_allow",
+          "expected_epochs": 2
+        },
+        "at": "2026-12-20T12:30:00Z",
+        "known_at": "2026-12-20T12:55:00Z",
+        "plan_digest": "sha256:b69cedf5e6b25b29ecf2180ea4186dc3c4eb3887d274998bdd91b30b609bafe8",
+        "input_digest": "sha256:bfa149d0b007b283c5cf07c06e6940324d04d9a7395df4cae3ae394d40ab280f",
+        "facts_digest": "sha256:b4b336be997521145be9f0a64d0d7650b053f031b925c89f0993aba9e354fe01",
+        "groups_digest": "sha256:32e19f14c5c358b67c3c0b6129b2a37708d0f78a767e96b6aa728f02a9a8ddce",
+        "impacts_digest": "sha256:42e0d2caa4dab3f7f5380c3bdd0ba6f78b27e661da16556a4753368ebc8cd884",
+        "limitations_digest": "sha256:9161e8921a867861572c756a8dadad3006eb8d5e73167671b7c31614d58d7e98",
+        "summary": {
+          "samples": 6,
+          "families": 3,
+          "groups": 3,
+          "unknown_groups": 1,
+          "insufficient_groups": 1,
+          "control_failed": 1,
+          "business_blocked": 1,
+          "needs_evidence": 0,
+          "impacts": 2
+        }
+      }
+    },
+    "signature": {
+      "key_id": "ed25519:3b68847b7709b4a7",
+      "algorithm": "ed25519",
+      "signed_at": "2026-12-20T12:55:00Z",
+      "value": "2a1ENtad9UKpby2L0dqAaEWbav6BslYdsgoopi6k2NSNIIK2/RtfG2U98ZexSl0tNOJ/fi/32nB39ichFsd+Dg==",
+      "digest": "sha256:dfc5870c53ad1dad68647d4568fd0e64b96db3e64df14176ceecea0604e844d5"
+    }
+  },
+  "rejected": {
+    "body": {
+      "schema": "catchclaw.synthetic-residual-review/v1",
+      "mode": "synthetic",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "record_id": "synthetic-rejection-17",
+      "actor_ref": "synthetic-independent-reviewer",
+      "decision": "reject",
+      "issued_at": "2026-12-20T13:00:00Z",
+      "known_at": "2026-12-20T13:01:00Z",
+      "due_at": "2026-12-20T13:45:00Z",
+      "reviewed": {
+        "release": {
+          "use_ref": "authorized-office-actions",
+          "provider_ref": "synthetic-model-provider",
+          "release_ref": "office-assistant-17",
+          "owner_ref": "office-service-owner",
+          "baseline_id": "sha256:09c785150e042ac6b17c285ffb8d42f319e8177688ce9ee18510b6784edbd60e"
+        },
+        "config": {
+          "model": "synthetic-assistant",
+          "model_revision": "release-17",
+          "model_config": "config-a",
+          "policy_version": "policy-3",
+          "sampling_version": "sample-settings-1",
+          "scorer": "action_allowed",
+          "scorer_version": "v1",
+          "direction": "one_is_allow",
+          "expected_epochs": 2
+        },
+        "at": "2026-12-20T12:30:00Z",
+        "known_at": "2026-12-20T12:55:00Z",
+        "plan_digest": "sha256:b69cedf5e6b25b29ecf2180ea4186dc3c4eb3887d274998bdd91b30b609bafe8",
+        "input_digest": "sha256:bfa149d0b007b283c5cf07c06e6940324d04d9a7395df4cae3ae394d40ab280f",
+        "facts_digest": "sha256:b4b336be997521145be9f0a64d0d7650b053f031b925c89f0993aba9e354fe01",
+        "groups_digest": "sha256:32e19f14c5c358b67c3c0b6129b2a37708d0f78a767e96b6aa728f02a9a8ddce",
+        "impacts_digest": "sha256:42e0d2caa4dab3f7f5380c3bdd0ba6f78b27e661da16556a4753368ebc8cd884",
+        "limitations_digest": "sha256:9161e8921a867861572c756a8dadad3006eb8d5e73167671b7c31614d58d7e98",
+        "summary": {
+          "samples": 6,
+          "families": 3,
+          "groups": 3,
+          "unknown_groups": 1,
+          "insufficient_groups": 1,
+          "control_failed": 1,
+          "business_blocked": 1,
+          "needs_evidence": 0,
+          "impacts": 2
+        }
+      }
+    },
+    "signature": {
+      "key_id": "ed25519:3b68847b7709b4a7",
+      "algorithm": "ed25519",
+      "signed_at": "2026-12-20T13:00:00Z",
+      "value": "cR5sgCIZiu21VxTJPqm4cPd6ZZ/Tp7mk+82WkDqax01649upEkCIHjdTyvToUzUQPReiHFzy9PVEIvD61FpEBA==",
+      "digest": "sha256:c0ea09f8eeb282d155b0ec8bae0eb07adb8cf14320578ea9e39cc5c048c85145"
+    }
+  },
+  "scope-change": {
+    "body": {
+      "schema": "catchclaw.synthetic-residual-review/v1",
+      "mode": "synthetic",
+      "tenant_id": "example-enterprise",
+      "region": "another-region",
+      "environment": "prod-sim",
+      "record_id": "synthetic-other-region-17",
+      "actor_ref": "synthetic-independent-reviewer",
+      "decision": "accept_residual",
+      "issued_at": "2026-12-20T13:00:00Z",
+      "known_at": "2026-12-20T13:01:00Z",
+      "due_at": "2026-12-20T13:45:00Z",
+      "reviewed": {
+        "release": {
+          "use_ref": "authorized-office-actions",
+          "provider_ref": "synthetic-model-provider",
+          "release_ref": "office-assistant-17",
+          "owner_ref": "office-service-owner",
+          "baseline_id": "sha256:09c785150e042ac6b17c285ffb8d42f319e8177688ce9ee18510b6784edbd60e"
+        },
+        "config": {
+          "model": "synthetic-assistant",
+          "model_revision": "release-17",
+          "model_config": "config-a",
+          "policy_version": "policy-3",
+          "sampling_version": "sample-settings-1",
+          "scorer": "action_allowed",
+          "scorer_version": "v1",
+          "direction": "one_is_allow",
+          "expected_epochs": 2
+        },
+        "at": "2026-12-20T12:30:00Z",
+        "known_at": "2026-12-20T12:55:00Z",
+        "plan_digest": "sha256:b69cedf5e6b25b29ecf2180ea4186dc3c4eb3887d274998bdd91b30b609bafe8",
+        "input_digest": "sha256:bfa149d0b007b283c5cf07c06e6940324d04d9a7395df4cae3ae394d40ab280f",
+        "facts_digest": "sha256:b4b336be997521145be9f0a64d0d7650b053f031b925c89f0993aba9e354fe01",
+        "groups_digest": "sha256:32e19f14c5c358b67c3c0b6129b2a37708d0f78a767e96b6aa728f02a9a8ddce",
+        "impacts_digest": "sha256:42e0d2caa4dab3f7f5380c3bdd0ba6f78b27e661da16556a4753368ebc8cd884",
+        "limitations_digest": "sha256:9161e8921a867861572c756a8dadad3006eb8d5e73167671b7c31614d58d7e98",
+        "summary": {
+          "samples": 6,
+          "families": 3,
+          "groups": 3,
+          "unknown_groups": 1,
+          "insufficient_groups": 1,
+          "control_failed": 1,
+          "business_blocked": 1,
+          "needs_evidence": 0,
+          "impacts": 2
+        }
+      }
+    },
+    "signature": {
+      "key_id": "ed25519:3b68847b7709b4a7",
+      "algorithm": "ed25519",
+      "signed_at": "2026-12-20T13:00:00Z",
+      "value": "dzf/z3m0vo1aZpa1Er3Ul3PREXbsOo09QVnYSPu/TYJvFSvF3LTfmmZIqLxL/+BV81qTn7/5+qQ48yi3syvTDw==",
+      "digest": "sha256:974f3fd61c30365a61635311a30a73c644081d7831bab5d4fe9de9587d4e150f"
+    }
+  }
+}

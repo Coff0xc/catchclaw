@@ -63,7 +63,8 @@ function triageResults(rows,groups) {
     const badge=make("span",groups[v.group],"badge "+
       (["business","recurrence","risk","limit"].includes(v.group) ? "risk" : v.group==="incomplete" ? "pending" : ""));
     const why=triageWhy(v);
-    const decision=v.domain==="rehearsal" ? rehearsalWord(v.decision.replace(/^drill_/,"")) : v.group==="evaluation" ? evaluationWord(v.decision) : v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
+    const custom=reportViews.get(v.domain)?.decision;
+    const decision=custom ? custom(v.decision) : v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
     const timing=make("details",undefined,"refs");
     timing.append(make("summary",v.scope.tenant_id),make("small",v.scope.region+" · "+v.scope.environment),
       make("small",t.at+" · "+shortUTC(v.at)),make("small",t.known+" · "+shortUTC(v.known_at)));

@@ -1,6 +1,6 @@
 "use strict";
 
-reportViews.set("regression",{title:()=>copy("Regression tests","多语言回归"),show:regressionPage});
+reportViews.set("regression",{title:()=>copy("Regression tests","多语言回归"),show:regressionPage,decision:code=>evaluationWord(code)});
 
 const evaluationLabels={
   "control_failed":["Restricted request allowed","受限请求被放行"],
