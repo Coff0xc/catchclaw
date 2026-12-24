@@ -41,6 +41,7 @@ type snapshot struct {
 	audit       []activity
 	sequence    uint64
 	head        string
+	analyses    map[string]analysis
 }
 
 func indexWorkspace(w Workspace, rows []entry) snapshot {
@@ -127,6 +128,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	next.runs = old.runs
 	next.assignments, next.history = old.assignments, old.history
 	next.audit, next.sequence, next.head = old.audit, old.sequence, old.head
+	next.analyses = old.analyses
 	return next, nil
 }
 

@@ -1,0 +1,228 @@
+package workbench
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"os"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+)
+
+// Each module accepts a bounded offline document. An analysis never
+// publishes a report into the case registry by matching a display name.
+type module struct {
+	sample    func() []byte
+	evaluate  func([]byte, snapshot) (analysis, error)
+	transient bool
+	dependsOn string
+}
+
+var modules = map[string]module{
+	"catalog": catalogModule(),
+}
+
+type analysis struct {
+	scope       boundary
+	at, knownAt time.Time
+	digest      string
+	raw         []byte
+	report      any
+}
+
+type analysisRef struct {
+	Module string `json:"module"`
+	Digest string `json:"digest"`
+}
+
+type analysisView struct {
+	Module    string      `json:"module"`
+	Revision  string      `json:"revision"`
+	Transient bool        `json:"transient"`
+	Report    any         `json:"report,omitempty"`
+	Links     []assetLink `json:"links,omitempty"`
+}
+
+func (w snapshot) analysisView(name string) analysisView {
+	result := w.analyses[name]
+	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
+	if name == "catalog" {
+		view.Links = w.linkAssets()
+	}
+	return view
+}
+
+func (s *session) getAnalysis(res http.ResponseWriter, req *http.Request) {
+	name := req.PathValue("module")
+	if _, ok := modules[name]; !ok {
+		http.NotFound(res, req)
+		return
+	}
+	writeJSON(res, s.read().analysisView(name))
+}
+
+func (s *session) analysisExample(res http.ResponseWriter, req *http.Request) {
+	name := req.PathValue("module")
+	mod, ok := modules[name]
+	if !ok {
+		http.NotFound(res, req)
+		return
+	}
+	res.Header().Set("Content-Disposition", `attachment; filename="`+name+`-sample.json"`)
+	res.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = res.Write(mod.sample())
+}
+
+func (s *session) runAnalysis(res http.ResponseWriter, req *http.Request) {
+	name := req.PathValue("module")
+	mod, ok := modules[name]
+	if !ok {
+		http.NotFound(res, req)
+		return
+	}
+	var raw []byte
+	switch req.PathValue("source") {
+	case "sample":
+		raw = mod.sample()
+	case "upload":
+		var err error
+		raw, err = ingest.ReadBounded(http.MaxBytesReader(res, req.Body, ingest.MaxInputBytes))
+		if err != nil {
+			http.Error(res, "expected one JSON input up to 8 MiB", http.StatusBadRequest)
+			return
+		}
+	default:
+		http.NotFound(res, req)
+		return
+	}
+	before := s.read()
+	revision := req.Header.Get("X-CatchClaw-Revision")
+	if revision != before.analyses[name].digest {
+		http.Error(res, "analysis changed, reload before replacing it", http.StatusConflict)
+		return
+	}
+	result, err := mod.evaluate(raw, before)
+	if err != nil {
+		http.Error(res, fmt.Sprintf("%.240s", err), http.StatusBadRequest)
+		return
+	}
+	if !s.access.scope.includes(result.scope.TenantID, result.scope.Region, result.scope.Environment) {
+		http.Error(res, "analysis outside the configured workspace scope", http.StatusForbidden)
+		return
+	}
+	result.digest = evidence.HashBytes(raw)
+	if !mod.transient {
+		result.raw = raw
+	}
+	next, err := s.saveAnalysis(name, mod, before, result, actor(req))
+	if err != nil {
+		http.Error(res, err.Error(), http.StatusConflict)
+		return
+	}
+	writeJSON(res, next.analysisView(name))
+}
+
+func (s *session) saveAnalysis(name string, mod module, before snapshot, result analysis, p principal) (snapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.current
+	old := next.analyses[name]
+	if old.digest != before.analyses[name].digest || next.analyses[mod.dependsOn].digest != before.analyses[mod.dependsOn].digest {
+		return next, errors.New("analysis or dependency changed, reload first")
+	}
+	if old.digest == result.digest {
+		return next, nil
+	}
+	if old.digest != "" && (old.scope != result.scope || result.at.Before(old.at) || result.knownAt.Before(old.knownAt)) {
+		return next, errors.New("use the offline command for other scopes or earlier cutoffs")
+	}
+	next.analyses = maps.Clone(next.analyses)
+	if next.analyses == nil {
+		next.analyses = map[string]analysis{}
+	}
+	next.analyses[name] = result
+	for key, dependent := range modules {
+		if dependent.dependsOn == name {
+			delete(next.analyses, key)
+		}
+	}
+	event := logChange(p, "analysis", "", name)
+	if !mod.transient {
+		event.Analysis = &analysisRef{name, result.digest}
+	}
+	if err := s.commit(next, event); err != nil {
+		return s.current, err
+	}
+	return next, nil
+}
+
+var analysisBucket = []byte("analysis-inputs")
+
+func persistAnalysis(tx *bolt.Tx, next snapshot, ref *analysisRef) error {
+	if ref == nil {
+		return nil
+	}
+	b, err := tx.CreateBucketIfNotExists(analysisBucket)
+	if err != nil {
+		return err
+	}
+	return b.Put([]byte(ref.Module), next.analyses[ref.Module].raw)
+}
+
+func restoreAnalyses(tx *bolt.Tx, w *snapshot, scope boundary, latest map[string]string) error {
+	b := tx.Bucket(analysisBucket)
+	if b == nil && len(latest) == 0 {
+		return nil
+	}
+	if b == nil || b.Stats().KeyN != len(latest) {
+		return errInvalidState
+	}
+	w.analyses = map[string]analysis{}
+	for key, digest := range latest {
+		mod, ok := modules[key]
+		raw := b.Get([]byte(key))
+		if !ok || mod.transient || len(raw) == 0 || len(raw) > ingest.MaxInputBytes || evidence.HashBytes(raw) != digest {
+			return errInvalidState
+		}
+		raw = append([]byte(nil), raw...)
+		result, err := mod.evaluate(raw, *w)
+		if err != nil || !scope.includes(result.scope.TenantID, result.scope.Region, result.scope.Environment) {
+			return errInvalidState
+		}
+		result.digest, result.raw = digest, raw
+		w.analyses[key] = result
+	}
+	return nil
+}
+
+func analyzeFile(name, file string, out io.Writer) error {
+	mod, ok := modules[name]
+	if !ok {
+		return errors.New("unknown analysis module")
+	}
+	if file == "" {
+		_, err := out.Write(mod.sample())
+		return err
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	raw, err := ingest.ReadBounded(f)
+	if err != nil {
+		return err
+	}
+	result, err := mod.evaluate(raw, snapshot{})
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(result.report)
+}
