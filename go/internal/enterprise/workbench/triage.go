@@ -17,7 +17,7 @@ const triageSize = 25
 
 // Keep case identity and independent analysis findings in distinct lanes.
 // The order expresses follow-up urgency, not a normalized probability.
-var triageOrder = []string{"recurrence", "business", "risk", "limit", "incomplete", "review", "monitor"}
+var triageOrder = []string{"recurrence", "business", "risk", "limit", "evaluation", "incomplete", "review", "monitor"}
 
 type triageFilter struct {
 	Revision     string    `json:"revision"`
