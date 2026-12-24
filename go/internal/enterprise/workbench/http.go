@@ -42,6 +42,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/advisories.js", "advisories.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/delegation.js", "delegation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/receiver.js", "receiver.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/provenance.js", "provenance.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/rehearsal.js", "rehearsal.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/regression.js", "regression.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/usage.js", "usage.js", "text/javascript; charset=utf-8")

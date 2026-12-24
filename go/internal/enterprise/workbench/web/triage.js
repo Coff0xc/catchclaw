@@ -90,7 +90,22 @@ function triagePage(initial) {
   wrap.append(statCards([[t.total,initial.cases],[copy("Analysis findings","专项发现"),initial.signals],
     [copy("Evidence gaps","待补证项"),initial.gaps],[copy("Owner not recorded","未记录责任人"),initial.unowned]]),triageSources(initial));
   if (!initial.matched) {
+    const loaded=initial.windows.filter(w=>w.loaded);
+    if (loaded.length) {
+      const done=panel(copy("No follow-ups in the loaded evidence","已载入的材料暂无待办"));
+      done.dataset.empty="reviewed";
+      done.append(make("p",copy(
+        "These results cover the listed inputs at their own cutoffs. Unloaded sources and later changes remain unverified.",
+        "核对仅覆盖已载入的材料，分别以其证据时点为准。尚未载入的来源和后续变化仍需核实。")));
+      const actions=make("div",undefined,"actions");
+      for (const w of loaded) actions.append(link(triageDomain(w.domain),
+        w.domain==="catalog" ? "#assets" : "#"+w.domain,"action"));
+      done.append(actions);
+      wrap.append(done);
+      return wrap;
+    }
     const box=panel(copy("Choose an input to begin","选择材料开始核查"));
+    box.dataset.empty="new";
     box.append(make("p",copy("Load a case report or choose an analysis above. Totals cover loaded records only.",
       "载入一份案件报告，或从上方选择专项核对。统计只涵盖已载入的记录。")),link(t.cases,"#cases","action primary"));
     wrap.append(box);
