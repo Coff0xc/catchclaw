@@ -579,7 +579,9 @@ async function render() {
     workspace = data;
     workspaceNav(route);
     let view;
-    if (workspace.interactive && route === "advisories") {
+    if (workspace.interactive && reportViews.has(route)) {
+      view = reportViews.get(route).show(await fetchJSON("/api/analysis/" + route), id);
+    } else if (workspace.interactive && route === "advisories") {
       view = advisoryPage(await fetchJSON("/api/advisories"), id);
     } else if (workspace.checks && route === "checks") {
       view = checkPage(await fetchJSON("/api/checks"));

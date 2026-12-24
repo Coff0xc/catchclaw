@@ -64,7 +64,10 @@ function workspaceNav(route) {
   const links = [["cases", t.cases], ["reviews", t.reviews]];
   if (workspace.checks) links.unshift(["checks", copy("Checks","检查任务")]);
   if (workspace.interactive) links.push(["advisories",copy("Advisories","供应链公告")]);
-  if (workspace.interactive) links.push(...Object.entries(catalogLabels()));
+  if (workspace.interactive) {
+    links.push(...Object.entries(catalogLabels()));
+    for (const [id, view] of reportViews) links.push([id, view.title()]);
+  }
   if (workspace.interactive && permitted("audit")) links.push(["audit", copy("Activity log", "操作日志")]);
   const selected = ({case: "cases", review:"reviews", asset:"assets"})[route] || route || "cases";
   const nav = byId("nav");

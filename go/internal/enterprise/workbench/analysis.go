@@ -26,7 +26,8 @@ type module struct {
 }
 
 var modules = map[string]module{
-	"catalog": catalogModule(),
+	"catalog":    catalogModule(),
+	"delegation": delegationModule(),
 }
 
 type analysis struct {
