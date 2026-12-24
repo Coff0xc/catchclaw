@@ -124,6 +124,11 @@ type caseKey struct {
 	Origin  ingest.SupplyComponent
 }
 
+func (k caseKey) id() (string, error) {
+	id, err := evidence.HashValue(k)
+	return strings.TrimPrefix(id, evidence.HashPrefix), err
+}
+
 type entry struct {
 	key   caseKey
 	owner string
@@ -213,12 +218,12 @@ func (w *Workspace) add(index map[caseKey]int, row entry) error {
 		w.Cases[i].Events = append(w.Cases[i].Events, event)
 		return nil
 	}
-	id, err := evidence.HashValue(k)
+	id, err := k.id()
 	if err != nil {
 		return err
 	}
 	index[k] = len(w.Cases)
-	w.Cases = append(w.Cases, Case{Summary: Summary{ID: strings.TrimPrefix(id, evidence.HashPrefix), Kind: k.Kind,
+	w.Cases = append(w.Cases, Case{Summary: Summary{ID: id, Kind: k.Kind,
 		Subject: k.Subject, Context: k.Context, Scope: k.Scope}, Events: []Event{event}})
 	return nil
 }

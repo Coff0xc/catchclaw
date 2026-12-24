@@ -19,6 +19,16 @@ Choose **Import Go reports** to select one or more synthetic JSON outputs from `
 
 Go checks the report schema, scope, identity, time order and review consistency. These checks cannot authenticate the sources. A failed batch leaves all cases unchanged. Duplicate content retains the first original. The single-operator process keeps up to 32 reports in memory, 8 MiB each and 32 MiB in total. Refreshing the browser preserves the session. Stopping the process clears it. Use synthetic data only.
 
+## Recalculate a repair from a case
+
+1. Open **support-mcp** and choose **Verify the repair**. At 12:21 UTC the Go verifier checks the effective gateway revision, independent observation and both authorization outcomes. That review recommends closure. The header retains the later reopened state.
+2. Choose **Verify with follow-up** to include the 12:31 UTC rollback and see the case reopen. Try the supplier rollback on **mcp-live**. Repair evidence is also available for **agent-admin**, **model-live** and **plugin-live**.
+3. Open **Verification runs** to inspect each result, input digest and original report. Identical reports are stored once. Every completed calculation gets a run record, up to 256 per case per session. Refund activity is view-only.
+
+Use **Download sample evidence** as a template. **Verify my evidence** accepts one synthetic `catchclaw.workbench-review-input/v1` JSON file up to 8 MiB with a scoped `policy`, 1–32 raw `exports`, one `change`, `before_at`, `at`, optional `follow_at` and `max_age_ms`. Use RFC 3339 timestamps. Each timestamp is both the effective and knowledge cutoff. The policy's output directory is unused.
+
+Remove the export with `source_id` equal to `business` from the downloaded file and try again. The verifier requests evidence. Contradictory reports at identical cutoffs stay visible. A mismatched scope or binding is rejected. The workbench performs local checks only and cannot change deployments or close external tickets.
+
 ## Reproduce the reports and open a read-only view
 
 From the repository root, use Bash or Git Bash for Windows.
@@ -35,3 +45,5 @@ Open the `http://127.0.0.1:…/` address printed by the command. On Windows, bui
 The **risk list** can search cases and filter by type or decision. **Case details** show scope, owner, the timeline, observed facts and source references, with links to the original reports. **Repair reviews** show a change record, the before and after conclusions, business checks and follow-up decisions. Selecting an earlier report preserves the latest case status at the top.
 
 With `--reports`, the workbench only reads the files listed in the manifest at startup and disables browser writes. A customer pilot requires a separately authorized integration. [Product overview](../../../README.md) · [Offline introductory viewer](demo.html)
+
+To rebuild the embedded source material with Bash and jq, run `bash examples/enterprise/workbench/pack-material.sh "$out"`. Offline CI compares both source bundles, all ten reports and the manifest with the embedded copies.

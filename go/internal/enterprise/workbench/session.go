@@ -28,6 +28,7 @@ type session struct {
 
 type snapshot struct {
 	Workspace
+	runs      map[string][]reviewRun
 	byID      map[string]*Case
 	summaries []Summary
 	rows      []entry
@@ -111,7 +112,9 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 		}
 	}
 	w.finish()
-	return indexWorkspace(w, rows), nil
+	next := indexWorkspace(w, rows)
+	next.runs = old.runs
+	return next, nil
 }
 
 func sampleReports() ([]Artifact, error) {

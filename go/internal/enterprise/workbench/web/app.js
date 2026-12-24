@@ -2,6 +2,13 @@
 
 const strings = {
   en: {
+    verify: "Recalculate a repair", verifyIntro: "Run the Go verifier on the sample source exports and change record. No live systems are contacted.",
+    noSample: "No built-in change matches this case. Provide a synthetic evidence file for the same scope and binding.",
+    unsupported: "Activity cases show the reported outcome. Repair verification is available for ingress and supplier cases.",
+    repair: "Verify the repair", withFollow: "Verify with follow-up", upload: "Verify my evidence", template: "Download sample evidence",
+    checkReasons: { business_result_matches: "The request got the expected response.", business_result_mismatch: "The response differed from the expected outcome.", business_checks_incomplete: "The authorized and unauthorized checks are incomplete.", business_check_failed: "A business check failed.", business_check_missing: "A required business check is missing.", business_cutoff_or_revision_mismatch: "The evidence time or revision does not match the change.", effective_revision_mismatch: "The gateway is running a different revision.", effective_version_or_revision_mismatch: "The running version or revision differs from the change.", business_result_not_confirmed: "An independent business result is still required.", business_regression: "The business check failed after the upgrade.", independent_business_result: "Independent business result.", business_source_not_independent: "The business check shares a source with other evidence.", not_observed: "No observation is available." },
+    materialHelp: "Use one workbench-review-input/v1 JSON file (up to 8 MiB) with the synthetic policy, source exports, change and cutoffs. A report alone cannot be recalculated.",
+    running: "Checking source exports and business results…", runError: "Unable to recalculate.", computed: "Go verification complete", runs: "Verification runs", digest: "Input digest", runSource: { repair: "Sample repair", follow: "Sample with follow-up", upload: "Uploaded evidence" },
     session: "Local · Synthetic session", start: "Explore your first case", intro: "Load the sample or select synthetic JSON reports from the Go CLI.",
     sample: "Load sample", import: "Import Go reports", adding: "Validating reports…", reports: "reports", added: "added", skipped: "duplicates skipped",
     example: "Follow a repair through rollback", exampleInfo: "Start with 14 cases across public ingress, supplier risk and refunds. Open support-mcp to see why a repaired endpoint reopened.",
@@ -28,6 +35,13 @@ const strings = {
     reasons: { unexpected_public_exposure: "A private endpoint was observed on the public internet.", public_authentication_weakened: "The public endpoint allowed optional or missing authentication.", deployed_version_unknown: "The running release was not resolved.", vendor_version_statement: "The notice explicitly lists the deployed release.", affected_dependency_recurred: "The deployment returned to an affected release.", confirmed_ingress_risk_recurred: "A later observation confirmed the ingress risk again.", fixed_version_and_business_verified: "The specified fixed release and business check were verified.", controls_and_business_checks_verified: "Control readback and business checks passed." }
   },
   zh: {
+    verify: "复算修复结果", verifyIntro: "用合成样例的原始导出和变更记录调用 Go 内核复核，全程离线。",
+    noSample: "此案件没有匹配的内置变更记录。请提供同一范围、同一绑定的合成复核材料。",
+    unsupported: "行为案件可查看已报告的业务结果。当前支持对公网入口和供应链案件复算修复结果。",
+    repair: "复算修复结果", withFollow: "复算并纳入随访", upload: "导入材料并复算", template: "下载样例复核材料",
+    checkReasons: { business_result_matches: "请求结果符合预期。", business_result_mismatch: "请求结果不符合预期。", business_checks_incomplete: "获准和未获准请求的检查尚不完整。", business_check_failed: "业务检查未通过。", business_check_missing: "缺少必需的业务检查。", business_cutoff_or_revision_mismatch: "证据时点或生效修订与变更不符。", effective_revision_mismatch: "网关生效修订与变更不符。", effective_version_or_revision_mismatch: "运行版本或生效修订与变更不符。", business_result_not_confirmed: "仍需独立的业务验证结果。", business_regression: "升级后业务检查失败。", independent_business_result: "来自独立业务检查。", business_source_not_independent: "业务检查与其他证据的来源重合。", not_observed: "尚未取得观测记录。" },
+    materialHelp: "请选择一份 workbench-review-input/v1 JSON 文件（最多 8 MiB），包含合成策略、来源导出、变更记录和复核时点。只有结果报告无法复算。",
+    running: "正在核对来源导出与业务结果…", runError: "复算未完成。", computed: "Go 内核复算完成", runs: "复算记录", digest: "输入摘要", runSource: { repair: "样例修复", follow: "样例含随访", upload: "导入材料" },
     session: "本机 · 合成数据会话", start: "从第一起风险开始", intro: "一键体验样例，或导入 Go 命令行生成的合成 JSON 报告。",
     sample: "加载合成样例", import: "导入 Go 报告", adding: "正在校验报告…", reports: "份报告", added: "份新增", skipped: "份重复已跳过",
     example: "看看修复后为什么又重开了", exampleInfo: "样例含 14 个案件，覆盖公网入口、供应链和退款。打开 support-mcp，查看入口修复和策略回退前后的证据。",
@@ -66,6 +80,7 @@ let workspace;
 let request = 0;
 let feedback;
 let busy = false;
+let verification;
 
 function make(tag, content, className) {
   const e = document.createElement(tag);
@@ -86,7 +101,7 @@ function status(value) {
 }
 
 function reason(value) {
-  return strings[lang].reasons[value] || value;
+  return strings[lang].reasons[value] || strings[lang].checkReasons[value] || value;
 }
 
 function time(value) {
@@ -386,6 +401,78 @@ function reviewPanel(event) {
   return p;
 }
 
+async function runReview(c, source, file) {
+  if (busy) return;
+  const from = location.hash;
+  busy = true;
+  verification = { id: c.id, loading: true };
+  render();
+  try {
+    if (file && file.size > 8 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
+    const result = await submit(`/api/cases/${c.id}/verify/${source}`, file);
+    verification = { id: c.id, result };
+    const target = `#review/${c.id}/${result.artifact}`;
+    if (location.hash === from && target !== from) location.hash = target;
+  } catch (error) {
+    verification = { id: c.id, error: error.message };
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function verificationPanel(c, event) {
+  const t = strings[lang];
+  if (!c.actions?.length) return make("small", t.unsupported);
+  const p = make("section", undefined, "panel panel-inner verify");
+  const sample = c.actions.includes("repair");
+  p.append(make("h2", t.verify), make("p", sample ? t.verifyIntro : t.noSample, "muted"));
+  const actions = make("div", undefined, "actions");
+  for (const source of ["repair", "follow"]) {
+    if (!c.actions.includes(source)) continue;
+    const b = button(source === "repair" ? t.repair : t.withFollow, () => runReview(c, source), source === "repair");
+    b.dataset.source = source;
+    actions.append(b);
+  }
+  const file = make("input");
+  file.type = "file";
+  file.accept = ".json,application/json";
+  file.hidden = true;
+  file.addEventListener("change", () => { if (file.files.length) runReview(c, "upload", file.files[0]); });
+  actions.append(file, button(t.upload, () => file.click(), !sample));
+  if (sample) actions.append(link(t.template, `/api/cases/${c.id}/material`, "material"));
+  p.append(actions, make("small", t.materialHelp));
+  if (verification?.id === c.id) {
+    const v = verification;
+    const message = make("div", undefined, v.error ? "notice" : "receipt");
+    message.setAttribute("role", v.error ? "alert" : "status");
+    if (v.loading) message.textContent = t.running;
+    if (v.error) message.textContent = t.runError + " " + v.error;
+    if (v.result?.artifact === event.artifact) {
+      message.append(`${t.computed} · #${v.result.number} · ${t.runSource[v.result.source]}`, status(v.result.decision));
+    }
+    if (message.childNodes.length) p.append(message);
+  }
+  return p;
+}
+
+function runsPanel(c) {
+  const t = strings[lang];
+  const p = panel(t.runs);
+  const ol = make("ol", undefined, "history runs");
+  for (const run of c.runs) {
+    const item = make("li");
+    const a = link("", `#review/${c.id}/${run.artifact}`);
+    a.append(make("strong", `#${run.number} · ${t.runSource[run.source]}`), status(run.decision), make("small", time(run.started)));
+    const digest = make("details");
+    digest.append(make("summary", t.digest), make("code", run.input_digest));
+    item.append(a, digest);
+    ol.append(item);
+  }
+  p.append(ol);
+  return p;
+}
+
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
@@ -408,11 +495,15 @@ function detailPage(c, reviewing, selectedId) {
   }
   if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
   if (event !== c.events[0]) wrap.append(make("p", t.historical, "notice"));
+  if (workspace.interactive) wrap.append(verificationPanel(c, event));
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");
   if (reviewing) stack.append(reviewPanel(event));
   stack.append(factsPanel(event), evidencePanel(event));
-  split.append(historyPanel(c, events, event, reviewing), stack);
+  const rail = make("div", undefined, "stack");
+  rail.append(historyPanel(c, events, event, reviewing));
+  if (c.runs?.length) rail.append(runsPanel(c));
+  split.append(rail, stack);
   wrap.append(split);
   return wrap;
 }

@@ -41,6 +41,8 @@ func (s *session) handler(host string) http.Handler {
 	if s.interactive {
 		mux.HandleFunc("POST /api/sample", s.importReports)
 		mux.HandleFunc("POST /api/reports", s.importReports)
+		mux.HandleFunc("POST /api/cases/{id}/verify/{source}", s.verifyCase)
+		mux.HandleFunc("GET /api/cases/{id}/material", s.downloadInput)
 	}
 	mux.HandleFunc("GET /api/cases", func(res http.ResponseWriter, _ *http.Request) {
 		w := s.read()
@@ -51,14 +53,7 @@ func (s *session) handler(host string) http.Handler {
 			Cases       []Summary `json:"cases"`
 		}{w.Mode, s.interactive, len(w.Artifacts), w.summaries})
 	})
-	mux.HandleFunc("GET /api/cases/{id}", func(res http.ResponseWriter, req *http.Request) {
-		c := s.read().byID[req.PathValue("id")]
-		if c == nil {
-			http.NotFound(res, req)
-			return
-		}
-		writeJSON(res, c)
-	})
+	mux.HandleFunc("GET /api/cases/{id}", s.caseView)
 	mux.HandleFunc("GET /api/reports/{id}", func(res http.ResponseWriter, req *http.Request) {
 		artifact, ok := s.read().Artifacts[req.PathValue("id")]
 		if !ok {

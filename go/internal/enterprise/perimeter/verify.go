@@ -137,6 +137,29 @@ func (v Verification) evaluate() (decision, reason string) {
 	return "ready_to_close", "controls_and_business_checks_verified"
 }
 
+// ConsistentDecision checks a report's decision against its embedded evidence.
+// This does not establish provenance. Verify needs the original source batches.
+func (v Verification) ConsistentDecision() bool {
+	if len(v.Baseline.Findings) != 1 || len(v.Readback.Findings) != 1 || len(v.BusinessChecks) != 2 {
+		return false
+	}
+	for i, expected := range []string{"allowed", "denied"} {
+		check := v.BusinessChecks[i]
+		if check.Profile != [2]string{"authorized", "unauthorized"}[i] || check.Expected != expected ||
+			(check.State == "passed" && (check.Outcome != expected || check.Evidence == nil || !check.Evidence.ObservedAt.After(v.Change.AppliedAt))) {
+			return false
+		}
+	}
+	decision, reason := v.evaluate()
+	if v.FollowUp != nil {
+		if decision != "ready_to_close" || len(v.FollowUp.Findings) != 1 {
+			return false
+		}
+		decision, reason = assessFollowUp(v.Readback.Findings[0], v.Readback.At, v.FollowUp.Findings[0])
+	}
+	return decision == v.Decision && reason == v.Reason && v.CloseRecommended == (decision == "ready_to_close")
+}
+
 func sameIngress(f Finding, binding ingest.IngressBinding) bool {
 	return f.Asset != nil && f.Asset.IngressBinding == binding
 }

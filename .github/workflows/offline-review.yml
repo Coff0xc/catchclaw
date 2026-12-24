@@ -167,6 +167,11 @@ jobs:
           for report in workbench-input/*.json; do
             cmp "$report" "go/internal/enterprise/workbench/sample/${report##*/}"
           done
+          mkdir workbench-material
+          "${offline[@]}" bash examples/enterprise/workbench/pack-material.sh workbench-material
+          for input in workbench-material/*.json; do
+            cmp "$input" "go/internal/enterprise/workbench/material/${input##*/}"
+          done
           "${offline[@]}" ./review-input/catchclaw risk workbench --reports workbench-input --check > review-result/workbench.json
           jq -e '.mode == "synthetic" and (.cases | length) == 14 and
             ([.cases[] | select(.decision == "reopened")] | length) == 2 and
