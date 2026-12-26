@@ -25,7 +25,7 @@ type assessment struct {
 	Finding
 	first         Attempt
 	claimed       bool
-	cancelled     bool
+	canceled      bool
 	misassigned   bool
 	missed        bool
 	falsePositive bool
@@ -43,7 +43,7 @@ func (a *assessment) inspect(v Attempt, want Outcome) {
 	a.missed = a.missed || want.Decision == "risk" && (v.Decision == "clear" || v.Action == "monitor")
 	a.falsePositive = a.falsePositive || want.Decision == "clear" && v.Decision == "risk"
 	a.claimed = a.claimed || !v.TakenAt.IsZero()
-	a.cancelled = a.cancelled || v.Status == "cancelled"
+	a.canceled = a.canceled || v.Status == "canceled"
 	if v.Status == "returned" {
 		a.Rework++
 	}
@@ -93,8 +93,8 @@ func compare(c Case, l Label, run Run) assessment {
 	case rows > 1:
 		a.duplicates = rows - 1
 		a.Reasons = append(a.Reasons, "duplicate_delivery")
-	case a.cancelled:
-		a.Reasons = append(a.Reasons, "cancelled")
+	case a.canceled:
+		a.Reasons = append(a.Reasons, "canceled")
 	case !a.claimed:
 		a.Reasons = append(a.Reasons, "unclaimed")
 	case last.Status == "returned":
@@ -147,8 +147,8 @@ func (x *RunResult) count(c Case, a assessment) {
 	if a.Seconds == nil {
 		x.Waiting++
 		x.WaitingSeconds = max(x.WaitingSeconds, a.WaitingSeconds)
-		if a.cancelled {
-			x.Cancelled++
+		if a.canceled {
+			x.Canceled++
 		} else {
 			x.Overdue++
 		}

@@ -126,7 +126,7 @@ func (a Attempt) valid(previous, end time.Time, verifier string) bool {
 		if a.ReviewedAt.IsZero() || a.VerifierRef != verifier {
 			return false
 		}
-	case "waiting", "cancelled":
+	case "waiting", "canceled":
 		if !a.ReviewedAt.IsZero() || a.VerifierRef != "" {
 			return false
 		}

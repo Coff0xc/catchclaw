@@ -8,7 +8,7 @@ import (
 
 func TestHandoffOfflineModule(t *testing.T) {
 	names := []string{"default", "missing", "unfinished", "duplicate", "wrong-owner", "wrong-close", "disclosure",
-		"rework", "slower", "mapping-change", "unknown-origin", "extra-cost", "missing-run", "cancelled",
+		"rework", "slower", "mapping-change", "unknown-origin", "extra-cost", "missing-run", "canceled",
 		"unclaimed", "missed-risk", "unknown-version", "missing-cost"}
 	checkOfflineModule(t, "handoff", handoff.Evaluate, names, 0, 0, func(name string, r handoff.Report) {
 		if !r.ReadOnly || r.ExpansionRecommended || len(r.Rounds) != 2 || r.Summary.Pairs != 4 || r.Summary.Rows != 12 {

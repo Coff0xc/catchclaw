@@ -31,7 +31,7 @@ func result(t *testing.T, in []byte) Report {
 	}
 	for _, p := range r.Pairs {
 		for _, x := range []RunResult{p.Existing, p.CatchClaw} {
-			if x.Completed+x.Waiting != 3 || x.Total != 3 || x.OnTime+x.Cancelled+x.Overdue != x.Total || (x.Seconds == nil) != (x.Waiting > 0) {
+			if x.Completed+x.Waiting != 3 || x.Total != 3 || x.OnTime+x.Canceled+x.Overdue != x.Total || (x.Seconds == nil) != (x.Waiting > 0) {
 				t.Fatal("denominator or completion drift", x)
 			}
 		}
@@ -150,7 +150,7 @@ func TestHandoffDecisionMatrix(t *testing.T) {
 		{"missing", "hold", "incomplete_handoff", 3, 11, 1},
 		{"missing-run", "hold", "incomplete_handoff", 3, 9, 3},
 		{"unfinished", "hold", "incomplete_handoff", 3, 11, 1},
-		{"cancelled", "hold", "incomplete_handoff", 3, 11, 1},
+		{"canceled", "hold", "incomplete_handoff", 3, 11, 1},
 		{"unclaimed", "hold", "incomplete_handoff", 3, 11, 1},
 		{"duplicate", "hold", "duplicate_delivery", 3, 11, 1},
 		{"wrong-owner", "stop", "critical_error", 3, 11, 1},
@@ -206,8 +206,8 @@ func TestHandoffMissingTimeAndIncompleteLists(t *testing.T) {
 	if r.Rows[0].CatchClaw.WaitingSeconds != 3720 || r.Pairs[0].CatchClaw.Overdue != 1 {
 		t.Fatal(r.Rows[0])
 	}
-	r = scenario(t, "cancelled")
-	if r.Pairs[0].CatchClaw.Cancelled != 1 {
+	r = scenario(t, "canceled")
+	if r.Pairs[0].CatchClaw.Canceled != 1 {
 		t.Fatal(r.Pairs[0])
 	}
 	r = scenario(t, "unclaimed")

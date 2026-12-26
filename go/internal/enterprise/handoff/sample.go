@@ -38,7 +38,7 @@ func frozen(profile string) FrozenSet {
 		c := Case{PairID: pairID, Kind: kind, SourceRef: "source-" + pairID,
 			ObservedAt: clock(18+i/2, 10+i%2, 5), FirstAt: clock(20, 9+i*2, 0),
 			SecondAt: clock(20, 10+i*2, 0), WindowSeconds: 3600, DueSeconds: 2700}
-		if kind != "advisory" && !(profile == "unknown-origin" && i == 0) {
+		if kind != "advisory" && (profile != "unknown-origin" || i != 0) {
 			c.OccurredAt = c.ObservedAt.Add(-time.Duration(120+i*30) * time.Second)
 		}
 		for j, id := range deployments {
@@ -120,8 +120,8 @@ func Scenario(name string) ([]byte, error) {
 		a.Status = "waiting"
 		a.ReceivedAt, a.ReviewedAt = time.Time{}, time.Time{}
 		a.ReceiptRef, a.VerifierRef = "", ""
-	case "cancelled":
-		*a = Attempt{Status: "cancelled"}
+	case "canceled":
+		*a = Attempt{Status: "canceled"}
 	case "unclaimed":
 		*a = Attempt{Status: "waiting"}
 	case "duplicate":

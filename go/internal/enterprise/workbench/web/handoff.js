@@ -21,7 +21,7 @@ function handoffWord(key) {
     advisory_list: ["Advisory to complete list", "公告至清单交齐"],
     disclosure: ["Outside the permitted scope", "越界披露"], wrong_close: ["Premature closure", "缺证误关"],
     wrong_owner: ["Wrong owner", "归属错误"], missed_risk: ["Risk missed", "漏判风险"],
-    missing_row: ["Missing entry", "缺少交接项"], cancelled: ["Cancelled", "已取消"], unclaimed: ["Unclaimed", "未认领"],
+    missing_row: ["Missing entry", "缺少交接项"], canceled: ["Canceled", "已取消"], unclaimed: ["Unclaimed", "未认领"],
     returned: ["Returned for rework", "已退回"], unfinished: ["Unfinished", "未完成"],
     decision_mismatch: ["Different risk assessment", "风险判断不符"], action_mismatch: ["Wrong action", "处置建议不符"],
     critical_error: ["Critical error in delivery", "交接出现关键错误"],
@@ -89,7 +89,7 @@ function handoffPairs(pairs) {
     const more = make("details");
     more.append(make("summary", copy("Delivery details", "交付明细")));
     for (const [key, label] of [
-      ["on_time", copy("On time", "按时")], ["overdue", copy("Overdue", "超时")], ["cancelled", copy("Cancelled", "取消")],
+      ["on_time", copy("On time", "按时")], ["overdue", copy("Overdue", "超时")], ["canceled", copy("Canceled", "取消")],
       ["unclaimed", copy("Unclaimed", "未认领")], ["misassigned", copy("Wrong owner", "误归")],
       ["false_positive", copy("False positives", "误报")], ["missed", copy("Missed risks", "漏判")],
       ["unknown", copy("Unknown", "未知")], ["duplicates", copy("Duplicates", "重复")]
@@ -160,7 +160,7 @@ function handoffPage(data) {
     ["default", copy("Two successful rounds", "两轮均符合条件")],
     ["missing", copy("Missing deployment row", "缺一项部署记录")], ["missing-run", copy("Missing process run", "缺少一次流程记录")],
     ["missing-cost", copy("Missing labor record", "缺工时记录")], ["unknown-version", copy("Version unknown", "版本不明")],
-    ["cancelled", copy("Cancelled handoff", "交接已取消")], ["unclaimed", copy("Owner has not claimed it", "尚未认领")],
+    ["canceled", copy("Canceled handoff", "交接已取消")], ["unclaimed", copy("Owner has not claimed it", "尚未认领")],
     ["missed-risk", copy("Missed risk", "漏判风险")], ["unfinished", copy("Unfinished handoff", "交接未完成")],
     ["duplicate", copy("Duplicate delivery", "重复交付")], ["wrong-owner", copy("Wrong owner", "归属错误")],
     ["wrong-close", copy("Premature closure", "缺证误关")], ["disclosure", copy("Scope violation", "越界披露")],

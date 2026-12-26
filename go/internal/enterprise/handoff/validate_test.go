@@ -132,7 +132,7 @@ func TestHandoffScopeClockAndRoleBoundaries(t *testing.T) {
 		"skipped step":              func(a *Attempt) { a.TakenAt = time.Time{} },
 		"beyond window":             func(a *Attempt) { a.ReviewedAt = a.ReceivedAt.Add(time.Hour) },
 		"partial second":            func(a *Attempt) { a.CollectedAt = a.CollectedAt.Add(time.Millisecond) },
-		"cancelled yet accepted":    func(a *Attempt) { a.Status = "cancelled" },
+		"canceled yet accepted":     func(a *Attempt) { a.Status = "canceled" },
 		"receipt without timestamp": func(a *Attempt) { a.ReceivedAt = time.Time{} },
 		"impossible initial time":   func(a *Attempt) { a.TakenAt = a.TakenAt.Add(-time.Hour) },
 	} {

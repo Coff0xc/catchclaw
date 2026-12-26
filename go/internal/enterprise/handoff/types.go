@@ -126,7 +126,7 @@ type RunResult struct {
 	ObservedThrough time.Time `json:"observed_through"`
 	OnTime          int       `json:"on_time"`
 	Overdue         int       `json:"overdue"`
-	Cancelled       int       `json:"cancelled"`
+	Canceled        int       `json:"canceled"`
 	Unclaimed       int       `json:"unclaimed"`
 	FalsePositive   int       `json:"false_positive"`
 	Missed          int       `json:"missed"`

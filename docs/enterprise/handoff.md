@@ -71,7 +71,7 @@ Event timing includes source delay only when the original occurrence is known. A
 | 状态 | 示例名 | 处置 |
 | --- | --- | --- |
 | `stop` | `wrong-owner`、`wrong-close`、`missed-risk`、`disclosure` | 关键错误优先。停止扩围，人工复核并复跑同一条记录 |
-| `hold` | `missing`、`missing-run`、`unfinished`、`unclaimed`、`cancelled`、`duplicate` | 核实遗漏、在途状态和重复。清单减项不能缩短完成时间 |
+| `hold` | `missing`、`missing-run`、`unfinished`、`unclaimed`、`canceled`、`duplicate` | 核实遗漏、在途状态和重复。清单减项不能缩短完成时间 |
 | `hold` | `unknown-origin`、`unknown-version`、`missing-cost` | 发生时间、版本或工时缺失。保留有效事实，暂缓效益判断 |
 | `observe` | `slower`、`mapping-change`、`extra-cost` | 至少一轮清单没有更快、映射变化或净工时没有下降。即使两轮合计为正也继续观察 |
 | `met` | `default`、`rework` | 两轮都复用同一映射，四次清单均更快，每轮净人工投入下降，且全部交接有证据 |
