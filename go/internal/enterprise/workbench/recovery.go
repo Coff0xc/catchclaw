@@ -2,7 +2,6 @@ package workbench
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,11 +12,12 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/residency"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 const (
-	recoveryUsage    = "workbench --recovery backup|restore --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--expect sha256:...]"
+	recoveryUsage    = "workbench --recovery backup|restore|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...]"
 	recoveryFile     = "snapshot.bin"
 	localJournalFile = "workspace.db"
 )
@@ -44,6 +44,7 @@ type recoveryRequest struct {
 	Action   string
 	Target   string
 	Expected string
+	Site     string
 }
 
 type recoveryReport struct {
@@ -68,13 +69,18 @@ type recoveryReport struct {
 
 func parseRecovery(args []string) (recoveryRequest, error) {
 	var r recoveryRequest
-	if len(args) == 0 || len(args)%2 == 0 || (args[0] != "backup" && args[0] != "restore") {
+	if len(args) == 0 || len(args)%2 == 0 {
 		return r, errors.New(recoveryUsage)
 	}
 	r.Action = args[0]
+	if r.Action != residency.Backup && r.Action != residency.Restore && !r.projected() {
+		return r, errors.New(recoveryUsage)
+	}
 	options := map[string]*string{"--source": &r.Source, "--target": &r.Target, "--access": &r.Access, "--token-file": &r.TokenFile,
 		"--tenant": &r.Scope.TenantID, "--region": &r.Scope.Region, "--environment": &r.Scope.Environment}
-	if r.Action == "restore" {
+	options["--site"] = &r.Site
+	needsDigest := r.Action == residency.Restore || r.Action == residency.Audit
+	if needsDigest {
 		options["--expect"] = &r.Expected
 	}
 	for n := 1; n < len(args); n += 2 {
@@ -85,7 +91,10 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 		*field = args[n+1]
 		delete(options, args[n])
 	}
-	if len(options) != 0 || !r.Scope.valid() || (r.Action == "restore" && !evidence.IsHash(r.Expected)) {
+	if !r.projected() {
+		delete(options, "--site")
+	}
+	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) {
 		return r, errors.New(recoveryUsage)
 	}
 	for _, field := range []*string{&r.Source, &r.Target, &r.Access, &r.TokenFile} {
@@ -115,12 +124,16 @@ func RunRecovery(args []string, output, diagnostics io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(output).Encode(result)
+	return req.writeResult(output, result)
 }
 
 func (r recoveryRequest) run() (recoveryReport, error) {
 	var result recoveryReport
 	guard, err := r.authorize()
+	if err != nil {
+		return result, err
+	}
+	guard.designation, err = r.designation()
 	if err != nil {
 		return result, err
 	}
@@ -133,7 +146,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 		return result, errRecoveryInput
 	}
 	var raw []byte
-	if r.Action == "backup" {
+	if r.Action != residency.Restore {
 		raw, err = isolatedSnapshot(r.recoverySource)
 	} else {
 		raw, err = readRecoveryFile(filepath.Join(r.Source, input), source, maxRecoveryBytes)
@@ -152,7 +165,13 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	if !guard.current() {
 		return result, errRecoveryAccess
 	}
-	stage, err := os.MkdirTemp(filepath.Dir(r.Target), ".catchclaw-recovery-")
+	parent := filepath.Dir(r.Target)
+	if r.projected() {
+		// The target of a counts handoff may be in another region.
+		// Keep all intermediate records and the rebuilt DB at the source.
+		parent = filepath.Dir(r.Source)
+	}
+	stage, err := os.MkdirTemp(parent, ".catchclaw-recovery-")
 	if err != nil {
 		return result, errRecoveryWrite
 	}
@@ -170,7 +189,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 		if err := writeRecoveryFile(filepath.Join(stage, output), raw); err != nil {
 			return recoveryReport{}, errRecoveryWrite
 		}
-	} else if !bytes.Equal(raw, published) {
+	} else if r.Action == residency.Restore && !bytes.Equal(raw, published) {
 		// Keep the independently supplied source digest. A newer directory
 		// changes only the authority floor of the restored logical image.
 		result.RestoredDigest, result.RestoredBytes = evidence.HashBytes(published), len(published)
@@ -182,6 +201,12 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	if !guard.current() {
 		return recoveryReport{}, errRecoveryAccess
 	}
+	if r.projected() {
+		if err := guard.publishProjection(result); err != nil {
+			return recoveryReport{}, err
+		}
+		return result, nil
+	}
 	if err := publishRecovery(stage, r.Target, output, guard); err != nil {
 		return recoveryReport{}, err
 	}
@@ -191,14 +216,15 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 }
 
 type recoveryGuard struct {
-	directory identity.DirectoryVersion
-	realm     string
-	binding   string
-	source    recoverySource
-	caller    principal
-	modified  time.Time
-	token     []byte
-	policy    accessPolicy
+	designation *recoveryDesignation
+	directory   identity.DirectoryVersion
+	realm       string
+	binding     string
+	source      recoverySource
+	caller      principal
+	modified    time.Time
+	token       []byte
+	policy      accessPolicy
 }
 
 func (s recoverySource) authorize() (recoveryGuard, error) {
@@ -257,9 +283,9 @@ func (g recoveryGuard) current() bool {
 		return false
 	}
 	if g.realm != "" {
-		return now.policy.Identity == g.policy.Identity
+		return now.policy.Identity == g.policy.Identity && g.designation.current()
 	}
-	return (accessControl{path: g.source.Access, scope: g.source.Scope}).current(g.caller)
+	return (accessControl{path: g.source.Access, scope: g.source.Scope}).current(g.caller) && g.designation.current()
 }
 
 func (g recoveryGuard) containsSecrets(raw []byte) bool {

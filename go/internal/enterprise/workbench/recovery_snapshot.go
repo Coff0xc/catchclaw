@@ -273,6 +273,9 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 		if err := ledger.restore(context.Background(), tx, s.access, state); err != nil {
 			return errRecoveryInvalid
 		}
+		if err := guard.designation.captureAudit(ledger); err != nil {
+			return err
+		}
 		actual, err := encodeSnapshot(tx)
 		if err != nil || !bytes.Equal(raw, actual) {
 			return errRecoveryInvalid
