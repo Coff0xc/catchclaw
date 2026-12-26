@@ -161,7 +161,7 @@ func (b recoveryBlock) valid(scope boundary) bool {
 	switch string(b.name) {
 	case string(metadata):
 		var h workspaceHeader
-		return len(b.rows) == 1 && string(b.rows[0].key) == "format" && recoveryRecord(b.rows[0].value, &h) && h.Schema == storeSchema && h.Scope == scope
+		return len(b.rows) == 1 && string(b.rows[0].key) == "format" && recoveryRecord(b.rows[0].value, &h) && h.validSchema() && h.Scope == scope
 	case string(originals):
 		return len(b.rows) <= maxReports
 	case string(analysisBucket):

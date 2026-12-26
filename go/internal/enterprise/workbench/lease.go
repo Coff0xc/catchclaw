@@ -14,10 +14,11 @@ import (
 // Neither the principal nor the journal serializes this unexported field.
 // The original bearer token is never retained here.
 type accessLease struct {
-	digest   string
-	expires  time.Time
-	canceled <-chan struct{}
-	scope    boundary
+	federated bool
+	digest    string
+	expires   time.Time
+	canceled  <-chan struct{}
+	scope     boundary
 
 	scheduler *session
 	grant     uint64
@@ -67,11 +68,14 @@ func assignmentRevision(u credential, modified time.Time) string {
 }
 
 func (a accessControl) operatorRevisions() map[string]string {
+	if a.directory != nil {
+		return a.directoryOperators()
+	}
 	if a.path == "" {
 		return nil
 	}
 	p, modified, err := a.versionedPolicy()
-	if err != nil {
+	if err != nil || p.Identity != "" {
 		return nil
 	}
 	now := time.Now()
@@ -92,6 +96,9 @@ func (a accessControl) currentBinding(p principal, assignee, revision string) bo
 	if l == nil || l.scheduler != nil || l.scope != a.scope || l.digest == "" {
 		return false
 	}
+	if a.directory != nil {
+		return a.currentIdentity(p, assignee, revision)
+	}
 	var policy accessPolicy
 	var modified time.Time
 	var err error
@@ -100,7 +107,7 @@ func (a accessControl) currentBinding(p principal, assignee, revision string) bo
 	} else {
 		policy, err = readPolicy(a.path)
 	}
-	if err != nil || policy.Scope != l.scope {
+	if err != nil || policy.Scope != l.scope || policy.Identity != "" || l.federated {
 		return false
 	}
 	select {
@@ -191,6 +198,9 @@ func (w *guardedResponse) WriteHeader(code int) {
 		w.denied = true
 		for _, key := range []string{"Content-Disposition", "Content-Length", "Content-Type"} {
 			w.Header().Del(key)
+		}
+		if w.access.directory != nil {
+			w.Header().Set("X-CatchClaw-Identity", "oidc")
 		}
 		requireSignIn(w.ResponseWriter)
 		return

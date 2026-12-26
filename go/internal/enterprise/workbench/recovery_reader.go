@@ -90,6 +90,14 @@ func runRecoveryReader(in io.Reader, out io.Writer) error {
 }
 
 func (s recoverySource) closedSnapshot() ([]byte, error) {
+	policy, err := readPolicy(s.Access)
+	if err != nil || policy.Scope != s.Scope {
+		return nil, errRecoveryAccess
+	}
+	access, err := openAccess(s.Access, policy)
+	if err != nil {
+		return nil, errRecoveryAccess
+	}
 	info, err := s.sourceInfo(localJournalFile)
 	if err != nil {
 		return nil, err
@@ -121,7 +129,7 @@ func (s recoverySource) closedSnapshot() ([]byte, error) {
 		err = db.View(func(tx *bolt.Tx) error {
 			meta := tx.Bucket(metadata)
 			var h workspaceHeader
-			if meta == nil || !recoveryRecord(meta.Get([]byte("format")), &h) || h.Schema != storeSchema || h.Scope != s.Scope {
+			if meta == nil || !recoveryRecord(meta.Get([]byte("format")), &h) || !h.matchesIdentity(access) || h.Scope != s.Scope {
 				return errRecoveryInvalid
 			}
 			valid := true
@@ -141,7 +149,7 @@ func (s recoverySource) closedSnapshot() ([]byte, error) {
 			}
 			// Check policy scope and reconstruct original projections even if a
 			// local caller tried to invoke the private pipe endpoint directly.
-			ws := session{current: indexWorkspace(Workspace{Mode: "synthetic"}, nil), access: accessControl{path: s.Access, scope: s.Scope}}
+			ws := session{current: indexWorkspace(Workspace{Mode: "synthetic"}, nil), access: access}
 			return ws.restore(tx)
 		})
 	}

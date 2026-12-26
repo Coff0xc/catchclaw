@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
-	"strings"
+	"slices"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -78,14 +80,17 @@ type credential struct {
 }
 
 type accessPolicy struct {
-	Schema string       `json:"schema"`
-	Scope  boundary     `json:"scope"`
-	Users  []credential `json:"users"`
+	Schema   string       `json:"schema"`
+	Scope    boundary     `json:"scope"`
+	Users    []credential `json:"users"`
+	Identity string       `json:"identity,omitempty"`
 }
 
 type accessControl struct {
-	path  string
-	scope boundary
+	identityFile string
+	directory    *identity.Client
+	path         string
+	scope        boundary
 }
 
 func (p principal) can(permission string) bool {
@@ -128,7 +133,7 @@ func readPolicy(path string) (accessPolicy, error) {
 	}
 	buf, err := io.ReadAll(io.LimitReader(f, maxPolicy+1))
 	if err != nil || len(buf) > maxPolicy || !utf8.Valid(buf) || ingest.DecodeDocument(buf, &policy) != nil ||
-		policy.Schema != accessSchema || !policy.Scope.valid() || len(policy.Users) == 0 || len(policy.Users) > 256 {
+		policy.Schema != accessSchema || !validIdentityFile(policy.Identity) || !policy.Scope.valid() || len(policy.Users) == 0 || len(policy.Users) > 256 {
 		return policy, errors.New("invalid local access policy")
 	}
 	// Accept only the exact, versioned wire representation, preventing aliases
@@ -184,8 +189,11 @@ func (a accessControl) assignees() []string {
 	if a.path == "" {
 		return nil
 	}
+	if a.directory != nil {
+		return slices.Sorted(maps.Keys(a.directoryOperators()))
+	}
 	p, err := readPolicy(a.path)
-	if err != nil || a.scope != p.Scope {
+	if err != nil || p.Identity != "" || a.scope != p.Scope {
 		return nil
 	}
 	var names []string
@@ -207,15 +215,17 @@ func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 	if a.path == "" {
 		return principal{Name: "local", Role: "admin"}, true
 	}
-	token, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-	if !ok || len(req.Header.Values("Authorization")) != 1 || len(token) < 26 || len(token) > 256 || strings.ContainsAny(token, " \t\r\n") {
+	digest, ok := bearerDigest(req)
+	if !ok {
 		return principal{}, false
+	}
+	if a.directory != nil {
+		return a.identityPrincipal(digest, req.Context().Done())
 	}
 	policy, err := readPolicy(a.path)
-	if err != nil || policy.Scope != a.scope {
+	if err != nil || policy.Identity != "" || policy.Scope != a.scope {
 		return principal{}, false
 	}
-	digest := evidence.HashBytes([]byte(token))
 	now := time.Now()
 	for _, u := range policy.Users {
 		if u.Digest == digest && !u.Revoked && now.Before(u.Expires) {
@@ -232,7 +242,14 @@ func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 func (s *session) guard(permission string, handle http.HandlerFunc) http.HandlerFunc {
 	return func(res http.ResponseWriter, req *http.Request) {
 		p, ok := s.access.authenticate(req)
+		if s.access.directory != nil {
+			defer s.pinIdentity()
+			ok = s.pinIdentity() && ok
+		}
 		if !ok {
+			if s.access.directory != nil {
+				res.Header().Set("X-CatchClaw-Identity", "oidc")
+			}
 			requireSignIn(res)
 			return
 		}
