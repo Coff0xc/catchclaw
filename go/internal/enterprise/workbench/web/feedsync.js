@@ -22,6 +22,41 @@ function feedLabel(key) {
   return reason(key);
 }
 
+// One read for the whole table, including later client-side pages. Never
+// resolve a comparison, or pair rows from two different feed revisions.
+async function feedCheckLookup(data) {
+  if (data.scenario) return {reason:"preview"};
+  if (!workspace.checks) return {reason:"scope_changed"};
+  try {
+    const v = await fetchJSON("/api/checks");
+    const nav = v.source_navigation;
+    if (!nav || !data.revision || nav.revision !== data.revision) return {reason:"view_changed"};
+    return nav;
+  } catch {
+    return {reason:"unavailable"};
+  }
+}
+
+function feedCheckCell(lookup, group, row) {
+  const cell = make("span",copy("Checking…","核对中…"));
+  lookup.then(nav => {
+    const target = nav[group]?.[row.index];
+    if (nav.reason || !target?.ref) {
+      const why = nav.reason || target?.reason || "unavailable";
+      cell.dataset.checkTarget = why;
+      cell.textContent = sourceCheckReason(why);
+      return;
+    }
+    const lead = group === "leads";
+    const text = lead ? copy("View pending lead","查看待认领项") : copy("View this check","查看本轮任务");
+    const a = link(text,"#checks/source/"+target.ref,"case-link");
+    a.setAttribute("aria-label",text+" · "+row.value.endpoint_id);
+    cell.dataset.checkTarget = lead ? "lead" : "task";
+    cell.replaceChildren(a);
+  });
+  return cell;
+}
+
 function feedPage(data) {
   const scenarios=[
     ["default",copy("One window","一个完整窗口")],
@@ -75,16 +110,26 @@ function feedPage(data) {
     windows.append(gap);
   }
   wrap.append(windows);
+  const lookup=feedCheckLookup(data);
+  const indexed=(value,index)=>({value,index});
+  const locate=copy("Current check","定位检查");
   const routes=panel(copy("Registered endpoints","已登记入口"));
   routes.classList.add("feed-routes","verify");
-  routes.append(resultTable([t.ingress,t.owner,t.result,copy("Recommended contact","建议接手人")],r.routes,v=>[
-    richCell(v.endpoint_id,v.binding_id),v.owner,richCell(status(v.decision),v.reason==="expected"?"":feedLabel(v.reason)),v.decision==="expected"?"—":v.assignee]));
+  routes.append(make("p",copy("Open a matching check to compare its result and timing. A match never supplies missing evidence.",
+    "打开对应任务可对照结果和时间。定位不会补入缺失的证据。"),"muted"),
+    resultTable([t.ingress,t.owner,t.result,copy("Recommended contact","建议接手人"),locate],r.routes.map(indexed),row=>{
+      const v=row.value;
+      return [richCell(v.endpoint_id,v.binding_id),v.owner,richCell(status(v.decision),v.reason==="expected"?"":feedLabel(v.reason)),
+        v.decision==="expected"?"—":v.assignee,feedCheckCell(lookup,"routes",row)];
+    }));
   wrap.append(routes);
   if(r.leads.length) {
     const leads=panel(copy("Separate ownership review","清单外线索"));
     leads.classList.add("feed-leads","verify");
-    leads.append(resultTable([t.ingress,copy("Observed","观测时间"),copy("Ownership team","认领团队")],r.leads,v=>[
-      richCell(v.endpoint_id,v.binding_id),time(v.observed_at),v.owner]));
+    leads.append(resultTable([t.ingress,copy("Observed","观测时间"),copy("Ownership team","认领团队"),locate],r.leads.map(indexed),row=>{
+      const v=row.value;
+      return [richCell(v.endpoint_id,v.binding_id),time(v.observed_at),v.owner,feedCheckCell(lookup,"leads",row)];
+    }));
     wrap.append(leads);
   }
   return wrap;

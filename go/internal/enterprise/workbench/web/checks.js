@@ -28,7 +28,75 @@ function checkLabels() {
   };
 }
 
+function sourceCheckReason(key) {
+  const words = {
+    preview:["Comparison only. Return to the current result.","独立对照，请返回当前结果。"],
+    scope_changed:["Outside this check scope","不在当前检查范围内"],
+    view_changed:["This selection has changed. Start again from Source windows.","原定位已失效，请从来源同步重新查看。"],
+    incomplete:["Source window incomplete or stale","来源窗口不完整或已过期"],
+    check_revoked:["Check authorization inactive","检查授权已失效"],
+    source_revoked:["Source access expired or withdrawn","分页来源授权已到期或撤销"],
+    not_started:["No check has run yet","尚未发起检查"],
+    source_changed:["Different sources or providers","来源或提供方不一致"],
+    window_changed:["Different check window","当前检查的时间窗口不同"],
+    expired:["Outside the check validity period","不在任务有效期内"],
+    binding_changed:["Binding, owner or observation differs","绑定、归属或观测不一致"],
+    version_changed:["Gateway revision missing or different","网关生效版本缺失或不同"],
+    claimed:["Already claimed in Checks","检查任务中已认领"],
+    not_pending:["No lead awaiting confirmation","没有可认领的线索"],
+    unavailable:["Current check unavailable","当前任务不可用"]
+  };
+  return copy(...(Object.hasOwn(words,key) ? words[key] : words.unavailable));
+}
+
+// A new GET has already rechecked read access and resolved the current round.
+// Never infer a case from the endpoint name or accept a task ID from the URL.
+function sourceCheckPage(v, ref) {
+  const t=strings[lang], nav=v.source_navigation;
+  const {wrap,head}=page(copy("Check matched to a source window","来源窗口对应的检查"),
+    copy("Read-only comparison. Submit receipts and confirm ownership separately in Checks.",
+      "此页只读。补入回执和核对归属需在检查任务中单独操作。"));
+  head.append(link(copy("Source windows","来源同步"),"#feedsync","case-link"),
+    link(copy("All checks","全部检查任务"),"#checks","case-link"));
+  const match=ref && !nav?.reason && [...(nav?.routes||[]),...(nav?.leads||[])].find(item=>item.ref===ref);
+  const task=match?.task_id && v.tasks?.find(item=>item.id===match.task_id && item.grant===v.grant && v.links[item.id]);
+  const lead=match?.lead_id && v.leads?.find(item=>item.id===match.lead_id && item.status==="pending" && item.claimable);
+  if (!v.authorized || !(task || lead)) {
+    const why=!v.authorized ? "check_revoked" : nav?.reason || "view_changed";
+    const note=make("p",sourceCheckReason(why),"notice");
+    note.dataset.checkFocus=why;
+    note.setAttribute("role","alert");
+    wrap.append(note);
+    return wrap;
+  }
+  const row=task||lead, labels=checkLabels();
+  const box=panel(row.subject);
+  box.dataset.checkFocus=task?"task":"lead";
+  box.append(attributes([[t.scope,scope(v.scope)],[t.cycle,v.round],
+    [copy("Binding","绑定"),row.binding_id],[copy("Route","路由"),row.route_ref],[t.owner,row.owner]]));
+  if (task) {
+    box.append(resultTable([t.source,t.at,t.known,t.result],[
+      [copy("Source windows","来源同步"),time(nav.at),time(nav.known_at),status(match.decision)],
+      [copy("Current check","当前任务"),time(task.at),time(task.known_at),status(task.decision)]
+    ],cells=>cells));
+    const explanation=Object.hasOwn(labels,task.reason)?labels[task.reason]:reason(task.reason);
+    box.append(make("p",explanation),attributes([[t.labels.effective_revision,task.revision],
+      [copy("Check assignee","任务接手人"),task.assignee],[copy("Task reference","任务引用"),task.id]]),
+      resultTable([t.source,copy("Receipt","回执"),copy("Requested from","接收来源")],task.requests,
+        req=>[t.roles[req.role]||req.role,translated(labels,req.status),req.assignee]),
+      link(t.details,"#case/"+v.links[task.id],"action"));
+  } else {
+    box.append(make("p",copy("This lead is still unclaimed. It has no registered case in this round.",
+      "该线索仍待认领，本轮没有对应的登记案件。")),
+      attributes([[t.result,labels.pending],[t.source,lead.provider],
+        [copy("Last observed","最近观测"),time(lead.last_seen)],[copy("Lead reference","线索引用"),lead.id]]));
+  }
+  wrap.append(box);
+  return wrap;
+}
+
 function checkPage(v) {
+  if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
   const canEdit = permitted("operate");
   function explanation(value) {

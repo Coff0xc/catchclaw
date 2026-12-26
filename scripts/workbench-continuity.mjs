@@ -6,6 +6,7 @@ import { join } from "node:path";
 // same observation time and disposition, even on a different page.
 export async function continuityJourney(h) {
   await advisoryCorrection(h);
+  await sourceNavigation(h);
 }
 
 async function advisoryCorrection({ runtime, samples, stage, serve, leave, navigate, upload, lookup, wait,
@@ -75,5 +76,65 @@ async function advisoryCorrection({ runtime, samples, stage, serve, leave, navig
   const result=await totals();
   assert.deepEqual(result,[1,2,0,0]);
   report.cases.advisoryCorrection={held:3,corrected:result,originalRetained:true};
+  await leave();
+}
+
+async function sourceNavigation({ stage, serve, leave, navigate, wait, api, textOf, exists, matrix, js,
+                                  rows, click, sampleModule, compareScenario, report }) {
+  stage("Read-only source gaps, current task, claim and round changes");
+  await serve();
+  const all=()=>api("/api/checks");
+  const target=name=>"[data-check-target="+name+"]";
+  const focus=name=>"[data-check-focus="+name+"]";
+  await sampleModule("feedsync",rows(target("not_started"),6));
+  assert.equal((await all()).round,0);
+  await navigate("checks");
+  await click("[data-check=change]");
+  await wait("first check",exists("[data-check=claim]"));
+  const first=await all();
+  assert(!first.enabled);
+  await navigate("feedsync");
+  await wait("five tasks and one lead",rows(target("task"),5)+" && "+rows(target("lead"),1));
+  await click(target("task")+' a[aria-label$="unobserved-mcp"]');
+  await wait("scoped task",exists(focus("task")));
+  const old=await js("location.hash.slice(1)");
+  const missing=first.tasks.find(t=>t.subject==="unobserved-mcp");
+  await matrix("source-check",[1280,320],async()=>{
+    const page=await textOf(focus("task"));
+    assert.match(page,/12:01/);
+    assert.match(page,/12:02/);
+    assert(await js(exists(focus("task")+' a[href="#case/'+first.links[missing.id]+'"]')));
+    assert(!await js(exists("[data-check=claim],[data-check=enable]")));
+  });
+  await navigate("feedsync");
+  await wait("lead link",exists(target("lead")+" a"));
+  await click(target("lead")+" a");
+  await wait("unclaimed record",exists(focus("lead")));
+  assert.match(await textOf(focus("lead")),/candidate-mcp/);
+  assert(!await js(exists('main [data-check=claim],main a[href^="#case/"]')));
+  assert.deepEqual((await all()).coverage,first.coverage);
+  await click('main a[href="#checks"]');
+  await wait("explicit claim",exists("[data-check=claim]"));
+  await click("[data-check=claim]");
+  await wait("new denominator","document.querySelector('.stats strong')?.innerText.endsWith(' / 6')");
+  const claimed=await all();
+  assert.equal(claimed.coverage.total,6);
+  assert.equal(claimed.coverage.unclaimed,0);
+  await navigate(old);
+  await wait("outdated target",exists(focus("view_changed")));
+  assert(!await js(exists('main a[href^="#case/"]')));
+  await navigate("feedsync");
+  await wait("claimed lead",exists(target("claimed")));
+  await compareScenario("feedsync","interrupted",exists(target("preview")));
+  assert(!await js(exists('a[href^="#checks/source/"]')));
+  await navigate("checks");
+  await wait("repair available",exists("[data-check=repair]"));
+  await click("[data-check=repair]");
+  await wait("profile changed",exists("[data-check=follow]"));
+  await navigate("feedsync");
+  await wait("observation mismatch",rows(target("window_changed"),5)+" || "+rows(target("window_changed"),6));
+  assert(!await js(exists('a[href^="#checks/source/"]')));
+  assert(!(await all()).enabled);
+  report.cases.sourceNavigation={tasks:5,leads:1,oldLinkRejected:true,noScheduling:true};
   await leave();
 }
