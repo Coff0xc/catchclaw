@@ -101,6 +101,47 @@ function briefButton(id) {
   return triggerButton;
 }
 
+function advisoryCoverage(wrap,picker,data) {
+  if (!data.supply_total) return;
+  const rows=data.unmatched||[];
+  const linked=data.supply_total-rows.length;
+  picker.append(make("p",copy(
+    `Workspace supply cases · ${data.supply_total} total · ${linked} linked to advisories · ${rows.length} unmatched`,
+    `工作区供应链案件 · 共 ${data.supply_total} 项 · 已关联公告 ${linked} 项 · 未匹配 ${rows.length} 项`),"muted"));
+  if (!rows.length) return;
+  const section=make("details",undefined,"panel panel-inner advisory-unmatched");
+  section.open=rows.length<=3;
+  section.append(make("summary",copy("Cases without an exact advisory match","尚未匹配公告的案件")+" · "+rows.length),
+    make("p",copy("These cases sit outside all advisory totals. Check each deployment’s binding and supplier evidence.",
+      "以下案件单独列出，未计入任何公告。请逐案核实部署绑定和供应商依据。"),"muted"));
+  for (const item of rows) {
+    const row=make("div",undefined,"actions");
+    row.dataset.case=item.case_id;
+    const open=link(item.subject,"#case/"+item.case_id,"case-link");
+    open.title=item.case_id;
+    const reason=item.reason==="advisory_id_missing" ? copy("Missing advisory ID","缺少公告编号") :
+      copy("Exact match unconfirmed","缺少精确匹配依据");
+    row.append(open,make("small",reason+" · "+item.case_id.slice(0,12)));
+    section.append(row);
+  }
+  wrap.append(section);
+}
+
+function advisoryCounts(group) {
+  const t=strings[lang];
+  const fields=[
+    ["total",copy("Deployments","部署")],
+    ["affected",copy("Affected incl. reopened","受影响（含重开）")],
+    ["pending",t.pending],
+    ["ready",t.status.ready_to_close],
+    ["monitoring",copy("Monitoring","持续观察")]
+  ];
+  const row=statCards(fields.map(([key,label])=>[label,group[key]??t.notRecorded]));
+  row.classList.add("advisory-counts");
+  fields.forEach(([key],i)=>{row.children[i].dataset.disposition=key;});
+  return row;
+}
+
 function advisoryPage(data, selected) {
   const t = strings[lang];
   const {wrap} = page(copy("Supplier advisories","供应链公告"),copy(
@@ -138,8 +179,9 @@ function advisoryPage(data, selected) {
   }
   picker.append(actions);
   wrap.append(picker);
+  advisoryCoverage(wrap,picker,data);
   if (!active) {
-    if(!data.next || !permitted("operate")) picker.append(make("p",copy("No matched bulletin. Import a synthetic supply report.", "尚无匹配公告，请导入合成供应链报告。"),"muted"));
+    if (!data.supply_total && (!data.next || !permitted("operate"))) picker.append(make("p",copy("No matched bulletin.","尚无匹配公告。"),"muted"));
     return wrap;
   }
   const summary=panel(active.advisory_id+" · "+active.product_ref);
@@ -152,14 +194,18 @@ function advisoryPage(data, selected) {
     [copy("Source observed","来源观测"),time(active.vendor_at)],
     [copy("Vendor evidence cutoff","厂商声明取证截止时间"),time(active.vendor_known_at)],
     [copy("Listed releases","公告列明版本"),versions.childNodes.length?versions:t.notRecorded]]));
-  wrap.append(summary,statCards([[copy("Deployments","部署"),active.total],[copy("Affected incl. reopened","受影响（含重开）"),active.affected],
-    [t.pending,active.pending],[t.status.ready_to_close,active.ready]]));
+  wrap.append(summary,advisoryCounts(active));
   const list=make("section",undefined,"panel panel-inner");
   list.classList.add("advisory-work");
   list.append(make("h2",copy("Actions by deployment","逐部署处置")));
+  if (active.monitoring) list.append(make("p",copy(
+    "Keep monitoring vendor-fixed and unaffected versions. A closure recommendation requires independent verification.",
+    "厂商列为已修复或不受影响的版本仍需持续观察。建议关单须先通过独立复核。"),"muted"));
   if(active.reopened) list.append(make("p",t.reopened+" · "+active.reopened,"notice"));
   for(const d of active.deployments) {
     const block=make("article",undefined,"deployment");
+    block.dataset.case=d.case_id;
+    block.dataset.action=d.action;
     const heading=make("div",undefined,"panel-title");
     heading.append(link(d.deployment_id,"#case/"+d.case_id,"case-link"),status(d.decision));
     const facts=make("div",undefined,"deployment-facts");

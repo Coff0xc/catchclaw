@@ -48,10 +48,7 @@ func (s *session) advisoryList(res http.ResponseWriter, _ *http.Request) {
 			}
 		}
 	}
-	writeJSON(res, struct {
-		Groups []advisoryView `json:"groups"`
-		Next   string         `json:"next,omitempty"`
-	}{w.advisories(), next})
+	writeJSON(res, w.advisoryCoverage(next))
 }
 
 func exercise(stage string) ([]Artifact, error) {
