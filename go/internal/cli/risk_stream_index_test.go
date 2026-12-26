@@ -176,6 +176,9 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 		return raw
 	}
 	reference := query()
+	if !bytes.Equal(query("--checked-digest"), reference) {
+		t.Fatal("checked digest changed the unindexed page")
+	}
 	other := policy
 	other.Sources = slices.Clone(policy.Sources)
 	other.Sources[0].ID = "different-source"
@@ -189,6 +192,8 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 		t.Fatalf("failed build: %s %v", data, err)
 	}
 	for _, flags := range [][]string{nil, {"--event-index"}, {"--read-segments"}, {"--preload-task-index-mib", "1"},
+		{"--checked-digest"}, {"--checked-digest", "--event-index"}, {"--checked-digest", "--read-segments"},
+		{"--checked-digest", "--preload-task-index-mib", "1"},
 		{"--reuse-tail"}, {"--reuse-tail", "--read-segments"}, {"--reuse-tail", "--preload-task-index-mib", "1"}} {
 		if !bytes.Equal(query(flags...), reference) {
 			t.Fatal("alternative task reader changed CLI output")
@@ -204,6 +209,13 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 		args := []string{"--at", "2026-12-20T10:10:00Z", "--task", "T-17", "--reuse-tail"}
 		if _, err := invoke(append(args, flags...)...); err == nil {
 			t.Fatal("combined incompatible reuse flags")
+		}
+	}
+	for _, flags := range [][]string{{"--reuse-tail"}, {"--checkpoint"}, {"--input", "-"}, {"--full-report"},
+		{"--build-task-index"}, {"--build-checkpoint"}, {"--repack-checkpoint"}} {
+		args := []string{"--at", "2026-12-20T10:10:00Z", "--task", "T-17", "--checked-digest"}
+		if page, err := invoke(append(args, flags...)...); err == nil || len(page) != 0 {
+			t.Fatal("accepted incompatible checked digest flags", flags)
 		}
 	}
 	// Only the disposable index in this temporary store is damaged.

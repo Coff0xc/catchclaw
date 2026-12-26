@@ -157,6 +157,13 @@ func (layout *reportLayout) project(dst, src reflect.Value) {
 }
 
 func canonicalReport(r verification.BehaviorReport) ([]byte, error) {
+	return encodeReport(r, nil)
+}
+
+func encodeReport(r verification.BehaviorReport, timing *QueryTiming) ([]byte, error) {
+	if timing != nil {
+		timing.DigestPath = "fallback"
+	}
 	layout := reportFields()
 	if layout == nil {
 		return evidence.CanonicalValue(r)
@@ -175,11 +182,14 @@ func canonicalReport(r verification.BehaviorReport) ([]byte, error) {
 	if bytes.Contains(raw, []byte(`\u2028`)) || bytes.Contains(raw, []byte(`\u2029`)) || bytes.Contains(raw, []byte(`\ufffd`)) {
 		return evidence.CanonicalValue(r)
 	}
+	if timing != nil {
+		timing.DigestPath = "checked"
+	}
 	return bytes.TrimSuffix(raw, []byte{'\n'}), nil
 }
 
-func reportDigest(r verification.BehaviorReport) (string, error) {
-	raw, err := canonicalReport(r)
+func reportDigest(r verification.BehaviorReport, timing *QueryTiming) (string, error) {
+	raw, err := encodeReport(r, timing)
 	if err != nil {
 		return "", err
 	}

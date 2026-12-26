@@ -133,7 +133,8 @@ func TestRiskStreamCitationsCLI(t *testing.T) {
 		args := []string{"stream", "--policy", config, "--db", path, "--environment", "prod-sim", "--region", "eu-demo", "--connector", "refund-shared",
 			"--task", "T-17", "--at", at.Format(time.RFC3339), "--known-at", known.Format(time.RFC3339)}
 		var reference []byte
-		for _, flags := range [][]string{nil, {"--reuse-tail"}, {"--checkpoint"}, {"--event-index", "--compare-full"}} {
+		for _, flags := range [][]string{nil, {"--checked-digest"}, {"--reuse-tail"}, {"--checkpoint"},
+			{"--event-index", "--compare-full"}, {"--event-index", "--checked-digest", "--compare-full"}} {
 			var out bytes.Buffer
 			if err := runRisk(append(args, flags...), &out, io.Discard); err != nil {
 				t.Fatal(err)

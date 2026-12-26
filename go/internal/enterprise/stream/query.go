@@ -51,18 +51,37 @@ type QueryTiming struct {
 	// include waiting behind concurrent readers of this same store.
 	SegmentDirectory time.Duration `json:"segment_directory_ns,omitempty"`
 	SegmentPayload   time.Duration `json:"segment_payload_ns,omitempty"`
-	// SourceWait and SourceRead are subsets of Sources. TailWait,
-	// TailRead and TailCheck are subsets of Relationships.
-	SourceWait time.Duration `json:"source_wait_ns,omitempty"`
-	SourceRead time.Duration `json:"source_read_ns,omitempty"`
-	TailState  string        `json:"tail_state,omitempty"`
-	TailWait   time.Duration `json:"tail_wait_ns,omitempty"`
-	TailRead   time.Duration `json:"tail_read_ns,omitempty"`
-	TailCheck  time.Duration `json:"tail_check_ns,omitempty"`
+	// Disjoint subsets of Sources. ReplayObservations is counted only
+	// for an explicit full comparison, before the evaluator filters rows.
+	SourceWait         time.Duration `json:"source_wait_ns,omitempty"`
+	SourceRead         time.Duration `json:"source_read_ns,omitempty"`
+	Coverage           time.Duration `json:"coverage_ns,omitempty"`
+	Configuration      time.Duration `json:"configuration_ns,omitempty"`
+	ReplayObservations int           `json:"replay_observations,omitempty"`
+	// Disjoint subsets of Relationships. TaskDirectory and TaskPayload
+	// measure ordinary packed reads only. Selection includes any tail work,
+	// graph extension and fallback to the original event index.
+	TaskDirectory time.Duration `json:"task_directory_ns,omitempty"`
+	TaskPayload   time.Duration `json:"task_payload_ns,omitempty"`
+	Selection     time.Duration `json:"selection_ns,omitempty"`
+	TailState     string        `json:"tail_state,omitempty"`
+	TailWait      time.Duration `json:"tail_wait_ns,omitempty"`
+	TailRead      time.Duration `json:"tail_read_ns,omitempty"`
+	TailCheck     time.Duration `json:"tail_check_ns,omitempty"`
 	// Page construction runs after QueryWithOptions. ReportDigest is
 	// included in FirstPage and measures the full canonical report hash.
 	FirstPage    time.Duration `json:"first_page_ns,omitempty"`
 	ReportDigest time.Duration `json:"report_digest_ns,omitempty"`
+	DigestPath   string        `json:"digest_path,omitempty"`
+	// JSON is recorded by the caller around encoding the finished page.
+	JSON time.Duration `json:"json_ns,omitempty"`
+}
+
+func (t *QueryTiming) start() time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return time.Now()
 }
 
 // QueryWithOptions can explicitly bypass the packed task read model. The old
@@ -92,20 +111,25 @@ func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt t
 	}
 	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
 	var result Snapshot
-	if options.Timing != nil {
-		*options.Timing = QueryTiming{}
+	timing := options.Timing
+	if timing != nil {
+		*timing = QueryTiming{}
 	}
 	err := s.db.View(func(tx *bolt.Tx) error {
-		start := time.Now()
+		start := timing.start()
 		generation := tx.Bucket(metaBucket).Sequence()
-		visible, err := s.visibleRuns(ctx, tx, generation, knownAt, options.Timing)
+		visible, err := s.visibleRuns(ctx, tx, generation, knownAt, timing)
 		if err != nil {
 			return err
 		}
 		selected, positions := slices.Clone(visible.batches), visible.positions
+		coverageStart := timing.start()
 		gaps, err := s.activeGaps(ctx, tx, at, knownAt)
 		if err != nil {
 			return err
+		}
+		if timing != nil {
+			timing.Coverage = time.Since(coverageStart)
 		}
 		var full []ingest.Batch
 		if compare {
@@ -113,24 +137,35 @@ func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt t
 			if err := loadReplay(ctx, tx, full, positions, true); err != nil {
 				return err
 			}
+			if timing != nil {
+				for i := range full {
+					timing.ReplayObservations += len(full[i].Observations)
+				}
+			}
 		}
+		configStart := timing.start()
 		if err := loadReplay(ctx, tx, selected, positions, false); err != nil {
 			return err
 		}
-		selectStart := time.Now()
+		selectStart := timing.start()
+		if timing != nil {
+			timing.Configuration = selectStart.Sub(configStart)
+		}
 		var count int
 		var matched bool
 		var candidate taskCandidate
+		var key relationKey
 		path := "event"
 		if !options.EventOnly {
-			key := relation('t', task)
-			candidate = s.taskBlock(ctx, tx, key, options.ReadSegments)
+			key = relation('t', task)
+			candidate = s.timedTaskBlock(ctx, tx, key, options.ReadSegments, timing)
 			candidate.reuse = reuse
-			if len(candidate.raw) > 0 {
-				count, matched = candidate.selectBlock(ctx, tx, key, at, visible, selected, options.Timing)
-				if matched {
-					path = candidate.method
-				}
+		}
+		selectionStart := timing.start()
+		if len(candidate.raw) > 0 {
+			count, matched = candidate.selectBlock(ctx, tx, key, at, visible, selected, timing)
+			if matched {
+				path = candidate.method
 			}
 		}
 		if err := ctx.Err(); err != nil {
@@ -142,14 +177,15 @@ func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt t
 				return err
 			}
 		}
-		ruleStart := time.Now()
+		ruleStart := timing.start()
 		report, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, selected)
 		if err != nil {
 			return err
 		}
-		if timing := options.Timing; timing != nil {
+		if timing != nil {
 			timing.Path, timing.Sources = path, selectStart.Sub(start)
 			timing.Relationships, timing.Evaluation = ruleStart.Sub(selectStart), time.Since(ruleStart)
+			timing.Selection = ruleStart.Sub(selectionStart)
 			timing.SegmentDirectory, timing.SegmentPayload = candidate.directory, candidate.payload
 		}
 		if compare {
@@ -222,7 +258,7 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	}
 	// Coalesce concurrent misses after a write. A reader with an older
 	// transaction cannot reuse a snapshot from another generation.
-	wait := time.Now()
+	wait := timing.start()
 	s.visibleMu.Lock()
 	defer s.visibleMu.Unlock()
 	if timing != nil {
@@ -242,7 +278,7 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 		s.visible.Store(visible)
 		return visible, nil
 	}
-	start := time.Now()
+	start := timing.start()
 	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff)
 	if timing != nil {
 		timing.SourceRead = time.Since(start)
@@ -440,11 +476,14 @@ func (s Snapshot) FirstPage() (Page, error) {
 	return s.firstPage(nil, false)
 }
 
-func (s Snapshot) firstPage(timing *QueryTiming, reuse bool) (Page, error) {
-	var start time.Time
-	if timing != nil {
-		start = time.Now()
-	}
+// FirstPageWithTiming isolates the checked report layout from query options.
+// It never reads the store, reuses a tail or changes the selected evidence.
+func (s Snapshot) FirstPageWithTiming(timing *QueryTiming, checked bool) (Page, error) {
+	return s.firstPage(timing, checked)
+}
+
+func (s Snapshot) firstPage(timing *QueryTiming, checked bool) (Page, error) {
+	start := timing.start()
 	r := s.Report
 	out := Page{Schema: firstPageSchema, Generation: s.Generation, RootTaskID: r.RootTaskID,
 		TenantID: r.TenantID, Region: r.Region, Scope: r.Scope,
@@ -458,14 +497,14 @@ func (s Snapshot) firstPage(timing *QueryTiming, reuse bool) (Page, error) {
 		}
 		out.Evidence = append(out.Evidence, ref)
 	}
-	var hashing time.Time
+	hashing := timing.start()
 	if timing != nil {
-		hashing = time.Now()
+		timing.DigestPath, timing.JSON = "reference", 0
 	}
 	var digest string
 	var err error
-	if reuse {
-		digest, err = reportDigest(r)
+	if checked {
+		digest, err = reportDigest(r, timing)
 	} else {
 		digest, err = evidence.HashValue(r)
 	}

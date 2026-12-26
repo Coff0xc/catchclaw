@@ -65,6 +65,7 @@ func measureCheckpointBuild(t *testing.T, variable string, repack bool) {
 type checkpointSamples struct {
 	Mode           string                     `json:"mode"`
 	Visibility     string                     `json:"visibility,omitempty"`
+	DigestMode     string                     `json:"digest_mode,omitempty"`
 	Seed           uint64                     `json:"seed"`
 	Workers        int                        `json:"workers"`
 	Go             string                     `json:"go"`
@@ -99,7 +100,29 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		t.Skip("select an independently copied synthetic database")
 	}
 	mode := os.Getenv("CATCHCLAW_REFUND_CHECKPOINT_MODE")
+	digest := os.Getenv("CATCHCLAW_REFUND_DIGEST")
+	visibility := os.Getenv("CATCHCLAW_REFUND_VISIBILITY")
+	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
+	prepare := os.Getenv("CATCHCLAW_REFUND_PREPARE_DYNAMIC") == "1"
+	if err := refundPhaseSettings(mode, digest, visibility, reuse, prepare); err != nil {
+		t.Fatal(err)
+	}
 	_, policy := readRefundPolicy(t)
+	if mode == "phase-replay" {
+		seed, err := strconv.ParseUint(os.Getenv("CATCHCLAW_REFUND_CHECKPOINT_SEED"), 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store, err := stream.Open(path, policy, refundScope, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		id := refundPhaseTasks(seed)[0]
+		t.Logf("mode=phase-replay seed=%d slot=0 task=%s", seed, scaleTask(id))
+		checkRefundPhaseReplay(t, store, id, mixedBase+mixedWrites, 1_000_109)
+		return
+	}
 	if mode == "verify" {
 		checkEveryRefundPage(t, path)
 		checkCheckpointSize(t, path)
@@ -125,13 +148,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	default:
 		t.Fatal("choose first, ready-first, burst, ready-burst, repeat, reference, block-reference, loaded-reference, verify or replay")
 	}
-	ids := make([]int, 10000)
-	for i := range ids {
-		ids[i] = i
-	}
-	// The PRNG is used only to reproduce a known, non-security workload.
-	random := rand.New(rand.NewPCG(seed, 28))
-	random.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+	ids := refundPhaseTasks(seed)
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatal(err)
@@ -149,8 +166,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	at := historyTime("10:10:00")
 	ctx := t.Context()
 	dynamic := mode == "reference" || mode == "block-reference" || mode == "loaded-reference"
-	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
-	data.Visibility = os.Getenv("CATCHCLAW_REFUND_VISIBILITY")
+	data.Visibility, data.DigestMode = visibility, digest
 	if data.Visibility != "" && (mode != "block-reference" || reuse ||
 		(data.Visibility != "fixed" && data.Visibility != "moving")) {
 		t.Fatal("visibility requires fixed or moving cutoffs on the ordinary block reader")
@@ -182,7 +198,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 			t.Fatalf("source preparation failed (ready=%v): %v", ready, err)
 		}
 	}
-	if os.Getenv("CATCHCLAW_REFUND_PREPARE_DYNAMIC") == "1" {
+	if prepare {
 		if !dynamic || !reuse {
 			t.Fatal("dynamic preparation requires an explicit dynamic reuse benchmark")
 		}
@@ -216,7 +232,9 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 			} else {
 				var snap stream.Snapshot
 				snap, err = store.QueryWithOptions(ctx, task, at, knownAt, options)
-				if err == nil {
+				if err == nil && digest != "" {
+					page, err = snap.FirstPageWithTiming(&timing, digest == "checked")
+				} else if err == nil {
 					page, err = snap.FirstPage()
 				}
 			}
@@ -265,6 +283,12 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		data.Proof[slot] = timing.Sources
 		data.Lookup[slot] = timing.Relationships
 		data.Encoding[slot] = end.Sub(encode)
+		if digest != "" {
+			timing.JSON = data.Encoding[slot]
+			if !validRefundPhases(timing, data.Total[slot], digest) {
+				return fmt.Errorf("unexpected query phases at slot %d: %+v", slot, timing)
+			}
+		}
 		data.Remaining[slot] = data.Total[slot] - data.Proof[slot] - data.Lookup[slot] - data.Encoding[slot]
 		if dynamic {
 			data.Path[slot] = timing.Path
@@ -330,6 +354,17 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	slices.Sort(data.Total)
 	t.Logf("mode=%s seed=%d open_ms=%.3f ready_ms=%.3f preloaded_bytes=%d slot0_ms=%.3f p95_ms=%.3f max_ms=%.3f wall_ms=%.3f pages_sha256=%s",
 		mode, seed, ms(data.Open), ms(data.Ready), data.Preloaded, ms(first), ms(data.Total[(95*count+99)/100-1]), ms(data.Total[count-1]), ms(data.Wall), data.ResponseDigest)
+}
+
+func refundPhaseTasks(seed uint64) []int {
+	ids := make([]int, 10000)
+	for i := range ids {
+		ids[i] = i
+	}
+	// The PRNG only reproduces the existing synthetic workload.
+	random := rand.New(rand.NewPCG(seed, 28))
+	random.Shuffle(len(ids), func(i, j int) { ids[i], ids[j] = ids[j], ids[i] })
+	return ids
 }
 
 // The forced event traversal also evaluates all visible observations and
