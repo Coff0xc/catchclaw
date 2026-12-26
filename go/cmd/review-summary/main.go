@@ -20,7 +20,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
-const usage = "review-summary --profile FILE --trust PUBLIC.pem [--challenge FILE] [--reviewer-trust PUBLIC.pem] [--markdown-out NEW_FILE]\nStrict mode also requires --strict --authorization FILE --plan FILE --baseline FILE --bundle FILE [--overlay FILE] and all public keys via --trust."
+const usage = "review-summary --profile FILE --trust PUBLIC.pem [--challenge FILE] [--reviewer-trust PUBLIC.pem] [--markdown-out NEW_FILE]\nStrict mode also requires --strict --authorization FILE --plan FILE --baseline FILE --bundle FILE [--overlay FILE] and all input public keys via --trust." + correctionUsage
 const maxProfile = 16 << 20
 
 type list []string
@@ -35,6 +35,7 @@ func (l *list) Set(path string) error {
 }
 
 type options struct {
+	corrections                                                         corrections
 	candidate, baseline, plan, bundle, overlay, authorization, markdown string
 	keys, reviewers, challenges                                         list
 	strict                                                              bool
@@ -54,6 +55,7 @@ func (o *options) parse(args []string) error {
 	flags.StringVar(&o.plan, "plan", "", "compiled plan")
 	flags.StringVar(&o.bundle, "bundle", "", "candidate bundle")
 	flags.StringVar(&o.overlay, "overlay", "", "actual plan overlay")
+	o.corrections.register(flags)
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -68,7 +70,7 @@ func (o *options) parse(args []string) error {
 	} else if o.authorization != "" || o.plan != "" || o.baseline != "" || o.bundle != "" || o.overlay != "" {
 		return errors.New("strict review required")
 	}
-	return nil
+	return o.corrections.validate(o.strict, len(o.challenges))
 }
 
 func local(path string) bool {
@@ -156,8 +158,11 @@ func (o options) load(req *reviewsummary.Request, at time.Time) bool {
 		return false
 	}
 	var err error
-	in.Bundle, err = evidence.LoadBundle(o.bundle)
-	if err != nil {
+	if o.corrections.active() {
+		if !o.corrections.load(req, o.bundle) {
+			return false
+		}
+	} else if in.Bundle, err = evidence.LoadBundle(o.bundle); err != nil {
 		return false
 	}
 	if o.overlay != "" {
@@ -197,9 +202,18 @@ func run(args []string, out, diagnostic io.Writer, at time.Time) int {
 		fmt.Fprintln(diagnostic, "Cannot load bounded local review inputs.")
 		return 1
 	}
+	artifact, err := o.corrections.prepare(&req)
+	if err != nil {
+		fmt.Fprintln(diagnostic, "Cannot prepare correction.", err)
+		return 1
+	}
 	result, err := reviewsummary.Evaluate(req)
 	if err != nil {
 		fmt.Fprintln(diagnostic, "Review verification or gate recomputation failed.")
+		return 1
+	}
+	if artifact != nil && !artifact.save() {
+		fmt.Fprintln(diagnostic, "A new writable local correction file is required.")
 		return 1
 	}
 	if o.markdown != "" && !publish(o.markdown, result.Markdown) {

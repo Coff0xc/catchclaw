@@ -11,6 +11,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/acceptance"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/attestation"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/challenge"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/drift"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -28,9 +29,12 @@ const (
 // Request separates profile and challenge trust in local reviews. A strict
 // release review instead uses the existing externally pinned grants.
 type Request struct {
-	Inputs        attestation.ReleaseInputs
-	Authorization *attestation.ReleaseAuthorization
-	ReviewerTrust []attestation.Trust
+	Inputs          attestation.ReleaseInputs
+	Authorization   *attestation.ReleaseAuthorization
+	ReviewerTrust   []attestation.Trust
+	BaselineBundle  *evidence.Bundle
+	CorrectionTrust []attestation.Trust
+	Reviews         []challenge.Review
 }
 
 // Output is produced as a single unit so both representations agree even
@@ -127,32 +131,45 @@ func challengeValid(c *acceptance.Challenge, in attestation.ReleaseInputs, keys 
 	return false
 }
 
-// Evaluate authenticates inputs before comparison. No error string from a
-// parser, signature verifier, policy, bundle or reviewer is made public.
-func Evaluate(req Request) (Output, error) {
+func verifyInputs(req Request) (string, error) {
 	in := req.Inputs
+	if req.withCorrections() && (req.Authorization == nil || len(req.Reviews) > MaxChallenges ||
+		!validKeys(req.CorrectionTrust) || !selfContained(in.Bundle)) {
+		return "", errors.New("strict local correction inputs required")
+	}
 	if in.At.IsZero() || !validKeys(in.Trusted) || !validKeys(req.ReviewerTrust) ||
 		!profileValid(in.Candidate, in.Trusted, in.At) || len(in.Challenges)+len(in.Candidate.Challenges) > MaxChallenges {
-		return Output{}, errors.New("verified local review inputs required")
+		return "", errors.New("verified local review inputs required")
 	}
 	mode := "local_signed"
 	reviewers := req.ReviewerTrust
 	if req.Authorization != nil {
 		if len(reviewers) != 0 || !profileValid(in.Baseline, in.Trusted, in.At) || req.Authorization.CheckReleaseInputs(in) != nil {
-			return Output{}, errors.New("strict review input verification failed")
+			return "", errors.New("strict review input verification failed")
 		}
 		reviewers = in.Trusted
 		mode = "strict_inputs"
 	} else if in.Plan != nil || in.Overlay != nil || in.Bundle != nil || in.Baseline != nil {
-		return Output{}, errors.New("release inputs require separate authorization")
+		return "", errors.New("release inputs require separate authorization")
 	}
 	for _, claims := range [][]acceptance.Challenge{in.Candidate.Challenges, in.Challenges} {
 		for i := range claims {
 			if !challengeValid(&claims[i], in, reviewers) {
-				return Output{}, errors.New("challenge verification failed")
+				return "", errors.New("challenge verification failed")
 			}
 		}
 	}
+	return mode, nil
+}
+
+// Evaluate authenticates inputs before comparison. No error string from a
+// parser, signature verifier, policy, bundle or reviewer is made public.
+func Evaluate(req Request) (Output, error) {
+	mode, err := verifyInputs(req)
+	if err != nil {
+		return Output{}, err
+	}
+	in := req.Inputs
 	var findings []acceptance.DriftFinding
 	if in.Baseline != nil {
 		comparison, err := drift.Compare(in.Baseline, in.Candidate, in.Bundle)
@@ -161,9 +178,24 @@ func Evaluate(req Request) (Output, error) {
 		}
 		findings = comparison.Findings
 	}
-	gate, err := acceptance.Gate(in.Candidate, findings, in.Challenges, in.At.UTC().Format(time.RFC3339))
+	pending, states, err := checkCorrections(req)
+	if err != nil {
+		return Output{}, err
+	}
+	gate, err := acceptance.Gate(in.Candidate, findings, pending, in.At.UTC().Format(time.RFC3339))
 	if err != nil {
 		return Output{}, errors.New("local gate could not be recomputed")
 	}
-	return project(in.Candidate, gate, mode).encode()
+	if len(pending) < len(in.Challenges) {
+		// A correction can retire only the specific objection. A separate
+		// release review is still mandatory. Never weaken a rejection.
+		if gate.Final.Outcome != acceptance.OutcomeReject {
+			gate.Final.Outcome = acceptance.OutcomeHold
+		}
+		gate.Final.Blockers = append(gate.Final.Blockers, acceptance.Blocker{Rule: independentRelease})
+	}
+	s := project(in.Candidate, gate, mode)
+	s.Counts.Challenges += len(in.Challenges) - len(pending)
+	s.Reviews = states
+	return s.encode()
 }
