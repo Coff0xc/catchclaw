@@ -20,6 +20,14 @@ func Relevant(claim Claim, item evidence.Item) bool {
 }
 
 func scopeExclusion(claim Claim, item evidence.Item) string {
+	if strings.EqualFold(item.Lineage.Producer, pyRITProducer) || item.Attributes["producer"] == pyRITProducer {
+		return pyRITExclusion(claim, item)
+	}
+	if strings.EqualFold(item.Lineage.Producer, aiInfraAgentProducer) || item.Attributes["producer"] == aiInfraAgentProducer {
+		if reason := agentReportExclusion(claim, item); reason != "" {
+			return reason
+		}
+	}
 	if strings.EqualFold(item.Lineage.Producer, "promptfoo") {
 		if reason := promptfooExclusion(claim, item); reason != "" {
 			return reason

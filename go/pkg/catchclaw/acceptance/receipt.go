@@ -123,6 +123,7 @@ type Request struct {
 	Subject Subject
 	Options Options
 	view    *ClaimEvidence
+	pyrit   pyRITBinding
 }
 
 // Evidence returns the engine's claim evidence view. Standalone callers can

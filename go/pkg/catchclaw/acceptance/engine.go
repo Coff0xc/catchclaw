@@ -44,8 +44,9 @@ func evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 		}
 	}
 	evaluation := &Evaluation{}
+	pyrit := pyRITApprovals(plan)
 	for _, claim := range plan.Claims {
-		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts, record)
+		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts, record, pyrit[claim.ID])
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +57,7 @@ func evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 	return evaluation, nil
 }
 
-func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIndex, registry *Registry, opts Options, record claimRecorder) (Receipt, []string, error) {
+func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIndex, registry *Registry, opts Options, record claimRecorder, binding pyRITBinding) (Receipt, []string, error) {
 	receipt := Receipt{
 		Schema:       ReceiptSchema,
 		ClaimID:      claim.ID,
@@ -70,7 +71,7 @@ func evaluateClaim(ctx context.Context, claim Claim, plan *Plan, index *BundleIn
 	var conflicts []Conflict
 
 	view := index.forClaim(claim)
-	req := Request{Claim: claim, Subject: plan.Subject, Options: opts, view: view}
+	req := Request{Claim: claim, Subject: plan.Subject, Options: opts, view: view, pyrit: binding}
 	for _, spec := range claim.Verifiers {
 		verifier, err := registry.Build(spec)
 		if err != nil {
