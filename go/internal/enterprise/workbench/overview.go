@@ -14,6 +14,7 @@ type analysisWindow struct {
 }
 
 type overview struct {
+	Coverage         *caseCoverage             `json:"case_coverage,omitempty"`
 	Delivery         *deliverySummary          `json:"delivery,omitempty"`
 	MissingTemporary []string                  `json:"missing_temporary,omitempty"`
 	Exercises        []guidedPlan              `json:"exercises,omitempty"`
@@ -51,7 +52,11 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 			missing[a.Target] = true
 		}
 	}
+	o.Coverage = w.caseCoverage()
 	if p.can(manage) {
+		if o.Coverage != nil {
+			_, o.Coverage.Recheck = s.recheckSource(w)
+		}
 		o.Delivery = s.access.deliveryAuthority().summary(w, p)
 		o.Exercises = s.exercises(w)
 	}

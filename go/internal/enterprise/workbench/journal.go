@@ -66,6 +66,7 @@ type change struct {
 	Refund         *refundRecord    `json:"refund,omitempty"`
 	Assignment     *assignment      `json:"assignment,omitempty"`
 	Analysis       *analysisRef     `json:"analysis,omitempty"`
+	GuidedMapping  string           `json:"guided_mapping,omitempty"`
 	DispatchDigest string           `json:"dispatch_digest,omitempty"`
 }
 
@@ -186,6 +187,7 @@ func (s *session) restore(tx *bolt.Tx) error {
 		if err := next.inbox.apply(record, true); err != nil {
 			return err
 		}
+		next.caseExercise.observe(record)
 		next.recordActivity(record.activity, evidence.HashBytes(data))
 		if record.Action == "dispatch" {
 			if !evidence.IsHash(record.DispatchDigest) {
@@ -343,6 +345,7 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 			return err
 		}
 	}
+	next.caseExercise.observe(record)
 	next.recordActivity(record.activity, head)
 	return nil
 }

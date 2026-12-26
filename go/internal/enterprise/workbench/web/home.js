@@ -17,9 +17,10 @@ function homePage() {
   actions.append(refresh);
   bar.append(head.firstElementChild,actions);
   head.append(bar);
-  if (o.missing_temporary?.length) wrap.append(make("p",copy(
+  const expired=(o.missing_temporary||[]).filter(k=>k!=="impact" || !o.case_coverage?.recheck);
+  if (expired.length) wrap.append(make("p",copy(
     "Temporary analyses have expired. Reload their inputs to use them again. ",
-    "部分临时核对已失效。请重新加载相关材料。")+o.missing_temporary.map(triageDomain).join(" · "),"notice"));
+    "部分临时核对已失效。请重新加载相关材料。")+expired.map(triageDomain).join(" · "),"notice"));
   if (empty) {
     head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. The exercises run locally.",
       "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。演练在本机运行。")));
@@ -53,6 +54,7 @@ function homePage() {
   if (workspace.cases.length) {
     const rows = noticeRows(o);
     const list = inboxPanel(rows);
+    if (o.case_coverage?.recheck && permitted("operate")) wrap.append(restoreCaseLinks(o.case_coverage));
     wrap.append(list.indicators);
     importReceipt(wrap);
     const columns=make("div",undefined,"overview-columns");
@@ -332,6 +334,64 @@ function deliveryProgress(d) {
   return box;
 }
 
+function restoreCaseLinks(v) {
+  const box=make("section",undefined,"restore-links");
+  const note=make("span",copy("Four reports and both sources still match the built-in MCP exercise. Recheck the links for this session.",
+    "4 份原始报告、资产清单和委托记录仍与内置演练一致。可在本次会话重新核对关联。"));
+  note.setAttribute("role","status");
+  const reload=button(copy("Recheck MCP links","重新核对 MCP 关联"),async()=>{
+    if (busy) return;
+    const generation=accessGeneration, before=request;
+    busy=true;
+    reload.disabled=true;
+    note.textContent=copy("Checking the original reports…","正在核对原报告…");
+    try {
+      await submit("/api/exercises/mcp-recheck",JSON.stringify({revision:v.recheck}));
+      if (generation===accessGeneration && before===request) location.hash="#impact";
+    } catch {
+      if (generation===accessGeneration && before===request) {
+        note.textContent=copy("Could not confirm the original inputs. Refresh the overview to check the latest evidence.",
+          "未能确认原始材料。请刷新概览，查看最新证据。");
+      }
+    } finally {
+      if (generation===accessGeneration) busy=false;
+    }
+  });
+  reload.dataset.recheck="mcp";
+  const info=make("div");
+  info.append(make("strong",copy("The case links expired on restart","重启后，案件与调用的临时关联已失效")),note);
+  box.append(info,reload);
+  return box;
+}
+
+function caseCoveragePanel(v) {
+  const box=make("div",undefined,"case-coverage");
+  const unknown=copy("Unknown","未知");
+  function row(name,value) {
+    const line=make("div",undefined,"source-count");
+    line.append(make("span",name),make("strong",value));
+    box.append(line);
+  }
+  if (v.eligible) {
+    const share=n=>n==null ? unknown : n+" / "+v.eligible;
+    box.append(make("strong",copy("Ingress and supply cases","入口与供应链案件")));
+    row(copy("Linked to assets","能定位资产"),share(v.assets));
+    row(copy("Linked to calls","能核对调用"),share(v.business?.cases));
+    if (v.business) {
+      const b=v.business;
+      row(copy("Distinct calls","去重后调用"),b.calls);
+      row(copy("Business actions completed","已完成的业务操作"),b.effects);
+      row(copy("Confirmed deliveries","已确认送达"),b.delivered);
+      box.append(link(copy("Inspect the call evidence","查看调用依据"),"#impact","case-link"));
+    } else {
+      box.append(make("small",copy("No current case-to-call mapping. Separate samples cannot establish what happened in these cases.",
+        "当前没有可用的案件调用映射。单独的样例无法证明这些案件发生了什么。"),"muted"));
+    }
+  }
+  if (v.separate) row(copy("Agent activity counted separately","单列的 Agent 行为案件"),v.separate);
+  return box;
+}
+
 function homeSources(o) {
   const section=panel(copy("Evidence coverage","证据覆盖"));
   section.classList.add("overview-checks");
@@ -348,6 +408,7 @@ function homeSources(o) {
     section.append(link(copy("View sources","查看证据来源"),"#sources","action"));
   } else section.append(make("p",copy("No asset inventory loaded. Source coverage is unknown.","尚未导入资产清单，无法判断来源覆盖。"),"muted"),
     link(copy("Open inventory","打开资产清单"),"#assets","action"));
+  if (o.case_coverage) section.append(caseCoveragePanel(o.case_coverage));
   const uncertain=workspace.cases.filter(c=>c.kind==="supply" && c.lifecycle?.risk==="unknown");
   if (uncertain.length) {
     const detail=make("details",undefined,"uncertain-deployments");

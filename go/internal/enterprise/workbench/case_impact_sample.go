@@ -134,9 +134,9 @@ func caseImpactTemplate() []byte {
 	return raw
 }
 
-// Keep this out of the interactive module registry. The only built-in
-// import is the explicit fresh-workspace exercise. This command always
-// starts from the supplied, isolated material.
+// The built-in case reports are imported only in a fresh workspace. An
+// operator can re-evaluate the bundled mapping against a matching retained
+// exercise. This command always starts with its own isolated material.
 func caseImpactModule() module {
 	return module{sample: caseImpactTemplate, transient: true, evaluate: func(raw []byte, _ snapshot) (analysis, error) {
 		var b caseImpactBundle

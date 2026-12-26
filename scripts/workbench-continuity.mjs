@@ -7,6 +7,7 @@ import { join } from "node:path";
 export async function continuityJourney(h) {
   await advisoryCorrection(h);
   await sourceNavigation(h);
+  await caseCoverage(h);
 }
 
 async function advisoryCorrection({ runtime, samples, stage, serve, leave, navigate, upload, lookup, wait,
@@ -136,5 +137,54 @@ async function sourceNavigation({ stage, serve, leave, navigate, wait, api, text
   assert(!await js(exists('a[href^="#checks/source/"]')));
   assert(!(await all()).enabled);
   report.cases.sourceNavigation={tasks:5,leads:1,oldLinkRejected:true,noScheduling:true};
+  await leave();
+}
+
+async function caseCoverage({runtime,stage,serve,leave,navigate,api,wait,exists,matrix,click,measure,report,textOf}) {
+  stage("Catalog, original cases, independent calls and explicit replay after restart");
+  const current=async()=>(await api("/api/home")).overview.case_coverage;
+  const start=async name=>{
+    await navigate("home","zh");
+    await wait("available exercise",exists("[data-exercise="+name+"]"));
+    await click("[data-exercise="+name+"]");
+    await click("[data-action=guided-start]");
+    await wait("current evidence",exists(".case-coverage"));
+  };
+  await serve();
+  await start("workspace");
+  const w=await api("/api/home"), c=w.overview.case_coverage;
+  assert.deepEqual([w.cases.length,c.eligible,c.separate,c.assets],[14,13,1,6]);
+  assert(!c.business && !c.recheck);
+  await matrix("case-coverage",[1280,320],async lang=>{
+    const content=await textOf(".case-coverage");
+    assert.match(content,/6 \/ 13/);
+    assert.match(content,lang==="zh"?/未知/:/Unknown/);
+  });
+  await leave();
+  const args=["--state",join(runtime,"mcp-evidence")];
+  await serve(...args);
+  await start("mcp");
+  const baseline=await current();
+  assert.deepEqual(baseline.business,{cases:2,calls:2,effects:2,delivered:1});
+  const cases=await api("/api/cases");
+  const button="[data-recheck=mcp]";
+  for(const lang of ["zh","en"]) {
+    await leave();
+    await serve(...args);
+    await navigate("home",lang);
+    await wait("operator recheck",exists(button));
+    const paused=await current();
+    assert(!paused.business && paused.recheck);
+    assert.equal(paused.assets,2);
+    await measure("recheck-links",lang,320,".restore-links");
+    await click(button);
+    await wait("re-evaluated calls",exists('[data-impact="2/2/1"]'));
+    assert.deepEqual(await current(),baseline);
+    assert.deepEqual(await api("/api/cases"),cases);
+    await navigate("home",lang);
+    await wait("mapping active",exists('.case-coverage a[href="#impact"]'));
+    await measure("linked-calls",lang,1280,".case-coverage");
+  }
+  report.cases.caseCoverage={eligible:13,assets:6,activity:1,restarts:2,...baseline.business};
   await leave();
 }

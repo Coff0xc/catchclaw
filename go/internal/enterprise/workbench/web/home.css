@@ -51,6 +51,13 @@
 .overview-checks progress { width: 100%; display: block; height: 11px; accent-color: var(--accent); }
 .source-count { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; }
 .source-count strong { white-space: nowrap; }
+.case-coverage { border-block-start: 1px solid var(--line); display: grid; gap: 8px; margin-top: 4px; min-width: 0; padding-top: 12px; }
+.case-coverage .source-count { flex-wrap: wrap; }
+.case-coverage small { line-height: 1.5; }
+.restore-links { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding: 16px 18px; border: 1px solid #b5d8cd; background: #eff8f4; border-radius: 12px; }
+.restore-links > div { display: grid; flex: 1 1 20rem; gap: 4px; min-width: 0; }
+.restore-links span { font-size: .9rem; line-height: 1.55; }
+.restore-links button { white-space: normal; }
 .home-leads { border-block-start: 1px solid var(--line); display: grid; gap: 5px; padding-top: 10px; }
 .home .late { color: var(--danger); }
 .uncertain-deployments a { display: block; padding-block: 4px; }
