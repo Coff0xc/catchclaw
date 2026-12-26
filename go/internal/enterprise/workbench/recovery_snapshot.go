@@ -276,6 +276,9 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 		if err := guard.designation.captureAudit(ledger); err != nil {
 			return err
 		}
+		if guard.preview != nil {
+			guard.preview.capture(s, ledger)
+		}
 		actual, err := encodeSnapshot(tx)
 		if err != nil || !bytes.Equal(raw, actual) {
 			return errRecoveryInvalid
@@ -291,6 +294,9 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 	})
 	if err == nil && (advance || restore && s.access.ownerRealm != "") {
 		published, err = pinRecoveryHeader(s, blocks)
+	}
+	if err == nil && guard.preview != nil {
+		guard.preview.after = guard.preview.ownerTimer(s)
 	}
 	if errors.Join(err, s.close()) != nil {
 		return result, nil, errRecoveryInvalid

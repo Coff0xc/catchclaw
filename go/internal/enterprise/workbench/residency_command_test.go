@@ -70,7 +70,18 @@ func TestResidencyStandalone(t *testing.T) {
 	if json.Unmarshal(raw, &receipt) != nil || !receipt.Verified || receipt.Digest != evidence.HashBytes(loadRecoveryBytes(t, backup, recoveryFile)) {
 		t.Fatal("invalid standalone backup")
 	}
-	call(residencyArgs(f, "restore", backup, clone, receipt.Digest, "vault"), true)
+	call(residencyArgs(f, "inspect", backup, wrong, receipt.Digest, "totals"), false)
+	noRecoveryTarget(t, wrong)
+	inspect := residencyArgs(f, "inspect", backup, clone, receipt.Digest, "vault")
+	preview := parseAudit[recoveryPreview](t, call(inspect, true))
+	if !evidence.IsHash(preview.Digest) || preview.Tasks != 5 || preview.AuditPage != "pending" || preview.SchedulerStarted {
+		t.Fatal("invalid standalone inspection")
+	}
+	noRecoveryTarget(t, clone)
+	restore := residencyArgs(f, "restore", backup, clone, receipt.Digest, "vault")
+	call(append(restore, "--expect-preview", receipt.Digest), false)
+	noRecoveryTarget(t, clone)
+	call(append(restore, "--expect-preview", preview.Digest), true)
 	pageDir := filepath.Join(vault, "page")
 	call(residencyArgs(f, "audit-page", clone, pageDir, status.BatchID, "vault"), true)
 	assertProjectionFile(t, pageDir, "audit-page.json", page)
@@ -81,5 +92,5 @@ func TestResidencyStandalone(t *testing.T) {
 	}
 	audit.private(t, output)
 	assertProjectionFile(t, remote, "support-counts.json", output)
-	t.Logf("standalone rejected 3 cross-region detail requests, completed backup, restore, audit page and counts %s", output)
+	t.Logf("standalone rejected 4 cross-region detail requests and a stale preview, completed backup, inspection, restore, audit page and counts %s", output)
 }
