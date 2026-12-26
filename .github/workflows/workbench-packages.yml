@@ -151,7 +151,7 @@ jobs:
           node scripts/workbench-smoke.mjs --bin "$RUNNER_TEMP/checked/catchclaw-workbench-linux-amd64/catchclaw-workbench" --ticket-bin "$RUNNER_TEMP/ticket-queue"
       - name: Reconcile the saved measurements and traverse every current case
         run: |
-          node --test scripts/workbench-scale.test.mjs
+          node --test scripts/workbench-scale.test.mjs scripts/workbench-startup.test.mjs
           CATCHCLAW_WORKBENCH_EXPORT=browser-samples go -C go test -mod=readonly -count=1 -run '^TestWorkbenchScaleExport$' ./internal/enterprise/workbench
           node scripts/workbench-smoke.mjs --bin "$RUNNER_TEMP/checked/catchclaw-workbench-linux-amd64/catchclaw-workbench" --scale browser-samples
       - name: Retain synthetic browser summaries

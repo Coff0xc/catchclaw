@@ -8,6 +8,7 @@ import { ownerJourney } from "./workbench-owner.mjs";
 import { queueJourney } from "./workbench-queue.mjs";
 import { continuityJourney, deadlineJourney } from "./workbench-continuity.mjs";
 import { scaleJourney } from "./workbench-scale.mjs";
+import { startupJourney, startupMode } from "./workbench-startup.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
@@ -20,14 +21,18 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({ options: {
+  startup: {type:"string"},
   bin: {type: "string"}, scale: {type:"string"}, "scale-full-list": {type:"boolean"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
   "handoff-only": {type:"boolean"}, "inspection-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--scale generated-report-directory [--scale-full-list]] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --inspection-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--startup en-local] [--scale generated-report-directory [--scale-full-list]] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --inspection-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
+const startup=options.startup===undefined?null:startupMode(options.startup);
+if (startup) assert(Object.keys(options).every(k=>["bin","chrome","startup","full-cli"].includes(k)),
+  "Run --startup without screenshots or other journeys");
 assert(!options["scale-full-list"] || options.scale, "Use --scale-full-list only with a baseline scale run");
 if (options.scale !== undefined) {
   assert(options.scale && !Object.keys(options).some(k => k.endsWith("-only") || ["identity-test","screenshots","ticket-bin"].includes(k)),
@@ -311,6 +316,11 @@ async function openBrowser() {
     }
     if (m.method==="Fetch.requestPaused") {
       const url = new URL(v.request.url);
+      if (startup) {
+        // Never let a diagnostics failure strand a paused request or skip cleanup.
+        try { browser?.startupRequest?.(v.resourceType,url.pathname.startsWith("/api/")); }
+        catch { report.errors.push("Unable to measure a startup request"); }
+      }
       if (mockIssuer && url.origin===mockIssuer && url.pathname==="/authorize" && v.request.method==="GET") {
         mockAuthorization(url,v.requestId).catch(()=>{
           report.errors.push("Synthetic consent redirect rejected");
@@ -1935,7 +1945,10 @@ try {
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
     matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
-  if(options.scale) await scaleJourney({directory:resolve(options.scale),fullList:!!options["scale-full-list"],
+  if(startup) await startupJourney({mode:startup,browser,stage,serve,leave,navigate,js,wait,exists,
+    samples,viewport,issueLocalTokens,runtime,signIn,report,
+    openStyle:()=>browser.call("Page.navigate",{url:origin+"/assets/home.css"})});
+  else if(options.scale) await scaleJourney({directory:resolve(options.scale),fullList:!!options["scale-full-list"],
     browser,stage,serve,leave,viewport,navigate,api,js,ready,wait,exists,measure,visibleContent,report});
   else if(options["identity-test"]) await identityBrowser();
   else if(options["keyboard-only"]) await keyboard();
@@ -1998,7 +2011,8 @@ try {
   report.status=report.errors.length ? "failed" : "passed";
   const path=join(run,"summary.json");
   await writeFile(path,JSON.stringify(report,null,2)+"\n");
-  console.log("[smoke] "+report.status+" · "+report.layouts.length+" layouts · "+relative(root,path));
+  const measured=report.cases.startup ? report.cases.startup.visits.length+" timed visits" : report.layouts.length+" layouts";
+  console.log("[smoke] "+report.status+" · "+measured+" · "+relative(root,path));
   if (report.errors.length) {
     for (const err of new Set(report.errors)) console.error(err);
     process.exitCode=1;
