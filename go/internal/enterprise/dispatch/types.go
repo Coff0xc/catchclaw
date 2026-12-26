@@ -32,6 +32,7 @@ type Command struct {
 	Reason          string       `json:"reason,omitempty"`
 	Claim           *Claim       `json:"claim,omitempty"`
 	Receipt         *Receipt     `json:"receipt,omitempty"`
+	ArchiveRound    uint64       `json:"archive_round,omitempty"`
 	Observation     *Observation `json:"observation,omitempty"`
 }
 
@@ -142,17 +143,18 @@ type Lead struct {
 }
 
 type Event struct {
-	Sequence uint64    `json:"sequence"`
-	At       time.Time `json:"at"`
-	Kind     string    `json:"kind"`
-	Subject  string    `json:"subject"`
-	Reason   string    `json:"reason"`
-	TaskID   string    `json:"task_id,omitempty"`
-	CaseID   string    `json:"case_id,omitempty"`
-	Revision string    `json:"revision,omitempty"`
-	Assignee string    `json:"assignee,omitempty"`
-	Grant    uint64    `json:"grant"`
-	Round    uint64    `json:"round"`
+	Sequence      uint64    `json:"sequence"`
+	At            time.Time `json:"at"`
+	Kind          string    `json:"kind"`
+	Subject       string    `json:"subject"`
+	Reason        string    `json:"reason"`
+	TaskID        string    `json:"task_id,omitempty"`
+	CaseID        string    `json:"case_id,omitempty"`
+	Revision      string    `json:"revision,omitempty"`
+	Assignee      string    `json:"assignee,omitempty"`
+	Grant         uint64    `json:"grant"`
+	Round         uint64    `json:"round"`
+	ArchiveDigest string    `json:"archive_digest,omitempty"`
 }
 
 type Snapshot struct {
@@ -172,5 +174,7 @@ type Snapshot struct {
 	Tasks           []Task            `json:"tasks"`
 	Leads           []Lead            `json:"leads"`
 	Events          []Event           `json:"events"`
+	PastChecks      []PastCheck       `json:"past_checks,omitempty"`
+	PastOmitted     uint64            `json:"past_omitted,omitempty"`
 	Reports         []json.RawMessage `json:"reports,omitempty"`
 }

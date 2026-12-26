@@ -177,7 +177,7 @@ func (e *Engine) decode() (state, error) {
 	}
 	if s.Schema != Schema || s.Mode != "synthetic" || s.Scope != e.driver.scope || s.Grant == 0 ||
 		s.IntervalSeconds < 1 || s.IntervalSeconds > 86400 || (s.Enabled && (s.NextAt.IsZero() || !s.Authorized)) ||
-		s.Submitted == nil || s.RunHashes == nil {
+		s.Submitted == nil || s.RunHashes == nil || len(s.PastChecks) > MaxPastChecks {
 		return s, errors.New("invalid dispatch state")
 	}
 	return s, nil

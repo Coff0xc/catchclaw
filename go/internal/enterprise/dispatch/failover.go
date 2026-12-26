@@ -194,7 +194,11 @@ func (w *Worker) prepare(cmd Command) (*Attempt, error) {
 		}
 		p.request = c.Pending
 		p.deadline = c.Pending.At.Add(receiptLifetime)
-		if cmd.Receipt != nil {
+		if cmd.Action == ArchiveReceipt {
+			if past := s.pastCheck(cmd); past != nil && past.Task.ExpiresAt.Before(p.deadline) {
+				p.deadline = past.Task.ExpiresAt
+			}
+		} else if cmd.Receipt != nil {
 			for _, task := range s.Tasks {
 				if task.ID == cmd.Receipt.TaskID && task.ExpiresAt.Before(p.deadline) {
 					p.deadline = task.ExpiresAt

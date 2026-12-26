@@ -20,6 +20,8 @@ function checkLabels() {
     ownership_confirmed: copy("Ownership confirmed","企业归属已确认"),
     new_observation: copy("New observation","新观测待核对"),
     lead_excluded: copy("Excluded","已排除"), receipt_accepted: copy("Receipt accepted","已接收回执"),
+    receipt_archived: copy("Earlier receipt archived","往轮回执已归档"),
+    historical_only: copy("Recorded for the original check only.","仅记录在原轮任务。"),
     reassigned: copy("Reassigned","已改派"), enabled: copy("Scheduled","已启用计划"),
     paused: copy("Paused","已暂停"), revoked: copy("Revoked","已撤权"),
     checked: copy("Checked","已检查"), change_received: copy("Change received","收到变更"),
@@ -95,6 +97,99 @@ function sourceCheckPage(v, ref) {
   return wrap;
 }
 
+function pastChecksPanel(v, canEdit, apply, notice) {
+  const t = strings[lang];
+  const history = panel(copy("Earlier checks","往轮回执"));
+  history.dataset.checkArchive = "history";
+  history.append(make("p", copy(
+    "These requests lacked external evidence when a newer check started. A receipt here records delivery only. Current coverage, cases and assignments stay unchanged.",
+    "以下任务在下一轮开始时仍缺少外部证据。往轮回执仅记录送达，不改变本轮覆盖率、案件或派发。"),"muted"));
+  const description = {
+    received:copy("Archived for this round","已归档到原轮"),
+    waiting:copy("No receipt yet","尚未收到"),
+    expired:copy("No receipt by cutoff","已过截止时间，未收到"),
+    unavailable:copy("Unavailable for reconciliation","暂不可归档")
+  };
+  const sampleAvailable = v.phase === "discovery" && !v.past_checks.some(p=>p.task.subject==="unobserved-mcp" && p.receipt);
+  function addControls(box, past) {
+    const id = encodeURIComponent(past.task.id);
+    const target = "archive_task=" + id;
+    const upload = make("input");
+    upload.type = "file";
+    upload.accept = ".json,application/json";
+    upload.hidden = true;
+    upload.dataset.check = "archive-file";
+    upload.onchange = async () => {
+      const file = upload.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 8*1024**2) {
+          notice.textContent = t.checkFiles;
+          notice.hidden = false;
+          notice.scrollIntoView({block:"nearest"});
+          return;
+        }
+        // The server decodes the original bytes and verifies both selections.
+        await apply(null, {file, query:target + "&archive_round=" + past.round});
+      } finally { upload.value = ""; }
+    };
+    const pick = button(copy("Archive original file","归档原回执文件"), () => upload.click());
+    pick.dataset.check = "archive-upload";
+    box.append(upload,pick);
+    if (sampleAvailable && past.task.subject === "unobserved-mcp") {
+      const example = button(copy("Archive sample receipt","归档样例回执"), async () => {
+        try {
+          const cmd = await fetchJSON("/api/checks/example?" + target);
+          if (cmd.action !== "archive_receipt" || cmd.archive_round !== past.round || cmd.receipt?.task_id !== past.task.id) {
+            throw new Error("archive");
+          }
+          await apply(cmd);
+        } catch {
+          notice.textContent = copy("This earlier sample is unavailable. Refresh Checks.","该往轮样例已不可用，请刷新检查任务。");
+          notice.hidden = false;
+          notice.scrollIntoView({block:"nearest"});
+        }
+      });
+      example.dataset.check = "archive-example";
+      box.append(example);
+    }
+  }
+  const headers = [copy("Original request","原任务"),copy("Issued / receipt cutoff","派发时间 / 回执截止"),
+    copy("Received / lag from issue","本机接收 / 派发后耗时"),copy("Historical receipt","原轮回执")];
+  history.append(resultTable(headers,[...v.past_checks].reverse(),past => {
+    const task = past.task, rec = past.receipt;
+    const state = v.archive_status?.[task.id] || "unavailable";
+    const source = task.requests.find(req=>req.role==="external");
+    const row = richCell("R"+past.round+" · "+task.subject, [task.revision,source?.assignee].filter(Boolean).join(" · "));
+    const refs = make("details",undefined,"refs");
+    refs.append(make("summary",copy("Original request and evidence","原任务和证据")),
+      make("small",copy("Original result: ","原轮结论 ")+translated(t.status,task.decision)),
+      make("small",copy("Replaced at ","换轮时间 ")+time(past.superseded_at)),
+      make("small",copy("Evidence cutoff ","观测截止 ")+time(task.at)),
+      make("small",copy("Knowledge cutoff ","获知截止 ")+time(task.known_at)),
+      make("small",copy("Grant ","授权 ")+task.grant));
+    for (const ref of [task.id,task.binding_id,task.route_ref,source?.source_id]) if (ref) refs.append(make("code",ref));
+    if (rec) {
+      refs.append(make("small",copy("Observed ","来源观测 ")+time(rec.observed_at)),
+        make("small",copy("Known ","来源获知 ")+time(rec.known_at)));
+      for (const ref of [rec.source_run_ref,rec.observation_ref,rec.digest]) if (ref) refs.append(make("code",ref));
+    }
+    row.append(refs);
+    const hasTimes = [task.issued_at,rec?.received_at].every(value=>value && !value.startsWith("0001-"));
+    const delivery = richCell(time(rec?.received_at), hasTimes && Number.isSafeInteger(rec.lag_ms) && rec.lag_ms >= 0 ?
+      rec.lag_ms/1000 + copy(" seconds"," 秒") : undefined);
+    const box = make("div",undefined,"task-actions");
+    box.dataset.archiveTask = task.id;
+    box.dataset.archiveState = state;
+    box.append(make("strong",description[state] || description.unavailable));
+    if (canEdit && state === "waiting" && !rec) addControls(box,past);
+    return [row,richCell(time(task.issued_at),time(task.expires_at)),delivery,box];
+  }));
+  history.append(make("small",copy("Up to 128 earlier requests. Older requests omitted: ","最多保留 128 项原任务，已移出 ")+
+    (v.past_omitted || 0)+copy(". Refresh to recheck deadlines."," 项。刷新后重新核对截止时间。")));
+  return history;
+}
+
 function checkPage(v) {
   if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
@@ -110,20 +205,23 @@ function checkPage(v) {
   notice.setAttribute("role","alert");
   head.append(link(copy("Review an offline export","核对离线分页导出"),"#feedsync","case-link"),notice);
   let pending = false;
-  async function apply(cmd) {
+  async function apply(cmd, upload) {
     if (!wrap.isConnected || pending) return;
     pending = true;
     notice.hidden = true;
     const buttons = wrap.querySelectorAll("button:not(:disabled)");
     buttons.forEach(b => { b.disabled = true; });
     try {
-      const response = await localRequest("/api/checks", {method:"POST",
+      const path = upload ? "/api/checks?"+upload.query : "/api/checks";
+      const response = await localRequest(path, {method:"POST",
         headers:{"X-CatchClaw-Session":"synthetic","X-CatchClaw-Grant":String(v.grant)},
-        body:JSON.stringify({...cmd,request_id:cmd.request_id || crypto.randomUUID()})});
+        body:upload ? upload.file : JSON.stringify({...cmd,request_id:cmd.request_id || crypto.randomUUID()})});
       if (!response.ok) throw new Error((await response.text()).trim());
       await render();
     } catch (error) {
-      notice.textContent = copy("Check not applied. ","本次检查未生效。") + error.message;
+      notice.textContent = (upload || cmd?.action === "archive_receipt" ?
+        copy("Receipt not archived. Check the original request, source, grant and cutoff. ","未归档。请核对原任务、来源、授权和截止时间。") :
+        copy("Check not applied. ","本次检查未生效。")) + error.message;
       notice.hidden = false;
       notice.scrollIntoView({block:"nearest"});
     } finally { pending = false; buttons.forEach(b => { b.disabled = false; }); }
@@ -238,6 +336,7 @@ function checkPage(v) {
     }));
     wrap.append(p);
   }
+  if (v.past_checks?.length) wrap.append(pastChecksPanel(v,canEdit,apply,notice));
   if (v.leads?.length) {
     const leads=panel(copy("External leads","外部线索")+" · "+count.unclaimed+copy(" unclaimed"," 条待认领"));
     leads.append(resultTable([copy("Object","对象"),t.source,copy("First / last seen","首次 / 最近观测"),t.result,copy("Action","操作")],v.leads,l=>{

@@ -8,6 +8,7 @@ export async function continuityJourney(h) {
   await advisoryCorrection(h);
   await sourceNavigation(h);
   await caseCoverage(h);
+  await archivePriorReceipts(h);
 }
 
 async function advisoryCorrection({ runtime, samples, stage, serve, leave, navigate, upload, lookup, wait,
@@ -187,4 +188,62 @@ async function caseCoverage({runtime,stage,serve,leave,navigate,api,wait,exists,
   }
   report.cases.caseCoverage={eligible:13,assets:6,activity:1,restarts:2,...baseline.business};
   await leave();
+}
+
+async function archivePriorReceipts({ runtime, stage, serve, leave, navigate, api, click, js, wait,
+                                      exists, upload, measure, report }) {
+  stage("Separate current checks and prior round receipts");
+  const archive="[data-check-archive=history]";
+  const received="[data-archive-state=received]";
+  const current=()=>api("/api/checks");
+  for(const [lang,mode] of [["en","example"],["zh","file"]]) {
+    const args=["--state",join(runtime,"receipt-"+mode)];
+    await serve(...args);
+    await navigate("checks",lang);
+    await click("[data-check=change]");
+    await wait("first gap",exists("[data-check=manual]")+" && document.querySelector('.stats strong')?.innerText==='4 / 5'");
+    const first=await current();
+    const original=await api("/api/checks/example");
+    const archived=original.receipt.task_id;
+    assert.equal(first.round,1);
+    assert(first.tasks.some(task=>task.id===archived));
+    await click("[data-check=manual]");
+    await wait("earlier request",exists("[data-archive-state=waiting] [data-check=archive-example]"));
+    const second=await current();
+    const cases=await api("/api/cases");
+    assert.equal(second.round,2);
+    assert(!second.tasks.some(task=>task.id===archived));
+    assert.equal(second.archive_status[archived],"waiting");
+    await measure("earlier-check",lang,320,archive);
+    if(mode==="example") await click("[data-check=archive-example]");
+    else {
+      const file=join(runtime,"round-one.json");
+      await writeFile(file,JSON.stringify(original),{flag:"wx",mode:0o600});
+      await upload(file,"input[data-check=archive-file]");
+    }
+    await wait("archived for original cycle",exists(received));
+    assert(!await js(exists(received+" button")));
+    const after=await current();
+    assert.equal(after.archive_status[archived],"received");
+    assert.equal(after.past_checks.length,1);
+    const prior=after.past_checks[0];
+    assert.equal(prior.task.id,archived);
+    assert.equal(prior.round,1);
+    assert(prior.receipt.observed_at && prior.receipt.received_at && prior.receipt.lag_ms>=0);
+    assert.deepEqual(after.tasks,second.tasks);
+    assert.deepEqual(after.coverage,second.coverage);
+    assert.equal(after.coverage.verified,4);
+    assert.equal(after.coverage.pending,1);
+    assert.deepEqual(await api("/api/cases"),cases);
+    await measure("archived-receipt",lang,1366,archive);
+    await leave();
+    await serve(...args);
+    await navigate("checks",lang);
+    await wait("receipt after restart",exists(received));
+    assert.deepEqual((await current()).past_checks,after.past_checks);
+    assert.deepEqual(await api("/api/cases"),cases);
+    await measure("archived-receipt",lang,320,archive);
+    await leave();
+  }
+  report.cases.archivedReceipts={round:1,currentRound:2,verified:4,pending:1,channels:["example","file"],restarts:2};
 }
