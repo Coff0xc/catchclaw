@@ -1,23 +1,60 @@
 # CatchClaw
 
-**帮企业发现 AI Agent 的风险，查清影响了谁，并在修复后确认业务还能正常跑。**
+**发现企业 AI 风险，找到该处理的团队，验证修复有没有真正生效。**
 
-平台团队能查到哪些部署需要处理，安全团队能看到结论依据，业务团队能核实真实结果和修复后的影响。每条结论都能追到原始记录。证据不够时先挂起，风险再次出现时重开原案件。
+同一个 MCP 服务有三个部署。客服团队已升级，第二个团队还在用受影响的版本，第三个部署查不到版本。现在能关工单吗？
 
-[English](README.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28) · [企业技术计划](docs/enterprise/README.md)
+在 CatchClaw 里，这三个部署各有自己的案件。你可以核对生效版本和业务回执，把升级和补证分别交给对应团队。某个部署回退时，只重开它的案件，保留之前的修复记录。
 
-## 先看一个具体问题
+[English](README.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-同一个 MCP 服务有两个部署，厂商公告指出当前版本受影响。其中一个部署升级后，实际运行版本和业务验证都通过了。另一个还在用旧版本，风险仍然存在。后来已升级的部署回退，CatchClaw 重新打开原案件，保留第一次发现和修复时的证据。
+[下载与启动](docs/enterprise/workbench-packages.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
 
-把[浏览器案例演示](examples/enterprise/workbench/demo.html)保存为 HTML 文件后双击打开。在 GitHub 文件页可以选择 **Download raw file**。演示包含供应链、公网入口和退款三个案例，可以直接查看结论、证据和复核结果。
+![本机合成工作台中的责任人、复发案件和待补证部署](examples/enterprise/workbench/overview-zh.png)
 
-在仓库根目录进入 `go`，运行 `go run . risk workbench`，打开打印的本地网址。点击 **加载合成样例**，再打开 **support-mcp**，看看一次修复为什么没能持续生效。也可以[直接导入 Go 报告](examples/enterprise/workbench/README.zh-Hans.md)，网页会自动更新案件。
+## 第一次打开
 
-| 你要回答的问题 | 可复跑样例 |
+1. 在 [Workbench packages 构建记录](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml) 中选择可信提交的成功运行，按[设备对照表](docs/enterprise/workbench-packages.md)下载 Windows、macOS 或 Linux 的 ZIP。从同一轮下载单独的 `SHA256SUMS`，先核对 ZIP 再完整解压。CI 构建尚未签名，保留 7 天。
+2. 运行 **Start-CatchClaw**，保留终端窗口。Linux 在解压目录执行 `./Start-CatchClaw.sh`。浏览器会打开本机工作台。若未自动打开，复制终端打印的本机网址。
+3. 在空工作区选择 **值班演练 → 开始演练 → 发起检查**。5 个登记入口中，4 个已有足够证据。打开 `support-mcp` 看原案，回到演练后点 **复核修复**，再点 **执行随访**。网关回退后，原案重开。
+4. 点击 **确认归属**，再点 **载入公告**。先核对 `DEMO-MCP-01` 三个部署的责任人，再点 **复核升级** 和 **载入回退**。只有 `mcp-live` 重开，`mcp-secondary` 要先确认是否仍运行上次发现的受影响版本，再决定是否升级。`mcp-unknown` 从未确认运行版本。[逐步核对七个操作](docs/enterprise/guided-shift.md#zh)
+
+**已加载完整样例？** **加载合成样例** 会直接展示 14 个案件及后续结果。点 **查看 support-mcp** 即可查阅复核历史。想从第一步开始，请新开空白会话。[MCP 案件和共享服务](docs/enterprise/guided-exercise.md)可追查实际调用和业务后果。也可以[导入自己生成的合成 Go 报告](examples/enterprise/workbench/README.zh-Hans.md)，案件会自动更新。
+
+<details>
+<summary>从源码运行或先看静态演示</summary>
+
+已安装 Go 1.26 或更高版本时，在仓库根目录执行
+
+```sh
+go -C go run ./cmd/catchclaw-workbench --open
+```
+
+默认会话保存在本机内存。按需查看 [T-17 退款轨迹](docs/enterprise/refund-timeline.md#zh)会创建两个合成事件临时库，正常结束后清理。按 Ctrl+C 结束。需要保留进度时使用[受控的本地工作区](docs/enterprise/local-workspace.md)。已有的 `catchclaw risk workbench` 和 `--reports` 只读入口继续兼容。
+
+只想先看效果，可以把[单文件案例演示](examples/enterprise/workbench/demo.html)保存成 HTML 后打开。静态页展示三条已有记录，导入、派发和复算需要启动工作台。
+
+</details>
+
+## 工作台能查什么
+
+| 场景 | 你能核对的事实 |
 |---|---|
-| Agent 真的按批准范围执行了吗？ | 一次获批 100 元的退款，两次各退 60 元。关联审批、调用与实际到账，定位超额的交易。[退款](examples/enterprise/behavior/README.md) |
-| 哪个 Agent API 或 MCP 入口意外公开了？ | 对比资产登记、网关配置和独立的外部观测，找到受影响的入口及责任人。[公网入口](examples/enterprise/perimeter/README.zh-Hans.md) |
-| 厂商公告影响了哪些模型、MCP 服务或插件？ | 核对实际部署版本，区分受影响、待核和已验证修复。[供应链](examples/enterprise/supply/README.zh-Hans.md) |
+| 网关变更后，哪些 AI 入口意外公开了 | 将登记清单、实际生效策略和独立外部观测放在一起看。进入[检查任务](docs/enterprise/dispatch.md)，跟踪断流、未认领线索和回退复发。 |
+| 同一份公告影响几个团队 | [逐部署核对公告](docs/enterprise/advisory-operations.md)，区分仍受影响、已验证修复和缺少版本。再看[本机工单交接](docs/enterprise/ticket-workspace.md)是否与各个部署一致。 |
+| 退款获批 100 元，为什么退了 120 元 | [重放两笔 60 元到账](docs/enterprise/refund-review.md)，区分调用重试和重复入账，检查[委托关系](docs/enterprise/delegation.md)、迟到撤权及冲正。 |
+| 权限收回后，还有谁读取了数据 | 核对[知识库与长期记忆的读取、转发和交付回执](docs/enterprise/knowledge.md)。另一个 [MCP 案例](docs/enterprise/case-impact.md)演示如何区分配置通路和实际传输。 |
+| 一次工具或模型升级要复查哪些任务 | 查[工具字段变化](docs/enterprise/toolchange.md)、[模型来源](docs/enterprise/provenance.md)和[逐条评测结果](docs/enterprise/promptfoo-assertions.md)。高总分也可能掩盖一项关键失败。 |
+| 谁确认收到了这一轮的依据 | 查看[分派与回执](docs/enterprise/evidence-delivery.md)和[处置要求变化](docs/enterprise/advisory-delivery.md)。分别核对个人已读、接受分派和指定账号对本轮证据的确认。 |
+| CRM 权限修复还差哪一步 | 按实际绑定检查[剩余差异](docs/enterprise/remediation-check.md)，再对照[建议草稿与引用](docs/enterprise/repair-drafts.md)。 |
+| 能否更快交给正确负责人 | [交接对照](docs/enterprise/handoff.md)同时记录返工、未完成项和接入成本。合成数字只用于验证计算方法。 |
 
-在 **support-mcp** 案件页先点 **复算修复结果**，再点 **复算并纳入随访**。Go 内核会分别核对修复时和回退后的证据。复算记录可随时回看，案件标题始终显示最新状态。当前使用本机合成数据，真实企业试点需要授权和各来源的实际导出。[发布安全验收](examples/acceptance/README.md)也可用独立证据复算。
+## 当前边界
+
+这是本机运行的中英文工作台。Go 内核负责判断和复算，后台在浏览器关闭后仍能按计划核对已配置的合成来源。样例仅使用合成材料，缺证会挂起，关闭工单不能代替回读。工作台不会修改客户部署或自行获得现场采集权限。
+
+真实试点需要具名授权和独立记录。[客户试点 #43](https://github.com/Coff0xc/catchclaw/issues/43)与[百万事件查询 #80](https://github.com/Coff0xc/catchclaw/issues/80)单独验收。[能力核验](docs/enterprise/capability-audit.md)列出限定场景、部分支持和缺口。
+
+运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
+
+[工作台模块](docs/enterprise/workbench-modules.md) · [产品调研](docs/enterprise/product-direction.md) · [技术计划](docs/enterprise/README.md) · [逐项验收](docs/enterprise/platform-acceptance.md) · [发布安全验收](examples/acceptance/README.md) · [安全](SECURITY.md) · [法律](LEGAL.md) · [许可](LICENSE)

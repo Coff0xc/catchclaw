@@ -1,98 +1,92 @@
-# 从 Go 验收内核到企业风险处置
+# 从企业 AI 的部署记录到修复复核
 
-[计划首页](README.md) · [工作包](delivery.md) · [CRM 验收样例](crm-pilot.md) · [企业交付约束](global-requirements.md)
+[English](architecture.en.md) · [工作台](../../examples/enterprise/workbench/README.zh-Hans.md) · [复现记录](platform-acceptance.md) · [能力清单](capability-audit.md) · [早期设计](https://github.com/Coff0xc/catchclaw/blob/85f9fe366f22396476b5e03c52798c58b811c067/docs/enterprise/architecture.md)
 
-## 现有代码与改动边界
+## 先确定问题和依据
 
-分析基于 [b6313cf](https://github.com/Coff0xc/catchclaw/tree/b6313cf1a1154eba88572062a5abbf28b21a1d30)。下表链接指向当前工作树。新包、接口、命令和 Schema 均是计划。
+以共享模型服务为例。配置允许客服 Agent 访问，只能证明存在权限。调用记录可以证明哪个 Agent 发出了请求。判断资料是否交给了指定的服务，还需核对实际传输与接收方。若要核实退款有没有生效，就要查独立账本。修复授权后，历史上的付款仍可能需要处置。
 
-| 现有事实 | 保留 | 需要修改或隔离的边界 |
-|---|---|---|
-| [main.go](../../go/main.go) 通过空导入注册采集模块，[cli.Run](../../go/internal/cli/cli.go) 识别 `accept` | 现有二进制、默认命令和输出契约 | [W10](delivery.md#w10) 的新 `risk` 命令只接受获准导出。服务构建目标不得导入旧采集注册表 |
-| [根 SDK](../../go/pkg/catchclaw/engine.go)、[RunStore](../../go/pkg/catchclaw/store.go)、[MCP server](../../go/internal/mcpserver/server.go) 以采集为主 | 原有调用者和独立运行历史 | 通过适配器传递观测，企业业务对象不依赖 `internal/core`。未来 MCP 只读查询使用独立授权入口 |
-| [Finding.Remediation](../../go/internal/core/types.go)、[报告](../../go/internal/report/report.go)、[基线](../../go/internal/baseline/baseline.go) 已有建议与历史比较 | 原始建议文本、旧指纹和旧报表 | 旧指纹依赖目标、模块、标题。历史 `Resolved` 只映射为未再观察到，不导入为已修复。上游建议只作材料 |
-| [inventory](../../go/pkg/catchclaw/acceptance/inventory.go)、[Overlay](../../go/pkg/catchclaw/acceptance/overlay.go)、[Compile](../../go/pkg/catchclaw/acceptance/plan.go) 生成组件、版本约束和声明 | 将现有 `Subject` 用作某一时点的验收输入 | 企业资产在多个版本间延续。资产快照投影到 `Subject`，保留部署、时间与来源映射，关键规则零匹配须可见 |
-| [LoadEvidencePaths](../../go/pkg/catchclaw/acceptance/adapters.go)、[生产者导入器](../../go/pkg/catchclaw/acceptance/producer_adapters.go)、[Bundle](../../go/pkg/catchclaw/evidence/bundle.go) | 文件解析、内容引用、来源标记与隔离 | 导入可信度由受控环境决定。格式适配器不得自行授予本地信任。外部报告不能直接产生可执行修复 |
-| [BundleIndex](../../go/pkg/catchclaw/acceptance/index.go)、[Relevant](../../go/pkg/catchclaw/acceptance/relevance.go)、[Request.Items](../../go/pkg/catchclaw/acceptance/receipt.go)、[newScope](../../go/pkg/catchclaw/verifier/verifier.go) 各自筛选 | 现有 `Verifier` 接口与注册工厂 | [W02](delivery.md#w02) 为内建验证器统一候选、上下文、排除和隔离集合。冲突判断使用同一集合。保留外部 SDK 的兼容构造路径 |
-| [BuildProfile](../../go/pkg/catchclaw/acceptance/profile.go)、[门禁](../../go/pkg/catchclaw/acceptance/gate.go)、[漂移](../../go/pkg/catchclaw/drift/drift.go)、[质疑](../../go/pkg/catchclaw/challenge/challenge.go) | 双轴裁决、统计、签名、原始收据验证 | 发布结论与处置状态分别存储。条件接受、外部签名有效、单项满足都不能直接关闭企业案件 |
+工作台组织操作者的调查。Go 领域包负责确定性判定。离线命令允许另一名接收人在自己的授权和材料下复核。当前实现采用单个 Go 模块、内嵌网页、本机状态和合成输入。生产连接、客户授权、真实身份生命周期、跨主机高可用和法定合规均需另验。
+
+```mermaid
+flowchart TB
+  I[登记清单与获准的来源导出] --> H[来源、权限和时间窗]
+  H --> D[本地检查派发和独立回执]
+  D --> G[入口或公告的部署报告]
+  F[网页导入或本地样例] --> G
+  G --> C[按部署投影案件与历史]
+  C --> W[责任人、证据待办与交接]
+  C --> V[生效版本、独立回读与领域复核条件]
+  V --> C
+  H --> E[委托、调用、传输与业务结果]
+  E -.按稳定标识核对.-> W
+  A[受控原件及接收方策略] --> B[独立验证器与离线复核]
+```
+
+图中每条路径有自己的准入条件。网页上的关联视图可以帮助解释案件。补证建议不会直接发起调度。离线复核需要接收方自己持有相应的原件和策略。
 
 <a id="packages"></a>
 
-## 目标依赖与目录
+## 当前入口和包边界
 
-先保留单 Go 模块、内存关系索引和本地文件台账。多团队协作在 S3 引入服务和共享数据库。以下路径为建议落点，能力表中子路径表示职责归属，不强制每项拆一个包。
+- [独立工作台](../../go/cmd/catchclaw-workbench/)只调用企业工作台。`--reports` 从目录生成只读视图。交互模式支持内存会话，`--state` 会在本机保存报告原件。要限制身份和范围，还需按[本地运行说明](local-workspace.md)配置 `--access`。`--analyze` 在无浏览器时重放指定分析。
+- [原 CLI](../../go/internal/cli/) 保留 `risk workbench`、`risk` 子命令与 `accept`。独立工作台不需要旧采集注册表。公开的[验收包](../../go/pkg/catchclaw/acceptance/)、[证据包](../../go/pkg/catchclaw/evidence/)和[验证器](../../go/pkg/catchclaw/verifier/)仍处理原有输入和签名。企业包的内部结构没有作为公共 SDK 发布。
+- 各[本地命令](../../go/cmd/)单独构建。`directory-sync` 发布目录，`ingress-sync` 接收分页文件，`ticket-queue` 演练交付，`pilot-report` 支持试点材料。`profile-review`、`review-copy`、`review-summary`、`review-mcp` 和 `recheck` 处理不同形式的受限复核。`package-workbench` 负责打包和离线升级。安装工作台不会启动这些独立程序。
 
-```text
-go/
-  internal/cli/                   参数、退出码、序列化，新增 risk 子命令
-  internal/enterprise/
-    ingest/                       SourceRun、适配器注册、游标及去重
-    adapters/                     目录、授权、OTel、工单等边缘转换
-    inventory/                    资产归一、时态关系、影响分析
-    exposure/                     批准用途、实际授权和行为的比较
-    risk/                         案件、子项、事件、优先级和例外
-    remediation/                  受限模板、变更计划、业务影响预演
-    verification/                 复用现有验收包、回读、复测和复发
-    workflow/                     编排、事务、发件箱和任务对账
-    store/                        本地实现，后续 PostgreSQL 与对象引用
-    presentation/                 原因码、本地化、脱敏视图
-    service/                      私有 API、身份、授权、指标
-  pkg/catchclaw/                  保留现有公开包，新增 risk SDK 门面前先稳定契约
-  cmd/catchclaw-server/           S3 可选独立服务构建入口
-schemas/                          新对象独立版本，保留所有既有签名格式
-examples/enterprise/              自制 CRM 样例、分阶段期望与失败场景
-i18n/                             消息资源、术语、审核元数据
-web/                              S3 处置工作台，只调用受权服务
-```
+| 职责 | 代码 | 可回答的问题 |
+| --- | --- | --- |
+| 入口、来源与独立观测 | [ingest](../../go/internal/enterprise/ingest/) · [sourceview](../../go/internal/enterprise/sourceview/) · [inventory](../../go/internal/enterprise/inventory/) · [catalog](../../go/internal/enterprise/catalog/) · [feedsync](../../go/internal/enterprise/feedsync/) · [perimeter](../../go/internal/enterprise/perimeter/) · [supply](../../go/internal/enterprise/supply/) | 来源身份与时间窗，目录归一，入口、公告和实际部署版本核对。来源缺失可独立处置 |
+| 身份、委托与业务后果 | [exposure](../../go/internal/enterprise/exposure/) · [accessreview](../../go/internal/enterprise/accessreview/) · [delegation](../../go/internal/enterprise/delegation/) · [usage](../../go/internal/enterprise/usage/) · [sharing](../../go/internal/enterprise/sharing/) · [receiver](../../go/internal/enterprise/receiver/) · [knowledge](../../go/internal/enterprise/knowledge/) · [impact](../../go/internal/enterprise/impact/) · [caseimpact](../../go/internal/enterprise/caseimpact/) · [priority](../../go/internal/enterprise/priority/) | 分别保留可达权限、委托、调用、传输、接收与独立业务结果。共同上下游不构成因果 |
+| 变更与行为质量 | [toolchange](../../go/internal/enterprise/toolchange/) · [changeimpact](../../go/internal/enterprise/changeimpact/) · [provenance](../../go/internal/enterprise/provenance/) · [governance](../../go/internal/enterprise/governance/) · [calibration](../../go/internal/enterprise/calibration/) · [regression](../../go/internal/enterprise/regression/) | 对照工具变更、生产者证据、流程回归、样本族和语言。缺少样本时限制结论 |
+| 案件、计划与复核 | [risk](../../go/internal/enterprise/risk/) · [remediation](../../go/internal/enterprise/remediation/) · [verification](../../go/internal/enterprise/verification/) · [crmreview](../../go/internal/enterprise/crmreview/) · [rehearsal](../../go/internal/enterprise/rehearsal/) · [exceptions](../../go/internal/enterprise/exceptions/) · [ledger](../../go/internal/enterprise/ledger/) · [pilot](../../go/internal/enterprise/pilot/) · [review](../../go/internal/enterprise/review/) | 冻结作用域与业务约束，生成差异，核实独立回读和正反用例。区分建议、例外与人工决议 |
+| 退款流与案件复算 | [stream](../../go/internal/enterprise/stream/) · [refundreview](../../go/internal/enterprise/refundreview/) | [退款轨迹](refund-timeline.md#zh)在临时事件库逐时点重放。持久事件库及批查由 CLI 打开 |
+| 调度、分派与交接 | [dispatch](../../go/internal/enterprise/dispatch/) · [inspection](../../go/internal/enterprise/inspection/) · [handoff](../../go/internal/enterprise/handoff/) · [ticket](../../go/internal/enterprise/ticket/) | 跟踪检查、回执和责任人。工单受理不能证明业务变化 |
+| 工作台与托管 | [workbench](../../go/internal/enterprise/workbench/) · [identity](../../go/internal/enterprise/identity/) · [residency](../../go/internal/enterprise/residency/) · [portable](../../go/internal/enterprise/portable/) | 本机页面、登录与目录、材料边界、离线交接及恢复。按工作流选择持久化方式 |
+| 接收方验收 | [profilereview](../../go/internal/enterprise/profilereview/) · [reviewsummary](../../go/internal/enterprise/reviewsummary/) · [disclosure](../../go/internal/enterprise/disclosure/) · [reviewoci](../../go/internal/enterprise/reviewoci/) · [recheck](../../go/internal/enterprise/recheck/) | 独立核对登记原件、授权、声明与异议。受限摘要保留可复核上限 |
 
-- 依赖方向为入口 → 应用编排 → 领域接口。`inventory`、`exposure`、`risk`、`remediation` 做纯数据变换，禁止直接访问网络、数据库或模型。`verification` 组合现有公开验收包和企业结果。旧验收包无需反向导入企业模块。
-- 适配器实现编排层需要的接口，旧报告继续走现有导入函数。注册表按格式与版本静态装配，多重匹配报歧义。新适配器先覆盖文件模式。外部系统授权不足、缺字段、限流、不可用要区分。
-- `pkg/catchclaw/risk` 未来仅暴露稳定 DTO 和方法，公开签名不引用内部类型。SDK、CLI、服务与只读 MCP 共用相同用例函数。建议通过 Go 依赖清单测试锁定服务不能引入采集执行模块，核对交叉编译与无网络运行。
+可以从仓库根目录用 `go -C go list -deps ./cmd/catchclaw-workbench` 查看实际构建依赖。表格按职责分组，直接依赖以 `go -C go list -f '{{.Name}} {{.Imports}}' ./internal/enterprise/... ./cmd/...` 为准。不要由目录名推断服务已经在线。
+
+## 独立程序包含哪些能力
+
+当前源码包含 47 个企业 Go 包和 11 个独立命令。工作台程序依赖其中 39 个企业包。另 8 个为 `disclosure`、`ledger`、`pilot`、`profilereview`、`recheck`、`review`、`reviewoci`、`reviewsummary`。例如，独立复核需要接收端进程，百万事件查询通过完整 CLI 运行。安装工作台本身不会创建这些服务。
+
+[联合巡检](combined-checks.md)将权限、组件和退款核对加入已有的入口检查。[巡检内核](inspection.md)逐类核对目标和证据。[调度器](inspection-schedule.md)维护轮次与本机交接。检查完成不能证明业务获准。[业务影响视图](shift-impact.md)另外核对有时效的映射、实际调用和独立结果。恢复交付前还得[核对发送与接收两端](recovery-delivery.md)，有一端回退就先查清差异。
 
 ## 数据与身份契约
 
-| 拟议契约 | 核心字段与唯一性 | 创建者与约束 |
-|---|---|---|
-| `source-run/v1` | `tenant_id, region, source_id, scope, run_id, mode, cursor, started_at, ended_at, completeness, errors` | 同步器。`full/delta` 表示导入模式，`complete/partial/failed/unknown` 表示完整性。增量无记录不代表资产消失 |
-| `asset-snapshot/v1` | `asset_id, deployment_id, environment, owner_ref, external_refs, release, valid_from, valid_to`，每条边含主体、动作、资源、条件、来源及有效区间 | 目录投影。稳定部署键包含租户、环境和可信的外部命名空间。展示名称不作主键。别名冲突由人员裁定 |
-| `observation/v1` | `source_run_id, external_event_id, source_revision, observed_at, ingested_at, scope, evidence_refs, redaction, lineage` | 导入器。身份键含租户、来源、外部事件及修订。无稳定 ID 时按规范事实去重并显式标注不确定性。未提供观察时间必须保留未知 |
-| `risk-case/v1` | `case_id, revision, control_id, cause_ref, affected[], protected[], priority, evidence_grade, owner, due_at, state, exception_refs, incident_refs` | 案件引擎。按租户、环境、稳定控制和共享根因归并。根因未定时先分离。每个部署单独保留状态、责任人与证据 |
-| `change-plan/v1` | `plan_id, case_revision, template_version, target_versions, proposed_diff, required_tasks, approval_scope, stops, fallback, expires_at` | 计划引擎。模板绑定允许字段、适用条件和回退。有权批准的对象是确定的目标集合与版本，任一改变须重新预演 |
-| `verification-record/v1` | `change_ref, effective_revision, checked_at, scope, required_checks, receipts, observed_results, business_checks, residuals, reviewer, decision` | 复核引擎。保留受影响项与必须保护的正常项。核对实际生效版本、时间和证据来源，缺一项不得自动关单 |
-| `case-event/v1` | `tenant_id, case_id, seq, event_id, expected_revision, actor, reason_code, at, before_ref, after_ref, correlation_id` | 追加日志。与状态投影及待发事件同事务，按租户和事件 ID 幂等。回放只重建状态，不重放生产副作用 |
+下表描述七类业务对象及其稳定条件。不同入口保留各自的版本化格式。新增字段须通过[跨版本读取测试](acceptance-compatibility.md)。不把这七个概念当作可任意上传的七种 JSON。
 
-文件使用 `catchclaw.<名称>/v1` 形式的 `schema` 字段。S1 先定前三类、案件与事件，S2 增加变更和验证。所有机器格式独立于显示语言。租户、可访问区域和实际操作者来源于受信上下文，不能仅从报告或客户端参数取得。数据分类、过期与来源冲突必须传递到下游。
-
-**四类事实分别存储**。任务策略说明应该允许什么，权限快照说明当前可做什么，运行轨迹说明尝试过什么，业务账本说明什么实际生效。每条关系用有效时点查询，补录记录保留原发生时间与入库时间。缺少委托主体、时间或条件时标记未知。没有任务用途表时先请求业务确认，不能按低使用频率自动收回权限。
+| 对象 | 需要保留的关系 | 何时停止推断 |
+| --- | --- | --- |
+| 来源批次 | 来源、范围、修订、时间窗、游标、接收状态及来源权限 | 页不全、越界、撤权或过期时保留上次已确认的位置。空增量不能证明对象消失 |
+| 资产与部署 | 租户、区域、环境、可信来源命名空间、稳定部署身份、版本及归属 | 同名、同域或别名冲突进入认领。共享服务需要区分不同部署 |
+| 观测 | 事件身份、有效时间、获知时间、来源、证据引用、更正关系与完整度 | 后来的更正应按其获知时间生效。两个内容相同的上游副本不能证明相互独立 |
+| 案件 | 控制、对象、部署身份、适用公告或入口、轮次、风险与当前复核状态 | 缺件挂起，矛盾保留。正常观测不会单独解除已确认风险 |
+| 变更计划 | 目标与版本、模板、变更差异、应允许及应禁止的业务、审批范围与回退条件 | 目标、依据或授权变了就要重新核对。个人偏好和模型草案无执行权 |
+| 复核记录 | 独立来源、实际生效版本、有效窗口、业务检查结果、剩余缺口与历史证据 | 新版本需要重新验证。一个部署通过不代表其他实例通过 |
+| 处置事件 | 操作者、当时范围、顺序、幂等标识、前后状态与交接回执 | 重试不得再次计入同一业务后果。回放保持历史，不能重发生产动作 |
 
 ## 案件与证据如何协同
 
-1. **采集边界**。给每份授权输入记下范围、完整度、更新时间和来源健康。先执行驻留与字段策略，再落地必要数据。重复页去重，失败批次不能推进已完成游标。全量对账和增量消费并行时按来源修订排序，旧事件进入历史。
-2. **识别和分派**。只有业务授权表和生效范围均完整、条件可比时才判断权限多余或业务缺权。评估分开记录 `verified/supported/missing/conflicted` 与 `satisfied/violated/unknown/constrained`。配置层已证实过权，不推断发生过越权交易。已发生后果优先响应，高影响缺证优先调查。案件严重性不按重复告警数量加总。
-3. **修复预演**。求出受影响集合和依赖该配置的正常业务集合。冻结版本和必需流程，生成有界变更。校验应允许、应拒绝、审批条件、受保护业务和变更窗口。若任一依赖未知则缩小范围或要求人工复核。方案只可输出受审模板允许的字段，无任意脚本。
-4. **审批与执行**。申请、审批、执行、复核按租户策略分权。审批绑定目标、变更摘要、版本、时限和业务范围。生产变更由企业已有通道执行。每个目标有独立操作 ID，超时后先对账。不能确认既往执行结果时禁止盲重试。分批失败停止下一批，恢复方案也需授权。
-5. **独立复核**。回读受影响部署和正常依赖，核对批准版本及实际策略。读取变更后的业务用例与来源证明，交由验证器逐声明裁决。只有全部必需项满足、业务健康、证据足够新且无未决异议时，才允许受权复核人关闭。外部报告与本地受控复算保留各自信任上限。
-
-| 原状态与事件 | 结果 | 不变量 |
-|---|---|---|
-| 新信号 | `triage` → `confirmed` 或 `dismissed` | 误报保留依据、审阅人和复核时间，证据不足留在待核实 |
-| 已确认并认领 | `assigned` → `in_review` | 未知责任人转平台队列，不能静默丢弃 |
-| 方案获批且外部系统已受理 | `in_progress` | 版本不符、审批过期或依赖扩大退回评审。草稿和批准本身不表示执行 |
-| 变更实施或人工声明完成 | `pending_verification` | 部分成功按子项记录，主单仍待复核。证据缺失增加 `needs_evidence` 标记但不降低原风险 |
-| 全范围复测完成、复核人确认 | `verified_closed` | 不得用告警消失、工单关闭、单独的 `ACCEPT` 或过期收据替代。历史损害留给独立事件处理 |
-| 临时控制、风险接受 | `mitigated` 或 `accepted_until` | 记录补偿措施、范围、批准人和到期日，二者不计入已修复。到期或范围失效返回核实 |
-| 同根因在关闭后再现 | `triage`，增加处置轮次 | 保留所有历史验证记录，关联触发的授权、配置或行为变化 |
+1. **入口变更**　服务在运行时推进[定时和事件派发](dispatch.md)。工作台在同一事务提交任务、请求标识、报告与案件日志。模拟变更时 5 个登记入口分为 2 个风险、2 个符合预期、1 个缺证。未登记线索单列，认领后进入下一轮。浏览器刷新不触发派发。
+2. **公告和处置**　[同一公告](advisory-operations.md)关联三个部署。每个部署独立选择负责团队、下一步和需要的证据。认领、打开材料、[责任人确认收件](owner-receipt.md)、[工单交付](ticket-workspace.md)、工具调用和业务生效分别记录。不可从任一早期事件推断后续结果。
+3. **修复与复发**　[案件投影](case-lifecycle.md)先看有效时点，再看获知时点。同一时点的反证触发挂起。必须看当前 `lifecycle.close_recommended`，旧的 `reviewed` 和历史建议只记录过去。入口复核必须核对生效配置、独立观测和正反业务结果。依赖复核要求独立运行回读、厂商明确修复和同版本指定业务结果，目前没有分别列出正反两项。最终决议留给有权人员。复发增加轮次，保留以往依据。
+4. **影响与回退**　[授权复核](access-review.md)区分配置、可达、调用和后果。[变更预演](rehearsal.md)检查必须保留的正常路径。[辅助草案](repair-drafts.md)只影响当前人的查看选择，无法替代审批、修改结果或消除历史影响。
 
 ### 时间与可复现性
 
-保留原格式运行 ID、完整包摘要、时间及原始签名。另设可比较的语义指纹，覆盖规范声明、控制、验证器与版本、适用策略、主体约束、相关事实、来源等级和时效判断。不能只删顶层时间字段，也不能修改原有签名格式。导入时间、显示语言和无关观测不应影响语义。真实观察时间、授权到期和新增相关反证必须使对应判断重新计算。缺少稳定事实来源或时效边界时不缓存。
+- [退款事件流](refund-stream-incremental.md)按任务查事件，用检查点和增量处理重复、迟到撤权与中断。全量回放用于对照。[动态准备](refund-dynamic-preparation.md)预读有限的目录与配置，将准备成本计入首批等待。工作台的[七种复算](refund-review.md)在内存中重算。单独选择**核对退款轨迹**时，Go 用两份私有临时库分别重放原案和撤权对照，结束后清理。[每个时点](refund-timeline-engine.md)都有完整回放作为对照。网页不接收事件库路径。
+- [验收收据复用](receipt-reuse.md)单独验证来源与策略。授权、原件、控制或证据发生变化时需要重验。签名、原始摘要与本次接收判断分别保存。切换显示语言不得改变授权、金额、时刻或控制标识。
+- [分页入口](ingress-sync.md)的浏览器分析只投影合成窗口。独立接收器自行保存游标和接收历史。[工作负载许可](workload-lease.md)与数据来源许可需分别有效。游标不变也可能有内容更正。
 
-先计算一次不可变快照摘要，按组件、控制、类型和声明提示建立候选索引。影响计算既追踪上次使用的项，也追踪可能加入该范围的新事实。新增反证、策略收紧、授权到期、删除与未知来源都进入差分测试。缺边或无法证明完备时全量执行。S5 以前只输出重验建议，比较器与全量并跑验证通过后才允许结果复用。出现任何关键漏判立即停用缓存并全量复核。
+## 部署、隔离与恢复
 
-## 接口和部署演进
+| 组件 | 当前保证范围 | 现场验收还需要 |
+| --- | --- | --- |
+| 工作台 | 默认本机回环地址，静态资源随二进制分发。持久模式使用本机 bbolt 单写者。[目录更新](directory-sync.md)和[经代理登录](broker-identity.md)按受保护操作复核 | 真实员工与服务身份、停用延迟、密钥托管、网络隔离与运维审计 |
+| 调度与交付 | [任务接管](dispatch-failover.md)使用同一台机器的专用事务文件。[工单队列](ticket-queue.md)有独立的本地接收端。不同事务文件间不承诺全局原子性 | 受权接收端真实回执、接管隔离、时钟与跨主机故障演练 |
+| 审计和恢复 | [审计导出](audit-export.md)固定分页边界。[备份恢复](workbench-recovery.md)先停机，再[预览恢复后到期的工作](recovery-preview.md)并向新目录恢复。[用途与区域](residency.md)仅限制已接入的操作 | 物理驻留证明、实际恢复时间与数据丢失窗口、客户批准的披露渠道 |
+| 接收方 | [受限副本](review-copy.md)、[本地 OCI 材料](oci-review.md)和[只读 MCP](review-mcp.md)均受预登记材料和用途限制 | 独立签发、原件可得性、生产身份与责任分工 |
+| 更新 | [离线升级](offline-upgrade.md)按受信旧构建和隔离副本测试切换及回退。保留旧程序和原数据，先验证再切换 | 发行签名、客户支持矩阵及各目标环境的回退演练 |
 
-- **本地**。拟议 `risk import / assess / show / plan / verify` 对应导入、识别、查看、草拟和复核。`plan` 不写生产，`verify` 只输出复核记录，关单走单独的授权状态转换。命令成功生成风险报告与风险存在分离，用 `--fail-on` 显式请求 CI 阻断。建议 0 表示命令成功、1 表示输入或系统错误、2 表示显式策略未满足。原 `accept` 命令和既有退出码不变。
-- **持久化**。S1 单写者、本地受限目录、追加事件和原子快照，启动校验尾记录并可由日志重建。S3 PostgreSQL 存目录、关系、案件修订、发件箱和游标，区域对象存储保留受控材料，使用租户复合键和数据库策略双重隔离。按批迁移先演练、核对数量与语义摘要，再切换单一写入方。失败冻结写入，回放新增事件核对后恢复旧版本。不可逆迁移须有备份恢复路径。
-- **API**。建议 `POST /v1/imports`、`GET /v1/cases`、`POST /v1/cases/{id}/plans`、`POST /v1/plans/{id}/approvals`、`POST /v1/cases/{id}/verifications` 与 `POST /v1/cases/{id}/transitions`。异步响应返回操作引用。写请求使用 `Idempotency-Key` 与适用的 `If-Match`。相同键不同请求报冲突，旧修订报前置条件失败，事件有去重标识和递增版本。审核人与调用主体来自服务端鉴权。业务状态不依赖 HTTP 文案。
-- **分权**。观察员只读脱敏材料。案件负责人提案，业务审批人核对必要功能，独立执行身份接收已批准任务，复核人看证据关单。平台管理员只管租户和运行配置，未获数据授权时不能读取原文。AI 助手只能在授权资料内生成带引用的草案。无模型、无外网情况下仍能执行确定性流程。
-- **兼容**。现有 `schemas/` 一些结构禁止额外字段。对历史格式做原样读取，新字段或枚举先验证老读者能否接受。必要时升主版本并提供独立转换工具，保留原件和转换关系。每次升级测试上一受支持版本读取、导出、回滚、离线签名验证及多语言一致性。
+未来引入共享数据库或常驻多租户服务前，先固定租户键、来源更正、审批与交接的兼容契约。在隔离副本双读比对案件、来源计数和业务结果。切换期间保持单一写入者。对账有差异则停止切换，保留新增事件并核对恢复后的重放结果。[现场范围和交付顺序](README.md#roadmap)由实际授权决定。

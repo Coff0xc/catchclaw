@@ -12,6 +12,12 @@
 
 Open **Risk list → T-17 → Recalculate refund evidence**. Choose an exercise or upload the source bundle. In a protected workspace, use the matching `demo-eu` scope. An operator loads reports and a reviewer or administrator runs comparisons. Expand history for both cutoffs, the input and result fingerprints, exact minor units and a native report download. Comparison results are kept separate from the reported case. Preserve source bundles separately.
 
+## 原案和对照的时间线 · Compare the two clocks
+
+从原案点[核对退款轨迹](refund-timeline.md#zh)，查看超额首次发生的时点。原案固定获知时间，另一个对照组固定业务时间，观察授权撤销收到得较晚时，判定如何改变。两组金额分开计算。每个窗口都会[与全量回放核对](refund-timeline-engine.md)。这次读取不会追加到七种场景的复算历史。
+
+Open the [T-17 timeline](refund-timeline.md#en) on the original case to find the first excess. Keep the original and the separate revocation exercise apart. The latter changes knowledge time only. The server builds two temporary stores from embedded synthetic inputs, verifies all eight windows and removes the stores. Viewing the timeline adds one audited read and no comparison result.
+
 ## 复现和核对
 
 在仓库根目录执行以下命令。

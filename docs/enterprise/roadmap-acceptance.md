@@ -1,5 +1,7 @@
 # Agent 行为与离线复核验收
 
+> 这里保留 W13 之后至 PR #79 的历史口径。查看[最新分项验收](platform-acceptance.md)、[合并与 CI 记录](platform-pull-requests.md)及[能力覆盖与限制](capability-audit.md)。
+
 本次范围使用 [Issue #28 的交付顺序和退出条件](https://github.com/Coff0xc/catchclaw/issues/28) 与 [PR #71 固定的规划](https://github.com/Coff0xc/catchclaw/pull/71)。基线为远端 W13 `deb306b`。合成数据从任务授权、工具尝试和独立业务账本复算，真实现场结论需要客户授权的材料。
 
 ## W24 · Agent 业务行为与授权核对

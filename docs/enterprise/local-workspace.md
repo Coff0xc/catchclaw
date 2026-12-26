@@ -12,12 +12,12 @@ go build -trimpath -o catchclaw-workbench ./cmd/catchclaw-workbench
 ./catchclaw-workbench
 ```
 
-- Without options, one trusted local operator gets an empty, in-memory synthetic workspace. The general CLI forwards `catchclaw risk workbench` to the same code.
+- Without options, one trusted local operator gets an empty, in-memory synthetic workspace. Selecting [Compare refund timelines](refund-timeline.md#en) uses two private temporary databases of embedded synthetic events and removes them before returning. If the process is forcibly terminated, temporary files may remain. The general CLI forwards `catchclaw risk workbench` to the same code.
 - `--reports internal/enterprise/workbench/sample` is a separate read-only manifest. Add `--check` for the original JSON shape. Neither option opens stored state.
 - `--state ./local-work` persists original bytes, runs, assignments and the action journal in a directory. Use a private directory outside the repository on a trusted disk.
 - The process binds only IPv4 loopback. All local processes able to connect are trusted **unless** you enable access control. Do not expose the port through forwarding, a proxy or an external interface.
 
-默认工作区仅保留在内存中，退出清空。旧的清单入口仍只读，`--check` 继续输出兼容 JSON。`--state` 选择持久目录。请选择仓库之外、仅本机授权用户可读写的路径。未开启访问控制时，能够连接本机端口的进程均具有完整权限。不要转发端口或向网络发布服务。
+默认工作区在内存中，退出清空。单独选择[核对退款轨迹](refund-timeline.md#zh)会在系统临时目录建立两个仅含内置合成事件的私有库，结束后清理。进程被强行终止时可能有残留。旧的清单入口仍只读，`--check` 继续输出兼容 JSON。`--state` 选择持久目录。请选择仓库之外、仅本机授权用户可读写的路径。未开启访问控制时，能够连接本机端口的进程均具有完整权限。不要转发端口或向网络发布服务。
 
 ## Optional access / 按范围授权
 

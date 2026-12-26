@@ -1,0 +1,4784 @@
+{
+  "node": "v24.19.0",
+  "browser": "Chrome/159.0.8154.113",
+  "cases": {
+    "display": {
+      "fallback": true,
+      "timezones": 2,
+      "keyboard": true,
+      "pseudoRTL": true
+    },
+    "keyboard": [
+      {
+        "lang": "en",
+        "keystrokes": 74,
+        "stops": [
+          {
+            "role": "link",
+            "name": "Skip to content"
+          },
+          {
+            "role": "main",
+            "name": "Start an investigation"
+          },
+          {
+            "role": "button",
+            "name": "Load sample"
+          },
+          {
+            "role": "alert",
+            "name": "Import unconfirmed. It may already have been saved. Select the same files or sample to check before retrying. Other operators may also publish reports. 0 reports · 0 cases · No publication recorded Check files without importingCheck built-in sample"
+          },
+          {
+            "role": "button",
+            "name": "Load sample"
+          },
+          {
+            "role": "status",
+            "name": "Import confirmed 10 added · 0 duplicates skipped · 14 cases Latest publication · 2026-12-26 11:04:49 UTC Open support-mcp"
+          },
+          {
+            "role": "link",
+            "name": "Open support-mcp"
+          },
+          {
+            "role": "main",
+            "name": "support-mcp"
+          },
+          {
+            "role": "button",
+            "name": "Verify the repair"
+          },
+          {
+            "role": "status",
+            "name": "Go verification complete · #1 · Sample repair Closure recommended"
+          },
+          {
+            "role": "button",
+            "name": "Verify with follow-up"
+          },
+          {
+            "role": "status",
+            "name": "Go verification complete · #2 · Sample with follow-up Reopened"
+          },
+          {
+            "role": "button",
+            "name": "Verify with follow-up"
+          },
+          {
+            "role": "button",
+            "name": "Verify the repair"
+          },
+          {
+            "role": "button",
+            "name": "Verify with follow-up"
+          },
+          {
+            "role": "searchbox",
+            "name": "Find a page"
+          },
+          {
+            "role": "link",
+            "name": "Tool changes"
+          },
+          {
+            "role": "button",
+            "name": "Load sample"
+          },
+          {
+            "role": "status",
+            "name": "Analysis updated. Review the findings below."
+          },
+          {
+            "role": "link",
+            "name": "support-authorize"
+          },
+          {
+            "role": "main",
+            "name": "Tool changes"
+          },
+          {
+            "role": "link",
+            "name": "← All changes"
+          },
+          {
+            "role": "main",
+            "name": "Tool changes"
+          },
+          {
+            "role": "combobox",
+            "name": "Compare a scenario"
+          },
+          {
+            "role": "button",
+            "name": "Run comparison"
+          },
+          {
+            "role": "main",
+            "name": "Tool changes"
+          }
+        ]
+      },
+      {
+        "lang": "zh",
+        "keystrokes": 74,
+        "stops": [
+          {
+            "role": "link",
+            "name": "跳到内容"
+          },
+          {
+            "role": "main",
+            "name": "从一条风险开始"
+          },
+          {
+            "role": "button",
+            "name": "加载合成样例"
+          },
+          {
+            "role": "alert",
+            "name": "未收到导入确认，报告可能已保存。 重试前请核对同一批文件或样例，其他操作员也可能刚导入了报告。 0 份报告 · 0 个案件 · 暂无写入记录 仅核对文件，不导入核对内置样例"
+          },
+          {
+            "role": "button",
+            "name": "加载合成样例"
+          },
+          {
+            "role": "status",
+            "name": "导入已确认 10 份新增 · 0 份重复已跳过 · 14 个案件 最近写入 · 2026-12-26 11:04:51 UTC 查看 support-mcp"
+          },
+          {
+            "role": "link",
+            "name": "查看 support-mcp"
+          },
+          {
+            "role": "main",
+            "name": "support-mcp"
+          },
+          {
+            "role": "button",
+            "name": "复算修复结果"
+          },
+          {
+            "role": "status",
+            "name": "Go 内核复算完成 · #1 · 样例修复 建议关单"
+          },
+          {
+            "role": "button",
+            "name": "复算并纳入随访"
+          },
+          {
+            "role": "status",
+            "name": "Go 内核复算完成 · #2 · 样例含随访 案件已重开"
+          },
+          {
+            "role": "button",
+            "name": "复算并纳入随访"
+          },
+          {
+            "role": "button",
+            "name": "复算修复结果"
+          },
+          {
+            "role": "button",
+            "name": "复算并纳入随访"
+          },
+          {
+            "role": "searchbox",
+            "name": "搜索页面"
+          },
+          {
+            "role": "link",
+            "name": "工具变更"
+          },
+          {
+            "role": "button",
+            "name": "加载合成样例"
+          },
+          {
+            "role": "status",
+            "name": "核对结果已更新，请查看下方明细。"
+          },
+          {
+            "role": "link",
+            "name": "support-authorize"
+          },
+          {
+            "role": "main",
+            "name": "工具变更"
+          },
+          {
+            "role": "link",
+            "name": "← 全部变更"
+          },
+          {
+            "role": "main",
+            "name": "工具变更"
+          },
+          {
+            "role": "combobox",
+            "name": "对照场景"
+          },
+          {
+            "role": "button",
+            "name": "运行对照"
+          },
+          {
+            "role": "main",
+            "name": "工具变更"
+          }
+        ]
+      }
+    ],
+    "changeimpact": {
+      "expected": "incremental/complete/complete/5/4/2/0/0/0",
+      "comparisons": 19
+    },
+    "feedsync": {
+      "expected": "complete/5/2/2/1/1/9/0/1/0/0",
+      "comparisons": 15
+    },
+    "calibration": {
+      "expected": "comparable/72/24/6/1/0",
+      "comparisons": 13
+    },
+    "knowledge": {
+      "expected": "5/7/3",
+      "comparisons": 22
+    },
+    "receiver": {
+      "expected": "3/6/3",
+      "comparisons": 17
+    },
+    "priority": {
+      "expected": "13/3/1/3/3/3",
+      "comparisons": 12
+    },
+    "handoff": {
+      "expected": "met/4/12/0/0/0",
+      "comparisons": 18
+    },
+    "rehearsal": {
+      "expected": "passed/applied/recovered",
+      "comparisons": 30
+    },
+    "provenance": {
+      "expected": "6/0/0",
+      "comparisons": 17
+    },
+    "governance": {
+      "expected": "recorded/trusted",
+      "comparisons": 20
+    },
+    "regression": {
+      "expected": "6/3/6/1/1",
+      "comparisons": 15
+    },
+    "businessOrder": {
+      "cases": 14,
+      "prioritized": 13,
+      "originalCountPreserved": true
+    },
+    "toolchange": {
+      "affected": 4,
+      "uncovered": 1,
+      "expanded": 3
+    },
+    "ticket": {
+      "bindings": 3,
+      "reopened": 1,
+      "paired": [
+        2,
+        2,
+        1
+      ]
+    },
+    "ticketQueue": {
+      "downloaded": 3,
+      "observations": [
+        "ready",
+        "pending_approval",
+        "approved",
+        "reserved",
+        "awaiting_reconciliation",
+        "awaiting_reconciliation",
+        "delivered",
+        "delivered",
+        "revoked"
+      ],
+      "unchangedCases": true,
+      "historicalReceipts": 1,
+      "restart": true
+    },
+    "home": {
+      "prioritized": 3,
+      "paged": 14,
+      "filterMatches": 3,
+      "samples": [
+        {
+          "lang": "en",
+          "width": 1440,
+          "navigation": 173.57,
+          "sample": 38.4
+        },
+        {
+          "lang": "en",
+          "width": 390,
+          "navigation": 189.26,
+          "sample": 52.5
+        },
+        {
+          "lang": "zh",
+          "width": 1440,
+          "navigation": 204.74,
+          "sample": 40.8
+        },
+        {
+          "lang": "zh",
+          "width": 390,
+          "navigation": 170.8,
+          "sample": 46.9
+        }
+      ]
+    },
+    "delegation": {
+      "total": 9,
+      "confirmed": 5,
+      "expected": 2,
+      "pending": 2,
+      "completed": 7,
+      "denied": 1,
+      "effects": 7,
+      "delivered": 3,
+      "changes": 1,
+      "evidence": 29
+    },
+    "sharing": {
+      "registered": 8,
+      "risks": 3,
+      "pending": 3,
+      "expected": 2,
+      "external": 2,
+      "accessed": 5,
+      "unapproved": 1,
+      "transferred": 2,
+      "classified": 1,
+      "conflicts": 0
+    },
+    "impact": {
+      "configuredAgents": 2,
+      "comparisons": {
+        "default": "2/2/1",
+        "missing": "0/0/0",
+        "unbound": "0/0/0",
+        "before-correction": "1/1/0",
+        "corrected": "2/2/1",
+        "before-revocation": "2/2/1",
+        "revoked": "0/0/0",
+        "rebound": "0/0/0",
+        "conflict": "0/0/0",
+        "no-receipt": "2/0/0",
+        "no-transfer": "2/2/0"
+      },
+      "workspaceLinks": 2,
+      "staleLinksRemoved": true
+    },
+    "advisoryCorrection": {
+      "held": 3,
+      "corrected": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "originalRetained": true
+    },
+    "sourceNavigation": {
+      "tasks": 5,
+      "leads": 1,
+      "oldLinkRejected": true,
+      "noScheduling": true
+    },
+    "caseCoverage": {
+      "eligible": 13,
+      "assets": 6,
+      "activity": 1,
+      "restarts": 2,
+      "cases": 2,
+      "calls": 2,
+      "effects": 2,
+      "delivered": 1
+    },
+    "archivedReceipts": {
+      "round": 1,
+      "currentRound": 2,
+      "verified": 4,
+      "pending": 1,
+      "channels": [
+        "example",
+        "file"
+      ],
+      "restarts": 2
+    },
+    "claimedReadback": {
+      "aligned": {
+        "decision": "expected",
+        "verified": 5,
+        "pending": 1,
+        "originalEntriesUnchanged": 5,
+        "nextRoundVerified": 4
+      },
+      "disputed": {
+        "decision": "needs_evidence",
+        "verified": 4,
+        "pending": 2,
+        "originalEntriesUnchanged": 5,
+        "nextRoundVerified": 4
+      }
+    },
+    "currentReceipts": {
+      "current": 5,
+      "followUp": 3,
+      "missing": 1,
+      "wrongRevision": 1
+    },
+    "ownerReceipts": {
+      "assigned": 2,
+      "confirmed": 1,
+      "unmapped": 1,
+      "unchangedSourceCoverage": true,
+      "redirects": 1,
+      "restarts": 2
+    },
+    "historyNavigation": [
+      {
+        "mode": "guided",
+        "subject": "support-mcp",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "guided",
+        "subject": "mcp-live",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "ordinary",
+        "subject": "support-mcp",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "ordinary",
+        "subject": "mcp-live",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "guided",
+        "subject": "support-mcp",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "guided",
+        "subject": "mcp-live",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "ordinary",
+        "subject": "support-mcp",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "ordinary",
+        "subject": "mcp-live",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "manifest",
+        "subject": "support-mcp",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "manifest",
+        "subject": "mcp-live",
+        "lang": "en",
+        "width": 1440,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "manifest",
+        "subject": "support-mcp",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      },
+      {
+        "mode": "manifest",
+        "subject": "mcp-live",
+        "lang": "zh",
+        "width": 320,
+        "originalBytes": "same",
+        "cutoffs": "same",
+        "current": "reopened",
+        "unavailable": "blocked"
+      }
+    ],
+    "shiftBrief": {
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "closedBefore": [
+        "repair",
+        "upgrade"
+      ],
+      "oldRevision": 409,
+      "delayedComparison": "waited",
+      "staleTargets": [
+        "support-mcp",
+        "mcp-live"
+      ],
+      "lateOperatorRead": "ignored"
+    },
+    "shiftImpact": {
+      "cases": 2,
+      "configuredOnly": 1,
+      "calls": 2,
+      "effects": 2,
+      "delivered": 1,
+      "writable": false,
+      "restart": "identical",
+      "afterHandoff": true,
+      "roles": [
+        "operator",
+        "admin"
+      ],
+      "blocked": [
+        "viewer",
+        "reviewer",
+        "old revision",
+        "revoked",
+        "renewed",
+        "other history"
+      ]
+    },
+    "shift": {
+      "steps": 7,
+      "workflows": 2,
+      "initial": [
+        4,
+        5
+      ],
+      "claimed": 6,
+      "deployments": 3,
+      "recurrences": 2,
+      "inspections": 62,
+      "unavailable": 11,
+      "restarts": 2,
+      "history": 14,
+      "viewer": "read_only",
+      "reviewer": "read_only",
+      "manifest": "unchanged"
+    },
+    "inspectionQueue": [
+      {
+        "lang": "en",
+        "width": 1440,
+        "checks": [
+          5,
+          4,
+          5
+        ],
+        "oldLinksRejected": 2,
+        "restarted": true
+      },
+      {
+        "lang": "zh",
+        "width": 320,
+        "checks": [
+          5,
+          4,
+          5
+        ],
+        "oldLinksRejected": 2,
+        "restarted": true
+      }
+    ],
+    "inspection": {
+      "paths": [
+        {
+          "lang": "en",
+          "handoffs": [
+            5,
+            4,
+            5
+          ],
+          "refreshes": 4,
+          "scheduler": true,
+          "staleNote": "blocked",
+          "staleSwitch": "blocked",
+          "restarts": 2
+        },
+        {
+          "lang": "zh",
+          "handoffs": [
+            5,
+            4,
+            5
+          ],
+          "refreshes": 4,
+          "scheduler": true,
+          "staleNote": "blocked",
+          "staleSwitch": "blocked",
+          "restarts": 2
+        }
+      ],
+      "schedulePreserved": true,
+      "keyboard": 42,
+      "notes": 9,
+      "readOnly": [
+        "viewer",
+        "reviewer"
+      ],
+      "withdrawal": "cleared",
+      "renewal": "opt-in",
+      "reports": "unavailable"
+    },
+    "briefFreshness": {
+      "tabs": 2,
+      "rounds": [
+        1,
+        2
+      ],
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "staleWrites": 0,
+      "receiptWrites": 0,
+      "manualFallback": true,
+      "unrelatedUpdate": true,
+      "closedAndSignedOut": true,
+      "lateResponseIgnored": true
+    },
+    "renewedAction": {
+      "receipts": [
+        1,
+        0,
+        1
+      ],
+      "siblingObservationUnchanged": true,
+      "reopened": 1,
+      "restarts": 1
+    },
+    "advisoryTotals": {
+      "total": 8,
+      "linked": 7,
+      "unmatched": 1,
+      "monitoredPlugin": 1
+    },
+    "reopenedHandoffs": {
+      "subjects": [
+        "support-mcp",
+        "mcp-live"
+      ],
+      "staleRejected": 1,
+      "restarts": 3,
+      "uncertain": 1
+    },
+    "ownerChange": {
+      "subjects": [
+        "support-mcp",
+        "mcp-live"
+      ],
+      "changes": 2,
+      "reassigned": 2,
+      "restarted": 2
+    },
+    "deploymentSearch": {
+      "subject": "support-mcp",
+      "lists": 3,
+      "languages": 2
+    },
+    "portable": {
+      "unlinked": 14,
+      "mapped": 10,
+      "calls": 3,
+      "traceSpans": 5,
+      "context": 2,
+      "gaps": {
+        "default": 3,
+        "before-parent": 1,
+        "after-parent": 0,
+        "cycle": 2,
+        "conflict": 2
+      }
+    },
+    "usage": {
+      "comparisons": 9,
+      "rules": 12,
+      "settled": 5,
+      "failed": 3,
+      "recovered": 1,
+      "separateInventory": true
+    },
+    "crm": {
+      "exercises": 13,
+      "policyCells": 18,
+      "excessiveActions": [
+        2,
+        0,
+        1
+      ],
+      "priorApprovalCounterexamples": 6,
+      "heldLegacy": true,
+      "sameNativeVerification": true,
+      "checks": {
+        "readback": 3,
+        "positive": 4,
+        "negative": 8
+      }
+    },
+    "repairDrafts": {
+      "total": 13,
+      "paired": 12,
+      "baseline_correct": 13,
+      "baseline_paired_correct": 12,
+      "suggestion_correct": 2,
+      "fallback": 11,
+      "choices": 3,
+      "restored": true,
+      "unchanged": true
+    },
+    "refundHandoff": {
+      "locales": [
+        "en",
+        "zh-Hans",
+        "zh-Hant-HK"
+      ],
+      "fullPrecision": true,
+      "representations": 4,
+      "expiredLink": 409
+    },
+    "evidenceReceipt": {
+      "languages": 2,
+      "exerciseOnly": true,
+      "restored": true
+    },
+    "refund": {
+      "comparisons": 7,
+      "caseUnchanged": true,
+      "restored": true,
+      "duplicateCountedOnce": true,
+      "lateRevocation": "violated"
+    },
+    "refundTimeline": {
+      "windows": 8,
+      "tracks": 2,
+      "fullReplay": 8,
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "widths": [
+        1440,
+        320
+      ],
+      "casesChangedByReading": 0,
+      "ordinaryHistoryRestored": true,
+      "stale": 409,
+      "unauthorized": 401,
+      "forbidden": 403,
+      "lateReport": "ignored",
+      "lateReviewer": "ignored",
+      "simulatedManualRetry": [
+        429,
+        503
+      ]
+    },
+    "authorizedDelivery": {
+      "current": 1,
+      "interrupted": true,
+      "restart": true,
+      "afterWithdrawal": 0,
+      "eligible": 3
+    },
+    "exceptions": {
+      "exercises": 11,
+      "imports": 12,
+      "automaticDeadline": true,
+      "restored": true,
+      "openIncidents": 1,
+      "repairDoesNotCloseIncident": true
+    },
+    "personal": {
+      "original": 13,
+      "viewerUnread": 12,
+      "otherUnread": 13,
+      "restart": true,
+      "lateAuditBodyIgnored": true,
+      "staleUnauthorizedIgnored": true,
+      "idleExpired": true
+    },
+    "readOnly": {
+      "cases": 14,
+      "writeStatus": 404
+    },
+    "importReceipts": {
+      "mixedRejected": true,
+      "droppedAfterSave": true,
+      "unrelatedPublication": true,
+      "duplicate": true,
+      "malformedReceipt": true,
+      "readOnlyComparison": true,
+      "restored": true,
+      "isolatedRoles": true
+    },
+    "lifecycle": {
+      "findings": 5,
+      "healthyReadbackAlone": false,
+      "independentReview": true,
+      "stableCase": true
+    },
+    "access": {
+      "roles": 4,
+      "scopedCases": 13,
+      "viewerAuditStatus": 403,
+      "auditEntries": 4,
+      "restored": true
+    },
+    "catalog": {
+      "cases": 14,
+      "assets": 21,
+      "linkedCases": 6,
+      "controls": 47,
+      "sources": 9,
+      "relations": 27,
+      "businessEffects": 1,
+      "dependencyTrace": {
+        "assets": 20,
+        "configured": 22,
+        "calls": 3,
+        "transfers": 1,
+        "effects": 1
+      }
+    },
+    "dispatch": {
+      "initial": {
+        "total": 5,
+        "verified": 4,
+        "confirmed": 2,
+        "expected": 2,
+        "pending": 1,
+        "overdue": 0,
+        "unclaimed": 1
+      },
+      "afterReceipt": 5,
+      "afterClaim": 6,
+      "reopened": 1,
+      "browserClosedFrom": 4,
+      "browserClosedTo": 5,
+      "pausedAt": 6,
+      "restored": true,
+      "renewedGrant": 2,
+      "enabledAfterRenewal": false
+    },
+    "advisories": {
+      "steps": [
+        {
+          "action": "discovery",
+          "affected": 2,
+          "pending": 1,
+          "ready": 0,
+          "reopened": 0
+        },
+        {
+          "action": "upgrade",
+          "affected": 1,
+          "pending": 1,
+          "ready": 1,
+          "reopened": 0
+        },
+        {
+          "action": "rollback",
+          "affected": 2,
+          "pending": 1,
+          "ready": 0,
+          "reopened": 1
+        }
+      ],
+      "stableCase": true,
+      "isolatedBrief": true
+    }
+  },
+  "layouts": [
+    {
+      "name": "clock",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "clock-case",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "clock-case",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "clock-case",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "clock-case",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "mixed-direction",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "mixed-direction",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "mixed-direction",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "review-keyboard",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "review-keyboard-reflow",
+      "lang": "en",
+      "viewport": 683,
+      "clientWidth": 668,
+      "documentWidth": 668,
+      "bodyWidth": 668
+    },
+    {
+      "name": "review-keyboard-rtl",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "change-keyboard",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "review-keyboard",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "review-keyboard-reflow",
+      "lang": "zh",
+      "viewport": 683,
+      "clientWidth": 668,
+      "documentWidth": 668,
+      "bodyWidth": 668
+    },
+    {
+      "name": "review-keyboard-rtl",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "change-keyboard",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "changeimpact",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "changeimpact",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "changeimpact",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "changeimpact",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "feedsync",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "feedsync",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "feedsync",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "feedsync",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "calibration",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "calibration",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "calibration",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "calibration",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "knowledge",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "knowledge",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "knowledge",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "knowledge",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "receiver",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "receiver",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "receiver",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "receiver",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "priority",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "priority",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "priority",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "priority",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "handoff",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "handoff",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "handoff",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "handoff",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "rehearsal",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "rehearsal",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "rehearsal",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "rehearsal",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "provenance",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "provenance",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "provenance",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "provenance",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "governance",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "governance",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "governance",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "governance",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "regression",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "regression",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "regression",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "regression",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "triage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "triage",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "triage",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "triage",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "toolchange",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "toolchange",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "toolchange",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "toolchange",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "ticket",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "ticket",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "ticket",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "ticket",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "ticket-pair",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "ticket-pair",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "ticket-pair",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "ticket-pair",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "queue-ready",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-ready",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-pending",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-pending",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-pending",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-pending",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-delivered",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-delivered",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-delivered",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-delivered",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-revoked",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-revoked",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "queue-rollback",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "queue-rollback",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "home-empty",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "home-empty",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "home-empty",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "home-empty",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "delegation",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "delegation",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "delegation",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "delegation",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "delegated-call",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "delegated-call",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "delegated-call",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "delegated-call",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sharing",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "sharing",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sharing",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "sharing",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sharing-evidence",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "sharing-evidence",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sharing-evidence",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "sharing-evidence",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "impact",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "impact",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "impact",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "impact",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "impact-asset",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "impact-asset",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "impact-asset",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "impact-asset",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "advisory-withdrawal",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "advisory-withdrawal",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "advisory-withdrawal",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "advisory-withdrawal",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "source-check",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "source-check",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "source-check",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "source-check",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "case-coverage",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "case-coverage",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "case-coverage",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "case-coverage",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "recheck-links",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "linked-calls",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "recheck-links",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "linked-calls",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "earlier-check",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "archived-receipt",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "archived-receipt",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "earlier-check",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "archived-receipt",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "archived-receipt",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-request-aligned",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-result-aligned",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "claim-result-aligned",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-history-aligned",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-request-disputed",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-result-disputed",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "claim-result-disputed",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "claim-history-disputed",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "receipt-window",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "receipt-confirmed",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "receipt-difference",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "receipt-overview",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "receipt-window",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "receipt-confirmed",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "receipt-difference",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "receipt-overview",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-pending",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-translation",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-timers",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-summary",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "owner-restored",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "owner-pending",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-translation",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "owner-timers",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-summary",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "owner-restored",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "shift-start",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-start",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-preview",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-preview",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "shift-change",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-change",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-inspection",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-inspection",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-brief-repair",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair-2",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair-2",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-follow",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-follow",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair-3",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair-3",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "history-guided-ingress",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-claim",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-claim",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-discovery",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-discovery",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-brief-upgrade",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-upgrade",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-upgrade",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-advisory-6",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-advisory-6",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-rollback",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-rollback",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-advisory-7",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-advisory-7",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "history-guided-supply",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-summary",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "shift-complete",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-complete",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-impact",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-impact",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-impact-proof",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-impact-proof",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-history",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320
+    },
+    {
+      "name": "shift-history",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "history-ordinary-ingress",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "history-ordinary-supply",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-brief-stale-1",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-brief-stale-5",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-start",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "shift-start",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-preview",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "shift-preview",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-change",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-change",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-inspection",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-inspection",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-brief-repair",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair-2",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair-2",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-follow",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-follow",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-repair-3",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-repair-3",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "history-guided-ingress",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-claim",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-claim",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-discovery",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-discovery",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-brief-upgrade",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-upgrade",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-upgrade",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-advisory-6",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-advisory-6",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-rollback",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-rollback",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-advisory-7",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-advisory-7",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "history-guided-supply",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-summary",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "shift-complete",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-complete",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-impact",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-impact",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-impact-proof",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "shift-impact-proof",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-history",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "shift-history",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320
+    },
+    {
+      "name": "history-ordinary-ingress",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "history-ordinary-supply",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-brief-stale-1",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-brief-stale-5",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "history-manifest-ingress",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "history-manifest-supply",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "history-manifest-ingress",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "history-manifest-supply",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-viewer",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-viewer-history",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "shift-reviewer-history",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-preview",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-preview",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-permissions",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-permissions",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-components",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-components",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-evidence",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-note",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-ledger",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "inspection-ledger",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-upgrade",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-rollback",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-stale",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-preview",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-preview",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-permissions",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-permissions",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-components",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-components",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-evidence",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-note",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-ledger",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "inspection-ledger",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-upgrade",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-rollback",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-stale",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-viewer",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-reviewer",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-revoked",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320
+    },
+    {
+      "name": "inspection-queue-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "payment-from-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-queue-triage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "payment-from-triage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "inspection-queue-stale",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "inspection-queue-home",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "payment-from-home",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-queue-triage",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "payment-from-triage",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "inspection-queue-stale",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320
+    },
+    {
+      "name": "brief-previous-round",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "brief-previous-round",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "confirmed-action",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "confirmed-translation",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "renew-action",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "renew-action",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "confirmed-action",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "confirmed-translation",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "advisory-counts",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "advisory-unmatched",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "advisory-counts",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "advisory-unmatched",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "advisory-reconciled",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "unmatched-reconciled",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "advisory-reconciled",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "unmatched-reconciled",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "no-eligible-handoff",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "no-eligible-handoff",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "reopened-handoff",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "reassigned-handoff",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "rejected-handoff",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "reopened-handoff",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "reassigned-handoff",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "owner-changed",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "owner-reassigned",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-changed",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "owner-reassigned",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "find-support-mcp-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "find-support-mcp-reviews",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "find-support-mcp-triage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "find-support-mcp-cases",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "find-support-mcp-reviews",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 320,
+      "documentWidth": 320,
+      "bodyWidth": 320
+    },
+    {
+      "name": "find-support-mcp-triage",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "portable",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "portable",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "portable",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "portable",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "trace",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "trace",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "trace",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "trace",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "usage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "usage",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "usage",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "usage",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "usage-pending",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "usage-pending",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "usage-pending",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "usage-pending",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "crm",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "crm",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "crm",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "crm",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "crm-blocked",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "crm-blocked",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "crm-blocked",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "crm-blocked",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "draft-review",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "draft-withheld",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "draft-review",
+      "lang": "zh",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "draft-withheld",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "draft-history",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "refund",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "refund",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "refund",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "refund",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "refund-handoff",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "refund-handoff",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "refund-rtl",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "evidence-receipt",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "handoff-progress",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "evidence-receipt",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "handoff-progress",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "refund-timeline",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "refund-timeline-gap",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "refund-timeline",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "refund-timeline-gap",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "denied-receipt-chinese",
+      "lang": "en",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "denied-receipt-english",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "authorized-delivery",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "authorized-delivery",
+      "lang": "en",
+      "viewport": 1280,
+      "clientWidth": 1265,
+      "documentWidth": 1265,
+      "bodyWidth": 1265
+    },
+    {
+      "name": "exception",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "exception",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "exception",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "exception",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "exception-queue",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "exception-queue",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "exception-queue",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "exception-queue",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "manifest",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "manifest",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "manifest",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "manifest",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "import-rejected",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "import-rejected",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "import-uncertain",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "import-uncertain",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "import-compared",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "import-restored",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "import-scoped",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "lifecycle",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "lifecycle",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "lifecycle",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "lifecycle",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "audit",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1366,
+      "documentWidth": 1366,
+      "bodyWidth": 1366
+    },
+    {
+      "name": "audit",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "audit",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1366,
+      "documentWidth": 1366,
+      "bodyWidth": 1366
+    },
+    {
+      "name": "audit",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "cases",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "cases",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "assets",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "assets",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "assets",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "assets",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "asset",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "asset",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset-dependencies",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "asset-dependencies",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset-dependencies",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "asset-dependencies",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "case",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "case",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "case",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "case",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "controls",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "controls",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "controls",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "controls",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sources",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "sources",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sources",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "sources",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "relations",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "relations",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "relations",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "relations",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "reviews",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1366,
+      "documentWidth": 1366,
+      "bodyWidth": 1366
+    },
+    {
+      "name": "reviews",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "reviews",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1366,
+      "documentWidth": 1366,
+      "bodyWidth": 1366
+    },
+    {
+      "name": "reviews",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "checks",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "checks",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "checks",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "checks",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "advisories",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "advisories",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "advisories",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "advisories",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "brief",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "brief",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "brief",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "brief",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    }
+  ],
+  "renderChecks": 2833,
+  "workload": {
+    "uiConcurrency": 1,
+    "foregroundTabs": 1,
+    "source": "synthetic",
+    "host": "loopback",
+    "reports": 10,
+    "cases": 14,
+    "caseEvents": 21,
+    "supplyDeployments": 8,
+    "initialNotices": 14,
+    "assets": 21,
+    "assetKinds": {
+      "agent": 2,
+      "platform": 1,
+      "credential": 1,
+      "dataset": 1,
+      "saas": 2,
+      "model_service": 1,
+      "mcp": 3,
+      "model": 1,
+      "tool": 2,
+      "prompt": 1,
+      "artifact": 1,
+      "rag": 1,
+      "endpoint": 1,
+      "memory": 1,
+      "identity": 1,
+      "infrastructure": 1
+    },
+    "registeredBindings": 33
+  },
+  "errors": [],
+  "milliseconds": {
+    "browserLaunch": {
+      "n": 2,
+      "p50": 491.87,
+      "p95": 594.47,
+      "p99": 594.47,
+      "max": 594.47,
+      "samples": [
+        594.47,
+        491.87
+      ]
+    },
+    "homeNavigationToAction": {
+      "n": 4,
+      "p50": 173.57,
+      "p95": 204.74,
+      "p99": 204.74,
+      "max": 204.74,
+      "samples": [
+        173.57,
+        189.26,
+        204.74,
+        170.8
+      ]
+    },
+    "sampleToFirstCase": {
+      "n": 4,
+      "p50": 40.8,
+      "p95": 52.5,
+      "p99": 52.5,
+      "max": 52.5,
+      "samples": [
+        38.4,
+        52.5,
+        40.8,
+        46.9
+      ]
+    },
+    "homeFilter": {
+      "n": 20,
+      "p50": 32.8,
+      "p95": 34.3,
+      "p99": 34.3,
+      "max": 34.3,
+      "samples": [
+        17.8,
+        33.7,
+        32.7,
+        32.9,
+        34,
+        25.7,
+        34.3,
+        33.9,
+        31.7,
+        33,
+        27.8,
+        33.2,
+        32.8,
+        34.3,
+        32.6,
+        28.6,
+        32.3,
+        33.7,
+        34,
+        32.6
+      ]
+    },
+    "homeRefresh": {
+      "n": 12,
+      "p50": 30.8,
+      "p95": 33,
+      "p99": 33,
+      "max": 33,
+      "samples": [
+        31,
+        31.5,
+        29.5,
+        33,
+        30.3,
+        30.8,
+        32,
+        31.3,
+        30.6,
+        32.1,
+        30.8,
+        30.2
+      ]
+    }
+  },
+  "status": "passed"
+}

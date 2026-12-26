@@ -2,7 +2,7 @@
 
 [开发计划](README.md) · [能力分工](capabilities.md)
 
-**查阅日期**　2026-12-22。表中 45 项是设计线索，均未作为本计划的代码依赖引入。每行链接指向查阅时的分支文件，分支会移动。Git blob ID 标识实际读到的文件内容，不能充当仓库提交号或发行版本。分支变动后可在上游完整克隆中用 `git cat-file -p <blob-id>` 核对已有对象。
+**查阅日期**　2026-12-22。这是最初规划的 45 项设计线索。当时尚未为本计划引入依赖。后续实现已使用 U36 和 U40 的库，并采用 U06 的公开测试材料。实际依赖、夹具范围和实现证据见[能力核验](capability-audit.md#开源参考与实际使用)及 [go.mod](../../go/go.mod)。每行链接指向查阅时的分支文件，分支会移动。Git blob ID 标识实际读到的文件内容，不能充当仓库提交号或发行版本。分支变动后可在上游完整克隆中用 `git cat-file -p <blob-id>` 核对已有对象。
 
 ## 实施前的来源记录
 
@@ -60,3 +60,12 @@
 | <a id="u43"></a>U43 | [openbao/openbao](https://github.com/openbao/openbao/blob/main/README.md)<br>`README.md` | 密钥与秘密服务边界 | [MPL-2.0](https://github.com/openbao/openbao/blob/main/LICENSE) | `787217b1911ae9c69aceeed266690a8cbc28db17` |
 | <a id="u44"></a>U44 | [velero-io/velero](https://github.com/velero-io/velero/blob/main/README.md)<br>`README.md` | 集群资源及卷的备份恢复 | [Apache-2.0](https://github.com/velero-io/velero/blob/main/LICENSE) | `2b3fb2929efc62718522aecef34b5b60ddc20427` |
 | <a id="u45"></a>U45 | [cloudnative-pg/cloudnative-pg](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/README.md)<br>`README.md` | 数据库副本与故障切换 | [Apache-2.0](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/LICENSE) | `724fc08c6c83524ad20d014d11e43a36178ddc21` |
+
+## 后续候选接口 · Further candidates
+
+2026-12-26 补充产品形态与接口研究。以下候选不改变上方 45 项原始来源或已引入依赖的核验口径。需要对具体版本、许可和最小集成范围复核后再进入实施。
+
+- [MLflow model registry](https://mlflow.org/docs/latest/ml/model-registry/workflow/) — 登记模型、版本、别名与运行引用的只读适配。CatchClaw 自己核对有效部署和独立业务证据。
+- [Agent Skills specification](https://agentskills.io/specification) — 静态技能清单、声明权限与安装修订的契约候选。发布者和运行时实际权限需另证，读取清单不执行脚本。
+- [ROS 2 security enclaves](https://design.ros2.org/articles/ros2_security_enclaves.html) — 对已授权设备目录、运行身份和消息回执的关系建模线索。设备安全及物理结果由相应权威来源确认。
+- [Open Policy Agent](https://www.openpolicyagent.org/docs/agent-tool-calling) · [Decision logs](https://www.openpolicyagent.org/docs/management-decision-logs) — 复用外部策略决策和执行点契约的候选，记录决策标识、实际规则版本和拒绝原因。业务授权交集、额度实算以及原案复核仍是独立自研事实核对。

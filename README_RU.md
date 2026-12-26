@@ -1,369 +1,39 @@
-> **Этот перевод отстаёт от v6.2.0.** Эталон: [README.md](README.md) · юридические риски: [LEGAL.md](LEGAL.md) · лицензия: [LICENSE](LICENSE). Сборка из `go/`. Только уполномоченное тестирование.
+# CatchClaw · Проверка рисков ИИ на своём компьютере
 
-<h1 align="center">🦞 CatchClaw v6.2.0</h1>
+[English](README_EN.md) · [简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-<p align="center">
-  <b>Мультиплатформенный инструмент оценки безопасности AI-агентов</b><br>
-  <sub>OpenClaw · Open-WebUI · LibreChat · LobeChat · Dify · FastGPT · NextChat · AnythingLLM · Flowise · RAGFlow</sub><br>
-  <sub>408 модулей | 43 цепочки | 26 платформ | оценка достоверности | локальная OOB-проверка | MCP-сервер</sub>
-</p>
+Команда исправила права доступа к сервису MCP. Через десять минут на шлюзе снова вступило в силу прежнее правило. В карточке **support-mcp** можно увидеть, почему первая проверка прошла успешно, а инцидент пришлось открыть заново.
 
-<p align="center">
-  <a href="README.md">English</a> ·
-  <a href="README_EN.md">English</a> ·
-  <a href="README_JA.md">日本語</a> ·
-  <a href="README_RU.md"><b>Русский</b></a> ·
-  <a href="README_DE.md">Deutsch</a> ·
-  <a href="README_FR.md">Français</a>
-</p>
+Интерфейс доступен на английском и упрощённом китайском языках. **Используйте только синтетические данные.** Для упражнения не нужен доступ к системам заказчика. Программа не меняет рабочие конфигурации и не закрывает заявки во внешних системах. По результатам упражнения нельзя судить о полноте проверки реальной инфраструктуры.
 
-<p align="center">
-  <a href="https://github.com/Coff0xc/catchclaw/stargazers"><img src="https://img.shields.io/github/stars/Coff0xc/catchclaw?style=flat-square&logo=github&color=gold" alt="Stars"></a>
-  <a href="https://github.com/Coff0xc/catchclaw/network/members"><img src="https://img.shields.io/github/forks/Coff0xc/catchclaw?style=flat-square&logo=github&color=silver" alt="Forks"></a>
-  <a href="https://github.com/Coff0xc/catchclaw/issues"><img src="https://img.shields.io/github/issues/Coff0xc/catchclaw?style=flat-square&logo=github&color=red" alt="Issues"></a>
-  <a href="https://github.com/Coff0xc/catchclaw/commits/master"><img src="https://img.shields.io/github/last-commit/Coff0xc/catchclaw?style=flat-square&logo=github" alt="Last Commit"></a>
-</p>
+## Запуск
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Version-6.2.0-blue?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/Language-Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
-  <img src="https://img.shields.io/badge/DAG_Nodes-408-FF6B6B?style=flat-square" alt="Chains">
-  <img src="https://img.shields.io/badge/Concurrency-Goroutines-4CAF50?style=flat-square" alt="Goroutines">
-  <img src="https://img.shields.io/badge/Modules-408-orange?style=flat-square" alt="Exploits">
-  <img src="https://img.shields.io/badge/Platforms-26-purple?style=flat-square" alt="Platforms">
-  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License">
-</p>
+После префикса `catchclaw-workbench-` в имени архива указана система `windows`, `darwin` (macOS) или `linux`. Выберите `amd64` для 64-разрядных процессоров Intel и AMD или `arm64` для устройств ARM64, включая Mac с чипом Apple.
 
----
+1. В [Workbench packages](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml) выберите успешную сборку из проверенной версии исходного кода. Скачайте ZIP для своей операционной системы и процессора, а также файл `SHA256SUMS` той же сборки. Срок хранения этих неподписанных файлов составляет семь дней. Полная версия утилиты командной строки распространяется отдельно.
+2. [Сверьте контрольную сумму](docs/enterprise/workbench-packages.md) и распакуйте архив целиком. Отдельно проверьте происхождение сборки и соблюдайте правила допуска программ в вашей организации.
+3. В Windows откройте `Start-CatchClaw.cmd`, в macOS — `Start-CatchClaw.command`. В Linux выполните `./Start-CatchClaw.sh` в распакованной папке. Оставьте терминал открытым. Если браузер не запустился, скопируйте в него показанный в терминале адрес с `127.0.0.1` и номером порта.
 
-> Лицензия **MIT**. Коммерческое использование и производные работы разрешены. Сохраняйте уведомление об авторских правах.
->
-> Несанкционированное сканирование или доступ по-прежнему незаконны. См. [LICENSE](LICENSE) и [LEGAL.md](LEGAL.md).
+Если срок хранения сборки истёк, программу можно запустить из исходного кода. Подготовьте Go 1.26 или более позднюю версию и зависимости проекта. Выполните команды из корня репозитория.
 
----
-
-## Основные возможности
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                          CatchClaw v6.2.0                                │
-├────────────────────────────────────────────────────────────────────────────┤
-│  ● 87 DAG-цепочек атак  ● 87 Exploit-модулей    ● Goroutine-движок    │
-│  ● ATT&CK 9 фаз        ● Mermaid граф атак     ● JSON/HTML/MD-отчёты   │
-│  ● Топосортировка Кана  ● Semaphore конкуренция ● Условия/Откат         │
-│  ● Мульти-цели (CIDR)  ● Скан портов / Обнаруж.● 200+ внешних пейлоадов│
-│  ● 15 платформ           ● Авто-идентификация    ● --platform выбор      │
-├────────────────────────────────────────────────────────────────────────────┤
-│  Поверхность атаки: Gateway WS API | HTTP REST | OAuth | Webhook | Node │
-│  Покрытие: SSRF | RCE | Кража ключей | Перехват сессий | Эскалация      │
-│  Новое: C2 эксфильтрация | Skill отравление | Agent инъекция | MCP      │
-└────────────────────────────────────────────────────────────────────────────┘
+```sh
+cd go
+go run ./cmd/catchclaw-workbench --open
 ```
 
----
+## Начните с первой проверки
 
-## Содержание
+В пустом сеансе выберите **Guided shift → Start exercise → Run check**. Откройте карточку `support-mcp`, вернитесь к упражнению и нажмите **Verify repair**, затем **Run follow-up**. Дальше проверьте, кому принадлежит новая точка доступа, и разберите три развёртывания из бюллетеня `DEMO-MCP-01`. На [всех семи этапах](docs/enterprise/guided-shift.md#en) используются локальные синтетические данные.
 
-- [Обзор](#обзор)
-- [Ключевые функции](#ключевые-функции)
-- [Поддерживаемые платформы](#поддерживаемые-платформы)
-- [Установка](#установка)
-- [Быстрый старт](#быстрый-старт)
-- [Использование CLI](#использование-cli)
-- [87 Exploit-модулей](#87-exploit-модулей)
-- [Архитектура DAG-цепочек](#архитектура-dag-цепочек)
-- [Шаблоны Nuclei](#шаблоны-nuclei)
-- [Структура проекта](#структура-проекта)
-- [Отказ от ответственности](#отказ-от-ответственности)
+## Посмотрите полную историю в отдельном сеансе
 
----
+1. На странице **Overview** прокрутите вниз до конца блока упражнений. Нажмите **Load sample**, затем **Open support-mcp**.
+2. Нажмите **Verify the repair**. По данным на 12:21 UTC инцидент можно было закрыть. Вверху карточки по-прежнему отображается последнее известное состояние.
+3. Нажмите **Verify with follow-up**. В 12:31 UTC на шлюзе снова действовало старое правило. Сравните оба результата в разделе **Verification runs**.
+4. В разделе **Advisories** найдите **DEMO-MCP-01**. На первом экземпляре сервиса проблема возникла снова. Перед обновлением второго проверьте, используется ли ещё затронутая версия. Версия третьего пока неизвестна.
 
-## Обзор
+По умолчанию сеанс хранится в памяти. Для просмотра [хронологии T-17](docs/enterprise/refund-timeline.md#en) программа создаёт две временные базы синтетических событий и удаляет их после расчёта. Чтобы остановить программу и завершить сеанс без сохранения данных, нажмите `Ctrl+C` в терминале. Закрытие вкладки не останавливает программу. Начинайте каждое [упражнение](docs/enterprise/guided-exercise.md), в том числе **MCP cases** и **Shared service**, в пустой рабочей области. Отдельные инструкции описывают [импорт отчётов Go на синтетических данных](examples/enterprise/workbench/README.md) и [локальное сохранение результатов](docs/enterprise/local-workspace.md).
 
-**CatchClaw** — мультиплатформенный инструмент автоматизированной оценки безопасности AI-агентов на Go. Помимо основной поддержки OpenClaw / Open-WebUI, охватывает 15 платформ: LibreChat, LobeChat, Dify, FastGPT, NextChat, AnythingLLM, Flowise и RAGFlow. 87 Exploit-модулей оркестрируются через DAG (направленный ациклический граф) цепочек атак, покрывая полный жизненный цикл ATT&CK от разведки до эксфильтрации данных.
+[Обзор продукта](README.md) · [Границы проверки](docs/enterprise/README.en.md) · [Безопасность](SECURITY.md) · [Лицензия](LICENSE)
 
-Построен на Go goroutines. DAG-движок использует топологическую сортировку Кана для поуровневого параллельного выполнения с ограничением конкуренции через Semaphore, условным выполнением и узлами отката. Результаты атак визуализируются как Mermaid-диаграммы.
-
----
-
-## Ключевые функции
-
-<table>
-<tr>
-<td width="50%">
-
-### Движок атак
-
-- **87 Exploit-модулей** — 10 категорий, автоматическая регистрация через `init()`
-- **87 DAG-цепочек** — 9 фаз ATT&CK, автоматическая оркестрация
-- **Топосортировка Кана** — поуровневое параллельное выполнение с разрешением зависимостей
-- **Условия/Откат** — динамический выбор пути на основе предыдущих результатов
-- **Визуализация графа** — Mermaid-экспорт со статусами попадания/пропуска/отката
-
-</td>
-<td width="50%">
-
-### Поддержка протоколов
-
-- **WebSocket Gateway** — обнаружение challenge-рукопожатия, JSON-RPC вызовы
-- **HTTP REST** — отключение редиректов для предотвращения OAuth 302 ложных срабатываний
-- **Устранение ложных срабатываний** — challenge-страницы / SPA-фоллбэк / LLM-отказ
-- **TLS** — бэкенд rustls, `--tls` для HTTPS/WSS
-- **Мульти-формат отчёты** — JSON + HTML (тёмная тема) + Markdown
-
-</td>
-</tr>
-<tr>
-<td width="50%">
-
-### Улучшения сканирования
-
-- **Мульти-целевое сканирование** — CIDR (/24), диапазон IP, через запятую, файл целей
-- **Сканирование портов** — TCP connect + пользовательские диапазоны
-- **Мультиплатформенная идентификация** — автоматический фингерпринт 15 платформ (API/WebSocket/health)
-- **200+ Пейлоадов** — SSRF/Инъекция/Prompt/Auth/XSS внешняя YAML-библиотека
-- **Конфигурация** — TOML-файл + профили сканирования + поддержка прокси
-
-</td>
-<td width="50%">
-
-### CLI-интерфейс
-
-- **`--profile`** — Пресеты сканирования (quick/stealth/full)
-- **`--severity-filter`** — Фильтр по уровню серьёзности
-- **`--format`** — Формат вывода: json/html/markdown
-- **`--dry-run`** — Просмотр плана DAG без сканирования
-- **`--targets-file`** — Пакетный файл целей
-- **`--platform`** — Указание целевой платформы (auto/openclaw/librechat/lobechat и др.)
-
-</td>
-</tr>
-</table>
-
----
-
-## Поддерживаемые платформы
-
-| Платформа | Описание | Модуль-проба |
-|-----------|----------|--------------|
-| **OpenClaw** | AI-платформа для кодирования от Anthropic | Встроен (все модули) |
-| **Open-WebUI** | Открытый AI Web UI | Встроен (все модули) |
-| **LibreChat** | Мультипровайдерная AI-чат платформа | librechat_probe |
-| **LobeChat** | Открытый AI-чат фреймворк | lobechat_probe |
-| **Dify** | Платформа разработки LLM-приложений | dify_probe |
-| **FastGPT** | AI-платформа на базе знаний | fastgpt_probe |
-| **NextChat** | ChatGPT Web UI | nextchat_probe |
-| **AnythingLLM** | Универсальное AI-десктоп приложение | anythingllm_probe |
-| **Flowise** | Drag & Drop LLM-конструктор потоков | flowise_probe |
-| **RAGFlow** | RAG-движок для работы со знаниями | ragflow_probe |
-
----
-
-## Установка
-
-```bash
-git clone https://github.com/Coff0xc/catchclaw.git
-cd catchclaw/rust
-
-# Release-сборка (оптимизация + удаление символов)
-go build -o catchclaw .
-
-# Бинарник: target/release/catchclaw
-```
-
-**Требования:** Go 1.26+ | Windows / Linux / macOS
-
----
-
-## Быстрый старт
-
-```bash
-# Список зарегистрированных модулей
-catchclaw list
-
-# Полное сканирование
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ
-
-# Сканирование с JSON-отчётом
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ -o report.json
-
-# Сканирование с токеном
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ --token "your-gateway-token"
-
-# HTML-отчёт
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ -o report.html --format html
-
-# Мульти-целевой скан (CIDR)
-catchclaw scan --targets "192.168.1.0/24:8080"
-
-# Пакетный скан из файла
-catchclaw scan -f targets.txt -o results.json
-
-# Использовать профиль
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ --profile stealth
-
-# Только критические/высокие
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ --severity-filter critical,high
-
-# Просмотр плана выполнения
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ --dry-run
-
-# Указать целевую платформу
-catchclaw scan -t ЦЕЛЬ_IP:ПОРТ --platform librechat
-
-# Полная цепочка атак
-catchclaw exploit -t ЦЕЛЬ_IP:ПОРТ --token xxx
-
-# Одиночный узел цепочки
-catchclaw exploit -t ЦЕЛЬ_IP:ПОРТ --chain-id 30
-```
-
----
-
-## Использование CLI
-
-```
-CatchClaw v6.2.0 — Мультиплатформенный инструмент оценки безопасности AI-агентов
-
-Usage: catchclaw <COMMAND>
-
-Commands:
-  scan      Полное сканирование (построение DAG → выполнение → сводка)
-  exploit   Выполнение цепочек атак (полный DAG или одиночный узел)
-  list      Список всех зарегистрированных Exploit-модулей
-  config    Генерация или валидация файла конфигурации
-
-Scan Flags:
-  -t, --target <HOST:PORT>     Адрес цели
-      --targets <TARGETS>      Мульти-цели (CIDR, диапазон, через запятую)
-  -f, --targets-file <FILE>    Файл целей (одна на строку)
-      --token <TOKEN>          Токен Gateway (или перем. CATCHCLAW_TOKEN)
-      --timeout <SECS>         Таймаут запроса в секундах (по умолч. 10)
-  -o, --output <FILE>          Путь вывода отчёта
-      --format <FORMAT>        Формат вывода: json/html/markdown (по умолч. json)
-      --profile <PROFILE>      Профиль скана: quick/stealth/full
-      --severity-filter <LVL>  Фильтр по серьёзности (напр. critical,high)
-      --dry-run                Просмотр плана DAG без выполнения
-      --concurrency <N>        Макс. параллельных воркеров (по умолч. 10)
-      --tls                    Использовать HTTPS/WSS
-      --callback <URL>         URL обратного вызова SSRF
-      --config <FILE>          TOML-файл конфигурации
-      --platform <PLATFORM>    Целевая платформа: auto/openclaw/librechat/lobechat/dify/fastgpt/nextchat/anythingllm/flowise/ragflow (по умолч. auto)
-
-Exploit Flags:
-  -t, --target <HOST:PORT>     Адрес цели
-      --token <TOKEN>          Токен Gateway
-      --chain-id <ID>          Запуск одиночного узла цепочки по ID
-      --concurrency <N>        Макс. параллельных воркеров (по умолч. 10)
-      --tls                    Использовать HTTPS/WSS
-```
-
----
-
-## 87 Exploit-модулей
-
-По фазам ATT&CK и категориям атак:
-
-| Фаза | Кол-во | Ключевые модули |
-|------|--------|----------------|
-| **Recon** | 14 | cors_bypass, ws_hijack, auth_mode_abuse, log_disclosure, hidden_content, origin_wildcard, librechat_probe, lobechat_probe, dify_probe, fastgpt_probe, nextchat_probe, anythingllm_probe, flowise_probe, ragflow_probe |
-| **Initial Access** | 13 | ssrf, eval_inject, prompt_inject, mcp_inject, pairing_brute, oauth_abuse, responses_exploit, ws_fuzz, acp_bypass, ssrf_rebind, ssrf_proxy_bypass, browser_request, csrf_no_origin |
-| **Credential Access** | 5 | apikey_steal, oauth_token_theft, secret_extract, secrets_resolve, talk_secrets |
-| **Execution** | 7 | rce, hook_inject, tools_invoke, keychain_cmd_inject, qmd_cmd_inject, exec_race_toctou, exec_socket_leak |
-| **Persistence** | 8 | agent_inject, agent_file_inject, channel_inject, skill_poison, cron_bypass, session_file_write, patch_escape, link_template_inject |
-| **Privilege Escalation** | 5 | approval_hijack, config_tamper, rogue_node, silent_pair_abuse, auth_disable_leak |
-| **Lateral/Exfil** | 15 | session_hijack, transcript_theft, memory_data_leak, c2_exfil, browser_upload_traversal, secret_exec_abuse, bypass_soul, marker_spoof, redact_bypass, obfuscation_bypass, unicode_bypass, ratelimit_scope_bypass, flood_guard_reset, webhook_verify, skill_scanner_bypass |
-
----
-
-## Архитектура DAG-цепочек
-
-```
-                        ┌─────────────────────┐
-                        │   Level 0 (Разведка) │
-                        │  CORS / WS / Auth    │
-                        └─────────┬───────────┘
-                                  │
-              ┌───────────────────┼───────────────────┐
-              ▼                   ▼                   ▼
-    ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐
-    │ Level 1 (Доступ)│ │ Level 1 (Учётн.)│ │ Level 1 (Доступ)│
-    │ SSRF / Eval /   │ │ APIKey / OAuth  │ │ Prompt / MCP /  │
-    │ Pairing         │ │ Token Theft     │ │ Responses       │
-    └────────┬────────┘ └────────┬────────┘ └────────┬────────┘
-             │                   │                   │
-             └───────────────────┼───────────────────┘
-                                 ▼
-                   ┌─────────────────────────┐
-                   │  Level 2 (Выполнение)   │
-                   │  RCE / Hook / Tools     │
-                   └────────────┬────────────┘
-                                │
-                   ┌────────────┼────────────┐
-                   ▼                         ▼
-         ┌─────────────────┐       ┌─────────────────┐
-         │ Level 3 (Перс.) │       │ Level 3 (Эскал.)│
-         │ Agent / Cron    │       │ Approval / Node │
-         └────────┬────────┘       └────────┬────────┘
-                  └────────────┬────────────┘
-                               ▼
-                  ┌─────────────────────────┐
-                  │  Level 4 (Эксфильтр.)   │
-                  │  C2 / Transcript / Leak │
-                  └─────────────────────────┘
-```
-
-**Особенности выполнения:** Топосортировка Кана → поуровневый параллелизм | Semaphore конкуренция | `depends_on` зависимости | `fallback_for` откат | `condition` условия | `AttackGraph` Mermaid-экспорт
-
----
-
-## Шаблоны Nuclei
-
-`nuclei-templates/` содержит 24 автономных Nuclei-совместимых YAML-шаблонов:
-
-```bash
-nuclei -t nuclei-templates/ -u http://ЦЕЛЬ:ПОРТ
-nuclei -t nuclei-templates/ -l targets.txt
-nuclei -t nuclei-templates/ -u http://ЦЕЛЬ:ПОРТ -severity critical
-```
-
----
-
-## Структура проекта
-
-```
-catchclaw/
-├── go/
-│   ├── main.go                      # Точка входа CLI
-│   ├── go.mod                       # Определение Go-модуля
-│   └── internal/
-│       ├── cli/                     # CLI-команды и флаги
-│       ├── config/                  # Загрузка конфигурации (YAML/TOML/JSON)
-│       ├── core/                    # Target, Finding, Severity, DAG-движок
-│       ├── exploit/                 # Реестр модулей + контекст
-│       │   └── modules/             # 87 реализаций Exploit-модулей
-│       ├── platform/                # 15 профилей платформ
-│       ├── payload/                 # YAML-реестр пейлоадов + мутация
-│       ├── nuclei/                  # Запускатель Nuclei-шаблонов
-│       ├── scan/                    # Оркестрация сканирования + обнаружение
-│       ├── report/                  # JSON/HTML/Markdown/Mermaid-экспорт
-│       └── utils/                   # HTTP-клиент, фильтры ЛС, WS
-├── payloads/                        # 200+ внешних пейлоадов (YAML)
-├── nuclei-templates/                # 24 Nuclei YAML-шаблонов
-├── LICENSE                          # MIT
-└── README.md
-```
-
----
-
-## Отказ от ответственности
-
-Данный инструмент предназначен **исключительно для авторизованного тестирования безопасности**. Тестируйте только системы, которыми вы владеете или на тестирование которых получили явное письменное разрешение. Несанкционированный доступ к компьютерным системам незаконен. Автор не несёт ответственности за любое злоупотребление.
-
-## Автор
-
-**Coff0xc** — [https://github.com/Coff0xc](https://github.com/Coff0xc)
-
-## Лицензия
-
-[Лицензия MIT](LICENSE) — коммерческое использование и производные работы разрешены. Несанкционированный доступ по-прежнему незаконен.
+Предыдущие редакции руководства доступны в истории этого файла.
