@@ -55,7 +55,10 @@ func (r recoveryRequest) designation() (*recoveryDesignation, error) {
 	// Check all designated roots, not just the selected label. Never allow
 	// the same physical destination to represent different regions.
 	var privatePaths []string
-	for _, name := range []string{r.Source, r.Access, r.TokenFile, path} {
+	for _, name := range []string{r.Source, r.Access, r.TokenFile, path, r.TicketQueue, r.DeliveryReference} {
+		if name == "" {
+			continue
+		}
 		resolved, err := filepath.EvalSymlinks(name)
 		if err != nil || !localRecoveryPath(resolved) {
 			return nil, residency.ErrDenied

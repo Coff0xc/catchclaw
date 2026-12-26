@@ -1918,7 +1918,7 @@ try {
   const queue=()=>queueJourney({executable:options["ticket-bin"],runtime,root,browser,stage,serve,leave,js,until,
     navigate,wait,click,exists,rows,api,measure,report});
   const handoffs=()=>handoffJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
-  const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
+  const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,expectRevoke:()=>{ browser.expectRevoke=true; }});
   const owners=()=>ownerJourney({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,report});
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
     matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});

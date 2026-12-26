@@ -92,6 +92,11 @@ type taskCandidate struct {
 }
 
 func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, readSegments bool) taskCandidate {
+	return s.timedTaskBlock(ctx, tx, key, readSegments, nil)
+}
+
+func (s *Store) timedTaskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, readSegments bool, timing *QueryTiming) taskCandidate {
+	start := timing.start()
 	delta := s.currentDelta(tx)
 	if delta == nil {
 		return taskCandidate{}
@@ -105,7 +110,14 @@ func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, rea
 		candidate.raw, candidate.directory, candidate.payload = s.segments.read(ctx, directory, blocks, key)
 		return candidate
 	}
-	return taskCandidate{raw: blockAt(directory.Get(key[:]), blocks.Get), method: "block", delta: delta}
+	ref := directory.Get(key[:])
+	payload := timing.start()
+	raw := blockAt(ref, blocks.Get)
+	if timing != nil {
+		timing.TaskDirectory = payload.Sub(start)
+		timing.TaskPayload = time.Since(payload)
+	}
+	return taskCandidate{raw: raw, method: "block", delta: delta}
 }
 
 type candidateRow struct {

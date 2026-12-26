@@ -115,7 +115,21 @@ function shiftGuide(v) {
   } else if (current) {
     block.append(make("p",copy("View only. An operator can take the next step.","当前仅可查看。下一步由操作员执行。")));
   } else {
-    actions.append(link(copy("Review loaded cases","查看已载入案件"),"#cases","action primary"));
+    const eligible=permitted("operate") && v.impact_revision;
+    if (eligible) {
+      const review=link(copy("Check business outcomes","核对业务结果"),"#shift/impact/"+v.impact_revision,"action primary");
+      review.dataset.shiftImpact="open";
+      actions.append(review);
+      block.append(make("p",copy("Check the calls, grants, business records and deliveries shared by support-mcp and mcp-live. This optional comparison runs locally and saves no results.",
+        "核对 support-mcp 和 mcp-live 两案共同涉及的调用、授权、业务记录与送达情况。此项可选，仅在本机复算，结果不会保存。")));
+    } else {
+      block.append(make("p",permitted("operate") ?
+        copy("These records do not match the approved seven-step history. Business outcomes remain unverified.",
+          "当前记录与获准的七步演练历史不符，业务结果仍待核实。") :
+        copy("Only an operator or administrator can check business outcomes for the approved exercise.",
+          "获准的演练仅限操作员或管理员核对业务结果。")));
+    }
+    actions.append(link(copy("Review loaded cases","查看已载入案件"),"#cases",eligible?"action":"action primary"));
   }
   actions.append(button(copy("Refresh","刷新"),()=>render("shift")));
   block.append(actions,notice);
@@ -224,7 +238,102 @@ function shiftIncludes(v,c) {
     d.case_id===c.id && d.deployment_id===c.subject && d.decision===c.decision);
 }
 
+function shiftImpactUnavailable() {
+  const {wrap}=page(copy("Business check unavailable","当前无法核对业务结果"));
+  wrap.dataset.shiftInspection="impact-unavailable";
+  wrap.append(make("p",copy("Return to the guided shift and check your role, the original reports and the source grant. The business outcomes remain unverified.",
+    "请返回演练，核对当前角色、原始报告与来源授权。业务结果仍待核实。"),"notice"),shiftReturn());
+  return wrap;
+}
+
+// Carry the view revision in the local fragment. Never accept a case, a grant
+// or an approval document from that fragment, or reuse a previous result.
+async function shiftImpactInspection(v,path,seq) {
+  if (path.length!==3 || v?.state!=="complete" || !permitted("operate") ||
+      !v.impact_revision || path[2]!==v.impact_revision) return shiftImpactUnavailable();
+  try {
+    const response=await localRequest("/api/shift/impact/review",{method:"POST",
+      headers:{"X-CatchClaw-Session":"synthetic","X-CatchClaw-Grant":String(v.checks.grant)},
+      body:JSON.stringify({revision:v.impact_revision})});
+    if (!response.ok) return shiftImpactUnavailable();
+    const data=await response.json();
+    if (seq!==request) return;
+    if (!data.report.cases.every(row=>shiftIncludes(v,workspace.cases.find(c=>c.id===row.case_id)))) return shiftImpactUnavailable();
+    return shiftImpactPage(data);
+  } catch {
+    return shiftImpactUnavailable();
+  }
+}
+
+function shiftImpactPage(data) {
+  const {wrap,head}=page(copy("Business outcomes across two cases","两案业务结果"),
+    copy("Synthetic, read-only comparison. Each call counts once across both cases. Shared evidence does not establish the cause of an incident or prove a loss.",
+      "本次仅复算合成数据。两案共用的调用只计一次。共同使用同一部署无法证明事故原因或业务损失。"));
+  wrap.dataset.shiftInspection="impact";
+  wrap.classList.add("shift");
+  const back=link(copy("Back to handoff","返回交接"),"#shift","action primary");
+  back.dataset.shiftReturn="true";
+  const nav=make("div",undefined,"actions");
+  nav.append(back);
+  head.append(nav,make("small",[data.report.tenant_id,data.report.region,data.report.environment,
+    copy("Effective through ","生效截至 ")+time(data.report.at),copy("Known by ","获知截至 ")+time(data.report.known_at)].join(" · ")));
+  const s=data.distinct;
+  const stats=statCards([[copy("Configured only","仅配置可达"),data.configured_only.length],
+    [copy("Distinct calls","去重调用"),s.calls],[copy("Business completions","业务完成"),s.effects],
+    [copy("Confirmed deliveries","确认送达"),s.delivered]]);
+  stats.dataset.shiftDistinct=[data.configured_only.length,s.calls,s.effects,s.delivered].join("/");
+  const cases=panel(copy("Evidence shared by both cases","两案关联依据"));
+  cases.classList.add("shift-panel");
+  const rows=data.report.cases.map(c=>[link(c.asset_id,"#shift/case/"+c.case_id,"case-link"),
+    richCell([c.revision,c.version].filter(Boolean).join(" · "),time(c.observed_at)),evidenceList([c.case_digest,...c.evidence])]);
+  cases.append(resultTable([copy("Original case","原案件"),copy("Revision and observation","修订与观测时间"),
+    copy("Case evidence","案件证据")],rows,row=>row));
+  for (const a of data.configured_only) {
+    const note=make("div",undefined,"shift-summary");
+    note.dataset.configuredOnly=a.agent_id;
+    note.append(make("strong",a.agent_id),make("p",copy("Configured to use this deployment. No call from this agent appears in the approved records.",
+      "配置允许该 Agent 使用此部署。在获准记录中未见它发起的调用。")),evidenceList(a.evidence));
+    cases.append(note);
+  }
+  wrap.append(stats,cases);
+  for (const call of data.calls) wrap.append(shiftCallPanel(call,data.report.cases));
+  return wrap;
+}
+
+function shiftCallPanel(call,cases) {
+  const f=call.authorization;
+  const box=panel(call.call_id+" · "+call.tool);
+  box.dataset.shiftCall=call.call_id;
+  box.classList.add("shift-panel");
+  const effect=[delegationLabel(call.effect),call.receipt_id].filter(Boolean).join(" · ");
+  const transfer=[delegationLabel(call.transfer),call.transfer_id,call.destination,call.data_class].filter(Boolean).join(" · ");
+  const permission=f.decision==="expected"?copy("Within granted scope","授权范围内"):copy("Review authorization","需核查授权");
+  const requested=copy(f.movement==="transfer"?"Transfer":"Local action",f.movement==="transfer"?"传输":"本地处理");
+  const records=lang==="en"?{authorization:"Original grant",delegation:"Delegation",tool:"Tool call",business:"Business ledger",transfer:"Delivery receipt"}:{};
+  box.append(make("p",[call.agent_id,call.deployment_id,time(call.at)].join(" · "),"muted"),
+    attributes([[copy("Task and operation","任务与操作"),[call.task_id,call.operation_id,call.target].join(" · ")],
+      [copy("Delegation chain","委托链"),f.chain.join(" → ")],
+      [copy("Authorization","授权核对"),richCell(permission,f.grant_ids.join(" → "))],
+      [copy("Requested scope","请求范围"),[requested,f.destination,f.data_class].filter(Boolean).join(" · ")],
+      [copy("Business receipt","业务回执"),effect],[copy("Independent delivery","独立交付"),transfer]]));
+  const details=make("details",undefined,"refs");
+  details.dataset.shiftProof=call.call_id;
+  details.append(make("summary",copy("Inspect source evidence","展开逐项证据")));
+  const provenance=cases.map(c=>{
+    const linked=c.links.find(l=>l.id===call.id);
+    const added=linked.evidence.filter(ref=>!call.evidence.includes(ref) && !c.evidence.includes(ref));
+    return [c.asset_id,added.join(" · ")];
+  });
+  details.append(attributes([[copy("Approved mapping","获准映射"),call.mapping_id+" · "+copy("revision ","修订 ")+call.revision],...provenance]),
+    resultTable([copy("Record","记录"),copy("Source and evidence","来源与证据"),copy("Effective at","生效时间"),copy("Known at","获知时间")],
+      call.proof,p=>[records[p.role] || delegationLabel(p.role),richCell(p.source_id,p.evidence_ref),time(p.at),time(p.known_at)]),
+    evidenceList(call.evidence));
+  box.append(details);
+  return box;
+}
+
 async function shiftInspection(v,path,seq) {
+  if (path[1]==="impact") return shiftImpactInspection(v,path,seq);
   const [,mode,id,artifact]=path;
   const reviewing=mode==="review";
   if ((mode!=="case" && !reviewing) || !/^[a-f0-9]{64}$/.test(id || "") ||

@@ -185,6 +185,9 @@ jobs:
       - name: Match a recorded handoff to the current authorized case
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeTicketWorkspace$' ./internal/enterprise/workbench
 
+      - name: Check paused recovery against independent delivery evidence
+        run: CATCHCLAW_RESIDENCY_SMOKE=1 GOMAXPROCS=2 go test -mod=readonly -count=1 -v -run '^TestRecoveryDeliveryStandalone$' ./internal/enterprise/workbench
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail

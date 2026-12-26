@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -31,6 +32,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	connector := set.String("connector", "", "Authorized connector")
 	input := set.String("input", "", "NDJSON source exports and coverage records; - reads stdin")
 	task := set.String("task", "", "Root task to query or follow")
+	tasks := set.String("tasks", "", "Ordered JSON array of 1–500 task IDs for one read-only first-page batch")
+	workers := set.Int("workers", 1, "Concurrent readers for --tasks (1–20)")
+	prepare := set.Bool("prepare-dynamic", false, "Require successful dynamic preparation with --tasks and --reuse-tail")
 	atFlag := set.String("at", "", "Business cutoff (RFC3339); follow defaults to the current clock")
 	knownFlag := set.String("known-at", "", "Collection cutoff (RFC3339); defaults to the business cutoff")
 	full := set.Bool("full-report", false, "Include the full behavior report")
@@ -40,6 +44,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	repackCheckpoint := set.Bool("repack-checkpoint", false, "Repack a valid checkpoint and its two source header indexes at the same cutoffs")
 	checkpoint := set.Bool("checkpoint", false, "Read a matching first-page checkpoint, falling back to the current query")
 	reuse := set.Bool("reuse-tail", false, "Opt in to verified incremental row reuse and ordered report encoding for a dynamic task page")
+	checked := set.Bool("checked-digest", false, "Use checked field ordering for a dynamic first page without reusing incremental rows")
 	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
 	readSegments := set.Bool("read-segments", false, "Read the bounded task directory and verify whole segments on demand")
 	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
@@ -49,7 +54,26 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		}
 		return err
 	}
+	if batch, err := selectRefundBatch(set); err != nil {
+		return err
+	} else if batch {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		plan := refundBatchPlan{
+			path: *db, policyPath: *policyPath, region: *region,
+			scope:   ingest.Scope{Environment: *environment, Connector: *connector},
+			workers: *workers, reuse: *reuse, checked: *checked, prepare: *prepare, preloadMiB: *preload,
+			options: stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments},
+		}
+		if err := plan.bind(*tasks, *atFlag, *knownFlag); err != nil {
+			return err
+		}
+		return plan.run(ctx, output)
+	}
 	maintain := *buildCheckpoint || *repackCheckpoint
+	if *checked && (*task == "" || *input != "" || *build || maintain || *checkpoint || *full || *reuse) {
+		return fmt.Errorf("--checked-digest requires a read-only dynamic first page without --reuse-tail")
+	}
 	if *reuse && (*task == "" || *input != "" || *build || maintain || *eventOnly || *checkpoint || *full) {
 		return fmt.Errorf("--reuse-tail requires a read-only dynamic first-page query")
 	}
@@ -144,6 +168,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		snapshot, err := store.QueryWithOptions(context.Background(), *task, when, known, options)
 		if err != nil || *full {
 			return snapshot, err
+		}
+		if *checked {
+			return snapshot.FirstPageWithTiming(nil, true)
 		}
 		return snapshot.FirstPage()
 	}

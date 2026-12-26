@@ -297,6 +297,9 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 	}
 	if err == nil && guard.preview != nil {
 		guard.preview.after = guard.preview.ownerTimer(s)
+		if guard.designation.request.TicketQueue != "" {
+			guard.preview.delivery = registerDelivery(s, guard)
+		}
 	}
 	if errors.Join(err, s.close()) != nil {
 		return result, nil, errRecoveryInvalid

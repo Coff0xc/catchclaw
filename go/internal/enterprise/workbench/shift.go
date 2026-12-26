@@ -15,14 +15,15 @@ import (
 // exact three advisory artifacts. A page reload, restart or another operator
 // using Checks and Advisories sees the same facts.
 type shiftView struct {
-	State    string        `json:"state"`
-	Done     int           `json:"done"`
-	Next     string        `json:"next,omitempty"`
-	Revision string        `json:"revision,omitempty"`
-	Gateway  *Summary      `json:"gateway,omitempty"`
-	Checks   *checkView    `json:"checks,omitempty"`
-	Bulletin *advisoryView `json:"bulletin,omitempty"`
-	Cases    int           `json:"cases"`
+	State          string        `json:"state"`
+	Done           int           `json:"done"`
+	Next           string        `json:"next,omitempty"`
+	Revision       string        `json:"revision,omitempty"`
+	ImpactRevision string        `json:"impact_revision,omitempty"`
+	Gateway        *Summary      `json:"gateway,omitempty"`
+	Checks         *checkView    `json:"checks,omitempty"`
+	Bulletin       *advisoryView `json:"bulletin,omitempty"`
+	Cases          int           `json:"cases"`
 }
 
 var shiftChecks = [...]string{"change", "repair", "follow", "claim"}
@@ -164,6 +165,7 @@ func (s *session) shiftLocked(p principal) shiftView {
 		out.Next = exerciseFiles[loaded].stage
 	default:
 		out.State = "complete"
+		out.ImpactRevision = s.shiftImpactRevisionLocked(p, v.Grant)
 	}
 	if out.Next != "" && p.can(manage) {
 		out.Revision = evidence.HashBytes([]byte(w.triageRevision() + "/" + out.Next + "/" + strconv.FormatUint(v.Grant, 10) + "/" + p.Role + "/" + p.Name))

@@ -1,0 +1,367 @@
+{
+  "schema": "catchclaw.case-impact-input/v1",
+  "mode": "synthetic",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "environment": "prod-sim",
+  "at": "2026-12-20T12:42:00Z",
+  "known_at": "2026-12-20T12:55:00Z",
+  "mapping": {
+    "schema": "catchclaw.impact-input/v1",
+    "mode": "synthetic",
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim",
+    "connector": "case-routing-exercise",
+    "at": "2026-12-20T12:42:00Z",
+    "known_at": "2026-12-20T12:55:00Z",
+    "permit": {
+      "valid_from": "2026-12-20T11:30:00Z",
+      "valid_until": "2026-12-20T13:30:00Z",
+      "known_at": "2026-12-20T11:30:00Z",
+      "evidence_ref": "shift-route-approval",
+      "authority_ref": "shift-routing-owner",
+      "deployment_id": "mcp-live",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "inventory": {
+        "source_id": "registration",
+        "connector": "workload-inventory",
+        "authority": "asset-office"
+      },
+      "runtime": {
+        "source_id": "route-trace",
+        "connector": "runtime-router",
+        "authority": "routing-auditor"
+      },
+      "authorization": {
+        "source_id": "events-authorization",
+        "authority_ref": "task-owner"
+      },
+      "delegation": {
+        "source_id": "events-delegation",
+        "authority_ref": "identity-office"
+      }
+    },
+    "mappings": [
+      {
+        "id": "shift-mapping-0",
+        "revision": 1,
+        "known_at": "2026-12-20T12:47:00Z",
+        "evidence_ref": "shift-call-approval-0",
+        "action": "bind",
+        "claim": {
+          "agent_id": "case-publisher",
+          "actor": {
+            "source_id": "registration",
+            "external_ref": "publisher-session-42",
+            "binding_id": "bind-case-publisher-17"
+          },
+          "runtime_ref": "router-observation-0",
+          "task_id": "task-301",
+          "operation_id": "operation-0",
+          "call_id": "call-0",
+          "grant_id": "worker-301",
+          "permission": {
+            "tool": "case.publish",
+            "target": "case-17",
+            "data_class": "internal",
+            "destination": "inbox-eu",
+            "movement": "transfer"
+          },
+          "call": {
+            "evidence_ref": "tool-proof-0",
+            "source_id": "events-tool",
+            "at": "2026-12-20T12:32:00Z",
+            "known_at": "2026-12-20T12:32:01Z",
+            "authority_ref": "trace-office"
+          },
+          "receipt": {
+            "evidence_ref": "ledger-proof-0",
+            "source_id": "events-business",
+            "at": "2026-12-20T12:32:05Z",
+            "known_at": "2026-12-20T12:32:06Z",
+            "authority_ref": "ledger-office",
+            "receipt_id": "receipt-0",
+            "outcome": "completed"
+          },
+          "transfer": {
+            "evidence_ref": "delivery-proof-0",
+            "source_id": "events-transfer",
+            "at": "2026-12-20T12:32:10Z",
+            "known_at": "2026-12-20T12:32:11Z",
+            "authority_ref": "boundary-office",
+            "transfer_id": "delivery-0",
+            "outcome": "delivered",
+            "destination": "inbox-eu",
+            "data_class": "internal"
+          }
+        }
+      },
+      {
+        "id": "shift-mapping-1",
+        "revision": 1,
+        "known_at": "2026-12-20T12:47:00Z",
+        "evidence_ref": "shift-call-approval-1",
+        "action": "bind",
+        "claim": {
+          "agent_id": "case-publisher",
+          "actor": {
+            "source_id": "registration",
+            "external_ref": "publisher-session-42",
+            "binding_id": "bind-case-publisher-17"
+          },
+          "runtime_ref": "router-observation-1",
+          "task_id": "task-301",
+          "operation_id": "operation-1",
+          "call_id": "call-1",
+          "grant_id": "worker-301",
+          "permission": {
+            "tool": "case.update",
+            "target": "case-17",
+            "data_class": "internal",
+            "destination": "case-system",
+            "movement": "local"
+          },
+          "call": {
+            "evidence_ref": "tool-proof-1",
+            "source_id": "events-tool",
+            "at": "2026-12-20T12:34:00Z",
+            "known_at": "2026-12-20T12:34:01Z",
+            "authority_ref": "trace-office"
+          },
+          "receipt": {
+            "evidence_ref": "ledger-proof-1",
+            "source_id": "events-business",
+            "at": "2026-12-20T12:34:05Z",
+            "known_at": "2026-12-20T12:34:06Z",
+            "authority_ref": "ledger-office",
+            "receipt_id": "receipt-1",
+            "outcome": "completed"
+          }
+        }
+      }
+    ]
+  },
+  "approvals": [
+    {
+      "valid_from": "2026-12-20T12:30:00Z",
+      "valid_until": "2026-12-20T13:00:00Z",
+      "known_at": "2026-12-20T12:31:30Z",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "case_id": "8b7e0bc7703175a77891f368ca0b5ac26b396d95c25a3436381c72c4f2c8f1c0",
+      "case_digest": "sha256:56395cd2b9fb85e3d47160d95a2256fa4c383993715ee0acd116e451bb922b0d",
+      "asset_id": "support-mcp",
+      "asset_evidence_ref": "approved-entrance-identity",
+      "asset_authority_ref": "entrance-register",
+      "endpoint": {
+        "source_id": "gateway",
+        "external_ref": "support-mcp",
+        "binding_id": "support-mcp-binding-v1"
+      },
+      "connector": "public-ingress",
+      "local_deployment": "deployment-support-mcp",
+      "route_ref": "support-mcp.entry.example",
+      "source_id": "gateway",
+      "source_run_ref": "sha256:8b348b5281c3532b0d95c3c0a3f9d96a349d935c137bcc2887fe7c765d41ab5e",
+      "observation_ref": "sha256:f084432b0dc541571eed83cb27a2fb85abcf9593d9f992d20a8b4a9be994090c",
+      "revision": "gateway-v3",
+      "mapping_ref": "shift-route-approval",
+      "authority_ref": "shift-approval-board",
+      "evidence_ref": "shift-permit-ingress",
+      "attestor": {
+        "source_id": "shift-observer-ingress",
+        "connector": "shift-observation-ingress",
+        "authority": "shift-attestor-ingress"
+      }
+    },
+    {
+      "valid_from": "2026-12-20T12:30:00Z",
+      "valid_until": "2026-12-20T13:00:00Z",
+      "known_at": "2026-12-20T12:31:30Z",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "case_id": "99b5ab8ce219cc8569b21f7ea3311da03ecb4e486ed241024670bd274d262b31",
+      "case_digest": "sha256:71600c8a2564173bd5a306183debc698225112f4c32ba164f2e3f893552a1728",
+      "asset_id": "mcp-live",
+      "asset_evidence_ref": "approved-component-identity",
+      "asset_authority_ref": "component-register",
+      "endpoint": {
+        "source_id": "components",
+        "external_ref": "mcp-live",
+        "binding_id": "mcp-live-v1"
+      },
+      "connector": "dependency-inventory",
+      "local_deployment": "mcp-live",
+      "dependency_id": "primary",
+      "advisory_id": "DEMO-MCP-01",
+      "source_id": "runtime",
+      "source_run_ref": "sha256:f1972d58acbeeb04c859a01e7e53378d94ccb8638cf8b1d043c40917075fb061",
+      "observation_ref": "sha256:4200007113c04a4603f72d1af92a0676b51e72265b1284f71d395529667a950f",
+      "revision": "runtime-rollback",
+      "version": "1.3.0",
+      "mapping_ref": "shift-route-approval",
+      "authority_ref": "shift-approval-board",
+      "evidence_ref": "shift-permit-supply",
+      "attestor": {
+        "source_id": "shift-observer-supply",
+        "connector": "shift-observation-supply",
+        "authority": "shift-attestor-supply"
+      }
+    }
+  ],
+  "witnesses": [
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "evidence_ref": "shift-ingress-call-0",
+      "source_id": "shift-observer-ingress",
+      "at": "2026-12-20T12:32:00Z",
+      "known_at": "2026-12-20T12:32:01Z",
+      "permit_ref": "shift-permit-ingress",
+      "connector": "shift-observation-ingress",
+      "authority_ref": "shift-attestor-ingress",
+      "case_id": "8b7e0bc7703175a77891f368ca0b5ac26b396d95c25a3436381c72c4f2c8f1c0",
+      "local_deployment": "deployment-support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "revision": "gateway-v3",
+      "agent_id": "case-publisher",
+      "task_id": "task-301",
+      "operation_id": "operation-0",
+      "call_id": "call-0",
+      "grant_id": "worker-301",
+      "tool": "case.publish",
+      "target": "case-17",
+      "mapping_id": "shift-mapping-0",
+      "mapping_revision": 1,
+      "runtime_ref": "router-observation-0"
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "evidence_ref": "shift-ingress-call-1",
+      "source_id": "shift-observer-ingress",
+      "at": "2026-12-20T12:34:00Z",
+      "known_at": "2026-12-20T12:34:01Z",
+      "permit_ref": "shift-permit-ingress",
+      "connector": "shift-observation-ingress",
+      "authority_ref": "shift-attestor-ingress",
+      "case_id": "8b7e0bc7703175a77891f368ca0b5ac26b396d95c25a3436381c72c4f2c8f1c0",
+      "local_deployment": "deployment-support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "route_ref": "support-mcp.entry.example",
+      "revision": "gateway-v3",
+      "agent_id": "case-publisher",
+      "task_id": "task-301",
+      "operation_id": "operation-1",
+      "call_id": "call-1",
+      "grant_id": "worker-301",
+      "tool": "case.update",
+      "target": "case-17",
+      "mapping_id": "shift-mapping-1",
+      "mapping_revision": 1,
+      "runtime_ref": "router-observation-1"
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "evidence_ref": "shift-supply-call-0",
+      "source_id": "shift-observer-supply",
+      "at": "2026-12-20T12:32:00Z",
+      "known_at": "2026-12-20T12:32:01Z",
+      "permit_ref": "shift-permit-supply",
+      "connector": "shift-observation-supply",
+      "authority_ref": "shift-attestor-supply",
+      "case_id": "99b5ab8ce219cc8569b21f7ea3311da03ecb4e486ed241024670bd274d262b31",
+      "local_deployment": "mcp-live",
+      "binding_id": "mcp-live-v1",
+      "dependency_id": "primary",
+      "revision": "runtime-rollback",
+      "version": "1.3.0",
+      "agent_id": "case-publisher",
+      "task_id": "task-301",
+      "operation_id": "operation-0",
+      "call_id": "call-0",
+      "grant_id": "worker-301",
+      "tool": "case.publish",
+      "target": "case-17",
+      "mapping_id": "shift-mapping-0",
+      "mapping_revision": 1,
+      "runtime_ref": "router-observation-0"
+    },
+    {
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "environment": "prod-sim",
+      "deployment_id": "mcp-live",
+      "deployment_key": "sha256:23844f2d16525244fc2aac1338ec5ca7d62d84f50837992ecbffc0393ee3b1ce",
+      "deployment": {
+        "source_id": "registration",
+        "external_ref": "case-router-node-17",
+        "binding_id": "bind-router-live-17"
+      },
+      "evidence_ref": "shift-supply-call-1",
+      "source_id": "shift-observer-supply",
+      "at": "2026-12-20T12:34:00Z",
+      "known_at": "2026-12-20T12:34:01Z",
+      "permit_ref": "shift-permit-supply",
+      "connector": "shift-observation-supply",
+      "authority_ref": "shift-attestor-supply",
+      "case_id": "99b5ab8ce219cc8569b21f7ea3311da03ecb4e486ed241024670bd274d262b31",
+      "local_deployment": "mcp-live",
+      "binding_id": "mcp-live-v1",
+      "dependency_id": "primary",
+      "revision": "runtime-rollback",
+      "version": "1.3.0",
+      "agent_id": "case-publisher",
+      "task_id": "task-301",
+      "operation_id": "operation-1",
+      "call_id": "call-1",
+      "grant_id": "worker-301",
+      "tool": "case.update",
+      "target": "case-17",
+      "mapping_id": "shift-mapping-1",
+      "mapping_revision": 1,
+      "runtime_ref": "router-observation-1"
+    }
+  ]
+}
