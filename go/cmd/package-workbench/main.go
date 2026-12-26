@@ -48,6 +48,9 @@ func main() {
 }
 
 func run(args []string, output, diagnostics io.Writer) error {
+	if len(args) > 0 && (args[0] == "offline-demo" || args[0] == "offline-stage") {
+		return offlineCommand(args, output, diagnostics)
+	}
 	flags := flag.NewFlagSet("package-workbench", flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	dir := flags.String("out", "../dist/workbench", "Directory for ZIP files and SHA256SUMS")
