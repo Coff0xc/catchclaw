@@ -256,7 +256,7 @@ async function protectedDownload(event) {
     requireCurrentAccess(generation);
     const url = URL.createObjectURL(file);
     const download = link("", url);
-    download.download = path.startsWith("/api/priority/template/") ? "priority-context.json" : path.endsWith("/alternate") ? path.split("/")[3]+"-alternate.json" : path.includes("/exception/example/") ? "exception-sample.json" : path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
+    download.download = path.includes("/refund/handoff/") ? "refund-handoff.json" : path.startsWith("/api/priority/template/") ? "priority-context.json" : path.endsWith("/alternate") ? path.split("/")[3]+"-alternate.json" : path.includes("/exception/example/") ? "exception-sample.json" : path.endsWith("/refund/sample") ? "refund-input.json" : path.endsWith("/material") ? "review-input.json" : path.endsWith("/sample") ? path.split("/")[3] + "-sample.json" : "go-report.json";
     download.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   } catch (err) {

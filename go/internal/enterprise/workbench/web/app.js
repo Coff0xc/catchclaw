@@ -570,6 +570,10 @@ function detailPage(c, reviewing, selectedId) {
   if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
   if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
   if (workspace.interactive && c.kind === "behavior") {
+    if (c.refund_facts && event.artifact === c.events[0].artifact && permitted("original")) {
+      title.dir = "ltr";
+      wrap.append(refundCurrent(c.refund_facts));
+    }
     if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c));
   } else if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
   if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));

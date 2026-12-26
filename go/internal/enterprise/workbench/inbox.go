@@ -39,6 +39,9 @@ func currentChanged(old, c *Case) bool {
 	a, b := old.Events[0], c.Events[0]
 	// Repeated observations of an unchanged deployment refresh its timestamp,
 	// but should not create a new action for the same risk.
+	if (a.refund == nil) != (b.refund == nil) || a.refund != nil && *a.refund != *b.refund {
+		return true
+	}
 	return a.signal.Facts != b.signal.Facts || a.signal.ChangeRef != b.signal.ChangeRef ||
 		!slices.Equal(a.Reasons, b.Reasons) || !slices.Equal(a.Coverage, b.Coverage)
 }
@@ -126,12 +129,13 @@ func (w snapshot) migrateInbox(files map[string]updateStamp) error {
 
 type notice struct {
 	updateStamp
-	ID       string    `json:"id"`
-	Reason   string    `json:"reason"`
-	Priority int       `json:"priority"`
-	Unread   bool      `json:"unread"`
-	Latest   bool      `json:"latest"`
-	KnownAt  time.Time `json:"known_at"`
+	ID       string         `json:"id"`
+	Reason   string         `json:"reason"`
+	Priority int            `json:"priority"`
+	Unread   bool           `json:"unread"`
+	Latest   bool           `json:"latest"`
+	KnownAt  time.Time      `json:"known_at"`
+	Refund   *refundHandoff `json:"refund_facts,omitempty"`
 }
 
 func rank(c Summary) (int, string) {
@@ -158,6 +162,7 @@ func (w snapshot) notices(p principal) []notice {
 	marks := w.inbox.seen[reader{p.Name, p.Role}]
 	for _, c := range w.Cases {
 		n := notice{updateStamp: w.inbox.changed[c.ID], ID: c.ID, KnownAt: c.Events[0].KnownAt}
+		n.Refund = w.refundFacts(&c, p)
 		n.Priority, n.Reason = rank(c.Summary)
 		n.Latest = n.Revision == w.inbox.last.Revision
 		n.Unread = n.Revision > marks[c.ID]

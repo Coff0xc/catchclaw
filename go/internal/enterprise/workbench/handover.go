@@ -90,7 +90,7 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	if s.access.path != "" && who.Role == "operator" && brief.Assignee != "" && who.Name != brief.Assignee {
+	if !s.current.mayShare(s.current.byID[id], who) {
 		http.Error(res, "handoff belongs to another operator", http.StatusForbidden)
 		return
 	}

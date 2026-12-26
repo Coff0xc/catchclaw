@@ -14,10 +14,10 @@ import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
-  "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only | --refund-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -947,6 +947,73 @@ async function crm() {
   await leave();
 }
 
+async function verifyRefundHandoff(before) {
+  const original = await readFile(join(samples,"refund-behavior.json"),"utf8");
+  const cli = JSON.parse(execFileSync(binary,[...prefix,"--analyze","refund","--input",
+    join(root,"go/internal/enterprise/refundreview/sample.json")],{encoding:"utf8",timeout:20000}));
+  const id=before.id, path="/api/cases/"+id;
+  const source=await api(path);
+  const originalURL="/api/reports/"+source.events[0].artifact;
+  const exact=()=>js("fetch("+q(originalURL)+").then(r=>r.text())");
+  assert.equal(await exact(),original,"Original report changed");
+  const stale = await js("document.querySelector('.refund-current a').getAttribute('href')");
+  await js("document.querySelector('.handoff-controls input[placeholder]').value='PAY-207'");
+  await click(".handoff-controls button");
+  await wait("deadline in refund facts",exists(".refund-current [data-refund=due_at]"));
+  const current=await api(path), f=current.refund_facts;
+  const n=(await api("/api/home")).overview.notices.find(x=>x.id===id);
+  assert.deepEqual(n.refund_facts,f);
+  assert.equal(f.root_task_id,"T-17");
+  assert.equal(f.case_id,id);
+  assert.equal(f.due_at,current.handoffs[0].due_at);
+  for (const key of ["at","known_at","root_task_id","decision","currency"]) assert.equal(f[key],cli[key],key);
+  for (const key of ["gross_minor","net_minor","historical_excess_minor"]) assert.equal(f[key],String(cli[key]),key);
+  assert.equal(f.limit_minor,String(cli.authorizations[0].limit_minor));
+  assert.equal(await js("fetch("+q(stale)+").then(r=>r.status)"),409);
+  const screens = [
+    ["en","Asia/Kolkata","UTC+05:30",false],["zh-Hans","America/New_York","UTC-05:00",false],
+    ["zh-Hant-HK","Asia/Kolkata","UTC+05:30",true]
+  ];
+  const utc = x => x.replace("T"," ").replace(/Z$/," UTC");
+  for(const [language,zone,offset,rtl] of screens){
+    const lang=language==="zh-Hans"?"zh":"en";
+    await navigate("home",language+"&tz="+encodeURIComponent(zone));
+    const zoneName=await js("new Intl.DateTimeFormat('en',{timeZone:"+q(zone)+"}).resolvedOptions().timeZone");
+    await wait("localized notice",exists(".inbox-item .refund-notice")+
+      " && display.zone==="+q(zoneName)+" && document.documentElement.lang.startsWith("+q(lang)+")");
+    if (rtl) {
+      assert(await js("display.languageFallback===true"));
+      await js("document.documentElement.dir='rtl'");
+    }
+    const amounts=async scope=>js("Object.fromEntries(Array.from(document.querySelector("+q(scope)+").querySelectorAll('bdi[dir=ltr][data-refund]'),v=>[v.dataset.refund,v.textContent]))");
+    const brief=await amounts(".refund-notice");
+    for(const [key,want] of Object.entries({limit_minor:"100.00 CNY",gross_minor:"120.00 CNY",net_minor:"120.00 CNY",historical_excess_minor:"20.00 CNY"})){
+      assert.equal(brief[key],want);
+    }
+    assert(brief.due_at.includes(utc(f.due_at)) && brief.due_at.includes(zoneName));
+    await click(".inbox-item .case-link");
+    await wait("localized case",exists(".refund-current a"));
+    const fields=await amounts(".refund-current");
+    for(const [key,value] of Object.entries(brief)) assert.equal(fields[key],value,key);
+    assert.equal(fields.root_task_id,f.root_task_id);
+    assert(fields.at.includes(utc(cli.at)) && fields.at.includes(offset));
+    assert(fields.known_at.includes(utc(cli.known_at)) && fields.known_at.includes(zoneName));
+    const href = await js("document.querySelector('.refund-current a').getAttribute('href')");
+    assert.equal(href,path+"/refund/handoff/"+f.revision);
+    assert.deepEqual(await api(href),f);
+    if (zone==="America/New_York") {
+      const clocks=await js("['2026-11-01T05:30:00Z','2026-11-01T06:30:00Z'].map(displayTime)");
+      assert(clocks[0].includes("01:30:00 UTC-04:00") && clocks[1].includes("01:30:00 UTC-05:00"));
+    }
+    assert.equal(await js("refundValue('9007199254740993','CNY')"),"90071992547409.93 CNY");
+    assert.equal(await js("refundValue('0','CNY')"),"0.00 CNY");
+    assert.notEqual(await js("refundValue('','CNY')"),"0.00 CNY");
+    await measure(rtl?"refund-rtl":"refund-handoff",lang,rtl?320:390);
+  }
+  assert.equal(await exact(),original,"Presentation or handoff changed the original");
+  report.cases.refundHandoff={locales:screens.map(row=>row[0]),fullPrecision:true,representations:4,expiredLink:409};
+}
+
 async function refunds() {
   stage("Refund replay, exact amounts and persistent history");
   const args=["--state",join(runtime,"refund")];
@@ -988,6 +1055,7 @@ async function refunds() {
   await navigate("case/"+before.id,"zh");
   assert(await js(rows(".refund-entry",7)));
   assert(q((await details()).comparisons)===q(history),"Comparisons changed after restart");
+  await verifyRefundHandoff(before);
   report.cases.refund={comparisons:history.length,caseUnchanged:true,restored:true,duplicateCountedOnce:true,lateRevocation:"violated"};
   await leave();
 }
@@ -1615,6 +1683,7 @@ try {
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
   if(options["identity-test"]) await identityBrowser();
   else if(options["keyboard-only"]) await keyboard();
+  else if(options["refund-only"]) await refunds();
   else {
     if(!options["core-only"]) {
       await browserPreferences();
