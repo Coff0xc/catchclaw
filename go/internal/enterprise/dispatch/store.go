@@ -110,6 +110,9 @@ type Join func(*bolt.Tx, []json.RawMessage, string) error
 
 func (e *Engine) initialize(tx *bolt.Tx) error {
 	meta := tx.Bucket(metaBucket)
+	if tx.Bucket(failoverBucket) != nil || (meta != nil && meta.Get(failoverBucket) != nil) {
+		return errors.New("dispatch requires supervised access")
+	}
 	if meta == nil {
 		// An existing unrelated database is never a valid scratch space.
 		if key, _ := tx.Cursor().First(); key != nil && !e.shared {
@@ -231,61 +234,22 @@ func (e *Engine) replayed(id, hash string) (bool, error) {
 // persist commits the idempotency key, all new audit records and the next
 // timer/queue state together. On failure the previous view stays usable.
 func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*bolt.Tx, string) error) error {
-	n := int(s.Sequence - previous)
-	if n == 0 {
-		// A duplicate can touch temporary receipt bookkeeping while
-		// validating its source. Reserve the command ID, but do not replace
-		// the snapshot without a corresponding event and host journal entry.
-		if id == "" {
-			return nil
-		}
-		if e.db != nil {
-			return e.db.Update(func(tx *bolt.Tx) error { return tx.Bucket(requestBucket).Put([]byte(id), []byte(hash)) })
-		}
-		e.memoryIDs[id] = hash
-		return nil
-	}
-	fresh := s.Events[len(s.Events)-n:]
-	if len(s.Events) > recentEvents {
-		s.Events = s.Events[len(s.Events)-recentEvents:]
-	}
-	raw, err := json.Marshal(s)
+	raw, fresh, err := s.candidate(previous)
 	if err != nil {
 		return err
 	}
+	if len(fresh) == 0 && id == "" {
+		return nil
+	}
 	if e.db != nil {
 		err = e.db.Update(func(tx *bolt.Tx) error {
-			if id != "" {
-				if err := tx.Bucket(requestBucket).Put([]byte(id), []byte(hash)); err != nil {
-					return err
-				}
-			}
-			j := tx.Bucket(journalBucket)
-			for _, event := range fresh {
-				data, err := json.Marshal(event)
-				if err != nil {
-					return err
-				}
-				key := sequenceKey(event.Sequence)
-				if j.Get(key) != nil {
-					return errors.New("duplicate dispatch sequence")
-				}
-				if err := j.Put(key, data); err != nil {
-					return err
-				}
-			}
-			if join != nil {
-				if err := join(tx, evidence.HashBytes(raw)); err != nil {
-					return err
-				}
-			}
-			return writeState(tx, raw)
+			return writeDispatch(tx, id, hash, raw, fresh, join)
 		})
 		if err != nil {
 			return err
 		}
 	} else {
-		if join != nil {
+		if len(fresh) != 0 && join != nil {
 			if err := join(nil, evidence.HashBytes(raw)); err != nil {
 				return err
 			}
@@ -294,8 +258,58 @@ func (e *Engine) persist(s *state, previous uint64, id, hash string, join func(*
 			e.memoryIDs[id] = hash
 		}
 	}
-	e.raw = raw
+	if len(fresh) != 0 {
+		e.raw = raw
+	}
 	return nil
+}
+
+// candidate serializes the queue and retains every newly emitted event,
+// including a batch larger than the public tail.
+func (s *state) candidate(previous uint64) ([]byte, []Event, error) {
+	n := int(s.Sequence - previous)
+	if n == 0 {
+		return nil, nil, nil
+	}
+	fresh := s.Events[len(s.Events)-n:]
+	if len(s.Events) > recentEvents {
+		s.Events = s.Events[len(s.Events)-recentEvents:]
+	}
+	raw, err := json.Marshal(s)
+	return raw, fresh, err
+}
+
+func writeDispatch(tx *bolt.Tx, id, hash string, raw []byte, fresh []Event, join func(*bolt.Tx, string) error) error {
+	if id != "" {
+		if err := tx.Bucket(requestBucket).Put([]byte(id), []byte(hash)); err != nil {
+			return err
+		}
+	}
+	// A validated duplicate may touch temporary receipt bookkeeping.
+	// Reserve its ID without replacing a snapshot or invoking a host join.
+	if len(fresh) == 0 {
+		return nil
+	}
+	j := tx.Bucket(journalBucket)
+	for _, event := range fresh {
+		data, err := json.Marshal(event)
+		if err != nil {
+			return err
+		}
+		key := sequenceKey(event.Sequence)
+		if j.Get(key) != nil {
+			return errors.New("duplicate dispatch sequence")
+		}
+		if err := j.Put(key, data); err != nil {
+			return err
+		}
+	}
+	if join != nil {
+		if err := join(tx, evidence.HashBytes(raw)); err != nil {
+			return err
+		}
+	}
+	return writeState(tx, raw)
 }
 
 // History reads ordered records after a sequence number. A process-only

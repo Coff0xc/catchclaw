@@ -72,7 +72,7 @@ func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
 		}
 		return Snapshot{}, errors.New("dispatch authorization revoked")
 	}
-	if (c.Receipt != nil && c.Receipt.Grant != s.Grant) || (c.Observation != nil && c.Observation.Grant != s.Grant) {
+	if !s.currentGrant(c) {
 		return Snapshot{}, errors.New("source grant is no longer active")
 	}
 	hash := ""
@@ -91,13 +91,9 @@ func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
 	}
 	previous := s.Sequence
 	offset := len(s.Reports)
-	if s.Authorized && c.Action != "revoke" {
-		s.sweep(now)
-	}
-	if err := e.execute(&s, c, now); err != nil {
+	if err := e.advance(&s, c, now); err != nil {
 		return Snapshot{}, err
 	}
-	s.count()
 	if err := e.persist(&s, previous, c.RequestID, hash, func(tx *bolt.Tx, digest string) error {
 		if join == nil {
 			return nil
@@ -107,6 +103,22 @@ func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	return s.public(), nil
+}
+
+func (s *state) currentGrant(c Command) bool {
+	return (c.Receipt == nil || c.Receipt.Grant == s.Grant) && (c.Observation == nil || c.Observation.Grant == s.Grant)
+}
+
+// Both dispatch modes compute the same candidate on an isolated state.
+func (e *Engine) advance(s *state, c Command, now time.Time) error {
+	if s.Authorized && c.Action != "revoke" {
+		s.sweep(now)
+	}
+	if err := e.execute(s, c, now); err != nil {
+		return err
+	}
+	s.count()
+	return nil
 }
 
 func (e *Engine) execute(s *state, c Command, now time.Time) error {
