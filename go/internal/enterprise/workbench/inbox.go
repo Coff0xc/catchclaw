@@ -23,9 +23,11 @@ type updateStamp struct {
 type reader struct{ name, role string }
 
 type inbox struct {
-	last    updateStamp
-	changed map[string]updateStamp
-	seen    map[reader]map[string]uint64
+	published map[string]updateStamp
+	delivery  map[string]deliveryTrail
+	last      updateStamp
+	changed   map[string]updateStamp
+	seen      map[reader]map[string]uint64
 }
 
 func (a activity) stamp() updateStamp {
@@ -62,6 +64,9 @@ func (b *inbox) apply(r change, restore bool) error {
 	if (r.Action == "seen") != (r.ReadRevision != 0) ||
 		r.ReadRevision >= r.Sequence || (r.Added == 0 && len(r.Changed) > 0) {
 		return errInvalidState
+	}
+	if err := b.applyDelivery(r, restore); err != nil {
+		return err
 	}
 	if r.Added > 0 {
 		b.last = r.stamp()

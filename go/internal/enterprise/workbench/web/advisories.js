@@ -2,7 +2,7 @@
 
 function briefButton(id) {
   const title = copy("Handoff summary", "交接摘要");
-  return button(title, async event => {
+  const triggerButton = button(title, async event => {
     const trigger = event.currentTarget;
     trigger.disabled = true;
     try {
@@ -33,9 +33,38 @@ function briefButton(id) {
           result.textContent=copy("Text selected. Copy it with your keyboard.","已选中文本，请使用键盘复制。");
         }
       },true);
-      actions.append(copyText,switchLanguage,button(copy("Done","完成"),()=>dialog.close()),result);
+      const generation=accessGeneration;
+      const refresh=data.confirmation && permitted("operate");
+      actions.append(copyText,switchLanguage);
+      if (refresh) {
+        const label=data.confirmation.exercise ? copy("Confirm in exercise","演练确认收到") : copy("Confirm evidence received","确认收到本轮依据");
+        const confirm=button(label,async()=>{
+          confirm.disabled=true;
+          try {
+            requireCurrentAccess(generation);
+            await submit("/api/cases/"+id+"/receipt",JSON.stringify({revision:data.confirmation.revision}));
+            requireCurrentAccess(generation);
+            result.textContent=deliveryStatus(data.confirmation.exercise?"exercise":"received");
+            confirm.dataset.confirmed="true";
+          } catch {
+            result.textContent=copy("Reopen the summary and check the assignment and authorization.",
+              "请重新打开摘要，核对最新分派和接收授权。");
+          }
+        });
+        confirm.dataset.confirmReceipt="true";
+        actions.append(confirm);
+      }
+      actions.append(button(copy("Done","完成"),()=>dialog.close()),result);
       dialog.append(make("h2",title),make("p",copy("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。"),"muted"),text,actions);
-      dialog.onclose=()=>dialog.remove();
+      dialog.onclose=async()=>{
+        const current=trigger.isConnected && generation===accessGeneration;
+        dialog.remove();
+        if (refresh && current) {
+          await render();
+          const detail=main.querySelector(".delivery-detail");
+          if (detail) focusOutcome(detail);
+        }
+      };
       main.append(dialog);
       dialog.showModal();
       text.setSelectionRange(0, 0);
@@ -44,6 +73,8 @@ function briefButton(id) {
       if(trigger.isConnected) trigger.insertAdjacentElement("afterend",make("small",error.message,"notice"));
     } finally { trigger.disabled = false; }
   });
+  triggerButton.dataset.handoffSummary=id;
+  return triggerButton;
 }
 
 function advisoryPage(data, selected) {

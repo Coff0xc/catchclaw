@@ -523,7 +523,7 @@ async function accessControl() {
   await wait("handoff controls",exists(".handoff-controls"));
   await js("document.querySelectorAll('.handoff-controls input')[1].value='OPS-42'");
   await click(".handoff-controls button");
-  await wait("assigned","document.querySelector('.handoff')?.innerText.includes('确认接手')");
+  await wait("assigned",rows(".handoff-controls button",2));
   await js("document.querySelectorAll('.handoff-controls input')[1].value='OPS-43'");
   await click(".handoff-controls button:last-child");
   await wait("acknowledged","document.querySelector('.handoff')?.innerText.includes('已接手')");
@@ -1014,6 +1014,122 @@ async function verifyRefundHandoff(before) {
   report.cases.refundHandoff={locales:screens.map(row=>row[0]),fullPrecision:true,representations:4,expiredLink:409};
 }
 
+async function protectedDelivery() {
+  stage("#214 designated evidence receipt and withdrawal");
+  const policy=join(runtime,"delivery.json");
+  const tokens=issueLocalTokens(policy);
+  const args=["--state",join(runtime,"delivery"),"--access",policy];
+  await serve(...args);
+  await navigate("cases","en",true);
+  await signIn(tokens,"operator");
+  await click(".choice button");
+  await wait("cases for handoff",rows(".cases-table tbody tr",13));
+  await chooseCase("support-mcp");
+  await wait("unassigned handoff",exists(".delivery-detail[data-state=assignment]"));
+  const id=await js("location.hash.split('/').at(-1)");
+  assert.match(id,/^[a-f0-9]{64}$/);
+  await js("document.querySelector('.handoff-controls input[placeholder]').value='ONCALL-12'");
+  await click(".handoff-controls button");
+  await wait("assigned without mandate",exists(".delivery-detail[data-state=authority]"));
+  const source=JSON.parse(await readFile(policy,"utf8"));
+  const stamp=offset=>new Date(Date.now()+offset).toISOString().replace(/\.\d+Z$/,"Z");
+  const responsibility={case_id:id,owner:"team-support-mcp",assignee:"local-operator",approval_ref:"local-approval-9",
+    not_before:stamp(-3600000),expires_at:stamp(3600000)};
+  const allow=async enabled=>writeFile(policy,JSON.stringify(enabled?{...source,responsibilities:[responsibility]}:source));
+  await allow(true);
+  await click("[data-handoff-summary]");
+  const action="dialog[open] [data-confirm-receipt]";
+  await wait("designated evidence brief",exists(action));
+  assert.equal(await textOf(action),"Confirm evidence received");
+  await allow(false);
+  await click(action);
+  await wait("withdrawn in dialog","document.querySelector('dialog [role=status]')?.textContent.includes('Reopen')");
+  assert(!await js(exists("[data-confirmed]")));
+  await js("document.querySelector('dialog[open]').close()");
+  await wait("withdrawn mandate",exists(".delivery-detail[data-state=authority]:focus"));
+  await allow(true);
+  await leave();
+  await serve(...args);
+  await navigate("case/"+id,"zh",true);
+  await signIn(tokens,"operator");
+  await wait("mandate restored",exists(".delivery-detail[data-state=assigned]"));
+  await click("[data-handoff-summary]");
+  await wait("authorized evidence brief",exists(action));
+  assert.equal(await textOf(action),"确认收到本轮依据");
+  await click(action);
+  await wait("accepted by designated account",exists("dialog [data-confirmed=true]"));
+  await js("document.querySelector('dialog[open]').close()");
+  await wait("receipt in timeline",exists(".delivery-detail[data-state=received]:focus"));
+  await click("#home-link");
+  await wait("receipt timing",exists(".delivery-progress")+" && document.querySelector('.delivery-progress')?.textContent.includes('P90')");
+  const timing=await js("workspace.overview.delivery");
+  assert.equal(timing.received,1);
+  await wait("receipt also visible in the inbox",exists(".inbox-item [data-delivery=received]"));
+  assert.equal(await js("deliveryInterval(492300243)"),"5 天 16 时");
+  assert.equal(timing.exercises,0);
+  assert.equal(timing.from_publication.samples,1);
+  assert.equal(timing.from_publication.median_ms,timing.from_publication.p90_ms);
+  assert.equal(timing.rows.find(row=>row.id===id).accepted,false);
+  await measure("authorized-delivery","zh",390);
+  await leave();
+  await serve(...args);
+  await navigate("home","en",true);
+  await signIn(tokens,"operator");
+  const restored=await js("workspace.overview.delivery");
+  assert.deepEqual(restored,timing);
+  assert.deepEqual(await js("[0,1500,60500,3661000,492300243].map(deliveryInterval)"),["0 ms","1.5 s","1 min 0 s","1 h 1 min","5 d 16 h"]);
+  await measure("authorized-delivery","en",1280);
+  await allow(false);
+  await click("#cases-link");
+  await wait("cases after withdrawal",rows(".cases-table tbody tr",13));
+  await click("#home-link");
+  await wait("withdrawal removes timing",exists(".delivery-progress")+" && workspace.overview.delivery.received===0");
+  assert(!await js("Boolean(workspace.overview.delivery.from_publication)"));
+  report.cases.authorizedDelivery={current:1,interrupted:true,restart:true,afterWithdrawal:0,eligible:timing.rows.length};
+  await leave();
+}
+
+async function verifyDelivery(id,args) {
+  const entry="/api/cases/"+id;
+  const getRow=async()=> (await api(entry)).delivery;
+  const state=async()=> (await api("/api/home")).overview.delivery;
+  assert.equal((await getRow()).state,"assigned");
+  for (const lang of ["zh","en"]) {
+    await navigate("case/"+id,lang);
+    await click("[data-handoff-summary]");
+    await wait("evidence summary",exists("dialog[open] [data-confirm-receipt]"));
+    const action="dialog[open] [data-confirm-receipt]";
+    assert.equal(await textOf(action),lang==="en"?"Confirm in exercise":"演练确认收到");
+    if (lang==="zh") {
+      assert.equal((await getRow()).state,"opened");
+      assert.equal((await state()).exercises,0);
+    }
+    await click(action);
+    await wait("confirmed receipt",exists("dialog[open] [data-confirmed=true]"));
+    await js("document.querySelector('dialog[open]').close()");
+    await wait("current exercise receipt",exists(".delivery-detail[data-state=exercise]"));
+    await click(".delivery-detail summary");
+    await measure("evidence-receipt",lang,390);
+    const d=await state(), row=await getRow();
+    assert.deepEqual(d.rows,[row]);
+    assert(row.received_at && row.published_at && row.assigned_at && row.opened_at);
+    assert.equal(d.received,0);
+    assert.equal(d.exercises,1);
+    assert(!d.from_publication && !d.from_observation && !row.accepted);
+    await navigate("home",lang);
+    await click(".delivery-list summary");
+    assert((await textOf(".delivery-list a")).includes("T-17"));
+    assert((await textOf(".delivery-list a")).includes(lang==="en"?"Exercise receipt":"演练已确认"));
+    await measure("handoff-progress",lang,320);
+    if (lang==="zh") {
+      await leave();
+      await serve(...args);
+      assert.deepEqual(await getRow(),row);
+    }
+  }
+  report.cases.evidenceReceipt={languages:2,exerciseOnly:true,restored:true};
+}
+
 async function refunds() {
   stage("Refund replay, exact amounts and persistent history");
   const args=["--state",join(runtime,"refund")];
@@ -1056,6 +1172,7 @@ async function refunds() {
   assert(await js(rows(".refund-entry",7)));
   assert(q((await details()).comparisons)===q(history),"Comparisons changed after restart");
   await verifyRefundHandoff(before);
+  await verifyDelivery(before.id,args);
   report.cases.refund={comparisons:history.length,caseUnchanged:true,restored:true,duplicateCountedOnce:true,lateRevocation:"violated"};
   await leave();
 }
@@ -1683,7 +1800,7 @@ try {
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
   if(options["identity-test"]) await identityBrowser();
   else if(options["keyboard-only"]) await keyboard();
-  else if(options["refund-only"]) await refunds();
+  else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
   else {
     if(!options["core-only"]) {
       await browserPreferences();
@@ -1698,6 +1815,7 @@ try {
       await usage();
       await crm();
       await refunds();
+      await protectedDelivery();
       await exceptions();
       await personal();
       await readOnly();

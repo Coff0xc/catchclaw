@@ -95,6 +95,7 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/advisories", readCases, s.advisoryList)
 		api("POST /api/advisories/sample/{stage}", manage, s.loadAdvisory)
 		api("GET /api/cases/{id}/brief", evidenceAccess, s.handoffBrief)
+		api("POST /api/cases/{id}/receipt", manage, s.confirmDelivery)
 		if s.checks != nil {
 			api("GET /api/checks", readCases, s.getChecks)
 			api("POST /api/checks", manage, s.applyChecks)

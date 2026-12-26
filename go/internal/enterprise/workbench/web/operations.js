@@ -145,9 +145,36 @@ function assignmentInfo(c, item) {
   return item.status === "acknowledged" ? copy("Acknowledged", "已接手") : copy("Assigned", "已分派");
 }
 
+function deliveryDetail(d) {
+  const box=make("div",undefined,"delivery-detail");
+  box.dataset.state=d.state;
+  box.append(make("strong",deliveryStatus(d.state)));
+  const read=d.read?copy("Read by you","你已读"):copy("Unread by you","你未读");
+  const assigned=d.accepted?copy("Assignment accepted","已确认接手"):copy("Assignment not accepted","未确认接手");
+  box.append(make("small",read+" · "+assigned));
+  if (["assigned","stale","opened"].includes(d.state)) {
+    box.append(make("p",copy("Open Handoff summary to confirm receipt of this evidence. The work decision stays separate.",
+      "打开「交接摘要」核对依据并确认收到。确认回执不会改变案件判断。")));
+  }
+  const history=make("details");
+  history.append(make("summary",copy("Delivery timeline","交接时间线")));
+  const rows=[[copy("Observation in report","报告内观测"),d.observed_at],[copy("Known through","取证截止"),d.known_at],
+    [copy("Local publication","本机发布"),d.published_at],[copy("Assignment","分派"),d.assigned_at],
+    [copy("Summary opened","查看本轮依据"),d.opened_at],[copy("Evidence receipt","确认收到"),d.received_at]];
+  if (d.previous_receipt_at) rows.push([copy("Previous receipt · excluded","历史回执 · 已排除"),d.previous_receipt_at]);
+  history.append(attributes(rows.map(([label,value])=>[label,value?time(value):strings[lang].notRecorded])),
+    make("small",copy("Source change time and staff effort are unknown. This records local actions only.",
+      "原始变更时刻和实际工时未知。这里仅记录本机操作。"),"muted"));
+  if (d.elapsed_ms!==undefined) history.append(make("p",copy("Local publication to receipt","本机发布至确认")+" · "+d.elapsed_ms+" ms"));
+  if (d.observed_elapsed_ms!==undefined) history.append(make("p",copy("Observation to receipt","报告内观测至确认")+" · "+d.observed_elapsed_ms+" ms"));
+  box.append(history);
+  return box;
+}
+
 function handoffPanel(c) {
   const p = panel(copy("Case handoff", "案件交接"));
   p.classList.add("handoff");
+  if (c.delivery) p.append(deliveryDetail(c.delivery));
   const current = c.handoffs?.[0];
   if (current) {
     p.append(attributes([[copy("Assignee", "接手人"), current.assignee], [copy("Handoff", "进度"), assignmentInfo(c, current)],
@@ -228,7 +255,8 @@ function auditPage(log,status) {
     const row = grid.body.insertRow();
     row.insertCell().textContent = time(item.at.replace(/\.\d+Z$/, "Z"));
     row.insertCell().textContent = item.actor + " · " + item.role;
-    row.insertCell().textContent = Object.hasOwn(delivery,item.action) ? delivery[item.action] : copy(item.action,names[item.action] || item.action);
+    const receipt=item.action==="acknowledge" && item.target==="evidence-receipt/v1";
+    row.insertCell().textContent = receipt ? copy("Confirmed evidence receipt","确认收到本轮依据") : Object.hasOwn(delivery,item.action) ? delivery[item.action] : copy(item.action,names[item.action] || item.action);
     row.insertCell().textContent = item.target || "+" + (item.added || 0);
     const c = workspace.cases.find(c => c.id === item.case_id);
     const cell = row.insertCell();
