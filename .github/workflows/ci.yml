@@ -155,6 +155,9 @@ jobs:
       - name: Check a corrected challenge in an independent process
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeChallengeReviewOffline$' ./cmd/review-summary
 
+      - name: Exercise the local read-only review protocol
+        run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeReviewMCP$' ./cmd/review-mcp
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail
