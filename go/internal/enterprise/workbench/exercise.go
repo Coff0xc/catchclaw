@@ -222,6 +222,9 @@ func (s *session) publishExercise(ctx context.Context, plan guidedPlan, next sna
 			}
 			writer.current = next
 			event := analysisChange(p, in.name, next.analyses[in.name])
+			if plan.ID == "mcp" && in.name == "impact" {
+				event.GuidedMapping = evidence.HashBytes(in.raw)
+			}
 			if err := writer.writeChange(tx, &next, event); err != nil {
 				return err
 			}
@@ -246,6 +249,10 @@ func (s *session) startExercise(res http.ResponseWriter, req *http.Request) {
 	raw, err := ingest.ReadBounded(http.MaxBytesReader(res, req.Body, 256))
 	if err != nil || ingest.DecodeDocument(raw, &in) != nil || !evidence.IsHash(in.Revision) {
 		http.Error(res, "open a fresh exercise from the overview", http.StatusBadRequest)
+		return
+	}
+	if req.PathValue("profile") == "mcp-recheck" {
+		s.recheckCaseExercise(res, req, in.Revision)
 		return
 	}
 	before := s.read()
