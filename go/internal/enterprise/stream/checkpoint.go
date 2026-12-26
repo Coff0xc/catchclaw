@@ -63,24 +63,41 @@ type checkpointCatalog struct {
 	Segments     []pageSegment `json:"segments"`
 }
 
-// A page contains the complete report digest. Even otherwise unrelated new
-// sources may change report coverage. Never promote a page across commits.
-func (s *Store) checkpointCoverage(ctx context.Context, tx *bolt.Tx, generation uint64, at, knownAt time.Time) (*runSnapshot, string, error) {
-	if !bytes.Equal(tx.Bucket(metaBucket).Get(policyKey), []byte(s.identity)) {
-		return nil, "", fmt.Errorf("refund policy changed")
+func (s *Store) authorizeCheckpoint(tx *bolt.Tx) error {
+	meta := tx.Bucket(metaBucket)
+	if meta == nil || !bytes.Equal(meta.Get(policyKey), []byte(s.identity)) {
+		return fmt.Errorf("refund policy changed")
 	}
+	found := false
 	for _, source := range s.policy.Sources {
 		if source.Scope == s.scope {
 			if _, err := s.policy.Authorize(source.ID, s.policy.Region); err != nil {
-				return nil, "", err
+				return err
 			}
+			found = true
 		}
 	}
-	visible, err := s.visibleRuns(ctx, tx, generation, knownAt)
+	if !found {
+		return fmt.Errorf("refund checkpoint has no authorized sources")
+	}
+	return nil
+}
+
+// A page contains the complete report digest. Even otherwise unrelated new
+// sources may change report coverage. Never promote a page across commits.
+func (s *Store) checkpointCoverage(ctx context.Context, tx *bolt.Tx, generation uint64, at, knownAt time.Time) (*runSnapshot, string, error) {
+	if err := s.authorizeCheckpoint(tx); err != nil {
+		return nil, "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
+	// Recheck the authoritative headers independently of the query cache.
+	visible, err := s.readVisibleRuns(ctx, tx, generation, sortableTime(knownAt))
 	if err != nil {
 		return nil, "", err
 	}
-	gaps, err := activeGaps(tx, at, knownAt)
+	gaps, err := s.activeGaps(ctx, tx, at, knownAt)
 	if err != nil {
 		return nil, "", err
 	}
@@ -209,14 +226,9 @@ func (s *Store) BuildCheckpoint(ctx context.Context, at, knownAt time.Time) (Che
 	report.PageDigest = evidence.HashPrefix + hex.EncodeToString(hash.Sum(nil))
 	report.Project = time.Since(start)
 	start = time.Now()
-	catalog, err := json.Marshal(c)
+	header, err := c.encode()
 	if err != nil {
 		return CheckpointReport{}, err
-	}
-	digest := sha256.Sum256(catalog)
-	header := append(digest[:], catalog...)
-	if len(header) > maxCatalogBytes {
-		return CheckpointReport{}, fmt.Errorf("refund checkpoint catalog exceeds budget")
 	}
 	report.CatalogBytes = len(header)
 	if err := s.db.Update(func(tx *bolt.Tx) error { return packer.commit(ctx, tx, header) }); err != nil {
@@ -224,6 +236,18 @@ func (s *Store) BuildCheckpoint(ctx context.Context, at, knownAt time.Time) (Che
 	}
 	report.Commit = time.Since(start)
 	return report, nil
+}
+
+func (c *checkpointCatalog) encode() ([]byte, error) {
+	catalog, err := json.Marshal(c)
+	if err != nil {
+		return nil, err
+	}
+	if len(catalog) > maxCatalogBytes-sha256.Size {
+		return nil, fmt.Errorf("refund checkpoint catalog exceeds budget")
+	}
+	digest := sha256.Sum256(catalog)
+	return append(digest[:], catalog...), nil
 }
 
 func (s *Store) projectPages(ctx context.Context, tasks []checkpointTask, c *checkpointCatalog) ([]Page, error) {

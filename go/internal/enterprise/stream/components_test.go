@@ -74,7 +74,8 @@ func TestSegmentRangesAreCheckedIndependently(t *testing.T) {
 		first, next := dir.Get(keys[0][:]), dir.Get(keys[1][:])
 		var reads segmentReads
 		for i := range 2 {
-			if !bytes.Equal(reads.read(t.Context(), dir, blocks, keys[i]), values[i]) {
+			got, directory, payload := reads.read(t.Context(), dir, blocks, keys[i])
+			if directory < 0 || payload < 0 || !bytes.Equal(got, values[i]) {
 				t.Fatal("on-demand segment read changed the selected bytes")
 			}
 		}
@@ -106,7 +107,8 @@ func TestSegmentRangesAreCheckedIndependently(t *testing.T) {
 	if err := db.View(func(tx *bolt.Tx) error {
 		dir, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
 		var reads segmentReads
-		if !bytes.Equal(blockAt(dir.Get(keys[0][:]), blocks.Get), values[0]) || reads.read(t.Context(), dir, blocks, keys[0]) != nil {
+		damaged, _, _ := reads.read(t.Context(), dir, blocks, keys[0])
+		if !bytes.Equal(blockAt(dir.Get(keys[0][:]), blocks.Get), values[0]) || damaged != nil {
 			t.Fatal("first read missed damage elsewhere in the segment")
 		}
 		return nil

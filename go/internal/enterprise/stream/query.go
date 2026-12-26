@@ -3,6 +3,7 @@ package stream
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -45,6 +46,10 @@ type QueryTiming struct {
 	Sources       time.Duration `json:"sources_ns"`
 	Relationships time.Duration `json:"relationships_ns"`
 	Evaluation    time.Duration `json:"evaluation_ns"`
+	// Both are subsets of Relationships for ReadSegments queries. They
+	// include waiting behind concurrent readers of this same store.
+	SegmentDirectory time.Duration `json:"segment_directory_ns,omitempty"`
+	SegmentPayload   time.Duration `json:"segment_payload_ns,omitempty"`
 }
 
 // QueryWithOptions can explicitly bypass the packed task read model. The old
@@ -64,7 +69,7 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 			return err
 		}
 		selected, positions := slices.Clone(visible.batches), visible.positions
-		gaps, err := activeGaps(tx, at, knownAt)
+		gaps, err := s.activeGaps(ctx, tx, at, knownAt)
 		if err != nil {
 			return err
 		}
@@ -81,10 +86,12 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 		selectStart := time.Now()
 		var count int
 		var matched bool
+		var candidate taskCandidate
 		path := "event"
 		if !options.EventOnly {
 			key := relation('t', task)
-			if candidate := s.taskBlock(ctx, tx, key, options.ReadSegments); len(candidate.raw) > 0 {
+			candidate = s.taskBlock(ctx, tx, key, options.ReadSegments)
+			if len(candidate.raw) > 0 {
 				count, matched = candidate.selectBlock(ctx, tx, key, at, positions, selected)
 				if matched {
 					path = candidate.method
@@ -107,7 +114,8 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 		}
 		if options.Timing != nil {
 			*options.Timing = QueryTiming{Path: path, Sources: selectStart.Sub(start),
-				Relationships: ruleStart.Sub(selectStart), Evaluation: time.Since(ruleStart)}
+				Relationships: ruleStart.Sub(selectStart), Evaluation: time.Since(ruleStart),
+				SegmentDirectory: candidate.directory, SegmentPayload: candidate.payload}
 		}
 		if compare {
 			want, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, full)
@@ -140,21 +148,24 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 }
 
 type runSnapshot struct {
-	generation uint64
-	cutoff     [12]byte
-	batches    []ingest.Batch
-	positions  map[runKey]int
+	transaction int
+	generation  uint64
+	cutoff      [12]byte
+	batches     []ingest.Batch
+	positions   map[runKey]int
 }
 
-// The cache contains one immutable run directory, keyed by the exact read
-// transaction generation and knowledge cutoff. Observations and coverage
-// signals are still read from the transaction for each query.
+// Maintenance can commit a different transaction without adding evidence.
+// Only reuse a directory from this transaction, generation and cutoff.
 func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time) (*runSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	cutoff := sortableTime(knownAt)
-	if cached := s.visible.Load(); cached != nil && cached.generation == generation && cached.cutoff == cutoff {
+	current := func(cached *runSnapshot) bool {
+		return cached != nil && cached.transaction == tx.ID() && cached.generation == generation && cached.cutoff == cutoff
+	}
+	if cached := s.visible.Load(); current(cached) {
 		return cached, nil
 	}
 	// Coalesce concurrent misses after a write. A reader with an older
@@ -164,11 +175,33 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if cached := s.visible.Load(); cached != nil && cached.generation == generation && cached.cutoff == cutoff {
+	if cached := s.visible.Load(); current(cached) {
 		return cached, nil
 	}
-	visible := &runSnapshot{generation: generation, cutoff: cutoff, positions: make(map[runKey]int)}
-	runs, clock := tx.Bucket(runsBucket), tx.Bucket(timeBucket).Cursor()
+	visible, err := s.readVisibleRuns(ctx, tx, generation, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	s.visible.Store(visible)
+	return visible, nil
+}
+
+// Check the same source identities on checkpoint, dynamic and replay paths.
+// Compare each visible clock key directly with the stored header so a stale
+// or duplicate key cannot hide behind a second, correctly dated entry.
+func (s *Store) readVisibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, cutoff [12]byte) (*runSnapshot, error) {
+	visible := &runSnapshot{transaction: tx.ID(), generation: generation, cutoff: cutoff, positions: make(map[runKey]int)}
+	runs, times := tx.Bucket(runsBucket), tx.Bucket(timeBucket)
+	if runs == nil || times == nil {
+		return nil, fmt.Errorf("missing refund sources or clock")
+	}
+	formats := make(map[string]string)
+	for _, src := range s.policy.Sources {
+		if src.Scope == s.scope && supported(src.Schema) {
+			formats[src.ID] = src.Schema
+		}
+	}
+	clock := times.Cursor()
 	for key, _ := clock.First(); key != nil; key, _ = clock.Next() {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -185,10 +218,18 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 		if err := json.Unmarshal(runs.Get(id[:]), &run); err != nil {
 			return nil, err
 		}
+		if run.Schema != ingest.SourceRunSchema || run.Scope != s.scope || run.TenantID != s.policy.TenantID ||
+			run.Region != s.policy.Region || run.Purpose != s.policy.Purpose || run.DataClass != s.policy.DataClass ||
+			run.Format == "" || formats[run.SourceID] != run.Format {
+			return nil, fmt.Errorf("refund source outside authorized contract")
+		}
+		when := sortableTime(availableAt(run))
+		if run.RunID != evidence.HashPrefix+hex.EncodeToString(id[:]) || !bytes.Equal(key[:len(cutoff)], when[:]) {
+			return nil, fmt.Errorf("invalid refund source clock or identity")
+		}
 		visible.positions[id] = len(visible.batches)
 		visible.batches = append(visible.batches, ingest.Batch{Run: run})
 	}
-	s.visible.Store(visible)
 	return visible, nil
 }
 

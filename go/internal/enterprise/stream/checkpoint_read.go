@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -72,9 +71,9 @@ func (s *Store) currentCheckpoint(tx *bolt.Tx, b *bolt.Bucket, generation uint64
 	return cache
 }
 
-// Check coverage only after finding the requested page. The proof can
-// overlap segment checks by other readers of the same transaction. Never
-// return a page before its proof completes, nor reuse it after a commit.
+// Proof work can overlap segment checks by other readers of the same
+// transaction. Never publish a page before its proof completes, nor reuse
+// the proof after a commit.
 func (s *Store) verifyCheckpoint(ctx context.Context, tx *bolt.Tx, c *checkpointCache) (bool, error) {
 	c.coverage.mu.Lock()
 	defer c.coverage.mu.Unlock()
@@ -86,6 +85,37 @@ func (s *Store) verifyCheckpoint(ctx context.Context, tx *bolt.Tx, c *checkpoint
 		c.coverage.valid = coverage == c.catalog.Coverage
 	}
 	return c.coverage.valid, ctx.Err()
+}
+
+// PrepareCheckpoint verifies only the source headers and coverage of an
+// explicitly chosen checkpoint. A long-lived reader can do this at startup.
+// True certifies this read transaction only, never a future page or query.
+// No task IDs are accepted. Payload segments remain unread until requested.
+func (s *Store) PrepareCheckpoint(ctx context.Context, at, known time.Time) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if known.IsZero() {
+		known = at
+	}
+	var ready bool
+	err := s.db.View(func(tx *bolt.Tx) error {
+		if err := s.authorizeCheckpoint(tx); err != nil {
+			return err
+		}
+		meta, b := tx.Bucket(metaBucket), tx.Bucket(checkpointBucket)
+		if b == nil || b.Sequence() != meta.Sequence() {
+			return nil
+		}
+		c := s.currentCheckpoint(tx, b, meta.Sequence(), at, known)
+		if c == nil {
+			return nil
+		}
+		var err error
+		ready, err = s.verifyCheckpoint(ctx, tx, c)
+		return err
+	})
+	return ready && err == nil, err
 }
 
 // Read only a segment containing the requested task. The cache owns the
@@ -124,11 +154,10 @@ func (s *Store) CheckpointPage(ctx context.Context, task string, at, known time.
 		var hit bool
 		start := time.Now()
 		err := s.db.View(func(tx *bolt.Tx) error {
-			meta := tx.Bucket(metaBucket)
-			if !bytes.Equal(meta.Get(policyKey), []byte(s.identity)) {
-				return fmt.Errorf("refund policy changed")
+			if err := s.authorizeCheckpoint(tx); err != nil {
+				return err
 			}
-			b := tx.Bucket(checkpointBucket)
+			meta, b := tx.Bucket(metaBucket), tx.Bucket(checkpointBucket)
 			if b == nil || b.Sequence() != meta.Sequence() {
 				return nil
 			}

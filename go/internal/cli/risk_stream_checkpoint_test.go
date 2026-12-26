@@ -46,16 +46,36 @@ func compareCheckpoint(t *testing.T, store *stream.Store, task string, at, known
 	return got
 }
 
+func expectCheckpointReady(t *testing.T, s *stream.Store, at, known time.Time, want bool) {
+	t.Helper()
+	if ready, err := s.PrepareCheckpoint(t.Context(), at, known); err != nil || ready != want {
+		t.Fatalf("source proof ready=%t, want %t: %v", ready, want, err)
+	}
+}
+
 func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 	_, policy := readRefundPolicy(t)
 	path := filepath.Join(t.TempDir(), "refund.db")
 	store := seedRefundDelta(t, path)
 	defer store.Close()
 	at, known := historyTime("10:10:00"), historyTime("10:12:00")
+	expectCheckpointReady(t, store, at, known, false)
 	before := compareCheckpoint(t, store, "T-17", at, known, false)
 	report, err := store.BuildCheckpoint(t.Context(), at, known)
 	if err != nil || report.Tasks < 6 || report.Generation != before.Generation || report.CatalogBytes == 0 || report.Segments != 1 {
 		t.Fatalf("incomplete checkpoint %+v %v", report, err)
+	}
+	if _, err := store.RepackCheckpoint(t.Context(), at, at); err == nil {
+		t.Fatal("repacked different cutoffs")
+	}
+	expectCheckpointReady(t, store, at, at, false)
+	expectCheckpointReady(t, store, at, known, true)
+	for range 2 {
+		packed, err := store.RepackCheckpoint(t.Context(), at, known)
+		if err != nil || packed.Generation != report.Generation || packed.PageDigest != report.PageDigest || packed.Tasks != report.Tasks || packed.Bytes != report.Bytes {
+			t.Fatalf("repack changed pages: %+v %v", packed, err)
+		}
+		expectCheckpointReady(t, store, at, known, true)
 	}
 	for _, task := range []string{"T-17", scaleTask(0), scaleTask(1), scaleTask(1) + "/child"} {
 		compareCheckpoint(t, store, task, at, known, true)
@@ -75,8 +95,14 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
+	if ready, err := store.PrepareCheckpoint(ctx, at, known); ready || err == nil {
+		t.Fatal("ignored canceled source verification")
+	}
 	if _, err := store.BuildCheckpoint(ctx, at, at); err == nil {
 		t.Fatal("canceled build published")
+	}
+	if _, err := store.RepackCheckpoint(ctx, at, known); err == nil {
+		t.Fatal("canceled repack published")
 	}
 	if _, err := store.BuildCheckpoint(t.Context(), known, at); err == nil {
 		t.Fatal("built inverted cutoffs")
@@ -105,9 +131,11 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer writer.Close()
+	expectCheckpointReady(t, writer, at, known, true)
 	compareCheckpoint(t, writer, "T-17", at, known, true)
 	late := mixedExports(t, policy)[0]
 	commit := appendRefund(t, writer, "business-approvals", late)
+	expectCheckpointReady(t, writer, at, known, false)
 	after := compareCheckpoint(t, writer, "T-17", at, known, false)
 	if after.FullReportDigest == before.FullReportDigest {
 		t.Fatal("unrelated source coverage was not reflected in the report digest")
@@ -131,7 +159,11 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 	if replay := appendRefund(t, writer, "business-approvals", late); !replay.Replayed || replay.Generation != commit.Generation {
 		t.Fatal("redelivery changed the evidence generation")
 	}
+	expectCheckpointReady(t, writer, at, known, false)
 	compareCheckpoint(t, writer, scaleTask(0), at, known, false)
+	if _, err := writer.RepackCheckpoint(t.Context(), at, known); err == nil {
+		t.Fatal("repacked a stale checkpoint")
+	}
 	rebuilt, err := writer.BuildCheckpoint(t.Context(), at, known)
 	if err != nil || current.PageDigest != rebuilt.PageDigest || current.Tasks != rebuilt.Tasks {
 		t.Fatalf("redelivery changed the ordered pages: %v", err)
@@ -142,6 +174,7 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 	if _, err := writer.Mark(signal); err != nil {
 		t.Fatal(err)
 	}
+	expectCheckpointReady(t, writer, at, known, false)
 	if got := compareCheckpoint(t, writer, "T-17", at, known, false); len(got.CoverageGaps) != 1 {
 		t.Fatal("coverage gap hidden")
 	}
@@ -162,7 +195,7 @@ func TestRefundCheckpointRejectsCorruptDerivatives(t *testing.T) {
 	_, policy := readRefundPolicy(t)
 	at := historyTime("10:10:00")
 	for _, damage := range []string{"missing", "digest", "payload", "generation", "coverage", "rules", "format", "policy", "transaction", "scope",
-		"schema", "report_schema", "tenant_id", "region", "sequence", "length"} {
+		"schema", "report_schema", "tenant_id", "region", "sequence", "length", "source_headers"} {
 		t.Run(damage, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "refund.db")
 			store := seedRefundIndex(t, path)
@@ -199,6 +232,23 @@ func TestRefundCheckpointRejectsCorruptDerivatives(t *testing.T) {
 				}
 				idx["transaction"] = tx.ID()
 				switch damage {
+				case "source_headers":
+					// Updating the transaction seal cannot conceal a damaged
+					// original header behind a previously valid checkpoint.
+					runs := tx.Bucket([]byte("runs"))
+					key, encoded := runs.Cursor().First()
+					var row ingest.SourceRun
+					if err := json.Unmarshal(encoded, &row); err != nil {
+						return err
+					}
+					row.Cursor = "changed-source-cursor"
+					bad, err := json.Marshal(row)
+					if err != nil {
+						return err
+					}
+					if err := runs.Put(bytes.Clone(key), bad); err != nil {
+						return err
+					}
 				case "payload":
 					cursor := b.Cursor()
 					for id, payload := cursor.First(); id != nil; id, payload = cursor.Next() {
@@ -239,7 +289,22 @@ func TestRefundCheckpointRejectsCorruptDerivatives(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer reader.Close()
+			// No payload segments are touched by explicit source preparation.
+			// A damaged segment must still be rejected on the first actual query.
+			expectCheckpointReady(t, reader, at, time.Time{}, damage == "payload")
 			compareCheckpoint(t, reader, "T-17", at, at, false)
+			if err := reader.Close(); err != nil {
+				t.Fatal(err)
+			}
+			writer, err := stream.OpenForTaskIndex(path, policy, refundScope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer writer.Close()
+			if _, err := writer.RepackCheckpoint(t.Context(), at, at); err == nil {
+				t.Fatal("a layout change revived invalid checkpoint data")
+			}
+			compareCheckpoint(t, writer, "T-17", at, at, false)
 		})
 	}
 }
@@ -263,6 +328,10 @@ func TestRefundCheckpointConcurrentInvalidation(t *testing.T) {
 		done.Go(func() {
 			ready.Done()
 			<-gate
+			if _, err := store.PrepareCheckpoint(ctx, at, at); err != nil {
+				errs <- err
+				return
+			}
 			for range 3 {
 				var timing stream.QueryTiming
 				p, err := store.CheckpointPage(ctx, scaleTask(0), at, at, stream.QueryOptions{Timing: &timing})
@@ -289,6 +358,57 @@ func TestRefundCheckpointConcurrentInvalidation(t *testing.T) {
 	compareCheckpoint(t, store, scaleTask(0), at, at, false)
 }
 
+func TestRefundCheckpointPreparedFallbackTiming(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	path := filepath.Join(t.TempDir(), "refund.db")
+	at := historyTime("10:10:00")
+	ctx := t.Context()
+	seed := seedRefundDelta(t, path)
+	defer seed.Close()
+	if _, err := seed.BuildCheckpoint(ctx, at, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seed.RepackCheckpoint(ctx, at, at); err != nil {
+		t.Fatal(err)
+	}
+	if err := seed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := stream.OpenForTaskIndex(path, policy, refundScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Close()
+	expectCheckpointReady(t, writer, at, at, true)
+	appendRefund(t, writer, "business-approvals", mixedExports(t, policy)[0])
+	expectCheckpointReady(t, writer, at, at, false)
+	for _, method := range []string{"segment", "block", "preloaded"} {
+		if method == "preloaded" {
+			if _, err := writer.PreloadTaskIndex(ctx, 1<<20); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for id := range 2 {
+			task := scaleTask(id)
+			want := compareCheckpoint(t, writer, task, at, at, false)
+			expected := method
+			if id == 0 {
+				expected = "tail"
+			}
+			timing := stream.QueryTiming{SegmentDirectory: time.Hour, SegmentPayload: time.Hour}
+			got, err := writer.CheckpointPage(ctx, task, at, at, stream.QueryOptions{ReadSegments: method == "segment", Timing: &timing})
+			if err != nil || timing.Path != expected || got.FullReportDigest != want.FullReportDigest ||
+				slices.Contains(got.ReasonCodes, "authorization_revoked_at_attempt") != (id == 0) {
+				t.Fatalf("%s missed fallback for %s via %s: %v", method, task, timing.Path, err)
+			}
+			measured := timing.SegmentDirectory + timing.SegmentPayload
+			if measured > timing.Relationships || (method != "segment" && measured != 0) {
+				t.Fatalf("stale or overlapping segment counters for %s: %+v", method, timing)
+			}
+		}
+	}
+}
+
 func TestRiskStreamCheckpointCLI(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "refund.db")
@@ -307,6 +427,9 @@ func TestRiskStreamCheckpointCLI(t *testing.T) {
 	if _, err := run("--build-checkpoint", "--at", at); err == nil {
 		t.Fatal("checkpoint created a missing DB")
 	}
+	if _, err := run("--repack-checkpoint", "--at", at); err == nil {
+		t.Fatal("repack created a missing DB")
+	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("failed checkpoint wrote a file")
 	}
@@ -314,6 +437,7 @@ func TestRiskStreamCheckpointCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, flags := range [][]string{{"--build-checkpoint"}, {"--build-checkpoint", "--at", at, "--input", "-"},
+		{"--repack-checkpoint"}, {"--repack-checkpoint", "--at", at}, {"--repack-checkpoint", "--build-checkpoint", "--at", at}, {"--repack-checkpoint", "--at", at, "--task", "T-17"},
 		{"--build-checkpoint", "--at", at, "--build-task-index"}, {"--checkpoint"}, {"--checkpoint", "--input", "-", "--task", "T-17"},
 		{"--build-checkpoint", "--at", at, "--known-at", "2026-12-20T10:09:59Z"},
 		{"--build-checkpoint", "--at", at, "--full-report"}, {"--checkpoint", "--at", at, "--task", "T-17", "--preload-task-index-mib", "1"},
@@ -335,6 +459,11 @@ func TestRiskStreamCheckpointCLI(t *testing.T) {
 	var info stream.CheckpointReport
 	if err != nil || json.Unmarshal(data, &info) != nil || info.Generation != 7 || info.Tasks < 2 {
 		t.Fatalf("bad CLI build %s: %v", data, err)
+	}
+	data, err = run("--repack-checkpoint", "--at", at)
+	var packed stream.CheckpointReport
+	if err != nil || json.Unmarshal(data, &packed) != nil || packed.PageDigest != info.PageDigest || packed.Generation != 7 || packed.Tasks != info.Tasks {
+		t.Fatalf("bad CLI repack %s: %v", data, err)
 	}
 	if !bytes.Equal(page, query("--checkpoint")) || !bytes.Equal(page, query("--checkpoint", "--event-index")) ||
 		!bytes.Equal(full, query("--checkpoint", "--full-report")) || !bytes.Equal(replay, query("--checkpoint", "--compare-full")) {
