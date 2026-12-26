@@ -1,6 +1,7 @@
 "use strict";
 
 const navPaths = {
+  shift: "M4 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h12M15 15l5 4-5 4M4 3v4",
   home: "M3 4h7v9H3zM14 4h7v5h-7zM3 17h7v3H3zM14 13h7v7h-7z",
   triage:"M3 4h12M3 9h9M3 14h5M16 11a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 18l3 3",
   checks: "M5 4h14v17H5zM9 2h6v4H9zM8 13l3 3 5-6",
@@ -53,6 +54,7 @@ function glyph(id) {
 // Keep search local to permitted navigation entries. Never add report
 // evidence, imported labels or hidden administrative links to this index.
 const routeHints={
+  shift:"guided shift steps changes deploy 逐步 值班 演练",
   home:"overview start sample guided workspace 样例 演练 工作概览 开始",
   triage:"all work items inbox assigned missing owner evidence 待办 缺证 认领",
   checks:"checks dispatch perimeter changes schedule 入口 派发 检查 网关",
@@ -90,7 +92,7 @@ function navGroups() {
   const t=strings[lang];
   const operations=[];
   if (workspace.interactive) operations.push(["home",copy("Overview","工作概览")],["triage",triageTitle()]);
-  if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")]);
+  if (workspace.checks) operations.push(["checks",copy("Checks","检查任务")],["shift",shiftName()]);
   operations.push(["cases",t.cases],["reviews",t.reviews]);
   if (!workspace.interactive) return [["",operations]];
   operations.push(["advisories",copy("Advisories","供应链公告")],["exceptions",copy("Exceptions","风险例外")]);

@@ -21,17 +21,17 @@ func TestOfflineInspectsEveryMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, members, err := p.inspect(raw)
+	files, members, err := p.inspect(raw, true)
 	if err != nil || len(members) != len(files)+1 {
 		t.Fatal("expected complete inventory", err)
 	}
 	if _, err := p.binaryMetadata(files); err == nil {
 		t.Fatal("synthetic bytes passed as Go executable")
 	}
-	if _, _, err := platforms[1].inspect(raw); err == nil {
+	if _, _, err := platforms[1].inspect(raw, true); err == nil {
 		t.Fatal("wrong platform folder")
 	}
-	if _, _, err := p.inspect(raw[:len(raw)/2]); err == nil {
+	if _, _, err := p.inspect(raw[:len(raw)/2], true); err == nil {
 		t.Fatal("truncated ZIP")
 	}
 	for _, mutate := range []func(bundle){
@@ -48,7 +48,7 @@ func TestOfflineInspectsEveryMember(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := p.inspect(data); err == nil {
+		if _, _, err := p.inspect(data, true); err == nil {
 			t.Fatal("incomplete or modified package accepted")
 		}
 	}
@@ -123,5 +123,30 @@ func TestOfflineEmbeddedInventory(t *testing.T) {
 	}
 	if _, _, err := resourceVersions(binary, engine, items[:len(items)-1]); err == nil {
 		t.Fatal("missing language asset")
+	}
+}
+
+func TestOfflineGuideMatchesShippedUI(t *testing.T) {
+	for _, p := range platforms {
+		for _, guided := range []bool{false, true} {
+			files := offlineFixture(p)
+			guide := p.guide(guided)
+			for _, term := range []string{"Guided shift", "值班演练", "DEMO-MCP-01", "candidate-mcp", "14"} {
+				if bytes.Contains(guide, []byte(term)) != guided {
+					t.Fatalf("unexpected guidance %s %t %s", p.label(), guided, term)
+				}
+			}
+			files["README.txt"] = member{guide, 0o644}
+			raw, err := p.archive(files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err = p.inspect(raw, guided); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err = p.inspect(raw, !guided); err == nil {
+				t.Fatal("accepted another version's instructions")
+			}
+		}
 	}
 }

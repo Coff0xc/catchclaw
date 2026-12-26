@@ -616,7 +616,7 @@ function focusOutcome(node) {
 }
 
 function finishView(intent) {
-  if (!["import","analysis","verify","route"].includes(intent)) return;
+  if (!["import","analysis","verify","route","shift"].includes(intent)) return;
   const outcome = main.querySelector('[data-outcome="'+intent+'"]') || main.querySelector('[data-outcome="error"]');
   if (outcome) {
     if (outcome.dataset.outcome === "analysis" && outcome.hidden) {
@@ -656,6 +656,10 @@ async function render(intent = "") {
     let view;
     if (workspace.interactive && home) {
       view = homePage();
+    } else if (workspace.checks && route === "shift") {
+      const shift = await fetchJSON("/api/shift");
+      if (seq !== request) return;
+      view = shiftPage(shift);
     } else if (workspace.interactive && route === "triage") {
       const results = await fetchJSON("/api/triage");
       if (seq !== request) return;

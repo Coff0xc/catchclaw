@@ -14,9 +14,11 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
+const shiftAsset = "web/shift.js"
+
 // Reconstruct the original packager's flat member map in memory. No name
 // from this archive is ever used as a filesystem path.
-func (t target) inspect(raw []byte) (bundle, []component, error) {
+func (t target) inspect(raw []byte, guided bool) (bundle, []component, error) {
 	if len(raw) == 0 || len(raw) > maxArchive {
 		return nil, nil, errors.New("invalid workbench archive size")
 	}
@@ -58,7 +60,7 @@ func (t target) inspect(raw []byte) (bundle, []component, error) {
 	sums := files["SHA256SUMS"].data
 	delete(files, "SHA256SUMS")
 	if !bytes.Equal(sums, files.checksums()) || !bytes.Equal(files[t.launcher()].data, t.script()) ||
-		!bytes.Equal(files["README.txt"].data, t.instructions()) {
+		!bytes.Equal(files["README.txt"].data, t.guide(guided)) {
 		return nil, nil, errors.New("invalid package manifest, launcher or instructions")
 	}
 	for _, name := range []string{t.executable(), "LICENSE", "LEGAL.md", "licenses/go/LICENSE"} {
@@ -101,6 +103,7 @@ func resourceVersions(binary []byte, engine string, assets []embeddedAsset) (str
 		return "", "", errors.New("invalid embedded content inventory")
 	}
 	var material, web []content
+	var guided bool
 	seen := map[string]bool{}
 	var previous string
 	for _, a := range assets {
@@ -111,6 +114,9 @@ func resourceVersions(binary []byte, engine string, assets []embeddedAsset) (str
 		}
 		previous = a.Name
 		seen[a.Name] = true
+		if a.Name == "web/index.html" {
+			guided = bytes.Contains(binary[a.Offset:a.Offset+a.Size], []byte("/assets/shift.js"))
+		}
 		switch {
 		case strings.HasPrefix(a.Name, "web/") && (strings.HasSuffix(a.Name, ".js") || strings.HasSuffix(a.Name, ".html") || strings.HasSuffix(a.Name, ".css")):
 			web = append(web, a.content)
@@ -124,6 +130,9 @@ func resourceVersions(binary []byte, engine string, assets []embeddedAsset) (str
 		if !seen[name] {
 			return "", "", fmt.Errorf("missing required embedded resource %s", name)
 		}
+	}
+	if seen[shiftAsset] != guided {
+		return "", "", errors.New("walkthrough resources disagree with the index")
 	}
 	rules, err := evidence.HashValue(struct {
 		Engine   string
@@ -172,7 +181,8 @@ func (t target) verifyRelease(r release, raw, sums []byte) error {
 	if !t.checkList(sums, r.Archive) {
 		return errors.New("invalid external package checksum list")
 	}
-	files, parts, err := t.inspect(raw)
+	guided := slices.ContainsFunc(r.Assets, func(a embeddedAsset) bool { return a.Name == shiftAsset })
+	files, parts, err := t.inspect(raw, guided)
 	if err != nil {
 		return err
 	}

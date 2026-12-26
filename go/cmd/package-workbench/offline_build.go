@@ -66,7 +66,7 @@ func (t target) localSources() (sourceSet, error) {
 }
 
 func (t target) describe(raw []byte, src sourceSet, version uint64, publisherID string) (release, error) {
-	files, members, err := t.inspect(raw)
+	files, members, err := t.inspect(raw, len(src.assets[shiftAsset]) != 0)
 	if err != nil {
 		return release{}, err
 	}
@@ -93,7 +93,7 @@ func (t target) describe(raw []byte, src sourceSet, version uint64, publisherID 
 // The portable exercise uses two independently compiled local binaries.
 // Only the synthetic prior build sets a distinct build ID. The normal
 // packaging path and its six reproducible ZIPs stay byte-for-byte unchanged.
-func (t target) priorDemo(out string) ([]byte, error) {
+func (t target) priorDemo(out string, guided bool) ([]byte, error) {
 	files, err := t.notices()
 	if err != nil {
 		return nil, err
@@ -117,7 +117,7 @@ func (t target) priorDemo(out string) ([]byte, error) {
 	}
 	files[t.executable()] = member{raw, 0o755}
 	files[t.launcher()] = member{t.script(), 0o755}
-	files["README.txt"] = member{t.instructions(), 0o644}
+	files["README.txt"] = member{t.guide(guided), 0o644}
 	return t.archive(files)
 }
 
@@ -127,10 +127,11 @@ func (t target) localRelease(out string, version uint64, publisher string, demoP
 		return release{}, err
 	}
 	var raw []byte
+	guided := len(src.assets[shiftAsset]) != 0
 	if demoPrior {
-		raw, err = t.priorDemo(out)
+		raw, err = t.priorDemo(out, guided)
 	} else {
-		raw, err = assemble(t, out, false)
+		raw, err = assembleWithGuide(t, out, false, guided)
 	}
 	if err != nil {
 		return release{}, err

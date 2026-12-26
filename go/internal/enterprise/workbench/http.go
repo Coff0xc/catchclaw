@@ -54,6 +54,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/navigation.js", "navigation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/exceptions.js", "exceptions.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/triage.js", "triage.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/shift.js", "shift.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/home.js", "home.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/home.css", "home.css", "text/css; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
@@ -101,6 +102,8 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/cases/{id}/brief", evidenceAccess, s.handoffBrief)
 		api("POST /api/cases/{id}/receipt", manage, s.confirmDelivery)
 		if s.checks != nil {
+			api("GET /api/shift", readCases, s.getShift)
+			api("POST /api/shift/{step}", manage, s.advanceShift)
 			api("GET /api/checks", readCases, s.getChecks)
 			api("POST /api/checks", manage, s.applyChecks)
 			api("GET /api/checks/example", manage, s.exampleReceipt)

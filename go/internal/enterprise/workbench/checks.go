@@ -172,6 +172,10 @@ func (s *session) applyChecks(res http.ResponseWriter, req *http.Request) {
 func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, grant string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.advanceLocked(cmd, now, p, grant)
+}
+
+func (s *session) advanceLocked(cmd *dispatch.Command, now time.Time, p principal, grant string) error {
 	if s.checks == nil {
 		return errors.New("dispatch is outside the current scope")
 	}

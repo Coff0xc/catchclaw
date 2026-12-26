@@ -446,7 +446,12 @@ function analysisWindows(o) {
 // The server has already discarded out-of-scope templates. The browser
 // submits only a profile identifier and its snapshot revision.
 function guidedStart(plans) {
+  const preview=workspace.overview.checks;
+  if (preview?.authorized && !preview.enabled && !preview.round && !preview.schedule_error) plans=[{id:"shift"},...plans];
   const labels={
+    shift:[shiftName(),copy("Investigate a gateway change and a supplier advisory","跟进一次网关变更和一条供应链公告"),
+      copy("Start with the first alert. Check who owns each risk, verify a repair and see what changed after rollback.",
+        "从第一条告警开始，逐步核对责任人、复核修复，再看回退后哪些案件需要重开。")],
     workspace:[copy("Full workspace","完整工作区"),copy("Start with the highest-priority case","从最紧急的案件入手"),
       copy("Investigate a recurrence, check the business impact and find the missing evidence across analyses.",
         "查看复发和业务异常，按责任人找到待办，回查每条结论依据。")],
@@ -485,10 +490,19 @@ function guidedStart(plans) {
     title.textContent=labels[p.id][1];
     note.textContent=labels[p.id][2];
     stats.replaceChildren();
-    for (const [value,unit] of [[p.reports,copy("Reports","案件报告")],[p.modules.length,copy("Analyses","专项核对")],[p.scopes,copy("Scopes","独立范围")]]) {
+    const shift=p.id==="shift";
+    const values=shift ? [[shiftSteps().length,copy("Steps","步骤")],[preview.preview.targets.length,copy("Entries at start","初始入口")],[3,copy("Deployments","公告部署")]] :
+      [[p.reports,copy("Reports","案件报告")],[p.modules.length,copy("Analyses","专项核对")],[p.scopes,copy("Scopes","独立范围")]];
+    for (const [value,unit] of values) {
       const n=make("div");
       n.append(make("strong",value),make("span",unit));
       stats.append(n);
+    }
+    more.open=false;
+    if (shift) {
+      more.replaceChildren(make("summary",copy("What you’ll do","查看演练步骤")),
+        make("p",shiftSteps().map(step=>step[0]).join(" · ")),make("p",shiftSession()));
+      return;
     }
     more.replaceChildren(make("summary",copy("Included analyses","查看演练内容")),
       make("p",p.modules.map(triageDomain).join(" · ")));
@@ -503,6 +517,7 @@ function guidedStart(plans) {
   setPlan(selected);
   async function launch(plan) {
     if (busy) return;
+    if (plan.id==="shift") { location.hash="#shift"; return; }
     const generation=accessGeneration, before=request;
     busy=true;
     message.textContent=copy("Checking the inputs…","正在核对材料…");

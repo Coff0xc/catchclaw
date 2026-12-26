@@ -83,6 +83,10 @@ type receipt struct {
 func (s *session) publish(files []Artifact, p principal, action string) (receipt, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.publishLocked(files, p, action)
+}
+
+func (s *session) publishLocked(files []Artifact, p principal, action string) (receipt, error) {
 	next, err := s.current.merge(files)
 	if err != nil {
 		return receipt{}, err
