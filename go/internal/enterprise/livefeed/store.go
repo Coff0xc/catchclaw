@@ -91,6 +91,9 @@ func (m *manifest) save(tx *bolt.Tx) error {
 	if err := b.Put(stateKey, raw); err != nil {
 		return err
 	}
+	if err := markCheckpointWrite(tx); err != nil {
+		return err
+	}
 	return b.Put(checksumKey, []byte(evidence.HashBytes(raw)))
 }
 

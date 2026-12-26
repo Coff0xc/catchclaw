@@ -170,6 +170,17 @@ func (a *assessment) budget(g ingest.BehaviorGrant, issued time.Time) (string, s
 	if ledger.current.Run.EndedAt.Before(*calls.current.Run.EndedAt) {
 		return Hold, "ledger_behind_calls"
 	}
+	if p := a.derived; p != nil {
+		if p.seen {
+			return Hold, "request_already_observed"
+		}
+		if p.state.CallsFault != "" {
+			return Hold, p.state.CallsFault
+		}
+		if p.state.LedgerFault != "" {
+			return Hold, p.state.LedgerFault
+		}
+	}
 	log := activityLog{intents: map[string]*operation{}, attempts: map[string]*operation{}, effects: map[string]entry{}}
 	if reason := log.readCalls(calls, a.request); reason != "" {
 		return Hold, reason
@@ -177,8 +188,14 @@ func (a *assessment) budget(g ingest.BehaviorGrant, issued time.Time) (string, s
 	if reason := log.readLedger(ledger); reason != "" {
 		return Hold, reason
 	}
+	if a.derived != nil && !a.derived.selectGrant(&log, g.AuthorizationID) {
+		return Hold, "invocation_unconfirmed"
+	}
 	if !log.link(a.request, g, issued) {
 		return Hold, "invocation_unconfirmed"
+	}
+	if p := a.derived; p != nil && (p.state.BrokenEffects != 0 || uint64(len(log.effects)) != p.counts.Effects) {
+		return Hold, "spending_unconfirmed"
 	}
 	used, count, ok := log.usage(g)
 	if !ok {

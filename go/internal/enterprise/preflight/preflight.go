@@ -69,6 +69,7 @@ type Decision struct {
 	UsedMinor     *int64     `json:"used_minor"`
 	Transactions  uint64     `json:"transactions"`
 	Evidence      []Evidence `json:"evidence"`
+	Coverage      []Coverage `json:"coverage,omitempty"`
 }
 
 type assessment struct {
@@ -77,6 +78,7 @@ type assessment struct {
 	until         time.Time
 	sources       map[string]*source
 	registrations []ingest.Source
+	derived       *projection
 }
 
 func (a *assessment) expire(at time.Time) {
@@ -127,6 +129,10 @@ func Evaluate(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, 
 // EvaluateBounded additionally limits a decision to the trusted service
 // authorization window. The bound participates in the returned decision ID.
 func EvaluateBounded(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, now time.Time, maxSourceAge time.Duration, expiresAt time.Time) Decision {
+	return evaluate(snapshot, policy, req, now, maxSourceAge, expiresAt, nil)
+}
+
+func evaluate(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, now time.Time, maxSourceAge time.Duration, expiresAt time.Time, derived *projection) Decision {
 	req.Fields = slices.Clone(req.Fields)
 	slices.Sort(req.Fields)
 	// Use the typed wire representation for all monetary values. Sorting
@@ -136,7 +142,7 @@ func EvaluateBounded(snapshot runtimeview.Snapshot, policy ingest.Policy, req Re
 		return Decision{Schema: Schema, Decision: Hold, Reasons: []string{"invalid_request"}, Evidence: []Evidence{}}
 	}
 	digest := evidence.HashBytes(wire)
-	a := assessment{request: req, decision: Decision{
+	a := assessment{request: req, derived: derived, decision: Decision{
 		Schema: Schema, RequestDigest: digest, EvaluatedAt: now.UTC(), Evidence: []Evidence{},
 	}}
 	if !expiresAt.IsZero() {
@@ -183,7 +189,7 @@ func (a *assessment) evaluate(snapshot runtimeview.Snapshot, policy ingest.Polic
 	if snapshot.Validate(policy) != nil {
 		return Hold, "invalid_snapshot"
 	}
-	if !snapshot.Complete || snapshot.Generation == 0 {
+	if snapshot.Generation == 0 || !snapshot.Complete && a.derived == nil {
 		return Hold, "incomplete_snapshot"
 	}
 	if state, reason := a.collect(snapshot, policy, maxAge); state != "" {

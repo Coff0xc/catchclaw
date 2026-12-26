@@ -120,7 +120,10 @@ func (f *fixture) snapshot(t *testing.T) runtimeview.Snapshot {
 
 func (f *fixture) check(t *testing.T, decision, reason string) Decision {
 	t.Helper()
-	return expect(t, Evaluate(f.snapshot(t), f.p, f.r, f.now, time.Minute), decision, reason)
+	snapshot := f.snapshot(t)
+	d := expect(t, Evaluate(snapshot, f.p, f.r, f.now, time.Minute), decision, reason)
+	f.compareCheckpoint(t, snapshot, d)
+	return d
 }
 
 func expect(t *testing.T, d Decision, state, reason string) Decision {

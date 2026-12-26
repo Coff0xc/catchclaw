@@ -68,6 +68,11 @@ func (a *assessment) collect(snapshot runtimeview.Snapshot, policy ingest.Policy
 		tool == issuer(ingest.PermissionsSchema) || (a.sources[ingest.ApprovalsSchema] != nil && tool == issuer(ingest.ApprovalsSchema)) {
 		return Hold, "authority_conflict"
 	}
+	if a.derived != nil {
+		if reason := a.derived.selectReceipts(a, snapshot, formats); reason != "" {
+			return Hold, reason
+		}
+	}
 	for _, b := range snapshot.Batches {
 		run := b.Batch.Run
 		if s := a.sources[run.Format]; s != nil && run.SourceID == s.registration.ID {
@@ -78,7 +83,13 @@ func (a *assessment) collect(snapshot runtimeview.Snapshot, policy ingest.Policy
 	refs := []Evidence{}
 	for _, schema := range formats {
 		s := a.sources[schema]
-		if reason := s.selectCurrent(); reason != "" {
+		var reason string
+		if a.derived != nil {
+			reason = a.derived.window(s)
+		} else {
+			reason = s.selectCurrent()
+		}
+		if reason != "" {
 			return Hold, reason
 		}
 		freshUntil := s.current.Run.EndedAt.Add(maxAge)
@@ -95,6 +106,9 @@ func (a *assessment) collect(snapshot runtimeview.Snapshot, policy ingest.Policy
 		}
 	}
 	a.decision.Evidence = refs
+	if a.derived != nil {
+		a.decision.Coverage = a.derived.coverage
+	}
 	return "", ""
 }
 
@@ -108,28 +122,8 @@ func (s *source) selectCurrent() string {
 	ambiguous := false
 	for _, r := range s.receipts {
 		run := r.Batch.Run
-		if run.Page == nil || run.Page.Number != 1 || run.Page.Total != 1 || run.Completeness != "complete" || len(run.Errors) != 0 {
-			return "coverage_incomplete"
-		}
-		if run.StartedAt == nil || run.EndedAt == nil || run.StartedAt.IsZero() || run.EndedAt.Before(*run.StartedAt) || run.EndedAt.After(r.ReceivedAt) {
-			return "source_clock_invalid"
-		}
-		if schema == ingest.BehaviorInvocationsSchema && run.Sampling != "all" || schema != ingest.BehaviorInvocationsSchema && run.Sampling != "" {
-			return "source_sampled"
-		}
-		revision := ""
-		for _, o := range r.Batch.Observations {
-			if o.ExternalEventID == "" || o.ObservedAt == nil || o.ObservedAt.After(*run.EndedAt) {
-				return "observation_time_unknown"
-			}
-			if revision != "" && o.Revision != revision {
-				return "mixed_revision"
-			}
-			if previous, ok := seen[o.ID]; ok && (previous.Kind != o.Kind || !previous.ObservedAt.Equal(*o.ObservedAt) || !bytes.Equal(previous.Facts, o.Facts)) {
-				return "observation_conflict"
-			}
-			seen[o.ID] = o
-			revision = o.Revision
+		if reason := validateWindow(r, schema, seen); reason != "" {
+			return reason
 		}
 		current := s.current.Run
 		if current.EndedAt == nil || run.EndedAt.After(*current.EndedAt) {
@@ -145,6 +139,11 @@ func (s *source) selectCurrent() string {
 			s.current = r.Batch
 		}
 	}
+	return s.checkWindow(ambiguous)
+}
+
+func (s *source) checkWindow(ambiguous bool) string {
+	schema := s.registration.Schema
 	if ambiguous {
 		// A witnessed revocation or rejection still blocks this request.
 		// Ambiguous positive evidence can never restore permission.
@@ -175,4 +174,37 @@ func sameSourceWindow(a, b ingest.Batch) bool {
 		}
 	}
 	return true
+}
+
+// The incremental reader relies on livefeed's immutable event ID checks
+// across batches. Replay checks repeated observations directly.
+func validateWindow(r runtimeview.ReceivedBatch, schema string, seen map[string]ingest.Observation) string {
+	run := r.Batch.Run
+	if run.Page == nil || run.Page.Number != 1 || run.Page.Total != 1 || run.Completeness != "complete" || len(run.Errors) != 0 {
+		return "coverage_incomplete"
+	}
+	if run.StartedAt == nil || run.EndedAt == nil || run.StartedAt.IsZero() || run.EndedAt.Before(*run.StartedAt) || run.EndedAt.After(r.ReceivedAt) {
+		return "source_clock_invalid"
+	}
+	if schema == ingest.BehaviorInvocationsSchema && run.Sampling != "all" || schema != ingest.BehaviorInvocationsSchema && run.Sampling != "" {
+		return "source_sampled"
+	}
+	revision := ""
+	for _, o := range r.Batch.Observations {
+		if o.ExternalEventID == "" || o.ObservedAt == nil || o.ObservedAt.After(*run.EndedAt) {
+			return "observation_time_unknown"
+		}
+		if revision != "" && o.Revision != revision {
+			return "mixed_revision"
+		}
+		if previous, ok := seen[o.ID]; ok && (previous.Kind != o.Kind || !previous.ObservedAt.Equal(*o.ObservedAt) || !bytes.Equal(previous.Facts, o.Facts)) {
+			return "observation_conflict"
+		}
+		if seen != nil {
+			seen[o.ID] = o
+		}
+		revision = o.Revision
+	}
+
+	return ""
 }
