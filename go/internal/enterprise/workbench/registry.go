@@ -28,6 +28,7 @@ const (
 var registry = []registration{
 	{"catalog", inventorySection, catalogModule()},
 	{"portable", inventorySection, portableModule()},
+	{"feedsync", inventorySection, feedModule()},
 	{"sharing", dataSection, sharingModule()},
 	{"knowledge", dataSection, knowledgeModule()},
 	{"delegation", operationSection, delegationModule()},

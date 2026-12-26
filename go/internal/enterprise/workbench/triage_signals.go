@@ -28,6 +28,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 	switch r := a.report.(type) {
 	case catalog.Report:
 		catalogSignals(r, emit)
+	case feedView:
+		feedSignals(r, emit)
 	case delegation.Comparison:
 		for _, f := range r.Findings {
 			if f.Decision == "expected" {

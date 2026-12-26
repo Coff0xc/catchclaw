@@ -40,7 +40,7 @@ function checkPage(v) {
   const notice = make("p", "", "notice");
   notice.hidden = true;
   notice.setAttribute("role","alert");
-  head.append(notice);
+  head.append(link(copy("Review an offline export","核对离线分页导出"),"#feedsync","case-link"),notice);
   let pending = false;
   async function apply(cmd) {
     if (!wrap.isConnected || pending) return;
