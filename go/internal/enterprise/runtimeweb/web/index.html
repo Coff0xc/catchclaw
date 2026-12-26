@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Runtime desk · CatchClaw</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./runtime.css">
+  <script type="module" src="./runtime.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-zh="跳至主内容">Skip to content</a>
+  <header class="top">
+    <div class="wrap between">
+      <strong class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006557"/><path d="M23 9H12L7 16l5 7h11M15 16h10" stroke="#d1fdeb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>CatchClaw</strong>
+      <div class="row"><button type="button" id="language" class="quiet" lang="zh-Hans">简体中文</button><button type="button" id="logout" hidden data-zh="断开连接">Disconnect</button></div>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+    <noscript>Enable JavaScript for this local workbench. 请为本机工作台启用 JavaScript。</noscript>
+    <section id="welcome" class="login">
+      <div class="intro">
+        <p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p>
+        <h1 data-zh="运行时工作台">Runtime desk</h1>
+        <p class="lead" data-zh="从独立来源查到账记录，在下一笔退款前核对授权，再按平台追踪调用和业务结果。">Check settlements before the next refund. Trace the calls and business outcomes on each platform.</p>
+        <ol class="steps">
+          <li><span data-zh="看哪些来源已送达，哪些仍缺证。">See which sources have reported and where evidence is missing.</span></li>
+          <li><span data-zh="核对一笔提议，不会执行操作或预留额度。">Review a proposal without executing it or reserving funds.</span></li>
+          <li><span data-zh="按登记的根任务关联实际结果，查阅本人的核对回执。">Follow a registered task across platforms and inspect your receipts.</span></li>
+        </ol>
+      </div>
+      <form class="paper login-box" id="login" autocomplete="off">
+        <h2 data-zh="连接本机服务">Connect locally</h2>
+        <p class="muted" data-zh="仅使用本次演练的消费者凭据。页面不保存凭据，刷新即断开。">Use this exercise’s consumer credentials only. Refreshing the page clears the in-memory session.</p>
+        <div class="login-fields">
+          <label><span data-zh="消费者 ID">Consumer ID</span><input id="consumer" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9_.:\-]+"></label>
+          <label><span data-zh="授权代次">Generation</span><input id="generation" required autocomplete="off" inputmode="numeric" pattern="[1-9][0-9]{0,19}" maxlength="20"></label>
+        </div>
+        <label><span data-zh="演练令牌">Demo token</span><input type="password" required id="token" autocomplete="new-password" minlength="32" maxlength="256" spellcheck="false"></label>
+        <button type="submit" id="connect" class="primary" data-zh="连接工作台">Connect to desk</button>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <details><summary data-zh="到哪里找这些值？">Where do I find these values?</summary>
+          <p data-zh="从本机演练配置 config.json 的 consumers 核对 ID 和代次。只粘贴 demo-credentials.json 中 consumers 下对应的单个令牌。不要粘贴整份文件或来源令牌。">Check the consumer ID and generation in config.json. Enter only its individual token from consumers in demo-credentials.json. Keep the entire file and source tokens out of this page.</p>
+        </details>
+      </form>
+    </section>
+    <section id="desk" hidden>
+      <div class="headline between">
+        <div><p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p><h1 data-zh="运行时工作台">Runtime desk</h1><p id="context" class="muted"></p></div>
+        <div class="right">
+          <div class="row"><button type="button" id="poll" class="quiet" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div>
+          <p id="as-of" class="muted"></p>
+        </div>
+      </div>
+      <nav id="views" aria-label="Views">
+        <button type="button" data-view="sources" data-zh="来源状态">Live sources</button>
+        <button type="button" data-view="authorize" data-zh="授权核对">Authorization</button>
+        <button type="button" data-view="correlate" data-zh="跨平台关联">Correlation</button>
+        <button type="button" data-view="audit" data-zh="我的回执">My receipts</button>
+      </nav>
+      <p id="notice" class="notice" role="status" aria-atomic="true" hidden></p>
+      <p class="warning" role="status" id="health" hidden></p>
+      <section id="sources" class="view">
+        <div class="metrics" id="metrics"></div>
+        <section class="paper">
+          <div class="between"><h2 data-zh="证据来源">Evidence sources</h2>
+            <label class="check"><input id="attention" type="checkbox"><span data-zh="只看待处理">Needs attention only</span></label>
+          </div>
+          <p class="muted" data-zh="新鲜度按接收时点计算。原始快照完整只说明本次提取未截断。授权核对单独检查覆盖、来源截止和实际权限。">Freshness uses receipt time. Raw snapshot completeness refers to extraction limits. Reviews assess their own coverage, collection cutoffs and effective permissions.</p>
+          <div id="source-list"></div>
+        </section>
+      </section>
+      <section id="authorize" class="view columns" hidden>
+        <form class="paper" id="proposal" autocomplete="off">
+          <h2 data-zh="执行前授权核对">Check a proposed action</h2>
+          <p class="muted" data-zh="只核对一笔提议。改动内容需使用新的请求 ID。不会执行工具调用或预留资金。">Review one proposal. Use a new request ID for any edits. No tool runs or funds are reserved.</p>
+          <div id="refund-examples" class="row" hidden>
+            <button type="button" id="sample-allow" data-zh="填入 60 元样例">Fill ¥60 example</button>
+            <button type="button" id="sample-deny" data-zh="填入 60.01 元样例">Fill ¥60.01 example</button>
+          </div>
+          <div class="grid" id="proposal-fields">
+            <label class="full"><span data-zh="环境与连接器">Environment and connector</span><select required id="scope"></select></label>
+          </div>
+          <p class="hint" data-zh="按最小货币单位填正整数。人民币 6,000 分等于 60 元。无金额操作请同时留空金额和币种。">Use integer minor units. CNY 6,000 fen is ¥60. Leave both amount and currency blank for non-monetary actions.</p>
+          <button type="submit" class="primary" id="run-authorize" data-zh="核对授权">Check authorization</button>
+        </form>
+        <section class="paper output" id="authorize-result" tabindex="-1"></section>
+      </section>
+      <section id="correlate" class="view columns" hidden>
+        <form class="paper" id="query" autocomplete="off">
+          <h2 data-zh="按任务核对跨平台记录">Trace a task across platforms</h2>
+          <p class="muted" data-zh="仅按预先登记的映射核对。平台上的同名任务不能自动合并。">Only registered mappings qualify. Matching names alone cannot connect tasks.</p>
+          <button type="button" id="sample-query" hidden data-zh="填入根任务样例">Fill root task example</button>
+          <label><span data-zh="企业根任务 ID">Enterprise root task ID</span><input required id="root-task" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9_.:\-]+"></label>
+          <label><span data-zh="业务截止时间（可选）">Effective cutoff (optional)</span><input id="at" spellcheck="false" maxlength="35" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+          <label><span data-zh="获知截止时间（可选）">Knowledge cutoff (optional)</span><input id="known-at" spellcheck="false" maxlength="35" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+          <p class="hint" data-zh="留空以使用当前服务快照。回看历史时填 UTC 时间，获知不能早于业务截止。">Leave blank for the current service snapshot. Use UTC for historical comparisons. Knowledge time must follow or equal the effective cutoff.</p>
+          <button type="submit" class="primary" id="run-correlate" data-zh="核对关联">Trace task</button>
+        </form>
+        <section class="paper output" id="correlate-result" tabindex="-1"></section>
+      </section>
+      <section id="audit" class="view paper" hidden>
+        <h2 data-zh="我的核对回执">My review receipts</h2>
+        <p class="muted" data-zh="仅显示当前范围内我最近的核对记录。历史回执不能证明当前允许执行。">Recent reviews for your current scopes. A past receipt cannot authorize a new action.</p>
+        <div id="receipts"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

@@ -137,7 +137,11 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Check display settings
-        run: node --test scripts/workbench-preferences.test.mjs scripts/workbench-history.test.mjs
+        run: node --test scripts/workbench-preferences.test.mjs scripts/workbench-history.test.mjs go/internal/enterprise/runtimeweb/testdata/runtime-test.mjs
+      - name: Exercise the synthetic runtime desk in an isolated browser
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          CATCHCLAW_RUNTIME_BROWSER=1 CATCHCLAW_RUNTIME_CHROME="$chrome" go -C go test -mod=readonly -count=1 -v -run '^TestRuntimeBrowser$' ./internal/enterprise/runtimeweb
       - name: Exercise the local identity redirect using the synthetic provider
         working-directory: go
         env:

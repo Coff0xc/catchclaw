@@ -23,6 +23,10 @@ go -C go run ./cmd/catchclaw-runtime --init-demo ../runtime-demo
 go -C go run ./cmd/catchclaw-runtime --config ../runtime-demo/config.json --state ../runtime-demo/state --listen 127.0.0.1:8080
 ```
 
+在本机浏览器打开 `http://127.0.0.1:8080/runtime/`，输入合成演练消费者凭据后查看来源、核对拟执行操作和跨平台关联。详见[实时工作台](runtime-workbench.md)。也可通过下列 HTTP 示例操作。[原生 OTLP 导出适配](runtime-connectors.md)及[本机准入演练](runtime-admission.md)使用独立授权。
+
+Open `http://127.0.0.1:8080/runtime/` with the local synthetic consumer credentials. The [runtime workbench](runtime-workbench.md) exposes source status, proposal review, and correlation. The [native OTLP export adapter](runtime-connectors.md) and [local admission exercise](runtime-admission.md) have separate registration and authority requirements.
+
 生成目录含配置、10 个来源导出、`proposal.json`、`correlation.json` 及 `state/`。`demo-credentials.json` 存放本次合成演练的随机凭据，有效期 1 小时。将演练目录保存在受控本机路径，勿提交。过期后创建新目录。按 Ctrl+C 停止，使用同一配置与状态目录重启。
 
 The generated directory contains configuration, ten source exports, two review requests and a state directory. Separate random credentials in `demo-credentials.json` expire after one hour. Keep the directory private and out of version control. Stop with Ctrl+C and use the same configuration and state directory to restart.
@@ -74,20 +78,22 @@ try {
 | 接口 / Endpoint | 当前契约 / Contract |
 | --- | --- |
 | `GET /healthz` | 最小就绪状态。配置无效时返回 503。Minimal readiness or 503. |
+| `GET /runtime/` | 本机合成实时工作台。Synthetic loopback workspace. [Operator guide](runtime-workbench.md) |
 | `POST /v1/runtime/batches` | 来源凭据、代次和序号。首次 201，原样重投 200，缺号或冲突 409。Scoped producer credentials and durable intake. [Producer contract](live-feed.md) |
-| `GET /v1/runtime/status` | 授权范围内的来源状态、缺口、新鲜度及快照完整性。Consumer with `status`. Scoped source health. |
+| `GET /v1/runtime/status` | 授权范围内的来源状态、缺口、新鲜度、原始快照完整性与 `preflight_mode`。Consumer with `status`. Scoped source health and review mode. |
 | `POST /v1/runtime/authorize` | Consumer with `preflight`. `allow`、`deny` 或 `hold`，附原因、证据、请求摘要及允许时的有效截止。[Decision contract](preflight.md) |
 | `POST /v1/runtime/correlate` | Consumer with `correlate` for every required scope. `linked` 或 `pending`，附实际调用、独立结果和来源引用。[Correlation contract](cross-platform-behavior.md) |
+| `POST /v1/runtime/admit` | Consumer with `preflight` and `admission`. 独立当前核对成功后提交一次性占用或返回待定、拒绝。[Admission contract](runtime-admission.md) |
 | `GET /v1/runtime/audit` | Consumer with `audit`. 最近最多 100 条个人、当前范围内的核对回执，超出返回能力时标记 `truncated`。 |
 
 判定与关联的 HTTP 200 代表成功核对，决定值在 `result` 中。每次成功核对同时提交 `review_receipt`，保存消费者、范围、时点、配置修订、快照代数、请求或任务引用及结果摘要。相同拟执行请求可以随新证据复算，使用同一 ID 更改请求内容会返回 409。客户执行点须将非 200 或 `hold` 等情况转入等待或人工处理。
 
 ### 部署、恢复和边界
 
-- 从 `catchclaw.runtime-service/v1` 配置开始，每个服务实例登记一个租户及其区域。`feed.policy` 使用 `runtime_evidence` 用途，并指定 `synthetic` 或已获授权的 `field`。来源的范围、格式、可信主体和授权代次均由操作员登记。真实独立性需要来源方的可验证证明。现有十种格式需要来源方适配，OTLP、云日志、模型网关及各 Agent 框架的直接连接器仍需开发。
-- 生产者和消费者使用不同的随机凭据，配置保存 SHA-256 摘要。消费者登记 ID、作用域、代次、时间窗和四类能力。过期与撤权立即阻止访问，允许判定的有效期同时受消费者及读取范围内有效来源的授权截止约束。轮换需提高代次并更换凭据，任何配置变更需提高 `revision`。配置文件和状态目录应由部署系统权限隔离，原子替换配置。回退修订、重写映射历史和复用旧凭据均会拒绝。
-- 默认监听 `127.0.0.1:8080`，只允许数字回环地址。现场传输由客户受控的身份、TLS 网关和网络策略负责。工作台可以继续处理案件和离线报告，实时服务需单独启动。
-- 每个实例最多 128 个来源，单次推送最多 1 MiB、1,024 条记录。`max_source_age_seconds` 为 1–86,400 秒。`snapshot_limit` 默认及最高 256 批，另限 16 MiB 正文和 100,000 条观测。按授权范围提取，其他范围增长不会截断本范围证据。发布执行前核对时再次对照配置和本范围来源状态。超限的快照保持待定。长期运行仍需范围内增量状态、检查点与保留治理。
+- 从 `catchclaw.runtime-service/v1` 配置开始，每个服务实例登记一个租户及其区域。`feed.policy` 使用 `runtime_evidence` 用途，并指定 `synthetic` 或已获授权的 `field`。来源的范围、格式、可信主体和授权代次均由操作员登记。真实独立性需要来源方的可验证证明。首条 [OTLP JSON 本机导出适配](runtime-connectors.md) 保持未知采样范围，直接平台连接和真实覆盖仍待验收。
+- 生产者和消费者使用不同的随机凭据，配置保存 SHA-256 摘要。消费者登记 ID、作用域、代次、时间窗和能力。准入需要额外的 `admission` 及 `preflight`。过期与撤权立即阻止访问，允许判定的有效期同时受消费者及读取范围内有效来源的授权截止约束。轮换需提高代次并更换凭据，任何配置变更需提高 `revision`。配置文件和状态目录应由部署系统权限隔离，原子替换配置。回退修订、重写映射历史和复用旧凭据均会拒绝。
+- 默认监听 `127.0.0.1:8080`，只允许数字回环地址。现场传输由客户受控的身份、TLS 网关和网络策略负责。现有案件工作台与实时服务分别运行，实时服务同时提供本机合成浏览器入口。
+- 每个实例最多 128 个来源，单次推送最多 1 MiB、1,024 条记录。`max_source_age_seconds` 为 1–86,400 秒。原始快照最高 256 批、16 MiB 正文和 100,000 条观测，跨平台关联及状态中的原始快照完整性依然遵守此上限。默认 `snapshot_limit=0` 的执行前核对按[增量检查点](preflight-incremental.md)续算原始回执。显式声明正整数 `snapshot_limit` 保留原核对路径。积压超出单次预算时返回 `hold`，后续核对续算。原始历史保留、跨平台增量关联及现场容量仍单独验收。
 - `max_audit_entries` 可为 1–1,000,000，到达上限时暂停新判定。审计接口最多扫描当前消费者 2,000 条记录。运维需规划保留及完整历史受控读取。服务是本机单写者，使用两份分别持久化的 bbolt 库。配置更新只有两个库均接受后才发布。跨主机高可用与现场延迟 SLA 尚未验收。
 - 停止推送和服务，核对独立来源最后回执，备份同一实例的 `runtime-events.db`、`runtime-control.db` 与相应配置，在独立目录验证。服务拒绝缺失状态和不同实例的混合文件。恢复时使用当前有效配置，核对序号、覆盖、授权和时钟。同一实例的完整旧副本回滚仍依赖独立日志对账。核对后再恢复，保留已接收的新事件。
 - `allow` 是指定请求和受信证据时点的核对结果。实际控制点需要在客户业务系统内执行授权检查、原子额度预留、幂等和失败处置。跨平台 `linked` 表示登记可见链条已关联，各端结果仍独立，因果关系和损失需另行核实。
@@ -102,9 +108,9 @@ Consumer requests use `Authorization: Bearer …`, `X-CatchClaw-Consumer` and `X
 
 Keep configuration and the two state files private. One instance covers one tenant and region. The `runtime_evidence` policy fixes the data class, registered source schemas and scopes. Each producer and consumer has its own credential verifier, expiry, revocation and generation. The allow window also ends by the earliest applicable service grant expiry. Increase config revisions and use atomic file replacement. Rotate an active grant with a new token and higher generation. Earlier revisions, rewritten mapping history and reused retired credentials are rejected. The service rechecks authorization and configuration before publication. Preflight also compares the source heads in the actual required scope.
 
-The service listens only on numeric loopback addresses. Field transport requires a customer-approved identity, TLS gateway and network policy, plus independently verified producers and source-specific adaptation. Ten existing export contracts are supported. Direct OTLP, cloud and platform adapters remain future work. The workbench and offline reports are separate entry points.
+The service listens only on numeric loopback addresses. Field transport requires a customer-approved identity, TLS gateway and network policy, plus independently verified producers and source-specific adaptation. The first [local OTLP JSON export adapter](runtime-connectors.md) supports registered tool observations with unknown sampling. Direct platform connections and actual telemetry coverage require field acceptance. The synthetic runtime browser workspace and the existing case workbench are separate entry points.
 
-One instance supports up to 128 sources. Each push allows 1 MiB and 1,024 observations. A review extracts up to 256 batches per query, 16 MiB of batch bodies and 100,000 observations in the necessary scopes. Truncated extraction cannot support a complete review. Other connectors do not consume that scope's extraction budget. Long-running scopes require checkpointed incremental state and retention. Audit capacity is configurable from 1 to 1,000,000 receipts. The audit page returns up to 100 entries and scans at most 2,000 of the consumer's records. New reviews pause if receipts cannot be committed. High availability, horizontal scaling and field latency remain unverified.
+One instance supports up to 128 sources. Each push allows 1 MiB and 1,024 observations. The raw snapshot and historical correlation retain the bounds of 256 batches, 16 MiB and 100,000 observations in the necessary scopes. The default `snapshot_limit=0` preflight path uses a [durable incremental checkpoint](preflight-incremental.md). Explicit positive limits retain the raw preflight path. When catch-up exceeds the work budget, the decision holds and a subsequent review resumes from the committed checkpoint. Long-running cross-platform correlation and original receipt retention remain separate work. The [admission boundary](runtime-admission.md) adds one-shot local reservation and its own capability. Audit capacity is configurable from 1 to 1,000,000 receipts. The audit page returns up to 100 entries and scans at most 2,000 of the consumer's records. New reviews pause if receipts cannot be committed. Multi-host and field acceptance remain unverified.
 
 For recovery stop producers and the service, reconcile the last receipts with the independent sources, then back up `runtime-control.db`, `runtime-events.db` and the matching configuration together. The files share a persistent service instance identity. Missing or mixed-instance state is rejected. Recover in a separate private directory, apply current valid authorization, and reconcile sequences, outages and clock before resuming. Detection of an older coordinated copy from the same instance requires an independent receipt history. The two stores have separate transactions and protected operations proceed after both accept the configuration. Customer business systems own authorization enforcement, atomic reservations, actual actions, idempotency and continuity procedures.
 
@@ -128,4 +134,4 @@ go -C go vet -mod=readonly ./internal/enterprise/livefeed ./internal/enterprise/
 
 Windows 本机 Go 1.27.5 在新目录运行已构建的 `catchclaw-runtime --exercise-demo`，两轮完整 HTTP、持久提交、复核、重启及重投分别耗时 1,495.09 ms 和 1,870.89 ms，接收代数重启前后均为 11。最终定向随机顺序测试通过，覆盖率分别为 `runtimeview` 91.8%、`livefeed` 89.7%、`preflight` 89.7%、`crossplatform` 96.8%、`runtimeapi` 74.1% 和运行时命令 74.6%。耗时仅为本机小样演练。The final observed wall time on Windows was 1,870.89 ms for the full synthetic exercise with creation and restart, with generation 11 before and after recovery. Targeted package tests, vet and lint passed. Field throughput and latency require separate acceptance.
 
-[CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml) runs the Go package graph and compatibility tests. These are synthetic acceptance results. Live CRM field evidence remains in [#43](https://github.com/Coff0xc/catchclaw/issues/43). The million-event historical query gate remains in [#80](https://github.com/Coff0xc/catchclaw/issues/80). #28 tracks production adapters, authorized field pilots, long-running incremental scope state, enforcement integration and operational rollout.
+[CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml) runs the Go package graph and compatibility tests. These are synthetic acceptance results. See [#314](https://github.com/Coff0xc/catchclaw/issues/314)–[#317](https://github.com/Coff0xc/catchclaw/issues/317) for the increment, first native adapter, browser workspace and admission. Live CRM field evidence remains in [#43](https://github.com/Coff0xc/catchclaw/issues/43). The million-event historical query gate remains in [#80](https://github.com/Coff0xc/catchclaw/issues/80). #28 tracks field coverage, cross-platform incremental state, reservation reconciliation and operational rollout.
