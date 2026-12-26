@@ -1,0 +1,30 @@
+{
+  "schema": "catchclaw.synthetic-ticket-approval/v1",
+  "approval_id": "secondary-fix-1",
+  "scope": {
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim"
+  },
+  "ticket": {
+    "site_ref": "demo-eu",
+    "project_id": "10001",
+    "issue_id": "7001",
+    "plan_ref": "sha256:13008cff0435684761303924816a1e425ebdd70285ad823b72b7d59c12ca2e52"
+  },
+  "requester": "triage-desk",
+  "approver": "independent-change-board",
+  "issued_at": "2026-12-20T12:55:10Z",
+  "until": "2026-12-20T12:59:30Z",
+  "assignments": [
+    {
+      "item_id": "sha256:5ec355679cd1f88b49ab240b887794e1482e76c9004ea4a019e7524d93dfb1fc",
+      "deployment_id": "mcp-secondary",
+      "binding_id": "mcp-secondary-v1",
+      "round": 1,
+      "owner": "owner-mcp-secondary",
+      "backup": "eu-duty-queue",
+      "case_digest": "sha256:c01d98480905fbc92fb88bd02461157305c1674a6e57eb6abb91d5ec36def773"
+    }
+  ]
+}

@@ -179,6 +179,9 @@ jobs:
       - name: Check authorized offline custody through the packaged command
         run: CATCHCLAW_RESIDENCY_SMOKE=1 go test -mod=readonly -v -count=1 -run '^TestResidency' ./internal/enterprise/residency ./internal/enterprise/workbench
 
+      - name: Exercise durable ticket handoffs across independent restarts
+        run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeTicketQueue$' ./cmd/ticket-queue
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail
