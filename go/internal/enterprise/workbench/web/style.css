@@ -228,6 +228,39 @@ details[open] small { display: block; margin-top: 6px; }
 .refund-entry > :not(summary) { margin-block: 8px; }
 .refund-comparison .actions { align-items: end; }
 .refund-comparison .filter { max-width: 100%; }
+.refund-timeline, .refund-series, .refund-series [data-refund-track] {
+  display: grid; gap: 8px; min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+}
+.refund-timeline { border-block-start: 1px solid var(--line); margin-block-start: 8px; padding-block: 14px 6px; }
+.refund-timeline .panel-title h3 { flex: 1 1 19rem; }
+.refund-timeline .action { max-width: 100%; justify-self: start; }
+.refund-timeline :is(h4, h5, ol) { margin: 0; }
+.refund-series { gap: 12px; margin-block-start: 6px; }
+.refund-series [data-refund-result] { color: var(--ok); border-inline-start: 3px solid; padding-inline-start: 9px; }
+.refund-series [data-refund-track] { padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.refund-series ol { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.refund-series li {
+  display: flex; flex-direction: column; align-items: start; gap: 7px; min-width: 0; padding: 12px;
+  background: #f6faf7; border-block-start: 3px solid #58836c; border-radius: 6px;
+}
+.refund-series [data-refund-track="control"] li { background: #f6f8fc; border-color: #62768c; }
+.refund-series li > * { min-width: 0; max-width: 100%; }
+.refund-series h5 { font-size: .96rem; }
+.refund-series time { font-size: .87rem; color: var(--muted); }
+.refund-series time, .refund-series dd { font-variant-numeric: tabular-nums; }
+.refund-series li :is(p, summary, dt, dd) { font-size: .85rem; }
+.refund-series li details { margin-block-start: auto; width: 100%; }
+.refund-series summary { color: var(--accent); display: list-item; padding-block: 10px; }
+.refund-series .description { width: 100%; margin: 0; }
+.refund-series .description > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; padding-block: 5px; }
+.refund-series .description dd { min-width: 0; }
+@media (max-width: 1210px) {
+  .refund-series ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .refund-series ol { grid-template-columns: minmax(0, 1fr); }
+  .refund-timeline .action { width: 100%; }
+}
 .analysis-exercises { align-items: end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .analysis-exercises .filter { max-width: 100%; }
 

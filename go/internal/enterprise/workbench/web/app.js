@@ -609,7 +609,7 @@ function detailPage(c, reviewing, selectedId) {
       title.dir = "ltr";
       wrap.append(refundCurrent(c.refund_facts));
     }
-    if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c));
+    if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c,event.artifact));
   } else if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
   if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));
   const path = (reviewing ? "#review/" : "#case/") + c.id;
@@ -737,7 +737,7 @@ async function render(intent = "") {
       view=auditPage(log,status);
     } else if (route === "case" || route === "review") {
       if (!/^[a-f0-9]{64}$/.test(id || "") || parts.length > 3 || artifact === "") throw new Error("Unknown case");
-      const c = await fetchJSON(`/api/cases/${id}`);
+      const c = await fetchJSON(`/api/cases/${id}`, {headers:{"X-CatchClaw-Refund":"timeline"}});
       if (seq !== request) return;
       view = detailPage(c, reviewing, artifact);
     } else {

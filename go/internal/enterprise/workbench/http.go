@@ -88,6 +88,7 @@ func (s *session) handler(host string) http.Handler {
 		api("POST /api/reports", manage, s.importReports)
 		api("POST /api/reports/inspect", manage, s.importReports)
 		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)
+		api("POST /api/cases/{id}/refund-timeline", verify, s.refundTimeline)
 		api("POST /api/cases/{id}/refund/{source}", verify, s.compareRefund)
 		api("GET /api/cases/{id}/refund/sample", verify, s.refundTemplate)
 		api("GET /api/cases/{id}/refund/{number}", evidenceAccess, s.refundReport)
