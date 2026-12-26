@@ -1,0 +1,15 @@
+{
+  "schema": "catchclaw.profile-review-policy/v1",
+  "mode": "synthetic",
+  "plan_id": "sha256:452de1c37fb89293c189e88320697bdbb15e50deffde4db2e5ac927608f9374b",
+  "profile_id": "sha256:8893f1235bbe1e4b1ccf83af8f6b3e6147b53987310d8068f44ec63ef5171e2f",
+  "manifest_digest": "sha256:38238718cfdf74f78d70ed51accbd04856dc3fd02768008e8e42264e9e29558b",
+  "product_id": "example.ai-service",
+  "subject_name": "Example AI Service",
+  "key_id": "ed25519:54c581e063d2ba95",
+  "principal": "synthetic-legacy",
+  "publisher_version": "7.4.0",
+  "reviewer_version": "7.4.0",
+  "valid_from": "2026-12-01T00:00:00Z",
+  "valid_until": "2030-01-01T00:00:00Z"
+}

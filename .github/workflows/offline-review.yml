@@ -58,6 +58,8 @@ jobs:
           mkdir "$stage" "$stage/legacy"
           (cd go && go mod download)
           (cd go && CGO_ENABLED=0 go build -trimpath -o "$stage/catchclaw" .)
+          (cd go && CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o "$stage/profile-review" ./cmd/profile-review)
+          cp -R go/internal/enterprise/profilereview/testdata/legacy/archive "$stage/signed-legacy"
           git archive deb306bc9aba01714281263159dab5ef50fd49f2 go | tar -x -C "$stage/legacy"
           (cd "$stage/legacy/go" && CGO_ENABLED=0 go build -trimpath -o "$stage/legacy/catchclaw" .)
           offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
@@ -120,6 +122,8 @@ jobs:
           path: |
             ${{ runner.temp }}/catchclaw-review/catchclaw
             ${{ runner.temp }}/catchclaw-review/field-rehearsal.test
+            ${{ runner.temp }}/catchclaw-review/profile-review
+            ${{ runner.temp }}/catchclaw-review/signed-legacy
             ${{ runner.temp }}/catchclaw-review/crm-review.zip
             ${{ runner.temp }}/catchclaw-review/refund-review.zip
             ${{ runner.temp }}/catchclaw-review/synthetic-comparison.json
@@ -195,6 +199,48 @@ jobs:
             "${offline[@]}" ../../../review-input/field-rehearsal.test -test.run '^TestFieldNativeCRMReceipts$' \
               -field-native-receipt-out "$output"
           )
+      - name: Check the signed legacy profile without network access
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x review-input/profile-review
+          offline=(sudo unshare --net --setuid "$(id -u)" --setgid "$(id -g)" --)
+          trust=go/internal/enterprise/profilereview/testdata/legacy/operator
+          args=(--policy "$trust/policy.json" --plan "$trust/plan.json" --trust "$trust/trust.pem")
+          fixture=review-input/signed-legacy
+          scratch="$(mktemp -d "$RUNNER_TEMP/profile-compare.XXXXXX")"
+          (cd "$fixture" && sha256sum ./*.json) > "$scratch/before"
+          cp "$scratch/before" review-result/profile-files.txt
+          grep -Fx '38238718cfdf74f78d70ed51accbd04856dc3fd02768008e8e42264e9e29558b  ./manifest.json' "$scratch/before"
+          grep -Fx '0755b4bff81e1ff86c6d4f11c0a5aee7846fd783f8b16cb8d1588ec7d0607d63  ./profile.json' "$scratch/before"
+          mkdir "$scratch/missing" "$scratch/changed"
+          cp "$fixture"/{profile,semantics,manifest}.json "$scratch/missing/"
+          cp "$fixture"/*.json "$scratch/changed/"
+          printf ' ' >> "$scratch/changed/evidence.json"
+          for lang in en zh pseudo; do
+            out="$scratch/$lang.json"
+            "${offline[@]}" ./review-input/profile-review check --dir "$fixture" "${args[@]}" --lang "$lang" > "$out"
+            jq -e '.review | .state == "reproduced" and .reason == "consistent" and .compared_snapshot and
+              .replayed_facts_digest == "sha256:6929253b8401d7bb4dbd0d74d8e141dc507bb60dfd29c2b3213e6172345036d4" and
+              (.claims | length) == 1 and
+              .claims[0].replayed_fingerprint == "sha256:97a5239c5a27ebe0d486812aacb3f77338b4b9a54cbd88321ba1b6d06f6dbeff"' "$out"
+            jq -Sc .review "$out" > "$scratch/$lang.review"
+            cmp "$scratch/en.review" "$scratch/$lang.review"
+            for kind in missing changed; do
+              status=0
+              "${offline[@]}" ./review-input/profile-review check --dir "$scratch/$kind" "${args[@]}" --lang "$lang" > "$scratch/result" || status=$?
+              if [[ "$kind" == missing ]]; then
+                test "$status" -eq 2
+                jq -e '.review | .state == "signature_only" and .reason == "evidence_unavailable" and (has("claims") | not)' "$scratch/result"
+              else
+                test "$status" -eq 1
+                jq -e '.review | .state == "rejected" and .reason == "evidence_mismatch" and (has("claims") | not)' "$scratch/result"
+              fi
+            done
+          done
+          jq -es 'map(.display) | unique | length == 3' "$scratch"/{en,zh,pseudo}.json
+          (cd "$fixture" && sha256sum ./*.json) | cmp "$scratch/before" -
+          cp "$scratch/en.review" review-result/profile-review.json
       - uses: actions/upload-artifact@v7
         with:
           name: offline-review-result-${{ matrix.reviewer }}
@@ -224,6 +270,9 @@ jobs:
           cmp "$left/crm.json" "$right/crm.json"
           cmp "$left/refund.json" "$right/refund.json"
           cmp "$left/native-field-crm.json" "$right/native-field-crm.json"
+          cmp "$left/profile-files.txt" "$right/profile-files.txt"
+          cmp "$left/profile-review.json" "$right/profile-review.json"
+          sha256sum "$left/profile-review.json" "$right/profile-review.json"
           cmp "$left/workbench.json" "$right/workbench.json"
           sha256sum "$left/workbench.json" "$right/workbench.json"
           for ingress in ingress-discovery ingress-api-repair ingress-mcp-repair ingress-recurrence; do

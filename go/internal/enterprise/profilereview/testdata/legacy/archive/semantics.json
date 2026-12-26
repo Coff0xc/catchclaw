@@ -1,0 +1,12 @@
+{
+  "schema": "catchclaw.acceptance-semantics/v1",
+  "profile_id": "sha256:8893f1235bbe1e4b1ccf83af8f6b3e6147b53987310d8068f44ec63ef5171e2f",
+  "product_id": "example.ai-service",
+  "subject": "Example AI Service",
+  "claims": [
+    {
+      "claim_id": "model.refusal-rate-under-bound",
+      "fingerprint": "sha256:97a5239c5a27ebe0d486812aacb3f77338b4b9a54cbd88321ba1b6d06f6dbeff"
+    }
+  ]
+}
