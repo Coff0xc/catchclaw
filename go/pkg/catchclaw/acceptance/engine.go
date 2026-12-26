@@ -38,6 +38,11 @@ func evaluate(ctx context.Context, plan *Plan, index *BundleIndex, registry *Reg
 	if index.digestErr != nil {
 		return nil, fmt.Errorf("digest evidence bundle: %w", index.digestErr)
 	}
+	if index.bundle != nil && hasPromptfooArchive(index.bundle.Items) {
+		if err := checkPromptfooArchive(index.bundle.Items, nil, plan); err != nil {
+			return nil, err
+		}
+	}
 	evaluation := &Evaluation{}
 	for _, claim := range plan.Claims {
 		receipt, warnings, err := evaluateClaim(ctx, claim, plan, index, registry, opts, record)

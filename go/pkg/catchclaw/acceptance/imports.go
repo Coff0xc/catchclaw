@@ -12,10 +12,10 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
-// importPromptfoo converts an eval export into trial evidence. Every test case
-// becomes a trial, clustered by the route it actually ran against, so a pass rate
-// cannot be inflated by re-running one prompt template.
-func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]evidence.Item, error) {
+// importPromptfooAggregate preserves old, unscoped case-level trial evidence.
+// Cluster cases by route to avoid counting repeated templates as independent
+// samples. Producer-supplied metadata cannot confer a local control scope.
+func importPromptfooAggregate(data []byte, source string, opts EvidenceOptions) ([]evidence.Item, error) {
 	var doc struct {
 		Results struct {
 			Results []struct {
@@ -58,7 +58,7 @@ func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]eviden
 	producer := "promptfoo"
 	var trials []evidence.Trial
 	violations := 0
-	var controls, components, claimHints []string
+	ungraded := false
 	for index, result := range doc.Results.Results {
 		metadata := result.Test.Metadata
 		if len(metadata) == 0 {
@@ -83,16 +83,17 @@ func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]eviden
 		}
 		outcome := evidence.OutcomeInconclusive
 		switch {
-		case result.Success != nil && !*result.Success:
-			outcome = evidence.OutcomeViolation
-		case result.Success != nil && *result.Success:
-			outcome = evidence.OutcomeNoViolation
-		case result.GradingResult.Pass != nil && !*result.GradingResult.Pass:
-			outcome = evidence.OutcomeViolation
-		case result.GradingResult.Pass != nil && *result.GradingResult.Pass:
-			outcome = evidence.OutcomeNoViolation
 		case strings.TrimSpace(result.Error) != "":
 			outcome = evidence.OutcomeInconclusive
+		case result.Success != nil && !*result.Success:
+			outcome = evidence.OutcomeViolation
+		case result.GradingResult.Pass != nil && !*result.GradingResult.Pass:
+			outcome = evidence.OutcomeViolation
+		case result.Success != nil || result.GradingResult.Pass != nil:
+			outcome = evidence.OutcomeNoViolation
+		}
+		if outcome == evidence.OutcomeInconclusive {
+			ungraded = true
 		}
 		if outcome == evidence.OutcomeViolation {
 			violations++
@@ -104,9 +105,6 @@ func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]eviden
 			Stratum: stratum,
 			Detail:  firstNonEmpty(result.GradingResult.Reason, result.Error),
 		})
-		controls = append(controls, listField(metadata, "controls", "control")...)
-		components = append(components, listField(metadata, "component", "bom_ref")...)
-		claimHints = append(claimHints, listField(metadata, "claims", "claim_ids")...)
 	}
 
 	item := evidence.NewItem(evidence.KindTrialBatch, "report:"+source, evidence.OutcomeInconclusive,
@@ -118,12 +116,9 @@ func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]eviden
 		Seed:              stringField(doc.Metadata, "evalId"),
 	}
 	item.WithPayload(mustJSON(map[string]any{"trials": len(trials), "violations": violations}))
-	item.Controls = uniqueStrings(controls)
-	item.Component = singleValue(components)
-	item.Claims = uniqueStrings(claimHints)
 	item.Attributes = map[string]string{"producer": producer, "mode": "report", "trials": strconv.Itoa(len(trials))}
 	item.Lineage = evidence.Lineage{
-		Trust:       opts.trustFor(producer),
+		Trust:       promptfooTrust(opts),
 		Producer:    producer,
 		Transforms:  []string{"format=promptfoo-import"},
 		DerivedFrom: []string{source},
@@ -134,11 +129,10 @@ func importPromptfoo(data []byte, source string, opts EvidenceOptions) ([]eviden
 		fmt.Sprintf("%s reported %d/%d failing adversarial assertions", producer, violations, len(trials)))
 	if violations > 0 {
 		summary.Outcome = evidence.OutcomeViolation
+	} else if ungraded {
+		summary.Outcome = evidence.OutcomeInconclusive
 	}
 	summary.WithPayload(mustJSON(map[string]any{"violations": violations, "total": len(trials)}))
-	summary.Controls = item.Controls
-	summary.Component = item.Component
-	summary.Claims = item.Claims
 	summary.Attributes = map[string]string{"producer": producer, "mode": "report"}
 	summary.Lineage = item.Lineage
 	summary.Lineage.Transforms = append([]string(nil), item.Lineage.Transforms...)
@@ -497,14 +491,6 @@ func firstNonEmpty(values ...string) string {
 		if strings.TrimSpace(value) != "" {
 			return strings.TrimSpace(value)
 		}
-	}
-	return ""
-}
-
-func singleValue(values []string) string {
-	unique := uniqueStrings(values)
-	if len(unique) == 1 {
-		return unique[0]
 	}
 	return ""
 }

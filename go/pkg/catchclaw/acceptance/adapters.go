@@ -14,6 +14,9 @@ import (
 
 // EvidenceOptions controls how imported producer material is trusted.
 type EvidenceOptions struct {
+	// Promptfoo is a local, plan-bound assertion map. It must never come
+	// from the producer report or a bundle being imported.
+	Promptfoo *PromptfooMap
 	// TrustFor maps a producer name onto a trust level. A nil map falls back to
 	// DefaultTrust.
 	TrustFor map[string]string
@@ -55,6 +58,11 @@ func LoadEvidencePaths(paths []string, opts EvidenceOptions) (*evidence.Bundle, 
 				return nil, nil, fmt.Errorf("%s: %w", file, err)
 			}
 			notes = append(notes, fmt.Sprintf("%s: %s, %d item(s)", filepath.Base(file), imported, count))
+		}
+	}
+	if opts.Promptfoo != nil {
+		if err := checkPromptfooArchive(bundle.Items, opts.Promptfoo, nil); err != nil {
+			return nil, nil, err
 		}
 	}
 	return bundle, notes, nil
@@ -163,6 +171,14 @@ func ImportEvidenceBytes(name string, data []byte, opts EvidenceOptions) ([]evid
 }
 
 func applyBundleTrust(bundle *evidence.Bundle, opts EvidenceOptions) error {
+	if hasPromptfooArchive(bundle.Items) {
+		if opts.Promptfoo == nil || opts.Promptfoo.spec.ObservationsDigest == "" {
+			return fmt.Errorf("reimporting Promptfoo assertions requires the trusted local map with an observations_digest")
+		}
+		if err := checkPromptfooArchive(bundle.Items, opts.Promptfoo, nil); err != nil {
+			return err
+		}
+	}
 	for index := range bundle.Items {
 		item := &bundle.Items[index]
 		trust := opts.trustFor(item.Lineage.Producer)
