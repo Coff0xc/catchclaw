@@ -361,6 +361,74 @@ func TestRuntimeDecisionExpiresWithServiceGrants(t *testing.T) {
 	}
 }
 
+func TestRuntimeLateRevocationThroughHTTPAndRestart(t *testing.T) {
+	f := newFixture(t, nil)
+	f.pushAll(t)
+	headers := demoConsumerHeaders(f.Demo, "reviewer-demo")
+	var allowed, denied reviewResult[preflight.Decision]
+	f.send(t, http.MethodPost, DecisionPath, headers, f.Proposal, http.StatusOK, &allowed)
+	if allowed.Result.Decision != preflight.Allow {
+		t.Fatal("initial authorization should be complete")
+	}
+	before, err := f.server.service.feed.SnapshotScoped(context.Background(), 0, []ingest.Scope{f.Proposal.Scope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	for _, batch := range f.Exports {
+		if batch.SourceID == "a-grants" {
+			if err := json.Unmarshal(batch.Data, &payload); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	if payload == nil {
+		t.Fatal("missing original grant export")
+	}
+	now := time.Now().UTC()
+	payload["batch_id"], payload["source_revision"], payload["mode"] = "a-grants-batch-2", "grants-v2", "delta"
+	payload["started_at"], payload["ended_at"] = now.Add(-time.Second), now
+	payload["records"] = []map[string]any{{
+		"event_id": "late-withdrawal", "task_id": f.Proposal.TaskID, "authorization_id": f.Proposal.AuthorizationID,
+		"decision": "revoked", "observed_at": now.Add(-time.Minute),
+	}}
+	producer := demoProducerHeaders(f.Demo, "a-grants")
+	producer[livefeed.SequenceHeader] = "2"
+	var receipt livefeed.Receipt
+	f.send(t, http.MethodPost, livefeed.PushPath, producer, payload, http.StatusCreated, &receipt)
+	if receipt.Code != "accepted" || receipt.Sequence != 2 {
+		t.Fatal("late revocation did not have its own receipt")
+	}
+	recorder := httptest.NewRecorder()
+	if f.server.service.currentEvidence(recorder, context.Background(), before.Sources) || recorder.Code != http.StatusConflict {
+		t.Fatal("an old authorization snapshot remained current after revocation")
+	}
+	f.send(t, http.MethodPost, DecisionPath, headers, f.Proposal, http.StatusOK, &denied)
+	if denied.Result.Decision != preflight.Deny || !slices.Contains(denied.Result.Reasons, "authorization_revoked") ||
+		denied.Result.DecisionID == allowed.Result.DecisionID {
+		t.Fatal("the same proposal was not re-evaluated after late revocation")
+	}
+	if err := f.server.close(); err != nil {
+		t.Fatal(err)
+	}
+	f.server = nil
+	f.server, err = startDemoServer(f.directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restarted reviewResult[preflight.Decision]
+	f.send(t, http.MethodPost, DecisionPath, headers, f.Proposal, http.StatusOK, &restarted)
+	if restarted.Result.Decision != preflight.Deny || restarted.Result.DecisionID != denied.Result.DecisionID {
+		t.Fatal("restart lost the late revocation decision")
+	}
+	var audit AuditPage
+	f.send(t, http.MethodGet, AuditPath, headers, nil, http.StatusOK, &audit)
+	if len(audit.Entries) != 3 || audit.Entries[0].Decision != preflight.Deny || audit.Entries[2].ReceiptID != allowed.Receipt.ReceiptID {
+		t.Fatal("revoked action lost its earlier authorization history")
+	}
+}
+
 func TestRuntimeControlHistoryAndMatchingStores(t *testing.T) {
 	demo, err := NewDemo(time.Now())
 	if err != nil {
