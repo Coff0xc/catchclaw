@@ -154,15 +154,15 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 		t.Fatal("conflicting import unexpectedly committed")
 	}
 	compareCheckpoint(t, writer, scaleTask(0), at, known, true)
-	// An exact redelivery changes the transaction ID even though the
-	// underlying evidence generation does not advance.
+	// An exact redelivery now preserves the committed transaction as well
+	// as the generation. A real publication still invalidates this view.
 	if replay := appendRefund(t, writer, "business-approvals", late); !replay.Replayed || replay.Generation != commit.Generation {
 		t.Fatal("redelivery changed the evidence generation")
 	}
-	expectCheckpointReady(t, writer, at, known, false)
-	compareCheckpoint(t, writer, scaleTask(0), at, known, false)
-	if _, err := writer.RepackCheckpoint(t.Context(), at, known); err == nil {
-		t.Fatal("repacked a stale checkpoint")
+	expectCheckpointReady(t, writer, at, known, true)
+	compareCheckpoint(t, writer, scaleTask(0), at, known, true)
+	if packed, err := writer.RepackCheckpoint(t.Context(), at, known); err != nil || packed.PageDigest != current.PageDigest {
+		t.Fatalf("redelivery invalidated the current checkpoint: %v", err)
 	}
 	rebuilt, err := writer.BuildCheckpoint(t.Context(), at, known)
 	if err != nil || current.PageDigest != rebuilt.PageDigest || current.Tasks != rebuilt.Tasks {
@@ -175,12 +175,20 @@ func TestRefundCheckpointExactSnapshotAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectCheckpointReady(t, writer, at, known, false)
+	if _, err := writer.RepackCheckpoint(t.Context(), at, known); err == nil {
+		t.Fatal("repacked a checkpoint predating a new gap")
+	}
 	if got := compareCheckpoint(t, writer, "T-17", at, known, false); len(got.CoverageGaps) != 1 {
 		t.Fatal("coverage gap hidden")
 	}
 	if _, err := writer.BuildCheckpoint(t.Context(), at, known); err != nil {
 		t.Fatal(err)
 	}
+	compareCheckpoint(t, writer, "T-17", at, known, true)
+	if replay, err := writer.Mark(signal); err != nil || !replay.Replayed {
+		t.Fatal("redelivery of an existing coverage marker", replay, err)
+	}
+	expectCheckpointReady(t, writer, at, known, true)
 	compareCheckpoint(t, writer, "T-17", at, known, true)
 	signal.At, signal.State, signal.EvidenceRef = historyTime("10:04:00"), "reconciled", "restored"
 	if _, err := writer.Mark(signal); err != nil {
