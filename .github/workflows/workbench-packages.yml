@@ -137,7 +137,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Check display settings
-        run: node --test scripts/workbench-preferences.test.mjs
+        run: node --test scripts/workbench-preferences.test.mjs scripts/workbench-history.test.mjs
       - name: Exercise the local identity redirect using the synthetic provider
         working-directory: go
         env:

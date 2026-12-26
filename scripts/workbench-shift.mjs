@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
+import {historyChecks} from "./workbench-history.mjs";
 
 export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,
                                     exists,measure,textOf,ready,api,lookup,report,expectRevoke}) {
   stage("First run, evidence-backed gateway and advisory walkthrough");
+  const inspectHistory=historyChecks({api,click,exists,js,measure,navigate,ready,report,samples,stage,textOf,wait});
   const guide=await readFile(new URL("../docs/enterprise/guided-shift.md",import.meta.url),"utf8");
   const steps=["change","repair","follow","claim","discovery","upgrade","rollback"];
   const action=name=>"[data-shift-step="+name+"]";
@@ -153,8 +155,10 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
         assert.match(await textOf("main .split .stack:last-child .panel-inner > .badge.ok"),lang==="zh"?/建议关单/:/Closure recommended/);
       }
       await all(n<4?"shift-repair-"+n:"shift-advisory-"+n);
-      await click(".page-head "+staged("case",id));
+      const artifact=await js("document.querySelector('main .history a[aria-current=true]').hash.split('/').at(-1)");
+      await click(".page-head [data-report-link=case]");
       await expectInspection("case",id,name);
+      assert.equal(await js("location.hash"),"#shift/case/"+id+"/"+artifact);
       await returnToStep(n);
     };
     if (n===1) {
@@ -213,6 +217,15 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     const after=await api("/api/shift");
     assert.deepEqual([after.state,after.done,after.next,after.revision],[v.state,n,v.next,v.revision]);
     assert.deepEqual(await api("/api/cases"),before,"Inspection changed the workspace");
+    if (n===3 || n===7) {
+      // Reading originals is audited and can rotate the step revision. Check
+      // the saved progress after those reads and use the freshly loaded page.
+      const id=n===3?support:v.bulletin.deployments.find(d=>d.deployment_id==="mcp-live").case_id;
+      await inspectHistory("guided",id,lang,width);
+      const resumed=await api("/api/shift");
+      assert.deepEqual([resumed.state,resumed.done,resumed.next,resumed.impact_revision],[v.state,n,v.next,v.impact_revision]);
+      assert.deepEqual(await api("/api/cases"),before);
+    }
   }
   for (const [lang,width] of [["en",1440],["zh",320]]) {
     const instructions=guide.split('<a id="'+lang+'"></a>')[1]?.split('<a id="')[0];
@@ -336,6 +349,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await stale("case/"+original,lang);
     await click(back);
     await wait("full sample stays in history",exists("[data-shift=history]"));
+    for (const id of [original,live]) await inspectHistory("ordinary",id,lang,width);
     // The ordinary deep links and the independent verifier remain available.
     await navigate("case/"+original,lang);
     assert(await js(exists("[data-source=repair]")));
@@ -356,6 +370,11 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
   assert.equal(await js("fetch('/api/shift').then(r=>r.status)"),404);
   await stale("case/"+(await lookup("support-mcp")).id,"en");
   assert.equal(await js("document.querySelector('[data-shift-return]').hash"),"#cases");
+  for (const [lang,width] of [["en",1440],["zh",320]]) {
+    for (const subject of ["support-mcp","mcp-live"]) {
+      await inspectHistory("manifest",(await lookup(subject)).id,lang,width);
+    }
+  }
   await leave();
 
   const policy=join(runtime,"shift-access.json");
@@ -379,6 +398,12 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await click(".shift-summary "+staged("review",gateway.id));
     await expectInspection("review",gateway.id,gateway.subject,role==="reviewer");
     await measure("shift-"+role+"-history","en",role==="viewer"?320:1440);
+    const artifact=await js("document.querySelector('main .history a[aria-current=true]').hash.split('/').at(-1)");
+    for (const mode of ["case","review"]) {
+      await click(".page-head [data-report-link="+mode+"]");
+      await expectInspection(mode,gateway.id,gateway.subject,role==="reviewer");
+      assert.equal(await js("location.hash"),"#shift/"+mode+"/"+gateway.id+"/"+artifact);
+    }
     await click(back);
     await wait("still read-only",ready+" && "+exists("[data-shift=active]"));
     assert(!await js(exists("[data-shift-step]")));

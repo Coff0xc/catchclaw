@@ -440,6 +440,7 @@ function historyPanel(path, events, selected, reviewing) {
 function factsPanel(event) {
   const t = strings[lang];
   const p = panel(t.facts);
+  p.dataset.reportFacts = event.artifact;
   const title = p.firstElementChild;
   const bar = make("div", undefined, "panel-title");
   bar.append(title);
@@ -609,6 +610,54 @@ function lifecyclePanel(l, hold) {
   return p;
 }
 
+// An omitted report selects the newest entry on that page. An explicit
+// report must belong to this case, and to its reviews on a review route.
+function reportSelection(c, reviewing, artifact) {
+  const events = reviewing ? c.events.filter(e => e.review) : c.events;
+  const event = artifact === undefined ? events[0] : events.find(e => e.artifact === artifact);
+  const missingReview = reviewing && !event && c.events.some(e => e.artifact === artifact);
+  return { events, event, missingReview };
+}
+
+function noReportReview() {
+  return copy("This report has no repair review.", "这份报告没有对应的修复复核。");
+}
+
+function reportLinks(nav, c, event, reviewing, guided = false) {
+  const t = strings[lang];
+  const root = guided ? "#shift/" : "#";
+  const details = root + "case/" + c.id;
+  const reviews = root + "review/" + c.id;
+  const add = (key, label, href, primary = false) => {
+    const a = link(label, href, primary ? "action primary" : "action");
+    a.dataset.reportLink = key;
+    nav.append(a);
+  };
+  if (reviewing) {
+    add("case", t.details, details + "/" + event.artifact);
+  } else if (event.review) {
+    add("review", guided ? t.reviewHistory : t.review, reviews + "/" + event.artifact, !guided);
+  } else if (c.kind === "ingress" || c.kind === "supply") {
+    nav.append(make("small", noReportReview(), "muted"));
+    const latestReview = event === c.events[0] && c.reviewed && c.events.find(e => e.review);
+    if (latestReview) {
+      add("latest-review", copy("Latest available review", "查看本案最近一次复核"), reviews + "/" + latestReview.artifact);
+    }
+  }
+  if (event !== c.events[0]) add("current", copy("View current case", "查看当前案件"), details);
+}
+
+function reportStatus(wrap, c, event) {
+  const t = strings[lang];
+  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle, c.advisory_hold));
+  else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
+  const latest = c.events[0];
+  if (event === latest) return;
+  const tied = event.at === latest.at && event.known_at === latest.known_at;
+  wrap.append(make("p", tied ? copy("Another report at the same cutoffs is selected. The case status above is current.",
+    "当前查看的是相同时点的另一份报告。标题处显示案件当前状态。") : t.historical, "notice"));
+}
+
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
@@ -618,23 +667,22 @@ function detailPage(c, reviewing, selectedId) {
   heading.append(title, status(c.decision));
   head.append(heading, make("p", [t[c.kind], c.context, scope(c.scope)].filter(Boolean).join(" · ")));
   if (c.owner) head.append(make("p", `${t.owner} · ${c.owner}`));
+  const { events, event, missingReview } = reportSelection(c, reviewing, selectedId);
+  if (!event) {
+    const reason = missingReview ? noReportReview() : reviewing && !events.length ? t.noReview : t.error;
+    wrap.append(make("p", reason, "notice"), missingReview
+      ? link(t.details, "#case/" + c.id + "/" + selectedId, "action")
+      : link(copy("View current case", "查看当前案件"), "#case/" + c.id, "action"));
+    return wrap;
+  }
   const actions = make("div", undefined, "actions");
   for (const item of c.assets || []) actions.append(link(copy("View asset", "查看关联资产") + " · " + item.asset_id, "#asset/" + item.asset_id, "action"));
-  if (reviewing) actions.append(link(t.details, `#case/${c.id}`, "action"));
-  else if (c.reviewed) actions.append(link(t.review, `#review/${c.id}`, "action primary"));
+  reportLinks(actions, c, event, reviewing);
   if (workspace.interactive && permitted("original")) actions.append(briefButton(c.id));
   if (workspace.interactive) actions.append(link(copy("Exceptions & incidents","例外与历史事件"),"#exception/"+c.id,"action exception-link"));
   head.append(actions);
 
-  const events = reviewing ? c.events.filter(e => e.review) : c.events;
-  const event = selectedId ? events.find(e => e.artifact === selectedId) : events[0];
-  if (!event) {
-    wrap.append(make("p", reviewing && !events.length ? t.noReview : t.error, "notice"));
-    return wrap;
-  }
-  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle, c.advisory_hold));
-  else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
-  if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
+  reportStatus(wrap, c, event);
   if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
   if (workspace.interactive && c.kind === "behavior") {
     if (c.refund_facts && event.artifact === c.events[0].artifact && permitted("original")) {
@@ -766,7 +814,7 @@ async function render(intent = "") {
       if (seq !== request) return;
       view=auditPage(log,status);
     } else if (route === "case" || route === "review") {
-      if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
+      if (!/^[a-f0-9]{64}$/.test(id || "") || parts.length > 3 || artifact === "") throw new Error("Unknown case");
       const c = await fetchJSON(`/api/cases/${id}`);
       if (seq !== request) return;
       view = detailPage(c, reviewing, artifact);
