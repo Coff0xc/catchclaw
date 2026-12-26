@@ -100,27 +100,21 @@ func (s *Store) capture(ctx context.Context, limit int, q *selection) (runtimevi
 		}
 	}
 	readBatches := q == nil || !q.statesOnly
-	out := runtimeview.Snapshot{TenantID: policy.TenantID, Region: policy.Region, CapturedAt: at, Complete: readBatches,
-		Batches: []runtimeview.ReceivedBatch{}}
+	var out runtimeview.Snapshot
 	err = s.db.View(func(tx *bolt.Tx) error {
 		m, err := load(tx, s.reg, at)
 		if err != nil {
 			return err
 		}
-		out.Generation = m.visible(at)
-		var heads []head
-		for _, source := range policy.Sources {
-			p := m.Sources[source.ID]
-			active := p.active(at)
-			out.Sources = append(out.Sources, runtimeview.SourceState{
-				SourceID: source.ID, Scope: source.Scope, Active: active, LastSequence: p.Sequence,
-				LastReceivedAt: p.ReceivedAt, Gap: p.GapThrough > p.Sequence,
-			})
-			if readBatches && active && p.Sequence != 0 {
-				heads = append(heads, head{source.ID, p.Sequence, p.LastReceipt, p.ReceivedAt})
-			}
-		}
+		out = m.metadata(policy, at)
 		if readBatches {
+			out.Complete = true
+			var heads []head
+			for _, state := range out.Sources {
+				if state.Active && state.LastSequence != 0 {
+					heads = append(heads, head{state.SourceID, state.LastSequence, m.Sources[state.SourceID].LastReceipt, state.LastReceivedAt})
+				}
+			}
 			if err := extract(ctx, tx, heads, limit, &out); err != nil {
 				return err
 			}
@@ -182,18 +176,13 @@ func extract(ctx context.Context, tx *bolt.Tx, heads []head, limit int, out *run
 			out.Complete = false
 			break
 		}
-		body, err := r.body(tx)
+		received, err := r.received(tx)
 		if err != nil {
 			return err
 		}
-		var batch ingest.Batch
-		if json.Unmarshal(body, &batch) != nil || batch.Run.SourceID != h.source || batch.Run.RunID != r.RunID ||
-			batch.Run.InputDigest != r.InputDigest || len(batch.Observations) != r.Observations {
-			return errCorrupt
-		}
-		out.Batches = append(out.Batches, runtimeview.ReceivedBatch{Sequence: r.Sequence, ReceivedAt: r.ReceivedAt, Batch: batch})
-		observations -= len(batch.Observations)
-		remaining -= len(body)
+		out.Batches = append(out.Batches, received)
+		observations -= r.Observations
+		remaining -= r.BatchBytes
 		newer, previous = r.ReceivedAt, r.Generation
 		if r.Previous == 0 {
 			heads = append(heads[:pick], heads[pick+1:]...)
@@ -203,4 +192,29 @@ func extract(ctx context.Context, tx *bolt.Tx, heads []head, limit int, out *run
 	}
 	slices.Reverse(out.Batches)
 	return nil
+}
+
+func (r record) received(tx *bolt.Tx) (runtimeview.ReceivedBatch, error) {
+	body, err := r.body(tx)
+	if err != nil {
+		return runtimeview.ReceivedBatch{}, err
+	}
+	var batch ingest.Batch
+	if json.Unmarshal(body, &batch) != nil || batch.Run.SourceID != r.SourceID || batch.Run.RunID != r.RunID ||
+		batch.Run.InputDigest != r.InputDigest || len(batch.Observations) != r.Observations {
+		return runtimeview.ReceivedBatch{}, errCorrupt
+	}
+	return runtimeview.ReceivedBatch{Sequence: r.Sequence, ReceivedAt: r.ReceivedAt, Batch: batch}, nil
+}
+
+func (m *manifest) metadata(policy ingest.Policy, at time.Time) runtimeview.Snapshot {
+	out := runtimeview.Snapshot{TenantID: policy.TenantID, Region: policy.Region, CapturedAt: at, Generation: m.visible(at), Batches: []runtimeview.ReceivedBatch{}}
+	for _, source := range policy.Sources {
+		p := m.Sources[source.ID]
+		out.Sources = append(out.Sources, runtimeview.SourceState{
+			SourceID: source.ID, Scope: source.Scope, Active: p.active(at), LastSequence: p.Sequence,
+			LastReceivedAt: p.ReceivedAt, Gap: p.GapThrough > p.Sequence,
+		})
+	}
+	return out
 }

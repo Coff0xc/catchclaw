@@ -430,13 +430,14 @@ type sourceStatus struct {
 }
 
 type statusReport struct {
-	Schema     string         `json:"schema"`
-	TenantID   string         `json:"tenant_id"`
-	Region     string         `json:"region"`
-	CapturedAt time.Time      `json:"captured_at"`
-	Generation uint64         `json:"generation"`
-	Complete   bool           `json:"complete"`
-	Sources    []sourceStatus `json:"sources"`
+	Schema        string         `json:"schema"`
+	TenantID      string         `json:"tenant_id"`
+	Region        string         `json:"region"`
+	CapturedAt    time.Time      `json:"captured_at"`
+	Generation    uint64         `json:"generation"`
+	Complete      bool           `json:"complete"`
+	PreflightMode string         `json:"preflight_mode"`
+	Sources       []sourceStatus `json:"sources"`
 }
 
 func (s *Service) status(w http.ResponseWriter, req *http.Request) {
@@ -453,6 +454,10 @@ func (s *Service) status(w http.ResponseWriter, req *http.Request) {
 		TenantID: snapshot.TenantID, Region: snapshot.Region,
 		CapturedAt: snapshot.CapturedAt, Generation: snapshot.Generation,
 		Complete: snapshot.Complete, Sources: []sourceStatus{},
+		PreflightMode: "bounded_snapshot",
+	}
+	if c.config.SnapshotLimit == 0 {
+		report.PreflightMode = "incremental"
 	}
 	maxAge := time.Duration(c.config.MaxSourceAgeSeconds) * time.Second
 	for _, state := range snapshot.Sources {
@@ -507,6 +512,15 @@ func reviewExpiry(c consumerContext, sources []runtimeview.SourceState) time.Tim
 }
 
 func (s *Service) evaluateProposal(w http.ResponseWriter, req *http.Request, c consumerContext, request preflight.Request) (preflight.Decision, runtimeview.Snapshot, bool) {
+	if c.config.SnapshotLimit == 0 {
+		decision, snapshot, _, err := s.feed.EvaluatePreflight(req.Context(), request,
+			time.Duration(c.config.MaxSourceAgeSeconds)*time.Second, c.grant.ExpiresAt)
+		if err != nil {
+			errorJSON(w, http.StatusServiceUnavailable, "evidence_unavailable")
+			return preflight.Decision{}, runtimeview.Snapshot{}, false
+		}
+		return decision, snapshot, true
+	}
 	snapshot, policy, ok := s.snapshot(w, req, c, []ingest.Scope{request.Scope})
 	if !ok {
 		return preflight.Decision{}, runtimeview.Snapshot{}, false
