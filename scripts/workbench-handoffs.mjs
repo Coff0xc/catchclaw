@@ -4,6 +4,7 @@ import {join} from "node:path";
 
 export async function handoffJourney(h) {
   await relatedAction(h);
+  await advisoryCounts(h);
 }
 
 async function relatedAction({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,
@@ -111,4 +112,52 @@ async function relatedAction({runtime,stage,issueLocalTokens,serve,leave,navigat
   assert.equal(await js("workspace.cases.filter(c=>c.decision==='reopened').length"),1);
   await leave();
   report.cases.renewedAction={receipts:[1,0,1],siblingObservationUnchanged:true,reopened:1,restarts:1};
+}
+
+async function advisoryCounts({stage,serve,leave,navigate,api,js,click,wait,exists,textOf,measure,ready,report}) {
+  stage("Monitor fixed versions and locate unmatched supply cases");
+  const unlinked=".advisory-unmatched[open] [data-case] a.case-link";
+  const monitoring=".advisory-counts [data-disposition=monitoring]";
+  const row=".advisory-work .deployment[data-action=monitor]";
+  for(const full of [false,true]) {
+    await serve();
+    if (full) {
+      await navigate("home","zh");
+      await click("[data-action=load-reports]");
+      await wait("all original cases",ready+" && workspace.cases.length===14");
+    } else {
+      await navigate("advisories","en");
+      await click("[data-stage=discovery]");
+      await wait("partial deployment reports",exists("[data-stage=upgrade]"));
+    }
+    const data=await api("/api/advisories");
+    const linked=data.groups.flatMap(g=>g.deployments.map(d=>d.case_id));
+    assert.deepEqual([data.supply_total,linked.length,new Set(linked).size,data.unmatched.length],[8,7,7,1]);
+    assert.equal(data.unmatched[0].subject,"plugin-other");
+    assert(!linked.includes(data.unmatched[0].case_id));
+    for(const g of data.groups) {
+      assert.equal(g.total,g.affected+g.pending+g.ready+g.monitoring);
+      assert(g.reopened<=g.affected);
+    }
+    const g=data.groups.find(g=>g.advisory_id==="DEMO-PLUGIN-01");
+    const totals=[g.total,g.affected,g.pending,g.ready,g.monitoring];
+    assert.deepEqual(totals,full?[3,0,1,1,1]:[3,1,1,0,1]);
+    for(const [lang,width] of [["en",1366],["zh",320]]) {
+      await navigate("advisories/"+g.id,lang);
+      await wait("visible observation count",exists(monitoring)+" && "+exists(row));
+      assert.match(await textOf(monitoring),lang==="zh"?/持续观察/:/Monitoring/);
+      assert.equal(await textOf(monitoring+" strong"),"1");
+      assert.deepEqual(await js("Array.from(document.querySelectorAll('.advisory-counts strong'),n=>Number(n.innerText))"),totals);
+      assert.match(await textOf(row),/plugin-clean/);
+      assert.equal(await textOf(unlinked),"plugin-other");
+      assert.equal(await js("document.querySelector("+JSON.stringify(unlinked)+").hash"),"#case/"+data.unmatched[0].case_id);
+      await measure(full?"advisory-reconciled":"advisory-counts",lang,width,".advisory-counts");
+      await measure(full?"unmatched-reconciled":"advisory-unmatched",lang,width,".advisory-unmatched");
+    }
+    await click(unlinked);
+    await wait("specific unmatched case",ready+" && location.hash==='#case/"+data.unmatched[0].case_id+"'");
+    assert.match(await textOf("main"),/plugin-other/);
+    await leave();
+  }
+  report.cases.advisoryTotals={total:8,linked:7,unmatched:1,monitoredPlugin:1};
 }

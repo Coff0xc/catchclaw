@@ -34,10 +34,53 @@ type advisoryView struct {
 	Affected      int                    `json:"affected"`
 	Pending       int                    `json:"pending"`
 	Ready         int                    `json:"ready"`
+	Monitoring    int                    `json:"monitoring"`
 	Reopened      int                    `json:"reopened"`
 	Deployments   []advisoryDeployment   `json:"deployments"`
 	statements    []vendorStatement
 	reissuedAt    time.Time
+}
+
+// Cases without an exact group remain reachable under the existing case
+// permission. Do not copy evidence, owners, versions or raw report reasons.
+type unmatchedSupply struct {
+	CaseID  string `json:"case_id"`
+	Subject string `json:"subject"`
+	Reason  string `json:"reason"`
+}
+
+type advisoryListing struct {
+	Groups      []advisoryView    `json:"groups"`
+	Next        string            `json:"next,omitempty"`
+	SupplyTotal int               `json:"supply_total"`
+	Unmatched   []unmatchedSupply `json:"unmatched"`
+}
+
+// Use the complement of the actual groups from this snapshot. A product,
+// deployment name or release alone cannot associate an unmatched case.
+func (w snapshot) advisoryCoverage(next string) advisoryListing {
+	page := advisoryListing{Groups: w.advisories(), Next: next, Unmatched: []unmatchedSupply{}}
+	linked := map[string]bool{}
+	for _, g := range page.Groups {
+		for _, d := range g.Deployments {
+			linked[d.CaseID] = true
+		}
+	}
+	for _, c := range w.Cases {
+		if c.Kind != "supply" {
+			continue
+		}
+		page.SupplyTotal++
+		if linked[c.ID] {
+			continue
+		}
+		reason := "match_unconfirmed"
+		if c.Context == "" {
+			reason = "advisory_id_missing"
+		}
+		page.Unmatched = append(page.Unmatched, unmatchedSupply{CaseID: c.ID, Subject: c.Subject, Reason: reason})
+	}
+	return page
 }
 
 type advisoryDeployment struct {
@@ -277,6 +320,7 @@ func (g *advisoryView) finish() {
 		case "ready_to_close":
 			g.Ready++
 		case "fixed", "unaffected":
+			g.Monitoring++
 		default:
 			g.Pending++
 		}
