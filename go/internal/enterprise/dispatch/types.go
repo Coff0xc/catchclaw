@@ -139,6 +139,7 @@ type Lead struct {
 	EvidenceRef   string    `json:"evidence_ref"`
 	Claimable     bool      `json:"claimable"`
 	Claim         *Claim    `json:"claim,omitempty"`
+	ClaimGrant    uint64    `json:"claim_grant,omitempty"`
 	ExcludedUntil time.Time `json:"excluded_until,omitzero"`
 }
 
@@ -176,5 +177,6 @@ type Snapshot struct {
 	Events          []Event           `json:"events"`
 	PastChecks      []PastCheck       `json:"past_checks,omitempty"`
 	PastOmitted     uint64            `json:"past_omitted,omitempty"`
+	ClaimedGateway  *GatewayDelivery  `json:"claimed_gateway,omitempty"`
 	Reports         []json.RawMessage `json:"reports,omitempty"`
 }

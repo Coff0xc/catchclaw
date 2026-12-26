@@ -40,6 +40,10 @@ func (c Command) validate() error {
 		return errors.New("request and reason must be opaque identifiers")
 	}
 	switch c.Action {
+	case ClaimedGateway:
+		if c.Receipt == nil || c.Reason != "" {
+			return errors.New("a scoped gateway receipt is required")
+		}
 	case ArchiveReceipt:
 		if c.ArchiveRound == 0 || c.Receipt == nil || c.Reason != "" {
 			return errors.New("a historical receipt requires its original round and request")
@@ -54,7 +58,7 @@ func (c Command) validate() error {
 	}
 	if (c.Action != "enable" && c.IntervalSeconds != 0) || (c.Action != "claim" && c.Claim != nil) ||
 		(c.Action != "claim" && c.Action != "exclude" && c.LeadID != "") || (c.Action != "reassign" && c.TaskID != "") ||
-		(c.Action != ArchiveReceipt && c.ArchiveRound != 0) || (c.Action != "receipt" && c.Action != ArchiveReceipt && c.Receipt != nil) ||
+		(c.Action != ArchiveReceipt && c.ArchiveRound != 0) || (c.Action != "receipt" && c.Action != ArchiveReceipt && c.Action != ClaimedGateway && c.Receipt != nil) ||
 		(c.Action != "observe" && c.Action != "change" && c.Observation != nil) {
 		return errors.New("parameters do not belong to the requested action")
 	}
@@ -120,6 +124,10 @@ func (e *Engine) advance(s *state, c Command, now time.Time) error {
 	// deadlines, transfer an owner, create an observation or run a check.
 	if c.Action == ArchiveReceipt {
 		return e.driver.archive(s, c, now)
+	}
+	// One targeted readback cannot sweep deadlines on unrelated tasks.
+	if c.Action == ClaimedGateway {
+		return e.driver.reconcileGateway(s, c.Receipt, now)
 	}
 	if s.Authorized && c.Action != "revoke" {
 		s.sweep(now)

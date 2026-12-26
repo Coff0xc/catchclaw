@@ -16,6 +16,8 @@ function checkLabels() {
     controls_as_expected: copy("Controls match the approved policy.", "入口配置和外部观测符合预期。"),
     external_endpoint_not_observed: copy("The external observer did not report this endpoint.", "独立外部来源尚未回报此入口。"),
     gateway_endpoint_not_observed: copy("Gateway readback is missing.", "缺少当前绑定的网关回读。"),
+    authentication_not_reconciled: copy("The gateway and independent observer disagree on authentication. More evidence is needed.", "网关与独立观测的鉴权要求不一致，仍需补证。"),
+    claimed_gateway_received: copy("Gateway readback received","已接收认领入口的网关回读"),
     follow_up_revision_requires_review: copy("The new revision needs a business check.", "新版本需要独立业务验证。"),
     ownership_confirmed: copy("Ownership confirmed","企业归属已确认"),
     new_observation: copy("New observation","新观测待核对"),
@@ -190,6 +192,75 @@ function pastChecksPanel(v, canEdit, apply, notice) {
   return history;
 }
 
+function claimedGatewayPanel(v, task, canEdit, apply, notice) {
+  const t = strings[lang], labels = checkLabels();
+  const p = panel(copy("Gateway evidence for the claimed entry","认领入口的网关补证"));
+  const lead = v.leads.find(l=>l.id === task.case_id);
+  const rec = v.claimed_gateway;
+  const current = rec?.task_id === task.id && rec?.round === v.round && rec?.grant === v.grant;
+  const available = !rec && task.id === v.gateway_task;
+  p.dataset.claimedGateway = rec ? (current ? rec.decision : "historical") : (available ? "waiting" : "unavailable");
+  const title = v.links[task.id] ? link(task.subject,"#case/"+v.links[task.id],"case-link") : task.subject;
+  p.append(attributes([[copy("Registered entry","已登记入口"),title],[t.owner,task.owner],
+    [copy("Binding","绑定"),task.binding_id],[copy("Independent observer","独立观测方"),lead.provider]]));
+  if (rec) {
+    const result = translated(labels,rec.reason);
+    p.append(make("p",current ? result : copy(
+      "Earlier receipt only. This check has no new gateway readback. The earlier result stays in the case history.",
+      "以下是原轮回执。本轮没有新的网关回读，旧结论保留在案件历史中。"),"notice"));
+    p.append(attributes([[copy("Receipt round","回执轮次"),"R"+rec.round],[copy("Result in that round","原轮结论"),status(rec.decision)],
+      [t.labels.effective_revision,rec.revision],[copy("Gateway authority","网关来源"),rec.authority_ref],
+      [copy("Source observation","来源观测时间"),time(rec.observed_at)],[copy("Known at","获知时间"),time(rec.known_at)],
+      [copy("Local delivery","本机接收时间"),time(rec.received_at)]]));
+    const refs = make("details",undefined,"refs");
+    refs.append(make("summary",copy("Claim and independent sources","认领与独立来源")));
+    for (const [name,value] of [[copy("Confirmation","归属确认"),rec.confirmation_ref],
+      [copy("Registration","资产登记"),rec.registration_ref],[copy("Gateway run","网关批次"),rec.source_run_ref],
+      [copy("Gateway observation","网关观测"),rec.observation_ref],[copy("Independent observation","独立观测"),rec.external_ref],
+      [copy("Original request","原任务"),rec.task_id],[copy("Receipt digest","回执摘要"),rec.digest]]) {
+      refs.append(make("small",name),make("code",value));
+    }
+    p.append(refs);
+    return p;
+  }
+  if (!available) {
+    p.append(make("p",copy(
+      "No eligible readback. Check the original registration, grant and time window. A standalone case report cannot supply a task receipt.",
+      "当前没有可用回读。请核对原登记、授权和任务有效期。单独导入案件报告不能补齐任务回执。"),"notice"));
+    return p;
+  }
+  p.append(make("p",copy(
+    "The directory and independent observation are on file. Compare one pre-approved synthetic gateway export against them. The two examples are alternatives. Use a fresh workspace for the other one.",
+    "资产登记和独立观测均已留存。可选择一份预先登记的合成网关导出核对。两份样例互为对照，另一份需在全新工作区演练。")));
+  p.append(attributes([[copy("Gateway authority","网关来源"),task.requests.find(r=>r.role==="gateway")?.assignee || t.notRecorded],
+    [copy("Receipt cutoff","回执截止"),time(task.expires_at)]]));
+  if (canEdit) {
+    const actions = make("div",undefined,"actions");
+    for (const [sample,label] of [["aligned",copy("Check sample A · Required authentication","核对样例 A · 强制鉴权")],
+      ["disputed",copy("Check sample B · Optional authentication","核对样例 B · 可选鉴权")]]) {
+      const b = button(label,async()=>{
+        try {
+          const cmd = await fetchJSON("/api/checks/example?gateway_task="+encodeURIComponent(task.id)+"&sample="+sample);
+          if (cmd.action!=="claimed_gateway" || cmd.receipt?.task_id!==task.id || cmd.receipt?.grant!==v.grant) {
+            throw new Error("gateway");
+          }
+          await apply(cmd);
+        } catch {
+          notice.textContent = copy("The gateway example is no longer available. Refresh Checks.","该网关样例已不可用，请刷新检查任务。");
+          notice.hidden = false;
+          notice.scrollIntoView({block:"nearest"});
+        }
+      });
+      b.dataset.check = "gateway-"+sample;
+      actions.append(b);
+    }
+    p.append(actions);
+  } else {
+    p.append(make("p",copy("An operator can submit the readback.","此页只读，由操作员提交回读。"),"muted"));
+  }
+  return p;
+}
+
 function checkPage(v) {
   if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
@@ -336,6 +407,8 @@ function checkPage(v) {
     }));
     wrap.append(p);
   }
+  const claimed = v.tasks?.find(task=>task.subject==="candidate-mcp" && v.leads?.some(l=>l.id===task.case_id && l.status==="claimed"));
+  if (claimed) wrap.append(claimedGatewayPanel(v,claimed,canEdit,apply,notice));
   if (v.past_checks?.length) wrap.append(pastChecksPanel(v,canEdit,apply,notice));
   if (v.leads?.length) {
     const leads=panel(copy("External leads","外部线索")+" · "+count.unclaimed+copy(" unclaimed"," 条待认领"));

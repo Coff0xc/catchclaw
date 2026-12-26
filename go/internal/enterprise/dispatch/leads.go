@@ -193,6 +193,7 @@ func (d *ingressSource) manageLead(s *state, c Command, now time.Time) error {
 		return errors.New("changed binding requires a new inventory revision")
 	}
 	l.Status, l.Owner, l.Reason, l.Claim = "claimed", approval.Owner, "ownership_confirmed", &approval
+	l.ClaimGrant = s.Grant
 	s.Preview.Targets = append(s.Preview.Targets, l.Subject)
 	slices.Sort(s.Preview.Targets)
 	s.Preview.ExpectedTasks = len(s.Preview.Targets)

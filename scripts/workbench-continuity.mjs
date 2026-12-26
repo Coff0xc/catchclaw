@@ -9,6 +9,7 @@ export async function continuityJourney(h) {
   await sourceNavigation(h);
   await caseCoverage(h);
   await archivePriorReceipts(h);
+  await claimedReadback(h);
 }
 
 async function advisoryCorrection({ runtime, samples, stage, serve, leave, navigate, upload, lookup, wait,
@@ -246,4 +247,73 @@ async function archivePriorReceipts({ runtime, stage, serve, leave, navigate, ap
     await leave();
   }
   report.cases.archivedReceipts={round:1,currentRound:2,verified:4,pending:1,channels:["example","file"],restarts:2};
+}
+
+async function claimedReadback({runtime,stage,serve,leave,navigate,api,click,js,wait,exists,measure,report,textOf}) {
+  stage("Reconcile a newly claimed entry and preserve the original gateway evidence");
+  const current=()=>api("/api/checks");
+  const result={};
+  for(const [sample,decision,verified] of [["aligned","expected",5],["disputed","needs_evidence",4]]) {
+    const args=["--state",join(runtime,"claimed-"+sample)];
+    const selector=value=>"[data-claimed-gateway="+value+"]";
+    const button="[data-check=gateway-"+sample+"]";
+    await serve(...args);
+    await navigate("checks","en");
+    await click("[data-check=change]");
+    await wait("unclaimed",exists("[data-check=claim]"));
+    const first=await current();
+    assert.deepEqual([first.coverage.total,first.coverage.unclaimed],[5,1]);
+    assert(!first.gateway_task);
+    await click("[data-check=claim]");
+    await wait("eligible gateway request",exists(selector("waiting")+" "+button));
+    const before=await current();
+    assert.deepEqual([before.coverage.total,before.coverage.verified,before.coverage.pending],[6,4,2]);
+    const task=before.tasks.find(t=>t.subject==="candidate-mcp");
+    assert(task && before.gateway_task===task.id);
+    assert(!before.claimed_gateway);
+    await measure("claim-request-"+sample,"en",320,selector("waiting"));
+    await click(button);
+    await wait("gateway compared with registration and independent observation",exists(selector(decision)));
+    const after=await current();
+    const g=after.claimed_gateway;
+    assert.equal(g.task_id,task.id);
+    assert.equal(g.round,2);
+    assert.equal(g.grant,before.grant);
+    assert.equal(g.revision,"candidate-gateway-v1");
+    assert.notEqual(g.external_ref,g.observation_ref);
+    assert.equal(g.decision,decision);
+    assert.equal(g.reason,sample==="aligned"?"controls_as_expected":"authentication_not_reconciled");
+    assert.deepEqual([after.coverage.total,after.coverage.verified,after.coverage.pending],[6,verified,6-verified]);
+    const original=v=>v.tasks.filter(t=>t.subject!=="candidate-mcp");
+    assert.deepEqual(original(after),original(before));
+    assert.equal(original(after).length,5);
+    assert(!await js(exists(button)));
+    const cases=await api("/api/cases");
+    for(const lang of ["en","zh"]) {
+      if (lang==="zh") await click("#language");
+      await wait("current readback","document.documentElement.lang.startsWith("+JSON.stringify(lang)+") && "+exists("main[aria-busy=false] "+selector(decision)));
+      const box=await textOf(selector(decision));
+      assert.match(box,lang==="zh"?/认领入口的网关补证/:/Gateway evidence for the claimed entry/);
+      assert.match(box,/candidate-mcp/);
+      if(sample==="disputed") assert.match(box,lang==="zh"?/鉴权要求不一致/:/disagree on authentication/);
+      await measure("claim-result-"+sample,lang,lang==="zh"?320:1366,selector(decision));
+    }
+    await leave();
+    await serve(...args);
+    await navigate("checks","zh");
+    await wait("gateway receipt survived restart",exists(selector(decision)));
+    assert.deepEqual((await current()).claimed_gateway,g);
+    assert.deepEqual(await api("/api/cases"),cases);
+    await click("[data-check=manual]");
+    await wait("previous gateway result",exists(selector("historical")));
+    const next=await current();
+    assert.equal(next.round,3);
+    assert.deepEqual(next.claimed_gateway,g);
+    assert.deepEqual([next.coverage.verified,next.coverage.pending],[4,2]);
+    assert(!await js(exists(button)));
+    await measure("claim-history-"+sample,"zh",320,selector("historical"));
+    result[sample]={decision,verified,pending:6-verified,originalEntriesUnchanged:5,nextRoundVerified:4};
+    await leave();
+  }
+  report.cases.claimedReadback=result;
 }
