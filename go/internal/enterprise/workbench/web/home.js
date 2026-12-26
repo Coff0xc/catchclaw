@@ -613,9 +613,7 @@ function guidedStart(plans) {
       feedback={guided:result};
       if (request===before) route=({deployment:"#impact",budget:"#usage"})[result.id] || "";
     } catch {
-      if (generation===accessGeneration) feedback={error:copy(
-        "The exercise could not be loaded. Check the current workspace and refresh before retrying.",
-        "未能加载演练，请检查当前工作区并刷新后重试。")};
+      if (generation===accessGeneration) feedback={state:"exercise_unknown"};
     } finally {
       if (generation===accessGeneration) {
         busy=false;

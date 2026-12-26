@@ -136,6 +136,31 @@ function shiftGuide(v) {
   return block;
 }
 
+// Every summary read is audited, including those without a receipt. Invalidate
+// the controls immediately and rebuild them only from the current saved step.
+function shiftBriefButton(id) {
+  return briefButton(id,{
+    route:"#shift/case/"+id,
+    lock(trigger) {
+      for (const control of trigger.closest(".shift").querySelectorAll("button")) control.disabled=true;
+    },
+    async resume(error) {
+      const generation=accessGeneration, seq=request+1;
+      await render();
+      if (generation!==accessGeneration || seq!==request || location.hash!=="#shift") return;
+      const trigger=main.querySelector('[data-handoff-summary="'+id+'"]');
+      if (error && trigger) {
+        const note=make("p",copy("Could not open this summary. Check the current assignment and access.",
+          "无法打开本次摘要。请核对当前分派与访问权限。"),"notice");
+        note.setAttribute("role","alert");
+        trigger.after(note);
+        focusOutcome(note);
+      } else if (trigger) trigger.focus();
+      else focusOutcome(main.querySelector("[data-outcome=error],h1"));
+    }
+  });
+}
+
 function shiftIngressPanel(v) {
   const c=v.checks, counts=c.coverage;
   const t=strings[lang], labels=checkLabels();
@@ -180,7 +205,7 @@ function shiftIngressPanel(v) {
       line.append(make("strong",copy("Current case","最新案件")+" · "+s.subject),status(s.decision),
         link(t.details,"#shift/case/"+s.id,"action"));
       if(s.reviewed) line.append(link(t.reviewHistory,"#shift/review/"+s.id,"action"));
-      if(permitted("original")) line.append(briefButton(s.id));
+      if(permitted("original")) line.append(shiftBriefButton(s.id));
       p.append(line);
     }
   }
@@ -203,7 +228,7 @@ function shiftAdvisoryPanel(g) {
     if(d.verified_at && workspace.cases.some(c=>c.id===d.case_id && c.reviewed)) {
       links.append(link(t.reviewHistory,"#shift/review/"+d.case_id,"action"));
     }
-    if(permitted("original")) links.append(briefButton(d.case_id));
+    if(permitted("original")) links.append(shiftBriefButton(d.case_id));
     box.append(link(d.deployment_id,"#shift/case/"+d.case_id,"case-link"),status(d.decision),
       make("strong",d.owner),make("small",(d.version||copy("Version unknown","版本不明"))+" · "+time(d.observed_at),"muted"),
       make("p",copy(d.action_en,d.action_zh)),links);
@@ -220,10 +245,10 @@ function shiftReturn() {
   return back;
 }
 
-function shiftUnavailable() {
+function shiftUnavailable(reason) {
   const {wrap}=page(copy("This evidence link is no longer available","当前演练无法打开这份证据"));
   wrap.dataset.shiftInspection="unavailable";
-  wrap.append(make("p",copy("Open the current results and choose an available case or review.",
+  wrap.append(make("p",reason || copy("Open the current results and choose an available case or review.",
     "请回到当前结果，重新选择已有案件或复核记录。"),"notice"),shiftReturn());
   return wrap;
 }
@@ -339,13 +364,13 @@ async function shiftInspection(v,path,seq) {
   if ((mode!=="case" && !reviewing) || !/^[a-f0-9]{64}$/.test(id || "") ||
       path.length>4 || (path.length===4 && !artifact)) return shiftUnavailable();
   const summary=workspace.cases.find(c=>c.id===id);
-  if (!shiftIncludes(v,summary) || (reviewing && !summary.reviewed)) return shiftUnavailable();
+  if (!shiftIncludes(v,summary)) return shiftUnavailable();
+  if (reviewing && !summary.reviewed) return shiftUnavailable(strings[lang].noReview);
   const c=await fetchJSON("/api/cases/"+id);
   if (seq!==request) return;
   if (c.id!==id || c.at!==summary.at || c.reviewed!==summary.reviewed || !shiftIncludes(v,c)) return shiftUnavailable();
-  const events=reviewing ? c.events.filter(e=>e.review) : c.events;
-  const event=artifact ? events.find(e=>e.artifact===artifact) : events[0];
-  if (!event) return shiftUnavailable();
+  const {events,event,missingReview}=reportSelection(c,reviewing,artifact);
+  if (!event) return shiftUnavailable(missingReview ? noReportReview() : undefined);
 
   const t=strings[lang];
   const {wrap,head}=page(c.subject);
@@ -357,12 +382,10 @@ async function shiftInspection(v,path,seq) {
   if(c.owner) head.append(make("p",t.owner+" · "+c.owner));
   const nav=make("div",undefined,"actions");
   nav.append(shiftReturn());
-  if (reviewing) nav.append(link(t.details,"#shift/case/"+id,"action"));
-  else if (c.reviewed) nav.append(link(t.reviewHistory,"#shift/review/"+id,"action"));
+  reportLinks(nav,c,event,reviewing,true);
   head.append(nav,make("small",copy("Read-only evidence. Return to the guided shift to continue.",
     "此页仅供查阅证据，请返回值班演练继续。"),"muted"));
-  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle,c.advisory_hold));
-  if (event!==c.events[0]) wrap.append(make("p",t.historical,"notice"));
+  reportStatus(wrap,c,event);
   const {split}=reportPanels(c,events,event,reviewing,"#shift/"+mode+"/"+id);
   wrap.append(split);
   return wrap;

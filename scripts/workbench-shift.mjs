@@ -1,16 +1,42 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
+import {historyChecks} from "./workbench-history.mjs";
+
+// Only inside the isolated test document. Delay a real local read, without
+// changing its payload, and count copy attempts without using the clipboard.
+function watchBriefReads() {
+  const probe=window.__shiftBrief={writes:0,reads:0};
+  Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{probe.writes++;}}});
+  const send=window.fetch.bind(window);
+  const wait=()=>new Promise(resolve=>{probe.release=()=>{delete probe.release;delete probe.hold;resolve();};});
+  window.fetch=async(path,init)=>{
+    if (probe.hold==="compare" && new Headers(init?.headers).get("X-CatchClaw-Brief")==="compare") await wait();
+    const response=await send(path,init);
+    if (path==="/api/shift") {
+      probe.reads++;
+      if (probe.hold==="reload") {
+        delete probe.hold;
+        const read=response.json.bind(response);
+        response.json=async()=>{ const data=await read(); await wait(); return data; };
+      }
+    }
+    return response;
+  };
+}
 
 export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,
                                     exists,measure,textOf,ready,api,lookup,report,expectRevoke}) {
   stage("First run, evidence-backed gateway and advisory walkthrough");
+  const inspectHistory=historyChecks({api,click,exists,js,measure,navigate,ready,report,samples,stage,textOf,wait});
   const guide=await readFile(new URL("../docs/enterprise/guided-shift.md",import.meta.url),"utf8");
   const steps=["change","repair","follow","claim","discovery","upgrade","rollback"];
   const action=name=>"[data-shift-step="+name+"]";
   const selection=n=>n<7?action(steps[n]):"[data-shift=complete]";
   const next=async n=>{
-    await wait("guided step "+n,ready+" && "+exists(selection(n)));
+    const failure=".shift-guide .notice[role=alert]:not([hidden])";
+    await wait("guided step "+n,ready+" && "+exists(selection(n)+","+failure));
+    assert(!await js(exists(failure)),"Step "+n+" was rejected. The shift still used an old revision.");
     const v=await api("/api/shift");
     assert.equal(v.done,n);
     assert.equal(v.next,steps[n]);
@@ -20,6 +46,40 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert(!v.checks.enabled);
     return v;
   };
+  // Opening even a summary without a designated recipient records an audited
+  // read. The user must be able to take the next step without a manual reload.
+  const briefFor=id=>"[data-handoff-summary='"+id+"']";
+  const dialog="dialog.brief[open]";
+  const done=dialog+" button:last-of-type";
+  const probe="window.__shiftBrief";
+  const watch=()=>js("("+watchBriefReads.toString()+")()");
+  const posting=v=>{
+    const options={method:"POST",headers:{"X-CatchClaw-Session":"synthetic","X-CatchClaw-Grant":String(v.checks.grant)},
+      body:JSON.stringify({revision:v.revision})};
+    return js("localRequest('/api/shift/"+v.next+"',"+JSON.stringify(options)+").then(response=>response.status)");
+  };
+  async function openBrief(id) {
+    await click(briefFor(id));
+    await wait("read-only handoff summary",exists(dialog+" textarea"));
+    assert(!await js(exists(dialog+" [data-confirm-receipt]")));
+  }
+  async function betweenSteps(id,lang,width) {
+    const prior=await api("/api/shift");
+    const cases=await api("/api/cases");
+    stage("Close a handoff before "+prior.next+" · "+lang);
+    await openBrief(id);
+    await measure("shift-brief-"+prior.next,lang,width,dialog);
+    if (prior.done===1) await click(done);
+    else await js("document.querySelector('dialog.brief').close()");
+    await wait("same next action after closing",ready+" && !"+exists("dialog.brief")+" && "+exists(action(prior.next)+":enabled"));
+    assert(await js(exists(briefFor(id)+":focus")),"Focus did not return to this case in the refreshed shift");
+    const current=await api("/api/shift");
+    assert.notEqual(current.revision,prior.revision,"Audited read did not rotate the shift revision");
+    assert.deepEqual([current.state,current.done,current.next],[prior.state,prior.done,prior.next]);
+    assert.equal(await posting(prior),409);
+    assert.deepEqual(await api("/api/cases"),cases);
+    // The next real click in the outer loop, without navigating away, must work.
+  }
   const summary=async(name,lang)=>{
     const path="main [data-shift-deployment="+name+"] button";
     await click(path);
@@ -28,7 +88,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert(text.includes(name) && text.includes("owner-"+name) && text.includes("DEMO-MCP-01"));
     await measure("shift-summary",lang,390,"dialog.brief");
     await js("document.querySelector('dialog.brief').close()");
-    await wait("dialog closed","!"+exists("dialog.brief"));
+    await wait("dialog closed",ready+" && !"+exists("dialog.brief")+" && "+exists(path+":focus"));
   };
   const inspection=mode=>"[data-shift-inspection="+mode+"]";
   const impactOpen="[data-shift-impact=open]";
@@ -121,6 +181,51 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await click(back);
     await wait("return to current guided step",ready+" && location.hash==='#shift' && "+exists(selection(n)));
   }
+  async function changedDuringHandoff(lang,width) {
+    stage("Recheck the current case inside the guided shift · "+lang);
+    await serve();
+    await navigate("shift",lang);
+    await click(action("change"));
+    const first=await next(1);
+    await js("window.__beforeShiftReload=true;location.reload()");
+    await wait("same step after browser reload","!window.__beforeShiftReload && "+ready+" && "+exists(action("repair")));
+    await watch();
+    await openBrief(first.gateway.id);
+    await js(probe+".hold='compare'");
+    await click(dialog+" [data-brief-copy]");
+    await wait("comparison not yet sent",probe+".release!==undefined");
+    await click(done);
+    await wait("comparison still pending","!"+exists("dialog.brief")+" && "+exists(action("repair")+":disabled"));
+    assert.equal(await js(probe+".reads"),0,"Shift read raced the pending comparison");
+    await js(probe+".release()");
+    await wait("resumed after final audited read",ready+" && "+exists(briefFor(first.gateway.id)+":focus"));
+    assert.equal(await js(probe+".reads"),1);
+    assert.equal((await api("/api/shift")).done,1);
+    // Change the case using another deliberate, current request while its
+    // previous summary remains open. No click here can run the next step.
+    for (const [n,name] of [[1,"support-mcp"],[5,"mcp-live"]]) {
+      if (n===5) {
+        for (let i=2;i<n;i++) {
+          await click(action(steps[i]));
+          await next(i+1);
+        }
+      }
+      const id=(await lookup(name)).id;
+      await openBrief(id);
+      assert.equal(await posting(await api("/api/shift")),200);
+      await click(dialog+" [data-brief-copy]");
+      await wait("stale handoff",exists(dialog+" [data-brief-warning=stale]"));
+      assert.equal(await js(probe+".writes"),0);
+      assert.equal(await textOf(dialog+" [data-brief-refresh]"),lang==="zh"?"查看当前案件":"View current case");
+      await measure("shift-brief-stale-"+n,lang,width,dialog);
+      await click(dialog+" [data-brief-refresh]");
+      await expectInspection("case",id,name);
+      assert.equal(await js("location.hash"),"#shift/case/"+id);
+      await returnToStep(n+1);
+      assert.equal((await api("/api/shift")).done,n+1);
+    }
+    await leave();
+  }
   async function stale(path,lang) {
     await navigate("shift/"+path,lang);
     assert(await js(exists(inspection("unavailable"))));
@@ -153,8 +258,10 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
         assert.match(await textOf("main .split .stack:last-child .panel-inner > .badge.ok"),lang==="zh"?/建议关单/:/Closure recommended/);
       }
       await all(n<4?"shift-repair-"+n:"shift-advisory-"+n);
-      await click(".page-head "+staged("case",id));
+      const artifact=await js("document.querySelector('main .history a[aria-current=true]').hash.split('/').at(-1)");
+      await click(".page-head [data-report-link=case]");
       await expectInspection("case",id,name);
+      assert.equal(await js("location.hash"),"#shift/case/"+id+"/"+artifact);
       await returnToStep(n);
     };
     if (n===1) {
@@ -213,6 +320,15 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     const after=await api("/api/shift");
     assert.deepEqual([after.state,after.done,after.next,after.revision],[v.state,n,v.next,v.revision]);
     assert.deepEqual(await api("/api/cases"),before,"Inspection changed the workspace");
+    if (n===3 || n===7) {
+      // Reading originals is audited and can rotate the step revision. Check
+      // the saved progress after those reads and use the freshly loaded page.
+      const id=n===3?support:v.bulletin.deployments.find(d=>d.deployment_id==="mcp-live").case_id;
+      await inspectHistory("guided",id,lang,width);
+      const resumed=await api("/api/shift");
+      assert.deepEqual([resumed.state,resumed.done,resumed.next,resumed.impact_revision],[v.state,n,v.next,v.impact_revision]);
+      assert.deepEqual(await api("/api/cases"),before);
+    }
   }
   for (const [lang,width] of [["en",1440],["zh",320]]) {
     const instructions=guide.split('<a id="'+lang+'"></a>')[1]?.split('<a id="')[0];
@@ -289,6 +405,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
         await returnToStep(i+1);
         assert.deepEqual(await api("/api/cases"),current);
       }
+      if (i===0 || i===4) await betweenSteps(i===0?original:live,lang,width);
     }
     await summary("mcp-live",lang);
     await js("window.scrollTo(0,0)");
@@ -336,6 +453,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await stale("case/"+original,lang);
     await click(back);
     await wait("full sample stays in history",exists("[data-shift=history]"));
+    for (const id of [original,live]) await inspectHistory("ordinary",id,lang,width);
     // The ordinary deep links and the independent verifier remain available.
     await navigate("case/"+original,lang);
     assert(await js(exists("[data-source=repair]")));
@@ -349,6 +467,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert.equal(await js("document.querySelector('main .history a[aria-current=true]').hash"),"#"+deep);
     assert.equal((await lookup("support-mcp")).decision,"reopened");
     await leave();
+    await changedDuringHandoff(lang,width);
   }
   await serve("--reports",samples);
   await navigate("shift","en");
@@ -356,6 +475,11 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
   assert.equal(await js("fetch('/api/shift').then(r=>r.status)"),404);
   await stale("case/"+(await lookup("support-mcp")).id,"en");
   assert.equal(await js("document.querySelector('[data-shift-return]').hash"),"#cases");
+  for (const [lang,width] of [["en",1440],["zh",320]]) {
+    for (const subject of ["support-mcp","mcp-live"]) {
+      await inspectHistory("manifest",(await lookup(subject)).id,lang,width);
+    }
+  }
   await leave();
 
   const policy=join(runtime,"shift-access.json");
@@ -369,16 +493,33 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
   await click(action("repair"));
   await wait("protected repair",exists(action("follow")));
   const gateway=await js("fetchJSON('/api/shift').then(v=>v.gateway)");
+  await watch();
+  await openBrief(gateway.id);
+  await js(probe+".hold='reload'");
+  await click(done);
+  await wait("operator shift body held",probe+".release!==undefined");
   for (const role of ["viewer","reviewer"]) {
     await click("#logout");
     await signIn(tokens,role);
     await wait("read-only step",exists("[data-shift=active]"));
     assert(!await js(exists("[data-shift-step]")));
     assert.match(await textOf(".shift-guide"),/View only/);
-    if (role==="viewer") await measure("shift-viewer","en",320);
+    if (role==="viewer") {
+      await js("document.querySelector('#language').focus();"+probe+".release()");
+      await js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))");
+      assert(await js(exists("#language:focus")),"Previous sign-in moved the new reader’s focus");
+      assert(!await js(exists("dialog.brief,[data-handoff-summary],[data-shift-step]")));
+      await measure("shift-viewer","en",320);
+    }
     await click(".shift-summary "+staged("review",gateway.id));
     await expectInspection("review",gateway.id,gateway.subject,role==="reviewer");
     await measure("shift-"+role+"-history","en",role==="viewer"?320:1440);
+    const artifact=await js("document.querySelector('main .history a[aria-current=true]').hash.split('/').at(-1)");
+    for (const mode of ["case","review"]) {
+      await click(".page-head [data-report-link="+mode+"]");
+      await expectInspection(mode,gateway.id,gateway.subject,role==="reviewer");
+      assert.equal(await js("location.hash"),"#shift/"+mode+"/"+gateway.id+"/"+artifact);
+    }
     await click(back);
     await wait("still read-only",ready+" && "+exists("[data-shift=active]"));
     assert(!await js(exists("[data-shift-step]")));
@@ -420,6 +561,8 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
   await blockedImpact(adminRoute,"en",true);
   assert(!await js(exists(impactOpen)));
   await leave();
+  report.cases.shiftBrief={languages:["en","zh"],closedBefore:["repair","upgrade"],oldRevision:409,
+    delayedComparison:"waited",staleTargets:["support-mcp","mcp-live"],lateOperatorRead:"ignored"};
   report.cases.shiftImpact={cases:2,configuredOnly:1,calls:2,effects:2,delivered:1,
     writable:false,restart:"identical",afterHandoff:true,roles:["operator","admin"],blocked:["viewer","reviewer","old revision","revoked","renewed","other history"]};
   report.cases.shift={steps:steps.length,workflows:2,initial:[4,5],claimed:6,deployments:3,recurrences:2,

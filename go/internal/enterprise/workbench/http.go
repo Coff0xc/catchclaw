@@ -50,6 +50,7 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/analysis.js", "analysis.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/checks.js", "checks.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/advisories.js", "advisories.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/imports.js", "imports.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/app.js", "app.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/navigation.js", "navigation.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/exceptions.js", "exceptions.js", "text/javascript; charset=utf-8")
@@ -78,12 +79,14 @@ func (s *session) handler(host string) http.Handler {
 		})
 		api("POST /api/exercises/{profile}", manage, s.startExercise)
 		api("POST /api/sample", manage, s.importReports)
+		api("POST /api/sample/inspect", manage, s.importReports)
 		api("POST /api/cases/{id}/read", readCases, s.markRead)
 		api("GET /api/exceptions", readCases, s.exceptionQueue)
 		api("GET /api/cases/{id}/exception", readCases, s.getException)
 		api("GET /api/cases/{id}/exception/example/{scenario}", manage, s.exampleException)
 		api("POST /api/cases/{id}/exception", manage, s.applyException)
 		api("POST /api/reports", manage, s.importReports)
+		api("POST /api/reports/inspect", manage, s.importReports)
 		api("POST /api/cases/{id}/verify/{source}", verify, s.verifyCase)
 		api("POST /api/cases/{id}/refund/{source}", verify, s.compareRefund)
 		api("GET /api/cases/{id}/refund/sample", verify, s.refundTemplate)
@@ -179,10 +182,11 @@ type workspaceIdentity struct {
 }
 
 type workspaceActivity struct {
-	Deployments map[string]string     `json:"deployments,omitempty"`
-	Assignments map[string]assignment `json:"assignments,omitempty"`
-	Overview    *overview             `json:"overview,omitempty"`
-	Assignees   []string              `json:"assignees,omitempty"`
+	LatestImport *updateStamp          `json:"latest_import,omitempty"`
+	Deployments  map[string]string     `json:"deployments,omitempty"`
+	Assignments  map[string]assignment `json:"assignments,omitempty"`
+	Overview     *overview             `json:"overview,omitempty"`
+	Assignees    []string              `json:"assignees,omitempty"`
 }
 
 func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
@@ -198,6 +202,9 @@ func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
 	// Keep ordinary summaries and the read-only manifest byte-compatible.
 	if values := req.Header.Values("X-CatchClaw-Deployments"); len(values) == 1 && values[0] == "current" {
 		view.Deployments = w.endpointDeployments()
+	}
+	if importFeedback(req) && s.interactive && p.can(manage) && home == nil && w.inbox.last.Revision != 0 {
+		view.LatestImport = &w.inbox.last
 	}
 	view.Checks = s.checks != nil
 	if view.Protected {

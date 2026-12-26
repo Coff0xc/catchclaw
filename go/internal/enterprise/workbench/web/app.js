@@ -27,7 +27,7 @@ const strings = {
     example: "Follow a repair through rollback", exampleInfo: "Start with 14 cases across public ingress, supplier risk and refunds. Open support-mcp to see why a repaired endpoint reopened.",
     own: "Bring your own reports", inputHelp: "Choose one or more JSON reports for activity, ingress, supply or their repair reviews. Select the reports themselves, without workspace.json.",
     limits: "Synthetic data only · Up to 32 reports per session, 8 MiB each, 32 MiB total. Stored in memory until the local process stops.",
-    invalid: "Import failed. No changes were made.", retry: "Check your files and try again.", openExample: "Open support-mcp", checkFiles: "Check the file count, format and size.",
+    openExample: "Open support-mcp", checkFiles: "Check the file count, format and size.",
     workbench: "Risk workbench", environment: "Local synthetic data · Read only", skip: "Skip to content", cases: "Risk list", reviews: "Repair reviews",
     casesIntro: "Find affected deployments and tasks, see missing evidence, and review what happened after a change.",
     reviewsIntro: "Read the original finding, effective readback and business checks behind each recommendation.",
@@ -73,7 +73,7 @@ const strings = {
     example: "追踪一次修复后的复发", exampleInfo: "样例含 14 个案件，覆盖公网入口、供应链和退款。打开 support-mcp，查看入口修复和策略回退前后的证据。",
     own: "已有合成报告", inputHelp: "可多选行为、入口、供应链及相应的复核 JSON 报告。请直接选择报告文件，跳过清单 workspace.json。",
     limits: "仅限合成数据。每次会话最多 32 份报告，单份 8 MiB，合计 32 MiB。数据只保存在本机内存，服务退出后清空。",
-    invalid: "导入失败，原工作区保持不变。", retry: "请核对文件后重试。", openExample: "查看 support-mcp", checkFiles: "请检查文件数量、格式和大小。",
+    openExample: "查看 support-mcp", checkFiles: "请检查文件数量、格式和大小。",
     workbench: "风险工作台", environment: "本地合成数据 · 只读", skip: "跳到内容", cases: "风险列表", reviews: "修复复核",
     casesIntro: "查看受影响的部署和任务、缺少的证据，以及变更后的实际结果。",
     reviewsIntro: "查阅修复建议所依据的原始发现、实际生效回读和业务检查。",
@@ -155,86 +155,6 @@ function button(label, action, primary = false) {
   b.disabled = busy;
   b.addEventListener("click", action);
   return b;
-}
-
-async function addReports(files) {
-  if (busy) return;
-  busy = true;
-  const generation = accessGeneration;
-  const from = location.hash;
-  feedback = { loading: true };
-  render();
-  try {
-    let body;
-    if (files) {
-      if (files.length > 32 || files.some(f => f.size > 8 * 1024 ** 2 || !/\.json$/i.test(f.name)) ||
-          files.reduce((sum, f) => sum + f.size, 0) > 32 * 1024 ** 2) throw new Error(strings[lang].checkFiles);
-      body = new FormData();
-      for (const f of files) body.append("reports", f);
-    }
-    const result = await submit(files ? "/api/reports" : "/api/sample", body);
-    if (generation === accessGeneration) feedback = { result, sample: !files };
-  } catch (error) {
-    if (generation === accessGeneration) feedback = { error: error.message };
-  } finally {
-    if (generation === accessGeneration) {
-      busy = false;
-      render(location.hash === from ? "import" : "");
-    }
-  }
-}
-
-function importPanel(wrap) {
-  const t = { ...strings[lang] };
-  if (workspace.persistent) t.limits = copy("Synthetic reports only. Up to 32 files, 8 MiB each and 32 MiB total, saved in the local workspace.", "仅限合成报告。最多 32 份，每份 8 MiB，合计 32 MiB，保存到本机工作区。");
-  if (workspace.protected) t.exampleInfo = copy("Load only the reports matching this workspace scope.", "只加载与当前工作区范围完全一致的样例报告。");
-  const empty = workspace.reports === 0;
-  const file = make("input");
-  file.type = "file";
-  file.accept = ".json,application/json";
-  file.hidden = file.multiple = true;
-  file.addEventListener("change", () => { if (file.files.length) addReports([...file.files]); });
-  const load = button(t.sample, () => addReports(), empty);
-  load.dataset.action = "load-reports";
-  const upload = button(t.import, () => file.click(), !empty);
-  wrap.append(file);
-  if (empty) {
-    const choices = make("div", undefined, "choices");
-    for (const [title, description, action] of [[t.example, t.exampleInfo, load], [t.own, t.inputHelp, upload]]) {
-      const card = panel(title);
-      card.classList.add("choice");
-      card.append(make("p", description, "muted"), action);
-      choices.append(card);
-    }
-    wrap.append(choices, make("small", t.limits));
-  } else {
-    const bar = make("div", undefined, "panel panel-inner panel-title");
-    const actions = make("div", undefined, "actions");
-    actions.append(load, upload);
-    const details = make("details");
-    details.append(make("summary", `${workspace.reports} ${t.reports}`), make("small", t.inputHelp + " " + t.limits));
-    bar.append(details, actions);
-    wrap.append(bar);
-  }
-  importReceipt(wrap);
-}
-
-function importReceipt(wrap) {
-  const t = strings[lang];
-  if (feedback && !feedback.guided) {
-    const box = make("div", undefined, feedback.error ? "notice" : "receipt");
-    box.setAttribute("role", feedback.error ? "alert" : "status");
-    box.dataset.outcome = "import";
-    if (feedback.loading) box.textContent = t.adding;
-    if (feedback.error) box.textContent = [t.invalid, feedback.error, t.retry].join(" ");
-    if (feedback.result) {
-      const r = feedback.result;
-      box.append(`${r.added} ${t.added} · ${r.skipped} ${t.skipped} · ${r.cases} ${t.count}`);
-      const example = workspace.cases.find(c => c.subject === "support-mcp" && c.kind === "ingress");
-      if (feedback.sample && example) box.append(link(t.openExample, `#case/${example.id}`));
-    }
-    wrap.append(box);
-  }
 }
 
 function page(title, description) {
@@ -440,6 +360,7 @@ function historyPanel(path, events, selected, reviewing) {
 function factsPanel(event) {
   const t = strings[lang];
   const p = panel(t.facts);
+  p.dataset.reportFacts = event.artifact;
   const title = p.firstElementChild;
   const bar = make("div", undefined, "panel-title");
   bar.append(title);
@@ -609,6 +530,54 @@ function lifecyclePanel(l, hold) {
   return p;
 }
 
+// An omitted report selects the newest entry on that page. An explicit
+// report must belong to this case, and to its reviews on a review route.
+function reportSelection(c, reviewing, artifact) {
+  const events = reviewing ? c.events.filter(e => e.review) : c.events;
+  const event = artifact === undefined ? events[0] : events.find(e => e.artifact === artifact);
+  const missingReview = reviewing && !event && c.events.some(e => e.artifact === artifact);
+  return { events, event, missingReview };
+}
+
+function noReportReview() {
+  return copy("This report has no repair review.", "这份报告没有对应的修复复核。");
+}
+
+function reportLinks(nav, c, event, reviewing, guided = false) {
+  const t = strings[lang];
+  const root = guided ? "#shift/" : "#";
+  const details = root + "case/" + c.id;
+  const reviews = root + "review/" + c.id;
+  const add = (key, label, href, primary = false) => {
+    const a = link(label, href, primary ? "action primary" : "action");
+    a.dataset.reportLink = key;
+    nav.append(a);
+  };
+  if (reviewing) {
+    add("case", t.details, details + "/" + event.artifact);
+  } else if (event.review) {
+    add("review", guided ? t.reviewHistory : t.review, reviews + "/" + event.artifact, !guided);
+  } else if (c.kind === "ingress" || c.kind === "supply") {
+    nav.append(make("small", noReportReview(), "muted"));
+    const latestReview = event === c.events[0] && c.reviewed && c.events.find(e => e.review);
+    if (latestReview) {
+      add("latest-review", copy("Latest available review", "查看本案最近一次复核"), reviews + "/" + latestReview.artifact);
+    }
+  }
+  if (event !== c.events[0]) add("current", copy("View current case", "查看当前案件"), details);
+}
+
+function reportStatus(wrap, c, event) {
+  const t = strings[lang];
+  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle, c.advisory_hold));
+  else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
+  const latest = c.events[0];
+  if (event === latest) return;
+  const tied = event.at === latest.at && event.known_at === latest.known_at;
+  wrap.append(make("p", tied ? copy("Another report at the same cutoffs is selected. The case status above is current.",
+    "当前查看的是相同时点的另一份报告。标题处显示案件当前状态。") : t.historical, "notice"));
+}
+
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
@@ -618,23 +587,22 @@ function detailPage(c, reviewing, selectedId) {
   heading.append(title, status(c.decision));
   head.append(heading, make("p", [t[c.kind], c.context, scope(c.scope)].filter(Boolean).join(" · ")));
   if (c.owner) head.append(make("p", `${t.owner} · ${c.owner}`));
+  const { events, event, missingReview } = reportSelection(c, reviewing, selectedId);
+  if (!event) {
+    const reason = missingReview ? noReportReview() : reviewing && !events.length ? t.noReview : t.error;
+    wrap.append(make("p", reason, "notice"), missingReview
+      ? link(t.details, "#case/" + c.id + "/" + selectedId, "action")
+      : link(copy("View current case", "查看当前案件"), "#case/" + c.id, "action"));
+    return wrap;
+  }
   const actions = make("div", undefined, "actions");
   for (const item of c.assets || []) actions.append(link(copy("View asset", "查看关联资产") + " · " + item.asset_id, "#asset/" + item.asset_id, "action"));
-  if (reviewing) actions.append(link(t.details, `#case/${c.id}`, "action"));
-  else if (c.reviewed) actions.append(link(t.review, `#review/${c.id}`, "action primary"));
+  reportLinks(actions, c, event, reviewing);
   if (workspace.interactive && permitted("original")) actions.append(briefButton(c.id));
   if (workspace.interactive) actions.append(link(copy("Exceptions & incidents","例外与历史事件"),"#exception/"+c.id,"action exception-link"));
   head.append(actions);
 
-  const events = reviewing ? c.events.filter(e => e.review) : c.events;
-  const event = selectedId ? events.find(e => e.artifact === selectedId) : events[0];
-  if (!event) {
-    wrap.append(make("p", reviewing && !events.length ? t.noReview : t.error, "notice"));
-    return wrap;
-  }
-  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle, c.advisory_hold));
-  else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
-  if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
+  reportStatus(wrap, c, event);
   if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
   if (workspace.interactive && c.kind === "behavior") {
     if (c.refund_facts && event.artifact === c.events[0].artifact && permitted("original")) {
@@ -710,9 +678,11 @@ async function render(intent = "") {
     const home = !route || route === "home";
     const list = home || route === "cases" || route === "reviews";
     const data = await fetchJSON(home ? "/api/home" : "/api/cases",
-      list ? {headers: {"X-CatchClaw-Deployments": "current"}} : undefined);
+      list ? {headers: {"X-CatchClaw-Deployments": "current", ...(feedback ? {"X-CatchClaw-Import":"v1"} : {})}} : undefined);
     if (seq !== request) return;
+    if (workspace && (workspace.actor.name !== data.actor.name || workspace.actor.role !== data.actor.role)) feedback = undefined;
     workspace = data;
+    if (!permitted("operate")) feedback = undefined;
     workspaceNav(route);
     let view;
     if (workspace.interactive && home) {
@@ -766,7 +736,7 @@ async function render(intent = "") {
       if (seq !== request) return;
       view=auditPage(log,status);
     } else if (route === "case" || route === "review") {
-      if (!/^[a-f0-9]{64}$/.test(id || "")) throw new Error("Unknown case");
+      if (!/^[a-f0-9]{64}$/.test(id || "") || parts.length > 3 || artifact === "") throw new Error("Unknown case");
       const c = await fetchJSON(`/api/cases/${id}`);
       if (seq !== request) return;
       view = detailPage(c, reviewing, artifact);
