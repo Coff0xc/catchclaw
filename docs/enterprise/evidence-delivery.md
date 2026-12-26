@@ -58,11 +58,19 @@ The first command launches a disposable exercise. Assign `T-17` and choose **Con
 
 未接入真实来源的发生时刻、各阶段排队时延、独立复核人对正确归属的标注和人工工时，均不能由这组回执推算。现场仍须冻结同一批输入，独立标注责任人和部署，纳入错误转派、等待与返工时间。The synthetic sample times are not business performance results. No notifications or tickets are sent.
 
+## 在交接中切换语言 · Switch language inside a handoff
+
+打开交接摘要后，用 **English** 或 **中文** 核对同一份依据。标题、按钮、责任人计时说明、签收结果和失败指引随窗口切换。时间、时区和版本保持原值。关闭后工作台仍用原来的语言。复制只处理当前摘要文本。若提交失败，切换语言或复制都不会重试，也不会清除失败提示。关闭摘要，重新打开并核对最新分派、依据和授权。已有此版本回执时可核对签收时刻和版本，无需再提交。
+
+Choose **中文** or **English** to check the same material in the other language. The heading, buttons, owner timer, confirmation and recovery instructions change together. The timestamp, time zone and revision remain the same. The rest of the workbench keeps its original language. Copying the displayed text or switching language never retries a failed confirmation. Close and reopen the summary to check the assignment, evidence and current authorization. A recorded receipt shows the confirmation time and version without prompting for another confirmation.
+
 ## 验收 · Checks
 
 ```sh
 go -C go test -count=1 -shuffle=on -run '^TestDelivery' ./internal/enterprise/workbench
 node scripts/workbench-smoke.mjs --refund-only
+node scripts/workbench-smoke.mjs --owner-only
+node scripts/workbench-smoke.mjs --handoff-only
 ```
 
 Windows amd64 · Go 1.27.5 · Node 24 · Chrome 159。合成处理器覆盖并发 12 次只写一条、同一轮新证据、冲突公告、过期与错范围、改派给同一或另一账号、重开、提交前撤权、存储失败和只读入口。事后插入 260 次正常读取再重启，回执从完整记录恢复。在浏览器中，受保护样例有 3 个已确认或重开案件。正确账号确认 1 项，撤权后回到 0 项。另一份退款演练产生 1 份演练回执和 0 份有效计时。The two language paths exercise both the local exercise and the protected workflow, including a policy withdrawal during the dialog and a process restart.

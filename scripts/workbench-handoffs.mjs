@@ -40,6 +40,15 @@ async function relatedAction({runtime,stage,issueLocalTokens,serve,leave,navigat
     assert(!await js(exists(confirm)));
     assert.equal(await js("document.querySelector('dialog.brief code').title"),revision);
     await measure("confirmed-action",lang,lang==="en"?1280:320,"dialog.brief");
+    const when=await textOf(receipt);
+    await click("dialog [data-brief-language]");
+    assert.match(await textOf(receipt),lang==="zh"?/Evidence receipt confirmed/:/已确认收到本轮依据/);
+    assert.equal((await textOf(receipt)).split(" · ")[1],when.split(" · ")[1]);
+    assert.equal(await js("document.querySelector('dialog.brief code').title"),revision);
+    assert(!await js(exists(confirm)));
+    await measure("confirmed-translation",lang,lang==="zh"?1280:320,"dialog.brief");
+    await click("dialog [data-brief-language]");
+    assert.equal(await textOf(receipt),when);
     await dismiss();
     return revision;
   };
