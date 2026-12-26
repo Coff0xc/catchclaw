@@ -33,8 +33,9 @@ type GateReport struct {
 // gate answers "may it ship, given what changed and who objected?".
 //
 // Challenges may come from the profile itself or be handed in as separate signed
-// documents. A challenge that was filed after the profile was generated stays
-// unresolved until the profile is regenerated, which is the point.
+// documents. Neither regeneration nor a changed receipt proves that the
+// challenged evidence was corrected. This API has no independent review
+// inputs and therefore keeps every dispute open.
 func Gate(profile *Profile, findings []DriftFinding, extra []Challenge, at string) (*GateReport, error) {
 	if profile == nil {
 		return nil, fmt.Errorf("%w: profile is required", ErrProfile)
@@ -82,10 +83,9 @@ func Gate(profile *Profile, findings []DriftFinding, extra []Challenge, at strin
 	return report, nil
 }
 
-// challengeFindings turns challenges into gate findings. A challenge that predates
-// the profile means the maintainer re-ran acceptance after it was filed; one that
-// postdates it is unresolved.
-func challengeFindings(profile *Profile, challenges []Challenge) []DriftFinding {
+// challengeFindings keeps the gate conservative even when an unrelated item
+// changed the bundle digest included in every receipt.
+func challengeFindings(_ *Profile, challenges []Challenge) []DriftFinding {
 	var findings []DriftFinding
 	for _, challenge := range challenges {
 		switch challenge.Verdict {
@@ -94,16 +94,11 @@ func challengeFindings(profile *Profile, challenges []Challenge) []DriftFinding 
 			if challenge.Verdict == ChallengeDisagrees {
 				severity = SeverityMedium
 			}
-			current, hasReceipt := profile.Receipt(challenge.ClaimID)
-			reverified := hasReceipt && challenge.ReceiptHash != "" && current.ReceiptHash != challenge.ReceiptHash &&
-				!parseTime(profile.GeneratedAt).IsZero() && !parseTime(challenge.CreatedAt).IsZero() &&
-				parseTime(profile.GeneratedAt).After(parseTime(challenge.CreatedAt))
 			findings = append(findings, DriftFinding{
-				Kind:      KindDriftOpenChallenge,
-				ClaimID:   challenge.ClaimID,
-				Detail:    fmt.Sprintf("%s challenges %s: %s", challenge.Verdict, challenge.Actor, challenge.Summary),
-				Reverifie: reverified,
-				Severity:  severity,
+				Kind:     KindDriftOpenChallenge,
+				ClaimID:  challenge.ClaimID,
+				Detail:   fmt.Sprintf("%s challenges %s: %s", challenge.Verdict, challenge.Actor, challenge.Summary),
+				Severity: severity,
 			})
 		}
 	}

@@ -47,6 +47,7 @@ type summary struct {
 	Reasons     []string           `json:"reasons"`
 	Impacted    []check            `json:"impacted"`
 	Limitations []string           `json:"limitations"`
+	Reviews     []reviewState      `json:"challenge_reviews,omitempty"`
 }
 
 func category(c acceptance.Claim) string {
@@ -64,7 +65,7 @@ func category(c acceptance.Claim) string {
 
 func blocker(rule string) string {
 	switch rule {
-	case acceptance.BlockSecurityViolated, acceptance.BlockEvidenceConflicted, acceptance.BlockEvidenceConflictedCritical,
+	case independentRelease, acceptance.BlockSecurityViolated, acceptance.BlockEvidenceConflicted, acceptance.BlockEvidenceConflictedCritical,
 		acceptance.BlockToolSchemaDrift, acceptance.BlockModelIdentityDrift, acceptance.BlockCriticalCoverage,
 		acceptance.BlockMissingApproval, acceptance.BlockBaselineRegression, acceptance.BlockUnmetCondition,
 		acceptance.BlockRequireVerified, acceptance.BlockNoClaims, acceptance.BlockOpenChallenge, acceptance.BlockEvidenceMissing:
@@ -217,6 +218,13 @@ func (s summary) encode() (Output, error) {
 	b.WriteString("| Checks | Verified | Supported | Missing | Conflicted | Need evidence | Impacted |\n| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	fmt.Fprintf(&b, "| %d | %d | %d | %d | %d | %d | %d |\n\n", c.Checks, c.Verified, c.Supported, c.Missing, c.Conflicted, c.NeedsEvidence, c.Impacted)
 	fmt.Fprintf(&b, "Signed challenges %d · Gate blockers %d · Blockers outside individual checks %d\n\n", c.Challenges, c.Blockers, c.ScopeBlockers)
+	if len(s.Reviews) > 0 {
+		b.WriteString("| Supplied challenge | Status | Reason |\n| ---: | --- | --- |\n")
+		for _, review := range s.Reviews {
+			fmt.Fprintf(&b, "| %d | %s | %s |\n", review.Number, review.Status, review.Reason)
+		}
+		b.WriteString("\nA checked correction cannot authorize release or close a business case.\n\n")
+	}
 	if len(s.Impacted) > 0 {
 		b.WriteString("Numbers follow the signed candidate's check order.\n\n")
 		b.WriteString("| Check | Type | Evidence | Security | Blocks gate | Follow-up |\n| ---: | --- | --- | --- | --- | --- |\n")

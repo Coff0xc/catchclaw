@@ -304,7 +304,7 @@ func TestProfileIntegrityRequiresProfileAndReceiptHashes(t *testing.T) {
 	}
 }
 
-func TestChallengeNeedsChangedReceiptAfterChallengeToResolve(t *testing.T) {
+func TestChallengeCannotResolveOnChangedReceiptAlone(t *testing.T) {
 	profile := &Profile{
 		GeneratedAt: "2026-12-21T12:00:00Z",
 		Receipts:    []Receipt{{ClaimID: "auth", ReceiptHash: "sha256:current"}},
@@ -316,7 +316,7 @@ func TestChallengeNeedsChangedReceiptAfterChallengeToResolve(t *testing.T) {
 	}
 	profile.Receipts[0].ReceiptHash = "sha256:new-receipt"
 	findings = challengeFindings(profile, []Challenge{challenge})
-	if len(findings) != 1 || !findings[0].Reverifie {
-		t.Fatalf("fresh receipt did not resolve a prior challenge: %+v", findings)
+	if len(findings) != 1 || findings[0].Reverifie {
+		t.Fatalf("fresh receipt cleared a challenge without independent review: %+v", findings)
 	}
 }
