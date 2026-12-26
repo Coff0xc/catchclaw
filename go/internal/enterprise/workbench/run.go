@@ -38,6 +38,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	environment := set.String("environment", "prod-sim", "Environment for --init-access")
 	moduleName := set.String("analyze", "", analysisHelp())
 	input := set.String("input", "", "Read and evaluate this synthetic analysis input")
+	scenario := set.String("scenario", "", "Print the built-in synthetic input for one --analyze scenario")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -50,15 +51,22 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	if *open && (*initPath != "" || *check) {
 		return errors.New("--open requires a browser session")
 	}
-	if *moduleName != "" || *input != "" {
-		other := false
-		set.Visit(func(f *flag.Flag) {
-			if f.Name != "analyze" && f.Name != "input" {
-				other = true
-			}
-		})
-		if other || *moduleName == "" {
-			return errors.New("use --analyze MODULE with only an optional --input FILE")
+	analyzing, invalid := false, false
+	set.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "analyze", "input", "scenario":
+			analyzing = true
+			invalid = invalid || f.Value.String() == ""
+		default:
+			invalid = true
+		}
+	})
+	if analyzing {
+		if invalid || *moduleName == "" || (*input != "" && *scenario != "") {
+			return errors.New("use --analyze MODULE with either --input FILE or --scenario NAME or neither")
+		}
+		if *scenario != "" {
+			return printScenario(*moduleName, *scenario, output)
 		}
 		return analyzeFile(*moduleName, *input, output)
 	}

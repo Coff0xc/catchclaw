@@ -14,6 +14,7 @@ import (
 
 	bolt "go.etcd.io/bbolt"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/accessreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -49,19 +50,20 @@ type analysisRef struct {
 }
 
 type analysisView struct {
-	Pair                *analysisPair  `json:"pair,omitempty"`
-	Module              string         `json:"module"`
-	Scenario            string         `json:"scenario,omitempty"`
-	TemplateUnavailable bool           `json:"template_unavailable,omitempty"`
-	Revision            string         `json:"revision"`
-	Dependency          string         `json:"dependency_revision,omitempty"`
-	Transient           bool           `json:"transient"`
-	Report              any            `json:"report,omitempty"`
-	Links               []assetLink    `json:"links,omitempty"`
-	Related             *impactContext `json:"related,omitempty"`
-	UsageDeployment     string         `json:"usage_deployment,omitempty"`
-	ImpactLinks         []impactLink   `json:"impact_links,omitempty"`
-	LinkedCases         *linkedCases   `json:"linked_cases,omitempty"`
+	CRMPolicy           *accessreview.PolicyReport `json:"crm_policy,omitempty"`
+	Pair                *analysisPair              `json:"pair,omitempty"`
+	Module              string                     `json:"module"`
+	Scenario            string                     `json:"scenario,omitempty"`
+	TemplateUnavailable bool                       `json:"template_unavailable,omitempty"`
+	Revision            string                     `json:"revision"`
+	Dependency          string                     `json:"dependency_revision,omitempty"`
+	Transient           bool                       `json:"transient"`
+	Report              any                        `json:"report,omitempty"`
+	Links               []assetLink                `json:"links,omitempty"`
+	Related             *impactContext             `json:"related,omitempty"`
+	UsageDeployment     string                     `json:"usage_deployment,omitempty"`
+	ImpactLinks         []impactLink               `json:"impact_links,omitempty"`
+	LinkedCases         *linkedCases               `json:"linked_cases,omitempty"`
 }
 
 // Pin each dependency independently, including a missing side of a join.
@@ -94,6 +96,7 @@ func (w snapshot) analysisView(name string) analysisView {
 	view := analysisView{Module: name, Transient: modules[name].transient, Revision: result.digest, Report: result.report}
 	view.Dependency = w.dependencyRevision(modules[name])
 	view.Related = result.related
+	view.CRMPolicy = policyFor(result.report)
 	view.Pair = w.analysisPair(name)
 	if name == "catalog" || name == "usage" {
 		view.UsageDeployment = w.usageDeployment()
@@ -303,6 +306,19 @@ func restoreAnalyses(tx *bolt.Tx, w *snapshot, scope boundary, latest map[string
 		w.analyses[key] = result
 	}
 	return nil
+}
+
+func printScenario(name, scenario string, out io.Writer) error {
+	mod, ok := commands[name]
+	if !ok || mod.scenario == nil || !validModuleName(scenario) {
+		return errors.New("unsupported analysis scenario")
+	}
+	raw, err := mod.scenario(scenario)
+	if err != nil {
+		return err
+	}
+	_, err = out.Write(raw)
+	return err
 }
 
 func analyzeFile(name, file string, out io.Writer) error {

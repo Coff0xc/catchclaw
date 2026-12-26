@@ -44,6 +44,7 @@ var registry = []registration{
 	{"refund", caseSection, refundModule()},
 	{"ticket", caseSection, ticketModule()},
 	{"case-impact", offlineSection, caseImpactModule()},
+	{"access-review", offlineSection, accessReviewModule()},
 }
 
 var modules, commands = registerModules(registry)
