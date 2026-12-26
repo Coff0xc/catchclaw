@@ -1,104 +1,142 @@
 "use strict";
 
 function briefButton(id) {
-  const title = copy("Handoff summary", "交接摘要");
-  const triggerButton = button(title, async event => {
-    const trigger = event.currentTarget;
+  const trigger = button(copy("Handoff summary", "交接摘要"), async () => {
     trigger.disabled = true;
+    const generation = accessGeneration;
     try {
       const data = await fetchJSON("/api/cases/" + id + "/brief");
-      if (!trigger.isConnected) return;
-      const dialog = make("dialog", undefined, "brief");
-      dialog.setAttribute("aria-label", title);
-      const text = make("textarea");
-      text.setAttribute("aria-label", title);
-      text.readOnly = true;
-      text.value = data[lang];
-      const actions = make("div", undefined, "actions");
-      const result = make("span", "", "muted");
-      result.setAttribute("role","status");
-      const saved = make("p",undefined,"notice");
-      saved.setAttribute("role","status");
-      let receipt = data.confirmed && {...data.confirmed,owner:!!data.confirmation?.owner};
-      function showReceipt(zh) {
-        saved.hidden = !receipt;
-        if (!receipt) return;
-        saved.dataset.briefReceipt = "confirmed";
-        const label = receipt.owner ? (zh ? "已签收。本轮处置与随访仍需分别完成" : "Receipt recorded. Remediation and follow-up remain separate") :
-          receipt.exercise ? (zh ? "已在演练中确认" : "Confirmed in exercise") :
-          (zh ? "已确认收到本轮依据" : "Evidence receipt confirmed");
-        const revision = make("code",receipt.revision.slice(0,19));
-        revision.title = receipt.revision;
-        saved.replaceChildren(label+" · "+time(receipt.at)+(zh ? " · 版本 " : " · Version "),revision);
-      }
-      showReceipt(lang==="zh");
-      const switchLanguage = button(lang === "zh" ? "English" : "中文", () => {
-        const zh = text.value !== data.zh;
-        text.value = zh ? data.zh : data.en;
-        switchLanguage.textContent = zh ? "English" : "中文";
-        showReceipt(zh);
-        result.textContent = "";
-      });
-      const copyText = button(copy("Copy text", "复制摘要"),async()=>{
-        try {
-          await navigator.clipboard.writeText(text.value);
-          result.textContent=copy("Copied","已复制");
-        } catch {
-          text.focus();
-          text.select();
-          result.textContent=copy("Text selected. Copy it with your keyboard.","已选中文本，请使用键盘复制。");
-        }
-      },true);
-      const generation=accessGeneration;
-      const refresh=data.confirmation && permitted("operate");
-      actions.append(copyText,switchLanguage);
-      if (refresh && !receipt) {
-        const label=data.confirmation.exercise ? copy("Confirm in exercise","演练确认收到") : copy("Confirm evidence received","确认收到本轮依据");
-        const confirm=button(label,async()=>{
-          confirm.disabled=true;
-          try {
-            requireCurrentAccess(generation);
-            const stamp=await submit("/api/cases/"+id+"/receipt",JSON.stringify({revision:data.confirmation.revision}));
-            requireCurrentAccess(generation);
-            receipt={...data.confirmation,at:stamp.at};
-            showReceipt(text.value===data.zh);
-            confirm.dataset.confirmed="true";
-            confirm.hidden=true;
-            saved.tabIndex=-1;
-            saved.focus();
-          } catch {
-            result.textContent=copy("Reopen the summary and check the assignment and authorization.",
-              "请重新打开摘要，核对最新分派和接收授权。");
-          }
-        });
-        confirm.dataset.confirmReceipt="true";
-        actions.append(confirm);
-      }
-      actions.append(button(copy("Done","完成"),()=>dialog.close()),result);
-      const instruction=data.confirmation?.owner && !receipt ?
-        copy("Confirm only after checking this evidence. This stops the owner timer for this local check. It does not verify a repair or close the case.",
-          "请核对本轮依据后签收。签收只停止本机这一项的责任人计时，修复仍需独立复核，案件不会自动关闭。") :
-        copy("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。");
-      dialog.append(make("h2",title),make("p",instruction,"muted"),saved,text,actions);
-      dialog.onclose=async()=>{
-        const current=trigger.isConnected && generation===accessGeneration;
+      if (!trigger.isConnected || generation !== accessGeneration) return;
+      const refresh = data.confirmation && permitted("operate");
+      const dialog = briefDialog(id, data, generation, refresh);
+      dialog.onclose = async () => {
+        const current = trigger.isConnected && generation === accessGeneration;
         dialog.remove();
         if (refresh && current) {
           await render();
-          const detail=main.querySelector(".delivery-detail");
+          const detail = main.querySelector(".delivery-detail");
           if (detail) focusOutcome(detail);
         }
       };
       main.append(dialog);
       dialog.showModal();
-      text.setSelectionRange(0, 0);
-      text.scrollTop = 0;
     } catch (error) {
-      if(trigger.isConnected) trigger.insertAdjacentElement("afterend",make("small",error.message,"notice"));
+      if (trigger.isConnected) trigger.insertAdjacentElement("afterend",make("small",error.message,"notice"));
     } finally { trigger.disabled = false; }
   });
-  triggerButton.dataset.handoffSummary=id;
-  return triggerButton;
+  trigger.dataset.handoffSummary = id;
+  return trigger;
+}
+
+// Only the dialog's presentation changes. Hold the original case, revision
+// and confirmation state until it closes and the caller checks them again.
+function briefDialog(id, data, generation, mayConfirm) {
+  let language = lang;
+  const local = (en, zh) => language === "zh" ? zh : en;
+  const dialog = make("dialog", undefined, "brief");
+  const title = make("h2");
+  const instruction = make("p", undefined, "muted");
+  const saved = make("p", undefined, "notice");
+  saved.setAttribute("role", "status");
+  const text = make("textarea");
+  text.readOnly = true;
+  const actions = make("div", undefined, "actions");
+  const result = make("span", "", "muted");
+  result.setAttribute("role", "status");
+  const copyResult = make("span", "", "muted");
+  copyResult.setAttribute("role", "status");
+  copyResult.hidden = true;
+  let failed = false;
+  let receipt = data.confirmed && {...data.confirmed, owner: !!data.confirmation?.owner};
+
+  const copyText = button("", async () => {
+    const value = text.value;
+    const requested = language;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (requested !== language || !dialog.isConnected) return;
+      copyResult.textContent = local("Copied", "已复制");
+    } catch {
+      if (requested !== language || !dialog.isConnected) return;
+      text.focus();
+      text.select();
+      copyResult.textContent = local("Text selected. Copy it with your keyboard.", "已选中文本，请使用键盘复制。");
+    }
+    copyResult.hidden = false;
+  }, true);
+  const switchLanguage = button("", () => {
+    language = language === "zh" ? "en" : "zh";
+    present();
+  });
+  switchLanguage.dataset.briefLanguage = "true";
+  const close = button("", () => dialog.close());
+  actions.append(copyText, switchLanguage);
+  let confirm;
+  if (mayConfirm && !receipt) {
+    confirm = button("", async () => {
+      confirm.disabled = true;
+      try {
+        requireCurrentAccess(generation);
+        const stamp = await submit("/api/cases/" + id + "/receipt", JSON.stringify({revision:data.confirmation.revision}));
+        requireCurrentAccess(generation);
+        receipt = {...data.confirmation, at:stamp.at};
+        confirm.dataset.confirmed = "true";
+        confirm.hidden = true;
+        present();
+        saved.tabIndex = -1;
+        saved.focus();
+      } catch {
+        failed = true;
+        showFailure();
+      }
+    });
+    confirm.dataset.confirmReceipt = "true";
+    actions.append(confirm);
+  }
+  actions.append(close, result, copyResult);
+
+  function showFailure() {
+    if (failed) result.textContent = local("Reopen the summary and check the assignment and authorization.",
+      "请重新打开摘要，核对最新分派和接收授权。");
+  }
+
+  function present() {
+    dialog.lang = language === "zh" ? "zh-Hans" : "en";
+    title.textContent = local("Handoff summary", "交接摘要");
+    dialog.setAttribute("aria-label", title.textContent);
+    text.setAttribute("aria-label", title.textContent);
+    instruction.textContent = data.confirmation?.owner && !receipt ?
+      local("Confirm only after checking this evidence. This stops the owner timer for this local check. It does not verify a repair or close the case.",
+        "请核对本轮依据后签收。签收只停止本机这一项的责任人计时，修复仍需独立复核，案件不会自动关闭。") :
+      local("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。");
+    if (text.value !== data[language]) {
+      text.value = data[language];
+      text.setSelectionRange(0, 0);
+      text.scrollTop = 0;
+      copyResult.textContent = "";
+      copyResult.hidden = true;
+    }
+    switchLanguage.textContent = local("中文", "English");
+    switchLanguage.lang = local("zh-Hans", "en");
+    copyText.textContent = local("Copy text", "复制摘要");
+    close.textContent = local("Done", "完成");
+    if (confirm) confirm.textContent = data.confirmation.exercise ?
+      local("Confirm in exercise", "演练确认收到") : local("Confirm evidence received", "确认收到本轮依据");
+    showFailure();
+    saved.hidden = !receipt;
+    if (!receipt) return;
+    saved.dataset.briefReceipt = "confirmed";
+    const label = receipt.owner ?
+      local("Receipt recorded. Remediation and follow-up remain separate", "已签收。本轮处置与随访仍需分别完成") :
+      receipt.exercise ? local("Confirmed in exercise", "已在演练中确认") :
+        local("Evidence receipt confirmed", "已确认收到本轮依据");
+    const revision = make("code", receipt.revision.slice(0,19));
+    revision.title = receipt.revision;
+    saved.replaceChildren(label + " · " + time(receipt.at) + local(" · Version ", " · 版本 "), revision);
+  }
+  present();
+  dialog.append(title, instruction, saved, text, actions);
+  return dialog;
 }
 
 function advisoryCoverage(wrap,picker,data) {

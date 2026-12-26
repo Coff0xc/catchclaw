@@ -1124,6 +1124,37 @@ async function protectedDelivery() {
   await allow(false);
   await click(action);
   await wait("withdrawn in dialog","document.querySelector('dialog .actions [role=status]')?.textContent.includes('Reopen')");
+  const toggle="dialog[open] [data-brief-language]";
+  await click(toggle);
+  const title=await textOf("dialog h2");
+  assert.equal(title,"交接摘要");
+  assert.equal(await js("document.querySelector('dialog').getAttribute('aria-label')"),title);
+  assert.equal(await js("document.querySelector('dialog textarea').getAttribute('aria-label')"),title);
+  assert.equal(await js("document.querySelector('dialog').lang"),"zh-Hans");
+  assert.equal(await textOf(action),"确认收到本轮依据");
+  assert.equal(await textOf("dialog button:first-of-type"),"复制摘要");
+  assert.equal(await textOf("dialog button:last-of-type"),"完成");
+  assert.match(await textOf("dialog .actions"),/请重新打开摘要/);
+  assert(await js(exists(action+":disabled")));
+  // Exercise the fallback and successful feedback without touching a
+  // clipboard outside this isolated document.
+  await js("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error()}}});void 0");
+  await click("dialog button:first-of-type");
+  await wait("manual copy fallback","document.querySelector('dialog .actions').innerText.includes('请使用键盘复制')");
+  assert.match(await textOf("dialog .actions"),/请重新打开摘要/);
+  await js("navigator.clipboard.writeText=async()=>{};void 0");
+  await click("dialog button:first-of-type");
+  await wait("copy feedback","document.querySelector('dialog .actions').innerText.includes('已复制')");
+  await js("delete navigator.clipboard");
+  assert.match(await textOf("dialog .actions"),/请重新打开摘要/);
+  await measure("denied-receipt-chinese","en",320,"dialog.brief");
+  await click(toggle);
+  assert.equal(await textOf(action),"Confirm evidence received");
+  assert.equal(await textOf("dialog h2"),"Handoff summary");
+  assert.match(await textOf("dialog .actions"),/Reopen/);
+  assert(!await js(exists("[data-confirmed]")));
+  assert(await js(exists(action+":disabled")));
+  await measure("denied-receipt-english","en",1280,"dialog.brief");
   assert(!await js(exists("[data-confirmed]")));
   await js("document.querySelector('dialog[open]').close()");
   await wait("withdrawn mandate",exists(".delivery-detail[data-state=authority]:focus"));
