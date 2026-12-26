@@ -120,6 +120,7 @@ func moduleDirectories(list string) (map[string]string, error) {
 			found = true
 		case strings.HasPrefix(pkg, module+"/internal/enterprise/"):
 		case pkg == module+"/pkg/catchclaw/acceptance", pkg == module+"/pkg/catchclaw/attestation", pkg == module+"/pkg/catchclaw/evidence":
+		case pkg == module+"/pkg/catchclaw/statistics": // Wilson intervals for paired workflow reviews.
 		default:
 			return nil, fmt.Errorf("unexpected local workbench dependency %q", pkg)
 		}

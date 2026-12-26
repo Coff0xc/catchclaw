@@ -67,6 +67,7 @@ func TestLauncherWithSpacesAndUnicode(t *testing.T) {
 func TestDependencyBoundary(t *testing.T) {
 	dir := t.TempDir()
 	lines := entry + "\n" + module + "/internal/enterprise/workbench\n" + module + "/pkg/catchclaw/evidence\n" + module + "/pkg/catchclaw/acceptance\n" + module + "/pkg/catchclaw/attestation\n" +
+		module + "/pkg/catchclaw/statistics\n" +
 		"example.org/foo/import|example.org/foo|" + dir
 	dirs, err := moduleDirectories(lines)
 	if err != nil || len(dirs) != 1 || dirs["example.org/foo"] != dir {
@@ -75,6 +76,9 @@ func TestDependencyBoundary(t *testing.T) {
 	for _, line := range []string{
 		module + "/internal/enterprise/workbench",
 		entry + "\n" + module + "/internal/cli",
+		entry + "\n" + module + "/internal/core",
+		entry + "\n" + module + "/pkg/catchclaw/statistics/extra",
+		entry + "\n" + module + "/pkg/catchclaw/statistics2",
 		entry + "\n" + module + "/pkg/catchclaw",
 		entry + "\n" + module + "/cmd/package-workbench",
 		entry + "\nexternal|../elsewhere|" + dir,
