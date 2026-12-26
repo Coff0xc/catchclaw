@@ -1,0 +1,19 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "purpose": "runtime_evidence",
+  "data_class": "synthetic",
+  "output_dir": ".",
+  "sources": [
+    {
+      "source_id": "otel-tools",
+      "schema": "catchclaw.otel-tool-calls-export/v1",
+      "scope": {
+        "environment": "test",
+        "connector": "agent-otel"
+      },
+      "authority_ref": "telemetry-owner"
+    }
+  ]
+}

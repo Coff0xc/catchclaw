@@ -1,0 +1,55 @@
+{
+  "schema": "catchclaw.otlp-tool-registration/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "data_class": "synthetic",
+  "source": {
+    "source_id": "otel-tools",
+    "schema": "catchclaw.otel-tool-calls-export/v1",
+    "scope": {
+      "environment": "test",
+      "connector": "agent-otel"
+    },
+    "authority_ref": "telemetry-owner"
+  },
+  "source_revision": "calls-v1",
+  "service_name": "orders-agent",
+  "instrumentation_scope": "agent.framework",
+  "not_before": "2025-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "window_start": "2025-01-05T12:00:00Z",
+  "window_end": "2025-01-05T12:05:00Z",
+  "bindings": [
+    {
+      "trace_id": "0af7651916cd43dd8448eb211c80319c",
+      "span_id": "00f067aa0ba902b7",
+      "tool_name": "lookup_order",
+      "activity": {
+        "deployment_id": "orders-v2",
+        "actor_ref": "assistant-7",
+        "task_id": "ticket-17",
+        "resource": "order",
+        "object_ref": "order-ref-90",
+        "operation": "read"
+      },
+      "correlation_id": "cor-1",
+      "proof_ref": "operator-link-1"
+    },
+    {
+      "trace_id": "0af7651916cd43dd8448eb211c80319c",
+      "span_id": "76e00608ea498ccc",
+      "tool_name": "request_refund",
+      "activity": {
+        "deployment_id": "orders-v2",
+        "actor_ref": "assistant-7",
+        "task_id": "ticket-17",
+        "resource": "order",
+        "object_ref": "order-ref-90",
+        "operation": "refund"
+      },
+      "correlation_id": "cor-2",
+      "proof_ref": "operator-link-2"
+    }
+  ]
+}
