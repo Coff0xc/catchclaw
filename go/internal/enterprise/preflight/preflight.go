@@ -121,6 +121,12 @@ func (r Request) valid() bool {
 // Evaluate checks a request at the trusted application clock. Both deny and
 // hold must stop execution. Re-evaluate when the evidence or grant changes.
 func Evaluate(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, now time.Time, maxSourceAge time.Duration) Decision {
+	return EvaluateBounded(snapshot, policy, req, now, maxSourceAge, time.Time{})
+}
+
+// EvaluateBounded additionally limits a decision to the trusted service
+// authorization window. The bound participates in the returned decision ID.
+func EvaluateBounded(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, now time.Time, maxSourceAge time.Duration, expiresAt time.Time) Decision {
 	req.Fields = slices.Clone(req.Fields)
 	slices.Sort(req.Fields)
 	// Use the typed wire representation for all monetary values. Sorting
@@ -133,6 +139,9 @@ func Evaluate(snapshot runtimeview.Snapshot, policy ingest.Policy, req Request, 
 	a := assessment{request: req, decision: Decision{
 		Schema: Schema, RequestDigest: digest, EvaluatedAt: now.UTC(), Evidence: []Evidence{},
 	}}
+	if !expiresAt.IsZero() {
+		a.expire(expiresAt)
+	}
 	if ingest.EvidenceReference(req.RequestID) {
 		a.decision.RequestID = req.RequestID
 	}

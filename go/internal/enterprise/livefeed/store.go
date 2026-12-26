@@ -28,15 +28,17 @@ var (
 // Store linearizes publication, grant changes and capture on one local file.
 // Request bodies are read without holding the store lock.
 type Store struct {
-	mu    sync.Mutex
-	db    *bolt.DB
-	reg   registration
-	clock func() time.Time
-	last  time.Time
+	mu       sync.Mutex
+	db       *bolt.DB
+	reg      registration
+	clock    func() time.Time
+	last     time.Time
+	instance string
 }
 
 type manifest struct {
 	Binding    string               `json:"binding"`
+	Instance   string               `json:"instance,omitempty"`
 	Generation uint64               `json:"generation"`
 	UpdatedAt  time.Time            `json:"updated_at"`
 	Sources    map[string]*progress `json:"sources"`
@@ -108,6 +110,9 @@ func load(tx *bolt.Tx, r registration, now time.Time) (*manifest, error) {
 	if m.Binding != r.binding || len(m.Sources) != len(r.producers) {
 		return nil, errBinding
 	}
+	if m.Instance != "" && !evidence.IsHash(m.Instance) {
+		return nil, errCorrupt
+	}
 	if now.Before(m.UpdatedAt) {
 		return nil, errClock
 	}
@@ -128,7 +133,20 @@ func Open(path string, cfg Config) (*Store, error) {
 	return open(path, cfg, time.Now)
 }
 
+// OpenBound requires the registered service's persistent instance identity.
+// An event file from a different control store cannot be silently adopted.
+func OpenBound(path string, cfg Config, instance string) (*Store, error) {
+	if !evidence.IsHash(instance) {
+		return nil, errBinding
+	}
+	return openWithInstance(path, cfg, time.Now, instance)
+}
+
 func open(path string, cfg Config, clock func() time.Time) (*Store, error) {
+	return openWithInstance(path, cfg, clock, "")
+}
+
+func openWithInstance(path string, cfg Config, clock func() time.Time, instance string) (*Store, error) {
 	r, err := register(cfg)
 	if err != nil {
 		return nil, err
@@ -142,7 +160,7 @@ func open(path string, cfg Config, clock func() time.Time) (*Store, error) {
 	if err != nil {
 		return nil, errStorage
 	}
-	s := &Store{db: db, clock: clock}
+	s := &Store{db: db, clock: clock, instance: instance}
 	if err := s.install(r, create); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -206,11 +224,14 @@ func (s *Store) install(r registration, create bool) error {
 					return err
 				}
 			}
-			m = &manifest{Binding: r.binding, Sources: make(map[string]*progress)}
+			m = &manifest{Binding: r.binding, Instance: s.instance, Sources: make(map[string]*progress)}
 		} else {
 			existing, err := load(tx, r, now)
 			if err != nil {
 				return err
+			}
+			if existing.Instance != s.instance {
+				return errBinding
 			}
 			m = existing
 		}

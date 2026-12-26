@@ -5,6 +5,8 @@
 
 # Release dist
 dist/
+/runtime-demo/
+/runtime-exercise/
 
 # IDE
 .idea/

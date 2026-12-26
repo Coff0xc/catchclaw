@@ -8,7 +8,7 @@ CatchClaw keeps a case for each deployment. Review the running version and busin
 
 [简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-[Start the workbench](docs/enterprise/workbench-packages.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+[Start the workbench](docs/enterprise/workbench-packages.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Runtime service](docs/enterprise/runtime-service.md) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
 
 ![Synthetic case inbox with owners, missing evidence and reopened cases](examples/enterprise/workbench/overview-en.png)
 
@@ -43,6 +43,8 @@ For a quick preview, download the [single HTML case viewer](examples/enterprise/
 | Did a gateway change expose an AI service? | Compare the asset register, effective gateway revision and independent observation. [Run scheduled checks, claim an unregistered lead and follow a recurrence](docs/enterprise/dispatch.md). |
 | Which teams need to upgrade? | Use [advisories](docs/enterprise/advisory-operations.md) to separate affected, verified and unknown versions. [Reconcile the ticket](docs/enterprise/ticket-workspace.md) with each deployment. |
 | Did an agent exceed its authority? | [Replay a ¥100 approval and two ¥60 refunds](docs/enterprise/refund-review.md). Check [delegation](docs/enterprise/delegation.md), actual settlement and late revocation. |
+| Can this Agent take its next action? | [Review a proposed action before execution](docs/enterprise/preflight.md) against current authorization, effective permissions and independently confirmed prior usage. |
+| What happened across two Agent platforms? | [Follow registered task mappings](docs/enterprise/cross-platform-behavior.md) to observed calls, delegation and independent business effects. |
 | Was information delivered outside the approved scope? | Follow the [knowledge access and delivery receipts](docs/enterprise/knowledge.md) after revocation. A [separate MCP example](docs/enterprise/case-impact.md) distinguishes a configured route from an observed transfer. |
 | What changed with this tool or model? | Trace [tool changes](docs/enterprise/toolchange.md) to affected tasks, inspect [model provenance](docs/enterprise/provenance.md) and check [individual evaluation assertions](docs/enterprise/promptfoo-assertions.md). |
 | Who received the evidence? | Check [who signed for the current evidence](docs/enterprise/evidence-delivery.md) and [which action changed](docs/enterprise/advisory-delivery.md). A personal read and an acceptance of work each leave the receipt pending. |
@@ -54,6 +56,16 @@ For a quick preview, download the [single HTML case viewer](examples/enterprise/
 The English and Simplified Chinese workbench runs locally with a Go decision engine. Its exercises use synthetic data. A background process can schedule checks against configured synthetic sources while the browser is closed. Closing a ticket cannot establish a fix. The workbench does not modify customer deployments or authorize live collection.
 
 Real trials require named tenant approval and independent records. [Customer pilot #43](https://github.com/Coff0xc/catchclaw/issues/43) and [million-event performance #80](https://github.com/Coff0xc/catchclaw/issues/80) have separate criteria. The [capability audit](docs/enterprise/capability-audit.md) distinguishes tested scenarios, partial support and gaps.
+
+### Connect an event source
+
+The separate [runtime service](docs/enterprise/runtime-service.md) accepts registered source exports over local HTTP, keeps durable sequence receipts and checks proposed actions and mapped tasks. Try a ten-source synthetic round trip, including a restart, from the repository root.
+
+```sh
+go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
+```
+
+The service's limits and field integration requirements are documented in its guide. A customer control point owns actual execution and atomic quota reservation.
 
 [Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 

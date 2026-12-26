@@ -6,6 +6,8 @@ Ein Team hat den Zugriff auf einen MCP-Dienst korrigiert. Zehn Minuten später g
 
 Die Oberfläche ist auf Englisch und vereinfachtem Chinesisch verfügbar. **Verwenden Sie ausschließlich synthetische Daten.** Die Übung läuft lokal und benötigt keinen Kundenzugang. Sie ändert keine produktiven Systeme, schließt keine externen Tickets und belegt keine Abdeckung im produktiven Betrieb.
 
+Der separate [Laufzeitdienst](docs/enterprise/runtime-service.md#english) empfängt autorisierte Ereignisse, prüft geplante Aktionen und ordnet belegte Aufrufe plattformübergreifend zu. Die Anleitung enthält eine lokale synthetische Übung.
+
 ## Arbeitsbereich starten
 
 Die ZIP-Dateien beginnen mit `catchclaw-workbench-`. Darauf folgen `windows`, `darwin` (macOS) oder `linux` und die Prozessorarchitektur. Wählen Sie `amd64` für 64-Bit-Prozessoren von Intel oder AMD und `arm64` für ARM64-Geräte, etwa Macs mit Apple-Chip.

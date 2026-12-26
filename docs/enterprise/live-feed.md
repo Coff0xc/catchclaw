@@ -93,6 +93,8 @@ The host can reject a request earlier with a less specific code. The handler ret
 
 初始快照代数为 1。新提交、缺口高点变化和授权更新推进代数。跨生效和到期时刻也会改变可见代数。相同配置与已确认重投不产生新代数。发布判断前应再次检查 `Generation(ctx)` 及独立的消费者授权。读操作只在进程内记住已见时钟。重启后以最后持久提交时间为下限。
 
+集成[实时证据服务](runtime-service.md)使用 `SnapshotScoped` 按所需范围提取。发布执行前核对时使用 `SourceStates` 重新核对同范围来源状态，不必复制证据批次；元数据视图始终标记 `Complete=false`。其他连接器推送导致全局代数推进时，本范围可继续核对。The composed runtime service uses scoped extraction and a metadata-only `SourceStates` recheck at preflight publication. A separate connector's update does not invalidate the required scope.
+
 回退时先停推送，关闭宿主，保留原始导出、服务控制状态和接收库。核对最后有效回执与来源序号后再恢复，不要用旧库覆盖新提交。单机校验不能独立识别整套状态回滚、证明生产者声明真实，或提供多副本共识。这里只使用了合成数据。真实接入仍需独立授权、数据最小化和运行保障。
 
 [One local transaction](../../go/internal/enterprise/livefeed/commit.go) commits the normalized batch, receipt, identity indexes and progress. A gap records only the highest skipped sequence. The skipped payload is neither buffered nor acknowledged. Increase the source grant generation for rotation, renewal or revocation. Active replacements require unused credentials. Revocation may retain the previous digest. Reauthorization restores visibility to the registered source history without resetting sequence numbers.
