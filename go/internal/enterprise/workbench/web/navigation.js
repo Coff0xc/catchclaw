@@ -24,6 +24,7 @@ const navPaths = {
   handoff:"M4 5h16M4 12h16M4 19h16M8 3v18m8-18v18",
   rehearsal:"M3 12a9 9 0 1 0 2-6.2M3 3v6h6m1 0v6m4-6v6",
   toolchange:"M4 6h15m-5-4 5 4-5 4M20 18H5l5-4m-5 4 5 4",
+  calibration:"M3 4v16h18M7 16V9m5 7V4m5 12v-5",
   regression:"M5 20V4h14v16H5M8 8h8M8 12l2 2 5-4M8 17h6",
   ticket:"M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v3m0 3v2m0 3v3",
   usage:"M4 20V9l5 3 5-7 6 4v11zM4 16h16",
@@ -75,6 +76,7 @@ const routeHints={
   priority:"priority impact order sensitive missing compensation P1 P2 P3 P4 优先级 关键 加急 敏感 补偿 处置顺序",
   handoff:"compare pilot owner receipt handoff hours efficiency time MCP 交接 试点 误归 对照 人工 耗时",
   rehearsal:"recovery drill outage 恢复 演练 断流",
+  calibration:"comparison calibration scorer false allow multilingual drift workflow 评测对比 评分器 校准 误放行 样本",
   regression:"evaluation languages tests regression 多语言 回归 评测",
   usage:"cost budget token models expense invoice 费用 结算 预算 账单",
   audit:"audit trail log receipt export 操作日志 审计 回执 交付"

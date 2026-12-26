@@ -242,6 +242,10 @@ function regressionPage(data) {
   }
   show(r.baselines[0]);
   header.append(box);
+  const paired=make("p",copy("To compare two workflows, open the separate paired exercise. It uses its own inputs. ",
+    "如需比较两条流程，请打开单独的配对练习。该练习使用独立输入。"),"muted");
+  paired.append(link(reportViews.get("calibration").title(),"#calibration","case-link"));
+  header.append(paired);
   wrap.append(header);
   if (replay && r.replay.mode!=="replay") wrap.append(replay);
   wrap.append(samples);

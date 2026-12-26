@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"strings"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/calibration"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crmreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/delegation"
@@ -69,6 +70,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 		rehearsalSignals(r, emit)
 	case regression.Report:
 		regressionSignals(r, emit)
+	case calibration.Report:
+		calibrationSignals(r, emit)
 	case usage.Report:
 		usageSignals(r, emit)
 	}
