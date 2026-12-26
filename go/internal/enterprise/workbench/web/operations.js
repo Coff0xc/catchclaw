@@ -44,6 +44,7 @@ async function localRequest(path, init = {}) {
     return value;
   }
   return {ok: response.ok, status: response.status, json: () => read("json"),
+    ticketRevision: response.headers.get("X-CatchClaw-Ticket-Revision"),
     text: () => read("text"), blob: () => read("blob")};
 }
 

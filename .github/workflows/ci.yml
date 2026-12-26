@@ -182,6 +182,9 @@ jobs:
       - name: Exercise durable ticket handoffs across independent restarts
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeTicketQueue$' ./cmd/ticket-queue
 
+      - name: Match a recorded handoff to the current authorized case
+        run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeTicketWorkspace$' ./internal/enterprise/workbench
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail

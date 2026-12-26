@@ -31,6 +31,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	open := set.Bool("open", false, "Open the local workbench in your default browser")
 	port := set.Int("port", 0, "Loopback port (0 selects a free port)")
 	state := set.String("state", "", "Optional local data directory (default keeps data in memory)")
+	queue := set.String("ticket-queue", "", "Read-only comparison with an initialized local synthetic ticket queue / 核对本机合成发件箱")
 	policy := set.String("access", "", "Path to a scoped local access policy")
 	initPath := set.String("init-access", "", "Create a new example access policy and print temporary tokens once")
 	tenant := set.String("tenant", "example-enterprise", "Tenant for --init-access")
@@ -50,6 +51,9 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	}
 	if *open && (*initPath != "" || *check) {
 		return errors.New("--open requires a browser session")
+	}
+	if err := validateTicketDirectories(set, *state, *queue, *initPath, *dir); err != nil {
+		return err
 	}
 	analyzing, invalid := false, false
 	set.Visit(func(f *flag.Flag) {
@@ -93,6 +97,14 @@ func Run(args []string, output, diagnostics io.Writer) error {
 		s, err := newSession(*state, *policy)
 		if err != nil {
 			return err
+		}
+		if *queue != "" {
+			if err := s.attachTicketQueue(*queue); err != nil {
+				if s.ticketQueue == nil {
+					return errors.Join(err, s.close())
+				}
+				_, _ = fmt.Fprintln(diagnostics, "Ticket queue unavailable. Check the registered exercise and restart. / 本机发件箱不可用，请核对后重启。")
+			}
 		}
 		return errors.Join(serveRiskWorkbench(s.handler, *port, output, s.schedule, *open, diagnostics), s.close())
 	}

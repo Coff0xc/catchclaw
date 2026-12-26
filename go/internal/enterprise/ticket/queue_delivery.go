@@ -24,6 +24,18 @@ type receipt struct {
 	At time.Time `json:"received_at"`
 }
 
+func deliveryReference(instance, itemID, approval, recipient string) (string, error) {
+	return evidence.HashValue([4]string{instance, itemID, approval, recipient})
+}
+
+func receiptReference(instance string, m Message, now time.Time) (string, error) {
+	return evidence.HashValue(struct {
+		Instance string
+		Envelope Message
+		At       time.Time
+	}{instance, m, now})
+}
+
 type receiverData struct {
 	Instance string
 	Receipts map[string]receipt
@@ -105,7 +117,7 @@ func (s *queueData) reserve(request string, limit int) (sendBatch, error) {
 		if item.Status != "approved" || !s.mayTransfer(item) {
 			continue
 		}
-		id, err := evidence.HashValue([4]string{s.Instance, item.Assignment.ItemID, item.ApprovalID, item.Recipient})
+		id, err := deliveryReference(s.Instance, item.Assignment.ItemID, item.ApprovalID, item.Recipient)
 		if err != nil {
 			return sendBatch{}, err
 		}
@@ -186,11 +198,7 @@ func acceptMessage(db *bolt.DB, instance string, m Message, now time.Time) error
 			}
 			return nil
 		}
-		digest, err := evidence.HashValue(struct {
-			Instance string
-			Envelope Message
-			At       time.Time
-		}{r.Instance, m, now})
+		digest, err := receiptReference(r.Instance, m, now)
 		if err != nil {
 			return err
 		}

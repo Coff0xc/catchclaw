@@ -87,6 +87,18 @@ func (s *session) ticketCurrent(res http.ResponseWriter, req *http.Request) {
 	case s.read().head != w.head:
 		http.Error(res, "workspace changed, retry the comparison", http.StatusConflict)
 	default:
+		if s.ticketQueue != nil {
+			revision, err := s.ticketViewRevision(w, actor(req), raw)
+			if err != nil {
+				http.Error(res, "ticket comparison unavailable", http.StatusInternalServerError)
+				return
+			}
+			if req.Pattern == "POST /api/tickets/queue" || req.Pattern == "POST /api/tickets/handoff" {
+				s.compareTicketQueue(res, req, raw, r, w.head, revision)
+				return
+			}
+			res.Header().Set(ticketRevisionHeader, revision)
+		}
 		writeJSON(res, r)
 	}
 }

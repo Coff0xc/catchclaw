@@ -66,6 +66,10 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/tickets/example/{scenario}", evidenceAccess, s.ticketExample)
 		api("GET /api/tickets/template/{scenario}", evidenceAccess, s.ticketTemplate)
 		api("POST /api/tickets/current", evidenceAccess, s.ticketCurrent)
+		if s.ticketQueue != nil {
+			api("POST /api/tickets/queue", evidenceAccess, s.ticketCurrent)
+			api("POST /api/tickets/handoff", manage, s.ticketCurrent)
+		}
 		api("GET /api/triage", readCases, s.searchTriage)
 		api("POST /api/triage", readCases, s.searchTriage)
 		api("GET /api/session", readCases, func(res http.ResponseWriter, req *http.Request) {
