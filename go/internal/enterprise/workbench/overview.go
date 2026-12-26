@@ -35,6 +35,10 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 	}
 	s.mu.RLock()
 	w := s.current
+	var auth deliveryAuthority
+	if p.can(manage) {
+		auth = s.deliveryAuthorityLocked(time.Now().UTC())
+	}
 	var checks *checkView
 	if s.checks != nil {
 		v := s.checkViewLocked()
@@ -57,7 +61,7 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 		if o.Coverage != nil {
 			_, o.Coverage.Recheck = s.recheckSource(w)
 		}
-		o.Delivery = s.access.deliveryAuthority().summary(w, p)
+		o.Delivery = auth.summary(w, p)
 		o.Exercises = s.exercises(w)
 	}
 	if w.inbox.last.Revision != 0 {

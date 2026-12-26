@@ -147,7 +147,9 @@ function inputField(label, value, type = "text") {
 
 function assignmentInfo(c, item) {
   if (item.round && item.round !== c.lifecycle?.round) return copy("Reassign for this round", "新一轮待重新分派");
-  if (Date.parse(item.due_at) <= Date.now()) return copy("Overdue", "已逾期");
+  const owner=c.delivery?.owner;
+  if (owner && !owner.current) return copy("Previous assignment","上次分派");
+  if (owner ? owner.repair_overdue : Date.parse(item.due_at) <= Date.now()) return copy("Overdue", "已逾期");
   return item.status === "acknowledged" ? copy("Acknowledged", "已接手") : copy("Assigned", "已分派");
 }
 
@@ -158,7 +160,25 @@ function deliveryDetail(d) {
   const read=d.read?copy("Read by you","你已读"):copy("Unread by you","你未读");
   const assigned=d.accepted?copy("Assignment accepted","已确认接手"):copy("Assignment not accepted","未确认接手");
   box.append(make("small",read+" · "+assigned));
-  if (["assigned","stale","opened"].includes(d.state)) {
+  if (d.owner) {
+    const o=d.owner;
+    box.dataset.owner=d.state;
+    box.append(attributes([
+      [o.on_call?copy("Named backup","指定替补"):copy("Designated recipient","指定签收人"),o.recipient || copy("Check authority","待核对授权")],
+      [copy("Owner receipt due","责任人签收时限"),o.due_at?time(o.due_at):strings[lang].notRecorded],
+      [copy("Remediation due","处置期限"),o.repair_due_at?time(o.repair_due_at):strings[lang].notRecorded]
+    ]));
+    let hint=copy("Check the active task, evidence and authorization before assigning this case.","请先核对当前任务、依据和授权，再分派案件。");
+    if (d.state==="received") hint=copy("The owner timer has stopped. Remediation, independent verification and follow-up are still tracked separately.",
+      "签收计时已停止。处置、独立复核和随访仍需分别跟进。");
+    else if (o.current && d.accepted) hint=copy("The designated recipient must open Handoff summary and confirm this evidence.",
+      "已接手。请指定签收人打开「交接摘要」核对并确认收到本轮依据。");
+    else if (o.current) hint=copy("The designated recipient must acknowledge the assignment before reviewing the evidence.",
+      "请指定签收人先确认接手，再核对交接摘要。");
+    else if (o.recipient) hint=copy("Assign this check to the registered recipient. A prior receipt cannot be reused.",
+      "请将本轮检查分派给登记的签收人。先前回执不能沿用。");
+    box.append(make("p",hint),link(copy("Review owner timers","查看签收时限"),"#checks","case-link"));
+  } else if (["assigned","stale","opened"].includes(d.state)) {
     box.append(make("p",copy("Open Handoff summary to confirm receipt of this evidence. The work decision stays separate.",
       "打开「交接摘要」核对依据并确认收到。确认回执不会改变案件判断。")));
   }
@@ -182,11 +202,12 @@ function handoffPanel(c) {
   p.classList.add("handoff");
   if (c.delivery) p.append(deliveryDetail(c.delivery));
   const current = c.handoffs?.[0];
+  const owner=c.delivery?.owner;
   if (current) {
     p.append(attributes([[copy("Assignee", "接手人"), current.assignee], [copy("Handoff", "进度"), assignmentInfo(c, current)],
-      [copy("Due", "到期"), time(current.due_at)], [copy("Reference", "交接编号"), current.reference]]));
+      [owner?copy("Remediation due","处置期限"):copy("Due", "到期"), time(current.due_at)], [copy("Reference", "交接编号"), current.reference]]));
   }
-  if (permitted("operate")) {
+  if (permitted("operate") && (!owner || owner.can_accept || (owner.can_assign && !owner.current))) {
     const form = make("div", undefined, "handoff-controls");
     const title = copy("Assignee ID", "接手人 ID");
     const assignee = workspace.protected ? selectFilter(title, (workspace.assignees || []).map(n => [n, n])) :
@@ -194,6 +215,10 @@ function handoffPanel(c) {
     if (workspace.protected) {
       assignee.field.required = true;
       assignee.field.value = workspace.assignees?.includes(current?.assignee) ? current.assignee : workspace.actor.name;
+      if (owner) {
+        assignee.field.value=owner.recipient || "";
+        assignee.field.disabled=true;
+      }
     }
     const due = inputField(copy("Due in hours", "处置时限（小时）"), 24, "number");
     due.field.min = 1;
@@ -208,7 +233,7 @@ function handoffPanel(c) {
       const cmd = {action, reference: ref.field.value.trim(), version: current?.version || 0};
       if (action === "assign") {
         cmd.assignee = assignee.field.value.trim();
-        cmd.due_at = new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
+        cmd.due_at = owner?.repair_due_at || new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
       }
       busy = true;
       const generation = accessGeneration;
@@ -221,8 +246,13 @@ function handoffPanel(c) {
         response.textContent = error.message;
       } finally { if (generation === accessGeneration) busy = false; }
     }
-    form.append(assignee.wrap, due.wrap, ref.wrap, button(current ? copy("Reassign", "改派") : copy("Assign", "分派"), () => save("assign"), true));
-    if (current?.status === "assigned" && current.round === c.lifecycle?.round && (!workspace.protected || current.assignee === workspace.actor.name)) {
+    if (!owner?.can_accept) {
+      form.append(assignee.wrap);
+      if (!owner?.repair_due_at) form.append(due.wrap);
+    }
+    form.append(ref.wrap);
+    if (!owner?.can_accept) form.append(button(current ? copy("Reassign", "改派") : copy("Assign", "分派"), () => save("assign"), true));
+    if (owner ? owner.can_accept : current?.status === "assigned" && current.round === c.lifecycle?.round && (!workspace.protected || current.assignee === workspace.actor.name)) {
       form.append(button(copy("Acknowledge", "确认接手"), () => save("acknowledge")));
     }
     p.append(form, response);
@@ -261,7 +291,7 @@ function auditPage(log,status) {
     const row = grid.body.insertRow();
     row.insertCell().textContent = time(item.at.replace(/\.\d+Z$/, "Z"));
     row.insertCell().textContent = item.actor + " · " + item.role;
-    const receipt=item.action==="acknowledge" && item.target==="evidence-receipt/v1";
+    const receipt=item.action==="acknowledge" && ["evidence-receipt/v1","evidence-receipt/v2"].includes(item.target);
     row.insertCell().textContent = receipt ? copy("Confirmed evidence receipt","确认收到本轮依据") : Object.hasOwn(delivery,item.action) ? delivery[item.action] : copy(item.action,names[item.action] || item.action);
     row.insertCell().textContent = item.target || "+" + (item.added || 0);
     const c = workspace.cases.find(c => c.id === item.case_id);

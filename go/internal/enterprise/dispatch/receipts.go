@@ -107,12 +107,14 @@ func (d *ingressSource) supplement(s *state, t Task, in Receipt) (Task, error) {
 	if next.CaseID != t.CaseID {
 		return Task{}, errors.New("receipt changed the case identity")
 	}
+	var result any = r
 	if v.CaseID != "" {
-		err = s.publish(v)
-	} else {
-		err = s.publish(r)
+		result = v
 	}
-	return next, err
+	if err := s.bindResult(&next, result); err != nil {
+		return Task{}, err
+	}
+	return next, s.publish(result)
 }
 
 func (d *ingressSource) accept(s *state, in *Receipt, now time.Time) error {

@@ -34,6 +34,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	queue := set.String("ticket-queue", "", "Read-only comparison with an initialized local synthetic ticket queue / 核对本机合成发件箱")
 	policy := set.String("access", "", "Path to a scoped local access policy")
 	initPath := set.String("init-access", "", "Create a new example access policy and print temporary tokens once")
+	ownerDemo := set.String("owner-demo", "", "With --init-access only, register support-mcp for local protected receipt / 仅在初始化时登记本机合成签收")
 	tenant := set.String("tenant", "example-enterprise", "Tenant for --init-access")
 	region := set.String("region", "eu-demo", "Region for --init-access")
 	environment := set.String("environment", "prod-sim", "Environment for --init-access")
@@ -51,6 +52,11 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	}
 	if *open && (*initPath != "" || *check) {
 		return errors.New("--open requires a browser session")
+	}
+	ownerSetup := false
+	set.Visit(func(f *flag.Flag) { ownerSetup = ownerSetup || f.Name == "owner-demo" })
+	if ownerSetup && (*initPath == "" || *ownerDemo != ownerDemoSubject) {
+		return errors.New("--owner-demo support-mcp requires --init-access")
 	}
 	if err := validateTicketDirectories(set, *state, *queue, *initPath, *dir); err != nil {
 		return err
@@ -78,7 +84,11 @@ func Run(args []string, output, diagnostics io.Writer) error {
 		if *policy != "" || *dir != "" || *state != "" || *check || *port != 0 {
 			return errors.New("--init-access must run separately")
 		}
-		return initializeAccess(*initPath, boundary{*tenant, *region, *environment}, output)
+		scope := boundary{*tenant, *region, *environment}
+		if ownerSetup {
+			return initializePolicy(*initPath, scope, output, true)
+		}
+		return initializeAccess(*initPath, scope, output)
 	}
 	flags := false
 	set.Visit(func(f *flag.Flag) {

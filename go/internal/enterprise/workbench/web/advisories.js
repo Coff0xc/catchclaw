@@ -44,7 +44,9 @@ function briefButton(id) {
             requireCurrentAccess(generation);
             await submit("/api/cases/"+id+"/receipt",JSON.stringify({revision:data.confirmation.revision}));
             requireCurrentAccess(generation);
-            result.textContent=deliveryStatus(data.confirmation.exercise?"exercise":"received");
+            result.textContent=data.confirmation.owner ?
+              copy("Receipt recorded for this check. Repair and follow-up remain separate.","本轮检查已签收。处置和随访仍需分别完成。") :
+              deliveryStatus(data.confirmation.exercise?"exercise":"received");
             confirm.dataset.confirmed="true";
           } catch {
             result.textContent=copy("Reopen the summary and check the assignment and authorization.",
@@ -55,7 +57,11 @@ function briefButton(id) {
         actions.append(confirm);
       }
       actions.append(button(copy("Done","完成"),()=>dialog.close()),result);
-      dialog.append(make("h2",title),make("p",copy("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。"),"muted"),text,actions);
+      const instruction=data.confirmation?.owner ?
+        copy("Confirm only after checking this evidence. This stops the owner timer for this local check. It does not verify a repair or close the case.",
+          "请核对本轮依据后签收。签收只停止本机这一项的责任人计时，修复仍需独立复核，案件不会自动关闭。") :
+        copy("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。");
+      dialog.append(make("h2",title),make("p",instruction,"muted"),text,actions);
       dialog.onclose=async()=>{
         const current=trigger.isConnected && generation===accessGeneration;
         dialog.remove();

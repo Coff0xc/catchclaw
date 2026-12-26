@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
@@ -19,6 +20,9 @@ const identityStoreSchema = "catchclaw.identity-workspace/v1"
 // opening this database and treating local recovery grants as logins.
 func (a accessControl) workspaceHeader(head string, sequence uint64) workspaceHeader {
 	h := workspaceHeader{Schema: storeSchema, Scope: a.scope, Head: head, Sequence: sequence}
+	if a.ownerRealm != "" {
+		h.Schema, h.Realm, h.ReceiptEpoch = ownerStoreSchema, a.ownerRealm, a.ownerEpoch()
+	}
 	if a.directory != nil {
 		h.Schema, h.Realm = identityStoreSchema, a.directory.Realm()
 		v := a.directory.Version()
@@ -28,6 +32,12 @@ func (a accessControl) workspaceHeader(head string, sequence uint64) workspaceHe
 }
 
 func (h workspaceHeader) validSchema() bool {
+	if h.Schema == ownerStoreSchema {
+		return auditHash(h.Realm) && auditHash(h.ReceiptEpoch) && h.ReceiptEpoch != h.Realm && h.Directory == nil
+	}
+	if h.ReceiptEpoch != "" {
+		return false
+	}
 	return h.Schema == storeSchema && h.Realm == "" && h.Directory == nil || h.Schema == identityStoreSchema && evidence.IsHash(h.Realm) && validDirectoryVersion(h.Directory)
 }
 
@@ -37,7 +47,10 @@ func (h workspaceHeader) matchesIdentity(a accessControl) bool {
 }
 
 func openAccess(path string, policy accessPolicy) (accessControl, error) {
-	a := accessControl{path: path, scope: policy.Scope, identityFile: policy.Identity}
+	a := accessControl{path: path, scope: policy.Scope, identityFile: policy.Identity, ownerRealm: policy.OwnerRealm}
+	if a.ownerRealm != "" {
+		a.epoch = new(atomic.Pointer[string])
+	}
 	if a.identityFile == "" {
 		return a, nil
 	}

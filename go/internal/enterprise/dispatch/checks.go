@@ -44,7 +44,9 @@ func (d *ingressSource) evaluate(s *state, _ time.Time) ([]Task, error) {
 			return nil, err
 		}
 		prior := old[t.CaseID]
+		var result any = report
 		if v.CaseID != "" {
+			result = v
 			// Preserve the original repair and every materially new finding.
 			// A periodic replay still records its own coverage and receipts.
 			if s.Phase == phaseRepair || prior.Decision != t.Decision || t.Decision != "ready_to_close" {
@@ -58,9 +60,13 @@ func (d *ingressSource) evaluate(s *state, _ time.Time) ([]Task, error) {
 		} else if s.Phase != phaseDiscovery && prior.Decision != t.Decision {
 			one := report
 			one.Findings = []perimeter.Finding{f}
+			result = one
 			if err := s.publish(one); err != nil {
 				return nil, err
 			}
+		}
+		if err := s.bindResult(&t, result); err != nil {
+			return nil, err
 		}
 		if in, ok := s.Submitted[t.CaseID]; ok && in.Grant == s.Grant && in.Revision == t.Revision && in.KnownAt.After(q.At) && pendingExternal(t) {
 			t, err = d.supplement(s, t, in)

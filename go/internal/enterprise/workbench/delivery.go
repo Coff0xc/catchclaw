@@ -18,7 +18,7 @@ func (s *session) canPublishConfirmation(r change, p principal) bool {
 	if !ok || r.Confirmation == nil {
 		return false
 	}
-	auth := s.access.deliveryAuthority()
+	auth := s.deliveryAuthorityLocked(time.Now().UTC())
 	v := auth.recipient(w, w.byID[r.CaseID], p, brief)
 	if v == nil || *v != *r.Confirmation {
 		return false
@@ -26,6 +26,9 @@ func (s *session) canPublishConfirmation(r change, p principal) bool {
 	trail := w.inbox.delivery[r.CaseID]
 	if r.Action == "acknowledge" && (trail.opened.Revision != v.Revision || trail.opened.Actor != p.Name || trail.receipt.Revision == v.Revision) {
 		return false
+	}
+	if s.access.ownerCase(r.CaseID) {
+		return p.lease != nil && p.lease.subject == r.OwnerSubject && s.access.current(p)
 	}
 	return s.access.currentBinding(p, brief.Assignee, auth.operators[brief.Assignee])
 }
@@ -58,7 +61,7 @@ func (s *session) confirmDelivery(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	brief, ok := w.brief(id)
-	auth := s.access.deliveryAuthority()
+	auth := s.deliveryAuthorityLocked(time.Now().UTC())
 	v := auth.recipient(w, c, p, brief)
 	trail := w.inbox.delivery[id]
 	if !ok || v == nil || cmd.Revision != v.Revision || trail.opened.Actor != p.Name ||
@@ -69,6 +72,9 @@ func (s *session) confirmDelivery(res http.ResponseWriter, req *http.Request) {
 	if trail.receipt.Revision != v.Revision {
 		r := logChange(p, "acknowledge", id, "evidence-receipt/v1")
 		r.Confirmation = v
+		if s.access.ownerCase(id) {
+			r.Target, r.OwnerSubject = ownerReceiptTarget, p.lease.subject
+		}
 		if err := s.commit(w, r); err != nil {
 			http.Error(res, err.Error(), http.StatusInternalServerError)
 			return
@@ -78,19 +84,20 @@ func (s *session) confirmDelivery(res http.ResponseWriter, req *http.Request) {
 }
 
 type deliveryRow struct {
-	ID              string    `json:"id"`
-	State           string    `json:"state"`
-	Read            bool      `json:"read"`
-	Accepted        bool      `json:"accepted"`
-	Observed        time.Time `json:"observed_at,omitzero"`
-	KnownAt         time.Time `json:"known_at,omitzero"`
-	Published       time.Time `json:"published_at,omitzero"`
-	Assigned        time.Time `json:"assigned_at,omitzero"`
-	Opened          time.Time `json:"opened_at,omitzero"`
-	Received        time.Time `json:"received_at,omitzero"`
-	Previous        time.Time `json:"previous_receipt_at,omitzero"`
-	Elapsed         *int64    `json:"elapsed_ms,omitempty"`
-	ObservedElapsed *int64    `json:"observed_elapsed_ms,omitempty"`
+	Owner           *ownerView `json:"owner,omitempty"`
+	ID              string     `json:"id"`
+	State           string     `json:"state"`
+	Read            bool       `json:"read"`
+	Accepted        bool       `json:"accepted"`
+	Observed        time.Time  `json:"observed_at,omitzero"`
+	KnownAt         time.Time  `json:"known_at,omitzero"`
+	Published       time.Time  `json:"published_at,omitzero"`
+	Assigned        time.Time  `json:"assigned_at,omitzero"`
+	Opened          time.Time  `json:"opened_at,omitzero"`
+	Received        time.Time  `json:"received_at,omitzero"`
+	Previous        time.Time  `json:"previous_receipt_at,omitzero"`
+	Elapsed         *int64     `json:"elapsed_ms,omitempty"`
+	ObservedElapsed *int64     `json:"observed_elapsed_ms,omitempty"`
 }
 
 func deliveryDelay(start, end time.Time) *int64 {
@@ -119,12 +126,13 @@ func (a deliveryAuthority) row(w snapshot, c *Case, p principal) *deliveryRow {
 		Read: change.Revision > 0 && w.inbox.seen[reader{p.Name, p.Role}][c.ID] == change.Revision}
 	trail := w.inbox.delivery[c.ID]
 	row.Previous = trail.receipt.Stamp.At
+	row.Owner = a.ownerView(w, c, p)
 	item, active := w.currentHandoff(c)
 	if !active {
 		return row
 	}
 	row.Assigned = trail.assigned.At
-	row.Accepted = item.Status == "acknowledged"
+	row.Accepted = item.Status == "acknowledged" && (row.Owner == nil || row.Owner.Current)
 	brief, _ := w.brief(c.ID)
 	binding, reason := a.authorize(w, c, brief)
 	if binding == nil {
@@ -155,7 +163,7 @@ func (a deliveryAuthority) row(w snapshot, c *Case, p principal) *deliveryRow {
 		return row
 	}
 	row.Elapsed = deliveryDelay(row.Published, row.Received)
-	if !row.Observed.After(row.Published) && !row.Observed.After(row.KnownAt) {
+	if row.Owner == nil && !row.Observed.After(row.Published) && !row.Observed.After(row.KnownAt) {
 		row.ObservedElapsed = deliveryDelay(row.Observed, row.Received)
 	}
 	return row

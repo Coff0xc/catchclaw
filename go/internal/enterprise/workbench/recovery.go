@@ -179,7 +179,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	defer os.Remove(stage)
 	defer os.Remove(filepath.Join(stage, localJournalFile))
 	defer os.Remove(filepath.Join(stage, recoveryFile))
-	result, published, err := verifyRecovery(stage, guard, blocks, raw)
+	result, published, err := verifyRecovery(stage, guard, blocks, raw, r.Action == residency.Restore)
 	if err != nil {
 		return recoveryReport{}, errRecoveryInvalid
 	}
@@ -190,8 +190,8 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 			return recoveryReport{}, errRecoveryWrite
 		}
 	} else if r.Action == residency.Restore && !bytes.Equal(raw, published) {
-		// Keep the independently supplied source digest. A newer directory
-		// changes only the authority floor of the restored logical image.
+		// Preserve the verified source digest separately from a new directory
+		// floor or the new owner's workspace epoch in the restored header.
 		result.RestoredDigest, result.RestoredBytes = evidence.HashBytes(published), len(published)
 	}
 	after, err := r.sourceInfo(input)
@@ -267,7 +267,7 @@ func (s recoverySource) authorize() (recoveryGuard, error) {
 				directory = a.directory.Version()
 			}
 			p := u.principal
-			p.lease = &accessLease{digest: digest, scope: s.Scope, expires: u.Expires}
+			p.lease = &accessLease{digest: digest, subject: u.SubjectRef, scope: s.Scope, expires: u.Expires}
 			return recoveryGuard{realm: realm, binding: binding, directory: directory, source: s, caller: p, modified: modified, token: token, policy: policy}, nil
 		}
 	}
@@ -285,7 +285,7 @@ func (g recoveryGuard) current() bool {
 	if g.realm != "" {
 		return now.policy.Identity == g.policy.Identity && g.designation.current()
 	}
-	return (accessControl{path: g.source.Access, scope: g.source.Scope}).current(g.caller) && g.designation.current()
+	return (accessControl{path: g.source.Access, scope: g.source.Scope, ownerRealm: g.policy.OwnerRealm}).current(g.caller) && g.designation.current()
 }
 
 func (g recoveryGuard) containsSecrets(raw []byte) bool {

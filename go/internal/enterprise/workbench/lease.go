@@ -14,6 +14,7 @@ import (
 // Neither the principal nor the journal serializes this unexported field.
 // The original bearer token is never retained here.
 type accessLease struct {
+	subject   string
 	federated bool
 	digest    string
 	expires   time.Time
@@ -75,7 +76,7 @@ func (a accessControl) operatorRevisions() map[string]string {
 		return nil
 	}
 	p, modified, err := a.versionedPolicy()
-	if err != nil || p.Identity != "" {
+	if err != nil || p.Identity != "" || p.OwnerRealm != a.ownerRealm {
 		return nil
 	}
 	return localOperatorRevisions(p, modified, time.Now())
@@ -110,7 +111,7 @@ func (a accessControl) currentBinding(p principal, assignee, revision string) bo
 	} else {
 		policy, err = readPolicy(a.path)
 	}
-	if err != nil || policy.Scope != l.scope || policy.Identity != "" || l.federated {
+	if err != nil || policy.Scope != l.scope || policy.Identity != "" || policy.OwnerRealm != a.ownerRealm || l.federated {
 		return false
 	}
 	select {
@@ -126,7 +127,7 @@ func (a accessControl) currentBinding(p principal, assignee, revision string) bo
 		return false
 	}
 	return now.Before(l.expires) && slices.ContainsFunc(policy.Users, func(u credential) bool {
-		return u.Digest == l.digest && u.Name == p.Name && u.Role == p.Role && !u.Revoked && now.Before(u.Expires)
+		return u.Digest == l.digest && u.SubjectRef == l.subject && u.Name == p.Name && u.Role == p.Role && !u.Revoked && now.Before(u.Expires)
 	})
 }
 
@@ -167,6 +168,9 @@ func (s *session) canPublish(record change) bool {
 		return record.Action == "dispatch" && record.Target == "periodic" && s.activeTimer(p)
 	}
 	if record.Assignment != nil {
+		if s.access.ownerCase(record.CaseID) {
+			return s.canPublishOwnerAssignment(record, p)
+		}
 		return s.access.currentAssignment(p, record.Assignment.Assignee)
 	}
 	if e := record.Exception; e != nil {

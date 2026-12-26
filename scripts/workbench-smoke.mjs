@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Node 24+, no npm modules. Each run owns its workspaces, browser and ports.
 import assert from "node:assert/strict";
+import { ownerJourney } from "./workbench-owner.mjs";
 import { queueJourney } from "./workbench-queue.mjs";
 import { continuityJourney } from "./workbench-continuity.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
@@ -17,10 +18,10 @@ import { parseArgs } from "node:util";
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
-  "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "owner-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --owner-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -69,10 +70,10 @@ function redact(message) {
   for (const value of sensitive) message=message.replaceAll(value,"[redacted]");
   return message.replace(/Bearer\s+\S+/gi,"[redacted]").slice(0,400);
 }
-function issueLocalTokens(policy) {
+function issueLocalTokens(policy,...preset) {
   // Stdout contains disposable secrets. Do not serialize it, including in failures.
   try {
-    const {tokens}=JSON.parse(execFileSync(binary,[...prefix,"--init-access",policy],
+    const {tokens}=JSON.parse(execFileSync(binary,[...prefix,"--init-access",policy,...preset],
       {...spawnOptions,encoding:"utf8",timeout:15000,stdio:["ignore","pipe","pipe"]}));
     for (const role of ["operator","admin","viewer","reviewer"]) {
       assert(typeof tokens[role]==="string" && tokens[role].length>=26);
@@ -1879,6 +1880,7 @@ try {
   await openBrowser();
   const queue=()=>queueJourney({executable:options["ticket-bin"],runtime,root,browser,stage,serve,leave,js,until,
     navigate,wait,click,exists,rows,api,measure,report});
+  const owners=()=>ownerJourney({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,report});
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
     matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
@@ -1886,6 +1888,7 @@ try {
   else if(options["keyboard-only"]) await keyboard();
   else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
   else if(options["queue-only"]) await queue();
+  else if(options["owner-only"]) await owners();
   else if(options["continuity-only"]) await continuity();
   else if(options["draft-only"]) await draftReview();
   else {
@@ -1900,6 +1903,7 @@ try {
       await investigations();
       await pairedImpact();
       await continuity();
+      await owners();
       await portable();
       await usage();
       await crm();

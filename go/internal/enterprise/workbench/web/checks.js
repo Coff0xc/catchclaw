@@ -261,6 +261,27 @@ function claimedGatewayPanel(v, task, canEdit, apply, notice) {
   return p;
 }
 
+function ownerDeliveryPanel(d) {
+  const p=panel(copy("Owner receipts this round","本轮责任人签收"));
+  p.dataset.ownerReceipts="true";
+  p.append(statCards([
+    [copy("Received / assigned","已签收 / 应签收"),d.confirmed+" / "+d.total],
+    [copy("Waiting / unmapped","待签收 / 未映射"),d.pending+" / "+d.unmapped],
+    [copy("Still waiting / due","到期未签 / 已到期"),d.due_pending+" / "+d.due],
+    [copy("Redirected / signed late","已转派 / 逾期签收"),d.escalated+" / "+d.late]
+  ]));
+  p.append(make("p",copy(
+    "Source replies document evidence. Only the designated recipient can stop an owner timer. The repair deadline, independent verification and follow-up stay separate.",
+    "来源回执只记录取证。指定责任人签收才会停止本轮签收计时。处置期限、独立复核和随访分别跟进。")));
+  const t=d.from_first_local_observation;
+  const elapsed=t?copy("First seen locally to receipt","本机首次观测至签收")+" · "+t.samples+copy(" timed"," 项可计时")+" · "+
+    copy("median ","中位数 ")+t.median_ms+" ms · P90 "+t.p90_ms+" ms":copy("No comparable interval yet","暂无可比较时长");
+  p.append(make("small",elapsed+" · "+copy("Unverified time ","时间不可核 ")+d.unknown_time+" · "+copy(
+    "Simulated source time is separate from the local clock. This cannot measure customer response time.",
+    "合成来源和本机时钟分开记录，无法推断客户实际响应时长。"),"muted"));
+  return p;
+}
+
 function checkPage(v) {
   if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
@@ -371,6 +392,7 @@ function checkPage(v) {
   plan.append(detail);
   wrap.append(plan);
   if (v.round) wrap.append(statCards([[copy("Verified / in scope","已核实 / 应查"),count.verified+" / "+count.total],[t.open,count.confirmed],[t.pending,count.pending],[copy("Overdue","逾期"),count.overdue]]));
+  if (v.owner_delivery?.total) wrap.append(ownerDeliveryPanel(v.owner_delivery));
   if (v.tasks?.length) {
     const p=panel(copy("Current assignments","本轮派发"));
     p.append(make("p",copy("A task reflects this check window. Its linked case also includes later imports and earlier rounds.","任务只体现本次检查窗口。关联案件还包括其他轮次与后续导入。"),"muted"));
@@ -388,7 +410,18 @@ function checkPage(v) {
         for(const ref of r.observations||[])proof.append(make("code",ref));
       }
       const operations=make("div",undefined,"task-actions");
-      if (canEdit && ["assigned","needs_evidence"].includes(task.status)) operations.append(action(copy("Send to on-call","转交值班"),"reassign",{task_id:task.id,reason:"manual-handoff"}));
+      const receipt=v.owner_delivery?.rows?.[task.id];
+      if (receipt?.protected) {
+        operations.dataset.ownerTask=receipt.state;
+        if (id) operations.append(link(copy("Review handoff","核对交接"),"#case/"+id,"case-link"));
+        const redirect=(title,code)=>{
+          const control=action(title,"reassign",{task_id:task.id,reason:code});
+          control.dataset.redirect=code;
+          operations.append(control);
+        };
+        if (canEdit && receipt.can_decline) redirect(copy("Decline and redirect","拒收并转派"),"declined");
+        if (canEdit && receipt.can_redirect) redirect(copy("Recipient absent","离岗转派"),"absent");
+      } else if (canEdit && ["assigned","needs_evidence"].includes(task.status)) operations.append(action(copy("Send to on-call","转交值班"),"reassign",{task_id:task.id,reason:"manual-handoff"}));
       if (canEdit && task.subject==="unobserved-mcp" && v.phase==="discovery" && task.decision==="needs_evidence") {
         operations.append(button(copy("Add sample receipt","补入样例回执"),async()=>{
           try{await apply(await fetchJSON("/api/checks/example"));}
@@ -402,6 +435,13 @@ function checkPage(v) {
         make("small",copy("Evidence ","观测 ")+time(task.at)),make("small",copy("Known ","获知 ")+time(task.known_at)),make("small",copy("Grant ","授权 ")+task.grant));
       target.append(info);
       const owner=richCell(task.assignee,time(task.due_at.replace(/\.\d+Z$/, "Z")));
+      if (receipt) {
+        const label=receipt.state==="unmapped"?copy("Recipient not mapped","未映射签收人"):deliveryStatus(receipt.state);
+        owner.append(make("small",copy("Owner receipt","责任人签收")+" · "+label));
+        if (receipt.received_at) owner.append(make("small",time(receipt.received_at)+(receipt.late?copy(" · Late"," · 逾期签收"):"")));
+      } else if (v.owner_delivery && task.decision==="needs_evidence") {
+        owner.append(make("small",copy("Evidence request","补证时限")));
+      }
       if(task.overdue)owner.append(make("span",labels.overdue,"badge pending"));
       return [target,richCell(status(task.decision),explanation(task.reason)),proof,owner,operations];
     }));
