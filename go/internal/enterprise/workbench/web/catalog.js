@@ -68,8 +68,91 @@ function assetPage(data, route, id) {
     const verbs = {assumes:"采用身份",built_from:"构建自",calls:"调用",can_use:"可使用",delegates_to:"委托给",deployed_on:"部署于",indexes:"索引",invokes:"调用",references:"引用",retains:"留存",retrieves:"检索",routes_to:"路由到",runs_on:"运行于",sent_to:"发送至",serves:"服务于",targets:"作用于",updated_ticket:"已更新工单",uses:"使用"};
     return resultTable([copy("From","起点"),copy("Connection","关系"),copy("To","终点"),t.source,t.citations],items, item => [
       assetName(item.from),richCell(signalBadge(item.level),translated(lang==="zh" ? verbs : {},item.kind)),assetName(item.to),
-      richCell(item.source_id, time(item.at)),richCell(evidenceList(item.evidence),[item.operation_ref,item.result_ref].filter(Boolean).join(" · "))
+      richCell(item.source_id, [time(item.at),item.id].join(" · ")),richCell(evidenceList(item.evidence),[item.operation_ref,item.result_ref].filter(Boolean).join(" · "))
     ]);
+  }
+  function tracePanel() {
+    const box=panel(copy("Explore dependencies","追踪多跳依赖"));
+    box.classList.add("verify","asset-trace");
+    const fields=make("div",undefined,"actions");
+    const direction=selectFilter(copy("Direction","追踪方向"),[
+      ["forward",copy("Dependencies","下游依赖")],["reverse",copy("Dependents","上游使用方")]
+    ]);
+    const depth=selectFilter(copy("Maximum hops","最多追踪层数"),[1,2,3,4,6,8,12,16].map(n=>[String(n),String(n)]));
+    depth.field.value="6";
+    const status=make("p","","muted");
+    status.setAttribute("role","status");
+    const results=make("div",undefined,"verify");
+    let serial=0;
+    function clear() {
+      serial++;
+      results.replaceChildren();
+      status.textContent="";
+      run.disabled=false;
+    }
+    direction.field.onchange=depth.field.onchange=clear;
+    const run=button(copy("Trace paths","追踪路径"),async () => {
+      clear();
+      const generation=accessGeneration, request=serial, language=lang;
+      const current=()=>generation===accessGeneration && request===serial && language===lang && box.isConnected;
+      run.disabled=true;
+      status.textContent=copy("Reading this catalog revision…","正在读取当前清单版本…");
+      try {
+        const response=await submit("/api/catalog/trace",JSON.stringify({
+          revision:data.revision, root_id:id, direction:direction.field.value, max_depth:Number(depth.field.value)
+        }));
+        if (!current()) return;
+        const trace=response.trace;
+        if (response.revision!==data.revision || trace.query.root_id!==id) throw new Error("Stale catalog");
+        draw(trace);
+        status.textContent=copy("At ","生效于 ")+time(trace.at)+" · "+t.known+" "+time(trace.known_at);
+      } catch {
+        if (current()) {
+          results.replaceChildren();
+          status.textContent=copy("Trace unavailable. Reload the asset and check your access.",
+            "暂时无法追踪。请刷新资产页并核对访问权限。");
+        }
+      } finally {
+        if (current()) run.disabled=false;
+      }
+    },true);
+    fields.append(direction.wrap,depth.wrap,run);
+    box.append(make("p",copy("Follow configured links from this asset. Separate receipts show what actually happened.",
+      "从本资产追踪配置路径。实际发生的调用、传输和业务结果单独列出。"),"muted"),fields,status,results);
+
+    function draw(trace) {
+      const sum=trace.summary;
+      const reverse=trace.query.direction==="reverse";
+      const edges=new Map(trace.edges.map(e=>[e.id,e]));
+      if (sum.truncated) {
+        const limits={max_nodes:"节点数",max_depth:"深度",max_edges:"关系数",max_activities:"活动数",max_gaps:"证据缺口数"};
+        results.append(make("p",copy("Partial results. Limit reached · ","仅显示部分结果。已达到上限 · ")+
+          trace.limits.map(v=>translated(lang==="zh"?limits:{},v)).join(" / "),"notice trace-limit"));
+      }
+      results.append(statCards([[copy("Assets incl. start","含起点的资产"),sum.nodes],[copy("Calls","调用"),sum.calls],
+        [copy("Transfers","传输"),sum.transfers],[copy("Business outcomes","业务结果"),sum.effects]]));
+      const paths=resultTable([label.assets, t.owner, copy("Hops","层数"),copy("One shortest path","一条最短路径")],trace.nodes,n=>{
+        const path=[id,...n.path.map(key=>edges.get(key)[reverse?"from":"to"])];
+        if (reverse) path.reverse();
+        const cell=richCell(path.join(" → "),n.path.length?copy("Link IDs","关系 ID")+" · "+(reverse?[...n.path].reverse():n.path).join(" / "):copy("Starting asset","起点资产"));
+        return [assetName(n.id),n.owner||t.notRecorded,n.depth,cell];
+      });
+      paths.classList.add("trace-paths");
+      const events=showRelations(trace.activities);
+      events.classList.add("trace-observed");
+      results.append(paths,make("h3",copy("Recorded activity","实际观测")),events);
+      if (!trace.activities.length) results.append(make("p",copy("No linked receipts in this result. Activity outside the evidence remains unknown.",
+        "本次结果未关联到回执。缺少证据的活动仍为未知。"),"muted"));
+      const more=make("details",undefined,"trace-evidence");
+      more.append(make("summary",copy("Configuration, cycles and catalog gaps","配置关系、环与全清单缺证")+" · "+[sum.edges,sum.cycles,sum.gaps].join(" / ")),
+        make("small",trace.catalog_digest),showRelations(trace.edges));
+      if (sum.cycles) more.append(resultTable([copy("Assets in a cycle","同一环路内资产")],trace.cycles,ids=>[ids.join(" · ")]));
+      more.append(make("h3",copy("Unresolved across this catalog","全清单待核实项")),
+        resultTable([copy("Subject","对象"),copy("Reason","原因"),t.citations],trace.gaps||[],g=>[g.subject,catalogReason(g.reason),evidenceList(g.evidence)]),
+        link(label.sources,"#sources","case-link"));
+      results.append(more);
+    }
+    return box;
   }
   if (route === "asset") {
     const a = assets.get(id);
@@ -87,7 +170,7 @@ function assetPage(data, route, id) {
     const impact = (data.impact_links || []).filter(row=>row.deployment_id===id || row.agent_id===id);
     if (impact.length) wrap.append(impactLinksPanel(impact,true));
     if (data.usage_deployment===id) head.append(link(copy("Usage and service limits","查看用量与预算"),"#usage","action usage-link"));
-    wrap.append(detail,checks,graph);
+    wrap.append(detail,tracePanel(),checks,graph);
     return wrap;
   }
   const sum = r.summary;

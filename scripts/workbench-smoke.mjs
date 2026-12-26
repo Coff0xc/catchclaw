@@ -571,6 +571,28 @@ async function catalog() {
   await click('.data-table a[href="#asset/support-mcp"]');
   await wait("asset with a case",exists('main .description a[href^="#case/"]'));
   await matrix("asset");
+  if (!options["core-only"]) {
+    const traceRun=".asset-trace .actions button";
+    const traceDepth=".asset-trace .actions label:nth-of-type(2) select";
+    const traceDirection=".asset-trace .actions label:first-of-type select";
+    await matrix("asset-dependencies",expandedWidths,async lang=>{
+      await click(traceRun);
+      await wait("multi-hop paths",rows(".trace-paths tbody tr",20)+" && "+rows(".trace-observed tbody tr",5));
+      assert.deepEqual(await js("Array.from(document.querySelectorAll('.asset-trace .stat strong'),n=>n.textContent)"),["20","3","1","1"]);
+      assert((await textOf(".trace-paths")).includes("support-mcp → agent-support"));
+      assert((await textOf(".trace-observed")).includes("ticket-03"));
+      assert((await textOf(".asset-trace")).includes(lang==="zh"?"实际观测":"Recorded activity"));
+      await click(".trace-evidence > summary");
+      assert(await js(rows(".trace-evidence .data-grid:first-of-type tbody tr",22)));
+    });
+    await select(traceDepth,"1");
+    assert(!(await js(exists(".trace-paths"))));
+    await click(traceRun);
+    await wait("bounded path warning",exists(".trace-limit"));
+    await select(traceDirection,"reverse");
+    await click(traceRun);
+    await wait("no inferred transfers",rows(".trace-paths tbody tr",1)+" && "+rows(".trace-observed tbody tr",0));
+  }
   await click("main .description a.case-link");
   await wait("linked case","document.querySelector('.page-title')?.innerText.includes('support-mcp')");
   assert(await js(exists('main a[href^="#asset/"]')));
@@ -589,7 +611,8 @@ async function catalog() {
   const byKind={};
   for(const asset of catalog.assets) byKind[asset.kind]=(byKind[asset.kind]||0)+1;
   Object.assign(report.workload,{assets:catalog.assets.length,assetKinds:byKind,registeredBindings:catalog.bindings.length});
-  report.cases.catalog={cases:14, assets:21, linkedCases:6, controls:47, sources:9, relations:27, businessEffects:1};
+  report.cases.catalog={cases:14, assets:21, linkedCases:6, controls:47, sources:9, relations:27, businessEffects:1,
+    dependencyTrace:options["core-only"]?undefined:{assets:20,configured:22,calls:3,transfers:1,effects:1}};
   await leave();
 }
 
@@ -859,6 +882,11 @@ async function crm() {
   const source=loaded.report;
   assert(source.read_only && source.close_recommended && source.approval.reason_code==="approval_verified");
   assert(q(held.verification)===q(source.verification),"Approval rewrote native verification");
+  const policy=loaded.crm_policy;
+  assert.deepEqual([policy.baseline.summary.excessive,policy.readback.summary.excessive,policy.readback.summary.unknown],[2,0,1]);
+  const policyStage=".crm-policy > label select";
+  const policyRows=".crm-policy-rows tbody tr";
+  const permissions=()=>js("Array.from(document.querySelectorAll('.crm-policy .stat strong'),n=>n.textContent)");
   await matrix("crm",expandedWidths,async lang=>{
     await click(".crm-approval summary");
     const detail=await textOf(".crm-approval");
@@ -867,6 +895,19 @@ async function crm() {
     }
     assert(detail.includes(lang==="zh"?"事前变更批准":"Pre-change approval"));
     assert(await js(rows(".crm-approval tbody tr",2)));
+    assert.deepEqual(await permissions(),["18","10","7","1"]);
+    assert(await js(rows(policyRows,18)));
+    await select(policyStage,"baseline");
+    assert.deepEqual(await permissions(),["18","16","1","1"]);
+    await select(".crm-policy-rows select","excess");
+    assert(await js(rows(policyRows,6)));
+    await select(".crm-policy-rows select","unknown");
+    assert(await js(rows(policyRows,1)));
+    await select(policyStage,"verification");
+    assert(await js(rows(policyRows,18)));
+    await click(".crm-policy-sources > summary");
+    assert((await textOf(".crm-policy-sources")).includes("r18"));
+    assert((await textOf(".crm-policy")).includes(lang==="zh"?"未获审批":"Not approved"));
   });
   const examples=[
     ["recovery","ready_to_close","accepted",3,4,8],["partial-fix","failed","accepted",2,4,8],
@@ -884,6 +925,11 @@ async function crm() {
     if(name==="recurrence") {
       assert((await textOf(".crm-outcome")).includes("r19"));
       assert((await textOf(".crm-verification")).includes("r18"));
+      assert(await js(exists('.crm-policy [data-phase="followup"]')));
+      await click(".crm-policy-sources > summary");
+      assert((await textOf(".crm-policy-sources")).includes("r19"));
+      await select(".crm-policy-rows select","excess");
+      assert(await js(rows(policyRows,3)));
     }
     if(name==="self-approval") {
       await matrix("crm-blocked",expandedWidths,async lang=>{
@@ -895,7 +941,7 @@ async function crm() {
   await click('.analysis-exercises a[href="#crm"]');
   await wait("current CRM restored",state("ready_to_close","accepted"));
   await checkAnalysis("crm",loaded.revision);
-  report.cases.crm={exercises:examples.length,priorApprovalCounterexamples:6,heldLegacy:true,sameNativeVerification:true,
+  report.cases.crm={exercises:examples.length,policyCells:18,excessiveActions:[2,0,1],priorApprovalCounterexamples:6,heldLegacy:true,sameNativeVerification:true,
     checks:{readback:3,positive:4,negative:8}};
   await leave();
 }

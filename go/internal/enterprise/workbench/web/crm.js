@@ -93,7 +93,7 @@ function crmPage(data, id) {
     wrap.append(make("p", copy("The selected case is absent from this input.", "当前材料不含所选案件。"), "notice"));
     return wrap;
   }
-  wrap.append(crmOutcome(r), crmPermissions(r), crmVerification(r), crmEvidence(r));
+  wrap.append(crmOutcome(r), crmPermissions(r), crmPolicy(data.crm_policy), crmVerification(r), crmEvidence(r));
   return wrap;
 }
 
@@ -232,6 +232,82 @@ function crmDetails(title, className, expanded = false) {
   details.open = expanded;
   details.append(make("summary", title));
   return details;
+}
+
+// Reuse only the Go projection. These hypotheses never change the case.
+function crmPolicy(policy) {
+  const box = panel(copy("Which requests could go through?", "哪些请求可能被放行？"));
+  box.classList.add("crm-policy", "verify");
+  if (!policy) {
+    box.append(make("p", copy("Policy comparison unavailable. Check both source snapshots.",
+      "暂时无法比对授权，请核对两份源快照。"), "notice"));
+    return box;
+  }
+  const labels = {
+    approved:["Approved","有审批"], unapproved:["Not approved","未获审批"], missing:["Evidence missing","审批缺证"],
+    grant_absent:["No grant","无授权"], unconditional_grant:["No approval needed","无需审批"],
+    approval_satisfied:["Approval matched","审批符合要求"], approval_required:["Approval needed","需审批"],
+    approval_context_unknown:["Approval unknown","审批状态未知"], policy_snapshot_unknown:["Snapshot incomplete","策略快照不完整"],
+    source_manifest_unconfirmed:["Source unverified","来源未确认"], deployment_not_current:["No current deployment","当前部署缺失"], deployment_not_confirmed:["Unverified deployment","部署未核实"],
+    deployment_grants_unknown:["Grants unverified","授权未核实"], authorization_condition_unknown:["Condition missing","授权条件缺失"],
+    policy_unavailable:["Decision unavailable","暂时无法判定"], ambiguous_grant:["Ambiguous grant","授权冲突"],
+    action_unknown:["Unknown action","动作未知"], subject_unknown:["Unknown identity","身份未知"]
+  };
+  const explain = key => Object.hasOwn(labels,key) ? copy(...labels[key]) : crmLabel(key);
+  const view = (row, actual) => {
+    const result = actual ? row.effective : row.approved;
+    const tone = result.decision === "unknown" ? " pending" :
+      actual && row.approved.decision !== "unknown" && result.decision !== row.approved.decision ? " risk" : "";
+    return richCell(make("span", crmLabel(result.decision), "badge"+tone), explain(result.reason));
+  };
+  box.append(make("p",copy("Each action is checked with approval, without approval and with missing evidence. The rows model permissions. Actual calls and changes need their own receipts.",
+    "每个动作分别核对有审批、未获审批和审批缺证三种情况。表中展示权限推演，实际调用和业务变更另须回执。"),"muted"));
+  const steps = [["baseline",policy.baseline],["verification",policy.readback],["followup",policy.followup]].filter(([,m])=>m);
+  const choose = selectFilter(copy("Checkpoint","核对时点"),steps.map(([phase,m])=>[phase,crmLabel(phase)+" · "+time(m.at)]));
+  choose.field.value=steps.at(-1)[0];
+  const body=make("div",undefined,"verify");
+  const summary=make("p","","muted");
+  summary.setAttribute("role","status");
+  const label = r => [r.source_id,r.run_id,r.source_revision].filter(Boolean).join(" / ") || strings[lang].notRecorded;
+  function refresh() {
+    const phase=choose.field.value;
+    const current=steps.find(([name])=>name===phase)[1];
+    const s=current.summary;
+    body.dataset.phase=phase;
+    body.replaceChildren(statCards([[copy("Requests","请求组合"),s.total],[copy("Allowed","有效允许"),s.allowed],
+      [copy("Denied","有效拒绝"),s.denied],[copy("Unknown","有效权限未知"),s.unknown]]));
+    summary.textContent=copy("Excess permissions by action · ","多余权限动作数 · ")+s.excessive+
+      copy("  /  Required actions blocked · ","  /  必要动作受阻数 · ")+s.required_missing;
+    const refs=crmDetails(copy("Policy versions and evidence","策略版本与核对证据"),"crm-policy-sources");
+    refs.append(attributes([[copy("Task policy","任务授权"),label(current.approved)],[copy("Running policy","生效策略"),label(current.effective)]]));
+    if (current.unresolved?.length) {
+      body.append(make("p",copy("Unresolved evidence. Totals cover the identifiable actions only.","仍有缺证。统计仅覆盖可识别的动作。"),"notice"));
+      refs.append(resultTable([copy("Deployment","部署"),copy("Reason","原因"),strings[lang].citations],
+        current.unresolved,g=>[g.deployment_ref,explain(g.reason_code),g.observation_id]));
+    }
+    const rows=filterResults(current.rows || [],[copy("Agent / deployment","Agent / 部署"),copy("Resource / action","资源 / 动作"),
+      copy("Approval","审批情境"),copy("Task policy","任务授权"),copy("Running policy","生效策略"),strings[lang].citations],
+      r=>[richCell(r.asset_id,r.deployment_id),richCell(r.resource,crmLabel(r.operation)),explain(r.context),view(r,false),view(r,true),evidenceList(r.observation_ids)],{
+        options:[["excess",copy("Excess permission","超出任务授权")],["blocked",copy("Required action blocked","必要动作受阻")],
+          ["unknown",copy("Missing evidence","缺少证据")],["allow",crmLabel("allow")],["deny",crmLabel("deny")]],
+        group:(r,k)=>{
+          const a=r.approved.decision, e=r.effective.decision;
+          if(k==="excess") return a==="deny" && e==="allow";
+          if(k==="blocked") return a==="allow" && e==="deny";
+          if(k==="unknown") return a==="unknown" || e==="unknown";
+          return e===k;
+        },
+        search:r=>[r.asset_id,r.deployment_id,r.deployment_key,r.resource,r.operation,crmLabel(r.operation),explain(r.context),
+          r.approved.reason,r.effective.reason,explain(r.approved.reason),explain(r.effective.reason),...r.observation_ids],
+        hint:copy("Agent, resource or evidence ID","Agent、资源或证据编号")
+      });
+    rows.classList.add("crm-policy-rows");
+    body.append(refs,rows);
+  }
+  choose.field.onchange=refresh;
+  refresh();
+  box.append(choose.wrap,summary,body);
+  return box;
 }
 
 function crmVerification(r) {

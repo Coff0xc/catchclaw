@@ -59,5 +59,6 @@ func (s *session) compareAnalysis(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "exercise outside workspace scope", http.StatusForbidden)
 		return
 	}
-	writeJSON(res, analysisView{Module: name, Scenario: scenario, Transient: true, Report: result.report, Related: result.related})
+	writeJSON(res, analysisView{Module: name, Scenario: scenario, Transient: true, Report: result.report,
+		Related: result.related, CRMPolicy: policyFor(result.report)})
 }
