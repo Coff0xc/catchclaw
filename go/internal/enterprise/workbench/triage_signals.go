@@ -8,6 +8,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crmreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/delegation"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/governance"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/handoff"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/impact"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/knowledge"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/portable"
@@ -62,6 +63,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 		governanceSignals(r, emit)
 	case provenance.Report:
 		provenanceSignals(r, emit)
+	case handoff.Report:
+		handoffSignals(r, emit)
 	case rehearsal.Report:
 		rehearsalSignals(r, emit)
 	case regression.Report:

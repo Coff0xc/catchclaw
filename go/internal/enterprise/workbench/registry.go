@@ -40,6 +40,7 @@ var registry = []registration{
 	{"regression", assuranceSection, regressionModule()},
 	{"governance", assuranceSection, governanceModule()},
 	{"rehearsal", assuranceSection, rehearsalModule()},
+	{"handoff", assuranceSection, handoffModule()},
 	{"refund", caseSection, refundModule()},
 	{"ticket", caseSection, ticketModule()},
 	{"case-impact", offlineSection, caseImpactModule()},

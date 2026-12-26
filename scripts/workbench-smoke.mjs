@@ -1162,6 +1162,7 @@ async function operationsMatrix() {
   const checks=[
     ["knowledge","knowledge",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
     ["receiver","totals",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
+    ["handoff","handoff",r=>[r.state,r.summary.complete_pairs,r.summary.complete_rows,r.summary.critical,r.summary.waiting,r.summary.duplicates]],
     ["rehearsal","drill",r=>[r.decision,r.handoff.state,r.drill.state]],
     ["provenance","provenance",r=>[r.summary.verified,r.summary.pending,r.summary.violations]],
     ["governance","human",r=>[r.state,r.signature_state]],
@@ -1178,6 +1179,15 @@ async function operationsMatrix() {
     await matrix(name,expandedWidths,async()=>assert.equal(await tallyShown(),expected));
     const choices=await js("Array.from(document.querySelectorAll('.analysis-exercises select option'),v=>v.value)");
     assert(choices.length>1,name+" missing comparison cases");
+    if (name==="handoff") {
+      assert.equal(choices.length,18);
+      assert.equal(active.report.expansion_recommended,false);
+      assert.equal(active.report.summary.net_minutes,80);
+      assert.equal(active.report.summary.net_including_setup,0);
+      assert.equal(await textOf("[data-handoff] .stat:last-child strong"),"0");
+      assert.equal(active.report.summary.complete_rows,12);
+      assert.equal(active.report.timing.find(m=>m.name==="from_occurrence").catchclaw.p90_seconds,960);
+    }
     for (const scenario of choices) {
       const ref=await api("/api/analysis/"+name+"/compare/"+scenario);
       step = name+" / "+scenario;
@@ -1187,6 +1197,13 @@ async function operationsMatrix() {
       } else {
         await compareScenario(name,scenario,exists(selector));
         assert.equal(await tallyShown(),tally(ref.report).join("/"),name+" "+scenario);
+        if(name==="handoff" && scenario==="wrong-owner") {
+          assert.equal(ref.report.state,"stop");
+          assert.equal(await textOf("[data-handoff] .stat:last-child strong"),"—");
+          await select("main .filters select","critical");
+          await wait("mismatched owner row",rows("main .filters + div tbody tr",1));
+          assert((await textOf("main .filters + div")).includes(ref.report.rows.find(r=>r.catchclaw.state==="critical").deployment_id));
+        }
       }
     }
     await checkAnalysis(name,active.revision);
