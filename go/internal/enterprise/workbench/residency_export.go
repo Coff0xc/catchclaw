@@ -28,6 +28,11 @@ func (r recoveryRequest) projected() bool {
 func (r recoveryRequest) writeResult(output io.Writer, v recoveryReport) error {
 	enc := json.NewEncoder(output)
 	switch r.Action {
+	case deliveryReference, inspectDelivery:
+		if v.Delivery == nil {
+			return errDeliveryProof
+		}
+		return enc.Encode(v.Delivery)
 	case recoveryInspect:
 		if v.Preview == nil {
 			return errRecoveryInvalid

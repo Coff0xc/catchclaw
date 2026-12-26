@@ -35,6 +35,7 @@ type recoveryPreview struct {
 }
 
 type recoveryComparison struct {
+	delivery      *deliveryRegistration
 	clock         func() time.Time
 	at            time.Time
 	source        os.FileInfo
@@ -220,5 +221,8 @@ func (p *recoveryComparison) compare(g recoveryGuard) error {
 		return errPreviewChanged
 	}
 	p.summary = current
+	if r.TicketQueue != "" {
+		return p.delivery.check(g)
+	}
 	return nil
 }

@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	recoveryUsage    = "workbench --recovery backup|inspect|restore|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...] [--expect-preview sha256:...]"
+	recoveryUsage    = "workbench --recovery backup|inspect|restore|delivery-reference|inspect-delivery|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...] [--expect-preview sha256:...] [--ticket-queue DIR] [--delivery-reference FILE --expect-delivery sha256:...]"
 	recoveryGuide    = "Inspect and restore require an independent --expect snapshot digest. Inspect leaves the destination absent. Only restore accepts the optional --expect-preview comparison. Audit-page requires --expect for the pending batch."
 	recoveryInspect  = "inspect"
 	recoveryFile     = "snapshot.bin"
@@ -44,32 +44,36 @@ type recoverySource struct {
 
 type recoveryRequest struct {
 	recoverySource
-	Action          string
-	Target          string
-	Expected        string
-	ExpectedPreview string
-	Site            string
+	Action            string
+	Target            string
+	Expected          string
+	ExpectedPreview   string
+	TicketQueue       string
+	DeliveryReference string
+	ExpectedDelivery  string
+	Site              string
 }
 
 type recoveryReport struct {
-	Preview             *recoveryPreview `json:"-"`
-	Schema              string           `json:"schema"`
-	Mode                string           `json:"mode"`
-	Action              string           `json:"action"`
-	Scope               boundary         `json:"scope"`
-	Digest              string           `json:"snapshot_digest"`
-	Bytes               int              `json:"snapshot_bytes"`
-	DirectoryGeneration uint64           `json:"directory_generation,omitempty"`
-	RestoredDigest      string           `json:"restored_digest,omitempty"`
-	RestoredBytes       int              `json:"restored_bytes,omitempty"`
-	Head                string           `json:"journal_head"`
-	Sequence            uint64           `json:"journal_entries"`
-	Cases               int              `json:"cases"`
-	Originals           int              `json:"originals"`
-	Analyses            int              `json:"analysis_inputs"`
-	DispatchEvents      int              `json:"dispatch_events"`
-	Verified            bool             `json:"verified"`
-	SchedulerStarted    bool             `json:"scheduler_started"`
+	Delivery            *recoveryDelivery `json:"-"`
+	Preview             *recoveryPreview  `json:"-"`
+	Schema              string            `json:"schema"`
+	Mode                string            `json:"mode"`
+	Action              string            `json:"action"`
+	Scope               boundary          `json:"scope"`
+	Digest              string            `json:"snapshot_digest"`
+	Bytes               int               `json:"snapshot_bytes"`
+	DirectoryGeneration uint64            `json:"directory_generation,omitempty"`
+	RestoredDigest      string            `json:"restored_digest,omitempty"`
+	RestoredBytes       int               `json:"restored_bytes,omitempty"`
+	Head                string            `json:"journal_head"`
+	Sequence            uint64            `json:"journal_entries"`
+	Cases               int               `json:"cases"`
+	Originals           int               `json:"originals"`
+	Analyses            int               `json:"analysis_inputs"`
+	DispatchEvents      int               `json:"dispatch_events"`
+	Verified            bool              `json:"verified"`
+	SchedulerStarted    bool              `json:"scheduler_started"`
 }
 
 func parseRecovery(args []string) (recoveryRequest, error) {
@@ -78,7 +82,7 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 		return r, errors.New(recoveryUsage)
 	}
 	r.Action = args[0]
-	if r.Action != residency.Backup && r.Action != recoveryInspect && r.Action != residency.Restore && !r.projected() {
+	if r.Action != residency.Backup && r.Action != recoveryInspect && r.Action != residency.Restore && !r.projected() && !r.deliveryMode() {
 		return r, errors.New(recoveryUsage)
 	}
 	options := map[string]*string{"--source": &r.Source, "--target": &r.Target, "--access": &r.Access, "--token-file": &r.TokenFile,
@@ -87,7 +91,14 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	if r.Action == residency.Restore {
 		options["--expect-preview"] = &r.ExpectedPreview
 	}
-	needsDigest := r.Action == residency.Restore || r.Action == recoveryInspect || r.Action == residency.Audit
+	if r.deliveryMode() {
+		options["--ticket-queue"] = &r.TicketQueue
+		if r.Action == inspectDelivery {
+			options["--delivery-reference"] = &r.DeliveryReference
+			options["--expect-delivery"] = &r.ExpectedDelivery
+		}
+	}
+	needsDigest := r.Action == residency.Restore || r.Action == recoveryInspect || r.Action == residency.Audit || r.deliveryMode()
 	if needsDigest {
 		options["--expect"] = &r.Expected
 	}
@@ -104,10 +115,13 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	}
 	delete(options, "--expect-preview")
 	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) ||
-		r.ExpectedPreview != "" && !evidence.IsHash(r.ExpectedPreview) {
+		r.ExpectedPreview != "" && !evidence.IsHash(r.ExpectedPreview) || r.ExpectedDelivery != "" && !evidence.IsHash(r.ExpectedDelivery) {
 		return r, errors.New(recoveryUsage)
 	}
-	for _, field := range []*string{&r.Source, &r.Target, &r.Access, &r.TokenFile} {
+	for _, field := range []*string{&r.Source, &r.Target, &r.Access, &r.TokenFile, &r.TicketQueue, &r.DeliveryReference} {
+		if *field == "" {
+			continue
+		}
 		path, err := filepath.Abs(*field)
 		if err != nil || !localRecoveryPath(path) {
 			return r, errRecoveryInput
@@ -120,7 +134,7 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 // RunRecovery is deliberately separate from browser setup and policy creation.
 func RunRecovery(args []string, output, diagnostics io.Writer) error {
 	if len(args) == 1 && args[0] == "--help" {
-		_, err := fmt.Fprintln(diagnostics, recoveryUsage+"\n"+recoveryGuide)
+		_, err := fmt.Fprintln(diagnostics, recoveryUsage+"\n"+recoveryGuide+"\n"+deliveryGuide)
 		return err
 	}
 	if len(args) == 1 && args[0] == recoveryWorker {
@@ -145,7 +159,7 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	var result recoveryReport
 	// Inspection is a restore into disposable staging. It never inherits
 	// the broader destinations available for a counts-only export.
-	inspect := r.Action == recoveryInspect
+	inspect := r.Action == recoveryInspect || r.deliveryMode()
 	if inspect {
 		r.Action = residency.Restore
 	}
@@ -156,6 +170,9 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	guard.designation, err = r.designation()
 	if err != nil {
 		return result, err
+	}
+	if r.TicketQueue != "" && !r.separateDeliveryPaths() {
+		return result, errDeliveryProof
 	}
 	input, output := localJournalFile, recoveryFile
 	if r.Action == residency.Restore {
@@ -226,6 +243,9 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	}
 	if err := guard.ready(); err != nil {
 		return recoveryReport{}, err
+	}
+	if inspect && r.TicketQueue != "" {
+		return recoveryReport{Delivery: &guard.preview.delivery.result}, nil
 	}
 	if inspect {
 		return recoveryReport{Preview: &guard.preview.summary}, nil
