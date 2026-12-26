@@ -18,6 +18,10 @@ import (
 // material checks have succeeded. A reproduced rejection is still a
 // successful reproduction. This function does not run a release gate.
 func Check(ctx context.Context, req Request) Result {
+	return check(ctx, req, nil)
+}
+
+func check(ctx context.Context, req Request, supplied map[string][]byte) Result {
 	dir, err := localPath(req.Dir)
 	if err != nil {
 		return reject("directory_invalid")
@@ -44,7 +48,12 @@ func Check(ctx context.Context, req Request) Result {
 		return reject("directory_invalid")
 	}
 	defer root.Close()
-	files, err := contents(root)
+	var files map[string][]byte
+	if supplied == nil {
+		files, err = contents(root)
+	} else {
+		files, err = snapshot(supplied)
+	}
 	if err != nil {
 		return reject("directory_invalid")
 	}

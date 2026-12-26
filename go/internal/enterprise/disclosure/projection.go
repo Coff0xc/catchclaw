@@ -69,7 +69,7 @@ func validSummary(ref string, raw []byte) bool {
 
 // Recheck the exact in-memory bytes to be delivered against the original
 // manifest accepted by the operator, even after the source was replayed.
-func original(dir string, s Scope) (files, error) {
+func (f files) original(dir string, s Scope) (files, error) {
 	var m struct {
 		Schema   string `json:"schema"`
 		Mode     string `json:"mode"`
@@ -77,7 +77,7 @@ func original(dir string, s Scope) (files, error) {
 		Bundle   string `json:"evidence_sha256"`
 		Snapshot string `json:"semantics_sha256,omitempty"`
 	}
-	b, err := readFiles(dir, s.Fields)
+	b, err := f.read(dir, s.Fields)
 	if err != nil || evidence.HashBytes(b["manifest.json"]) != s.Manifest || !document(b["manifest.json"], &m) ||
 		m.Schema != profilereview.ManifestSchema || m.Mode != "synthetic" ||
 		evidence.HashBytes(b["profile.json"]) != m.Profile || evidence.HashBytes(b["evidence.json"]) != m.Bundle {

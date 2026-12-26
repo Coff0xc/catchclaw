@@ -16,6 +16,8 @@ import (
 
 const usage = `profile-review pack --profile FILE --bundle FILE [--semantics FILE] --out NEW_DIR
 profile-review check --dir DIR --policy FILE --trust PUBLIC_PEM [--plan FILE] [--lang en|zh|pseudo]
+profile-review plan-oci --layout DIR --subject SHA256 --dir COPY --grant FILE --recipient FILE [--operator DIR --origin FILE]
+profile-review check-oci --layout DIR --subject SHA256 --artifact SHA256 --binding FILE --grant FILE --recipient FILE [--operator DIR --origin FILE]
 Use only synthetic material. A reproduced decision never grants a release.`
 
 type response struct {
@@ -108,6 +110,9 @@ func parse(args []string) (map[string]string, bool) {
 }
 
 func run(args []string, w io.Writer, now time.Time) int {
+	if len(args) != 0 && (args[0] == "plan-oci" || args[0] == "check-oci") {
+		return runOCI(args, w, now)
+	}
 	if len(args) == 1 && args[0] == "--help" {
 		_, err := fmt.Fprintln(w, usage)
 		if err != nil {
