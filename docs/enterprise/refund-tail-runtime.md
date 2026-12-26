@@ -2,6 +2,10 @@
 
 [目标 #80](https://github.com/Coff0xc/catchclaw/issues/80) · [上轮检查点布局与归档数据](refund-checkpoint-layout.md) · [早期增量实验](refund-stream-incremental.md)
 
+> 此处动态读取实验使用当时的首屏和规则。`verify`、`replay` 另行核对了 v1 检查点。现在复测这两项需先用当前程序[重建 v2 目录](refund-citations.md)。历史互读记录仅适用于该次实验的程序与样例。
+>
+> The timed dynamic reads used the earlier projection. The separate `verify` and `replay` checks used a v1 checkpoint. Rebuild a v2 catalog for those checks today. The archived compatibility results cover the binaries and fixtures tested then.
+
 **#80 保持开放。** 任务块和分段的新副本各测一组，候选 P95 分别增加 12.6% 和 19.7%。显式预载的三个新副本中有两组满足 P95 低于 100 ms，首批均超过 100 ms。重启轮的查询延迟改善。默认读取继续使用兼容路径，候选作为独立的 `--reuse-tail` 选项提供。
 
 ## 哪些读取发生变化
@@ -121,7 +125,7 @@ query=(risk stream --policy examples/enterprise/behavior/demo/import-policy.json
 ```
 
 - Go 读取者用 `Store.PageWithReuse(ctx, task, at, knownAt, options)` 主动选择新路径。复用同一个 `Store`，为每次调用分配独立的 `QueryTiming`。需要对照时可设置 `CompareFull`。归档结果中的目录核验与等待计入 `sources_ns`，增量读取、等待、关系边界核验计入 `relationships_ns`，完整摘要包含于 `first_page_ns`。各分位数不能相加。
-- 去掉 `--reuse-tail` 即可恢复兼容命令。Go 调用者使用 `Store.QueryWithOptions` 和 `Snapshot.FirstPage`，也可直接重启原版二进制。没有新持久化结构，撤回时无需改库、还原旧副本或丢弃后续证据。
+- 去掉 `--reuse-tail` 即可恢复兼容命令。Go 调用者使用 `Store.QueryWithOptions` 和 `Snapshot.FirstPage`。保留当前版本的证据和金额修正。增量复用没有新增持久化结构，撤回时无需改库、还原旧副本或丢弃后续证据。
 - 在原始归档之外，[规范化测试](../../go/internal/enterprise/stream/report_digest_test.go)以固定种子生成 128 组结构体，另覆盖 Unicode、无效 UTF-8、转义字符、整数边界、时区、空与缺省切片、未知标签和非法时间。[事务测试](../../go/internal/enterprise/stream/task_tail_cache_test.go)覆盖并发首读、事件截止、知识截止、重复交付与取消。[动态读取测试](../../go/internal/cli/risk_stream_delta_test.go)对照跨任务连边、迟到撤权、断流和重启。
 
 ## 复核与复测

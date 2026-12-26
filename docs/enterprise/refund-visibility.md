@@ -11,7 +11,7 @@
 - [动态目录读取](../../go/internal/enterprise/stream/visibility.go)采用原有时钟截止规则。证据代数在 128 到 8,192 之间时，先收集可见时钟键，再复用一个游标查找来源头。至少有 1,024 个可见键且键数达到代数的一半时，按来源键顺序取原始字节。其余情况按时钟顺序精确查找。代数包含断流标记，只用于估计读取成本。超出范围、临时键表超限或时钟键长度异常时，交回原顺序读取器。上限限制临时空间，超过上限的来源也要核对。
 - 无论读盘顺序如何，[校验与输出](../../go/internal/enterprise/stream/query.go)都按时钟和来源键的原始顺序进行。每份来源头独立核对授权范围、注册格式、身份和时间。重复时钟键不会被折叠，缺失或损坏时保留原路径首先报告的错误。检查点仍独立读取原始来源。
 - 同一读取者、同一数据库事务和证据代数内，来源目录可复用于从最后一个可见时钟起、到第一个未来时钟之前的获知时点。两端没有对应时钟时，该端不设界。同一时刻的多个批次一起生效。仅保留一份最新目录。跨边界、提交维护事务或重启都要重新核对。不同获知时点不会共用已解码的增量记录。
-- 事件截止、断流与恢复、共享配置、关系边界、业务规则和完整报告摘要逐次计算。返回给调用者的覆盖窗口时间独立复制。没有保存任务判定、报告或页面。现有命令和数据库格式保持兼容，可直接回退到旧读取器。
+- 事件截止、断流与恢复、共享配置、关系边界、业务规则和完整报告摘要逐次计算。返回给调用者的覆盖窗口时间独立复制。没有保存任务判定、报告或页面。本次目录改动没有更改命令或持久化格式。旧读取器可能缺少后续的[引用和金额修正](refund-citations.md)，不能据此认定旧报告仍有效。
 
 ### 结果怎么读
 
@@ -27,7 +27,7 @@ Windows amd64、i7-11800H、Go 1.27.5、`GOMAXPROCS=4`。每种规模新建临�
 
 A first query still validates every visible source. A long-lived reader can reuse immutable source headers and their positions while the set of visible runs remains unchanged. Each new knowledge time gets a separate tail state. Event time, gaps, reconciliation, configuration, relationship boundaries, rules and the full report digest remain per-query checks. Callers receive their own coverage timestamps. The optimization stores no task decisions or pages.
 
-Within one transaction and evidence generation, the interval includes the last visible clock and excludes the first future clock. An empty side has no bound. Equal timestamps become visible together. The store keeps one current directory. A different prefix, a maintenance commit at the same evidence generation, or a restart forces a fresh check. Checkpoints read the original headers independently. Rollback uses the prior reader against the unchanged file format and CLI.
+Within one transaction and evidence generation, the interval includes the last visible clock and excludes the first future clock. An empty side has no bound. Equal timestamps become visible together. The store keeps one current directory. A different prefix, a maintenance commit at the same evidence generation, or a restart forces a fresh check. Checkpoints read the original headers independently. The directory optimization left the CLI and disk format unchanged. Earlier binaries may lack the later [citation and amount corrections](refund-citations.md). Recompute affected reports with the current reader.
 
 For generations 128 through 8,192 the [dynamic reader](../../go/internal/enterprise/stream/visibility.go) buffers a bounded list of clock keys. It fetches source headers in key order only for at least 1,024 visible entries covering at least half the generation count. That count includes gap markers and serves only as a cost hint. Sparse prefixes use exact cursor seeks. Outside the generation range, on overflow, or with a malformed clock key, the chronological reader handles the request. Both readers check every entry against the original source in clock order, preserving identity, scope, time, ordering and the first error.
 
@@ -62,7 +62,8 @@ Run the ordinary `block-reference` mode with `CATCHCLAW_REFUND_VISIBILITY=fixed`
 Verify all archived sequences, matching digests, phase timings and observed directory read counts without opening a database.
 
 ```sh
-go -C go test -mod=readonly -count=1 -v -run '^TestRefundTaskVisibilityEvidence
+go -C go test -mod=readonly -count=1 -v -run '^TestRefundTaskVisibilityEvidence$' ./internal/cli
+```
 
 从仓库根目录运行以下命令。基准只创建临时库。Run from the repository root. The [benchmarks](../../go/internal/enterprise/stream/visibility_benchmark_test.go) create their own temporary stores.
 
@@ -100,8 +101,7 @@ go test ./internal/enterprise/stream -run '^$' -bench '^BenchmarkRefundVisibilit
 | `428 / page / miss` | 3313047 | 3179288 | 3130128 | 3024256 | 2811248 | 3130128 | 1091122 | 8915 |
 | `428 / page / moving64` | 876398 | 995967 | 866073 | 911164 | 1099653 | 911164 | 482520 | 1736 |
 | `3007 / page / miss` | 20691441 | 20570375 | 19586550 | 19734861 | 19843489 | 19843489 | 7861310 | 37472 |
-| `3007 / page / moving64` | 5940897 | 6496286 | 5554920 | 5570128 | 5743983 | 5743983 | 3622978 | 7325 | ./internal/cli
-```
+| `3007 / page / moving64` | 5940897 | 6496286 | 5554920 | 5570128 | 5743983 | 5743983 | 3622978 | 7325 |
 
 | 样本 / Sample | 场景 / Phase | Open ms | First 20 P95 ms | P95 ms | P99 ms | >100 ms | Wall ms |
 |---|---|---:|---:|---:|---:|---:|---:|

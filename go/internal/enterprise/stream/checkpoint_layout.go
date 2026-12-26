@@ -15,9 +15,8 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-// RepackCheckpoint is explicit maintenance of an existing verified v1
-// checkpoint. It changes physical locality only. It does not build a missing
-// checkpoint or make an invalidated one eligible again.
+// RepackCheckpoint changes only the physical layout of a verified checkpoint
+// with the current catalog schema. It cannot build, upgrade or revive one.
 func (s *Store) RepackCheckpoint(ctx context.Context, at, known time.Time) (CheckpointReport, error) {
 	return s.repackCheckpoint(ctx, at, known, pageSegmentLimit)
 }
