@@ -30,6 +30,7 @@ const (
 	DecisionPath             = "/v1/runtime/authorize"
 	CorrelationPath          = "/v1/runtime/correlate"
 	AuditPath                = "/v1/runtime/audit"
+	AdmissionPath            = "/v1/runtime/admit"
 	HealthPath               = "/healthz"
 	ConsumerHeader           = "X-CatchClaw-Consumer"
 	ConsumerGenerationHeader = "X-CatchClaw-Consumer-Generation"
@@ -258,14 +259,17 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		} else {
 			s.audit(w, req)
 		}
-	case DecisionPath, CorrelationPath:
+	case DecisionPath, CorrelationPath, AdmissionPath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
 		}
-		if req.URL.Path == DecisionPath {
+		switch req.URL.Path {
+		case AdmissionPath:
+			s.admit(w, req)
+		case DecisionPath:
 			s.decide(w, req)
-		} else {
+		case CorrelationPath:
 			s.correlate(w, req)
 		}
 	default:
@@ -502,6 +506,16 @@ func reviewExpiry(c consumerContext, sources []runtimeview.SourceState) time.Tim
 	return until
 }
 
+func (s *Service) evaluateProposal(w http.ResponseWriter, req *http.Request, c consumerContext, request preflight.Request) (preflight.Decision, runtimeview.Snapshot, bool) {
+	snapshot, policy, ok := s.snapshot(w, req, c, []ingest.Scope{request.Scope})
+	if !ok {
+		return preflight.Decision{}, runtimeview.Snapshot{}, false
+	}
+	decision := preflight.EvaluateBounded(snapshot, policy, request, snapshot.CapturedAt,
+		time.Duration(c.config.MaxSourceAgeSeconds)*time.Second, reviewExpiry(c, snapshot.Sources))
+	return decision, snapshot, true
+}
+
 func (s *Service) decide(w http.ResponseWriter, req *http.Request) {
 	c, ok := s.begin(w, req, CapabilityPreflight)
 	if !ok {
@@ -522,12 +536,10 @@ func (s *Service) decide(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	scopes := []ingest.Scope{request.Scope}
-	snapshot, policy, ok := s.snapshot(w, req, c, scopes)
+	decision, snapshot, ok := s.evaluateProposal(w, req, c, request)
 	if !ok {
 		return
 	}
-	decision := preflight.EvaluateBounded(snapshot, policy, request, snapshot.CapturedAt,
-		time.Duration(c.config.MaxSourceAgeSeconds)*time.Second, reviewExpiry(c, snapshot.Sources))
 	// Bind an exact proposal to its request identity across restart. Each
 	// authorized retry is still recomputed from the current evidence.
 	proposal, err := json.Marshal(request)

@@ -58,7 +58,10 @@ func openControl(directory string) (*controlStore, error) {
 				return errors.New("runtime instance identity is missing")
 			}
 			_, err := loadControl(tx)
-			return err
+			if err != nil {
+				return err
+			}
+			return initializeAdmissions(tx)
 		}
 		// Do not initialize a different application's state file.
 		if key, _ := tx.Cursor().First(); key != nil {
@@ -74,7 +77,10 @@ func openControl(directory string) (*controlStore, error) {
 			return err
 		}
 		instance = evidence.HashBytes(random[:])
-		return tx.Bucket(controlBucket).Put(instanceKey, []byte(instance))
+		if err := tx.Bucket(controlBucket).Put(instanceKey, []byte(instance)); err != nil {
+			return err
+		}
+		return initializeAdmissions(tx)
 	})
 	if err != nil {
 		_ = db.Close()
@@ -158,58 +164,62 @@ type AuditEntry struct {
 }
 
 func (s *controlStore) appendAudit(entry AuditEntry, bindingDigest string, limit uint64) (AuditEntry, error) {
-	if entry.At.IsZero() || !ingest.EvidenceReference(entry.ConsumerID) || !ingest.EvidenceReference(entry.SubjectRef) ||
-		!evidence.IsHash(entry.ResultRef) || len(entry.Scopes) == 0 {
-		return AuditEntry{}, errors.New("invalid review receipt")
-	}
 	err := s.db.Update(func(tx *bolt.Tx) error {
-		bucket := tx.Bucket(auditBucket)
-		bindings := tx.Bucket(bindingBucket)
-		if bucket == nil || bindings == nil {
-			return errors.New("runtime audit store is missing")
-		}
-		if bucket.Sequence() >= limit {
-			return errors.New("runtime audit capacity reached")
-		}
-		if bindingDigest != "" {
-			raw, err := json.Marshal(struct {
-				Consumer string
-				Scopes   []ingest.Scope
-				Request  string
-			}{entry.ConsumerID, entry.Scopes, entry.SubjectRef})
-			if err != nil {
-				return err
-			}
-			key := []byte(evidence.HashBytes(raw))
-			if prior := bindings.Get(key); prior != nil && !bytes.Equal(prior, []byte(bindingDigest)) {
-				return errRequestConflict
-			}
-			if err := bindings.Put(key, []byte(bindingDigest)); err != nil {
-				return err
-			}
-		}
-		seq, err := bucket.NextSequence()
-		if err != nil {
-			return err
-		}
-		body, err := json.Marshal(struct {
-			Sequence uint64
-			Entry    AuditEntry
-		}{seq, entry})
-		if err != nil {
-			return err
-		}
-		entry.ReceiptID = evidence.HashBytes(body)
-		body, err = json.Marshal(entry)
-		if err != nil {
-			return err
-		}
-		return bucket.Put(auditKey(entry.ConsumerID, seq), body)
+		return appendAuditTx(tx, &entry, bindingDigest, limit)
 	})
 	if err != nil {
 		return AuditEntry{}, err
 	}
 	return entry, nil
+}
+
+func appendAuditTx(tx *bolt.Tx, entry *AuditEntry, bindingDigest string, limit uint64) error {
+	if entry.At.IsZero() || !ingest.EvidenceReference(entry.ConsumerID) || !ingest.EvidenceReference(entry.SubjectRef) ||
+		!evidence.IsHash(entry.ResultRef) || len(entry.Scopes) == 0 {
+		return errors.New("invalid review receipt")
+	}
+	bucket := tx.Bucket(auditBucket)
+	bindings := tx.Bucket(bindingBucket)
+	if bucket == nil || bindings == nil {
+		return errors.New("runtime audit store is missing")
+	}
+	if bucket.Sequence() >= limit {
+		return errors.New("runtime audit capacity reached")
+	}
+	if bindingDigest != "" {
+		raw, err := json.Marshal(struct {
+			Consumer string
+			Scopes   []ingest.Scope
+			Request  string
+		}{entry.ConsumerID, entry.Scopes, entry.SubjectRef})
+		if err != nil {
+			return err
+		}
+		key := []byte(evidence.HashBytes(raw))
+		if prior := bindings.Get(key); prior != nil && !bytes.Equal(prior, []byte(bindingDigest)) {
+			return errRequestConflict
+		}
+		if err := bindings.Put(key, []byte(bindingDigest)); err != nil {
+			return err
+		}
+	}
+	seq, err := bucket.NextSequence()
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(struct {
+		Sequence uint64
+		Entry    AuditEntry
+	}{seq, *entry})
+	if err != nil {
+		return err
+	}
+	entry.ReceiptID = evidence.HashBytes(body)
+	body, err = json.Marshal(entry)
+	if err != nil {
+		return err
+	}
+	return bucket.Put(auditKey(entry.ConsumerID, seq), body)
 }
 
 func auditKey(id string, seq uint64) []byte {
