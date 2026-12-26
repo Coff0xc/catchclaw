@@ -14,10 +14,10 @@ import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
-  "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only | --refund-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only | --refund-only | --draft-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -436,10 +436,15 @@ async function upload(file,selector="main input[type=file]") {
 async function viewport(width) {
   await browser.call("Emulation.setDeviceMetricsOverride",{width,height:width===390?876:960,deviceScaleFactor:1,mobile:width===390});
 }
-async function measure(name,lang,width) {
+async function measure(name,lang,width,anchor) {
   await viewport(width);
   await wait("viewport","innerWidth==="+width+" && document.documentElement.lang.startsWith("+q(lang)+") && "+ready);
   await js("document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))");
+  if (anchor) {
+    await js("document.querySelector("+q(anchor)+").scrollIntoView({behavior:'instant',block:'start',inline:'nearest'})");
+    const visible=await js("document.querySelector("+q(anchor)+").getBoundingClientRect().top < innerHeight");
+    assert(visible,"Expected section in view · "+name);
+  }
   const result=await js("({viewport:innerWidth,clientWidth:document.documentElement.clientWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth})");
   await visibleContent();
   report.layouts.push({name,lang,...result});
@@ -947,6 +952,75 @@ async function crm() {
   await leave();
 }
 
+async function draftReview() {
+  stage("#222 optional CRM draft review and return to rules");
+  const args=["--state",join(runtime,"crm-drafts")];
+  const current="/api/analysis/crm", endpoint=current+"/drafts";
+  const choose=".draft-content select";
+  const launch="[data-action=compare-drafts]";
+  const prefer="[data-draft-choice=suggestion]";
+  const drop="[data-draft-choice=dismiss]";
+  const baseline="[data-draft-choice=baseline]";
+  const count=async n=>wait("preference history "+n,rows(".draft-history > div",n));
+  const summary=async()=>api(endpoint);
+  await serve(...args);
+  await navigate("crm","en");
+  await click("[data-action=load-analysis]");
+  await wait("CRM sample for drafts",exists(launch));
+  const original=await api(current);
+  const first=await summary();
+  assert(first.report.read_only && first.history.length===0);
+  const score=first.report.score;
+  assert.deepEqual([score.total,score.paired,score.baseline_correct,score.baseline_paired_correct,score.suggestion_correct,score.fallback],[13,12,13,12,2,11]);
+  for (const lang of ["en","zh"]) {
+    if (lang==="zh") await navigate("crm",lang);
+    await wait("draft comparison button",exists(launch));
+    await click(launch);
+    await wait("eligible stable plan",exists(choose)+" && "+exists(prefer));
+    await select(choose,"supported_split");
+    await click(".draft-evidence summary");
+    assert((await textOf(".draft-evidence")).includes("sha256:"));
+    await measure("draft-review",lang,1280,".crm-drafts");
+    for(const row of first.report.rows) {
+      await select(choose,row.row_id);
+      await wait("row "+row.row_id,exists('.draft-example[data-row="'+row.row_id+'"]'));
+      const dismissed=lang==="zh" && row.row_id==="supported_split";
+      assert.equal(await js(exists(prefer)),!dismissed && !row.fallback && Boolean(row.suggestion),row.row_id);
+      assert.equal(await js(exists(".draft-missing")),Boolean(row.missing?.length),row.row_id);
+      assert(await js(exists(baseline)));
+    }
+    await select(choose,"foreign_citation");
+    assert(!await js(exists(prefer)));
+    assert((await textOf(".draft-comparison")).includes(lang==="zh"?"动作相同，依据未通过核对":"Same action · evidence check failed"));
+    await click(".draft-evidence summary");
+    await measure("draft-withheld",lang,320,".draft-example");
+    if(lang==="en"){
+      await select(choose,"supported_split");
+      await click(prefer);
+      await count(1);
+      await click(drop);
+      await count(2);
+      assert(await js(exists(".draft-comparison.dismissed")));
+      await leave();
+      await serve(...args);
+    } else {
+      await select(choose,"supported_split");
+      await wait("prior dismissal",exists("[data-reveal-draft]"));
+      await click("[data-reveal-draft]");
+      await click(baseline);
+      await count(3);
+      await click(".draft-history summary");
+      await measure("draft-history",lang,390,".draft-history");
+    }
+  }
+  const last=await summary();
+  assert.deepEqual(last.history.map(v=>v.choice),["baseline","dismiss","suggestion"]);
+  assert.equal(last.report.report_id,first.report.report_id);
+  assert.deepEqual(await api(current),original);
+  report.cases.repairDrafts={...score,choices:last.history.length,restored:true,unchanged:true};
+  await leave();
+}
+
 async function verifyRefundHandoff(before) {
   const original = await readFile(join(samples,"refund-behavior.json"),"utf8");
   const cli = JSON.parse(execFileSync(binary,[...prefix,"--analyze","refund","--input",
@@ -1070,7 +1144,7 @@ async function protectedDelivery() {
   assert.equal(timing.from_publication.samples,1);
   assert.equal(timing.from_publication.median_ms,timing.from_publication.p90_ms);
   assert.equal(timing.rows.find(row=>row.id===id).accepted,false);
-  await measure("authorized-delivery","zh",390);
+  await measure("authorized-delivery","zh",390,".delivery-progress");
   await leave();
   await serve(...args);
   await navigate("home","en",true);
@@ -1109,7 +1183,7 @@ async function verifyDelivery(id,args) {
     await js("document.querySelector('dialog[open]').close()");
     await wait("current exercise receipt",exists(".delivery-detail[data-state=exercise]"));
     await click(".delivery-detail summary");
-    await measure("evidence-receipt",lang,390);
+    await measure("evidence-receipt",lang,390,".delivery-detail");
     const d=await state(), row=await getRow();
     assert.deepEqual(d.rows,[row]);
     assert(row.received_at && row.published_at && row.assigned_at && row.opened_at);
@@ -1120,7 +1194,7 @@ async function verifyDelivery(id,args) {
     await click(".delivery-list summary");
     assert((await textOf(".delivery-list a")).includes("T-17"));
     assert((await textOf(".delivery-list a")).includes(lang==="en"?"Exercise receipt":"演练已确认"));
-    await measure("handoff-progress",lang,320);
+    await measure("handoff-progress",lang,320,".delivery-progress");
     if (lang==="zh") {
       await leave();
       await serve(...args);
@@ -1801,6 +1875,7 @@ try {
   if(options["identity-test"]) await identityBrowser();
   else if(options["keyboard-only"]) await keyboard();
   else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
+  else if(options["draft-only"]) await draftReview();
   else {
     if(!options["core-only"]) {
       await browserPreferences();
@@ -1814,6 +1889,7 @@ try {
       await portable();
       await usage();
       await crm();
+      await draftReview();
       await refunds();
       await protectedDelivery();
       await exceptions();

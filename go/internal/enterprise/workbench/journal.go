@@ -57,6 +57,7 @@ type change struct {
 	activity
 	lease          *accessLease
 	Confirmation   *confirmation    `json:"confirmation,omitempty"`
+	Draft          *draftDecision   `json:"draft,omitempty"`
 	Exception      *exceptionRecord `json:"exception,omitempty"`
 	Changed        []string         `json:"changed,omitempty"`
 	ReadRevision   uint64           `json:"read_revision,omitempty"`
@@ -178,6 +179,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 			}
 			publications[ref.ID] = record.stamp()
 			files = append(files, Artifact{Filename: ref.Name, Raw: bytes.Clone(raw)})
+		}
+		if err := next.drafts.apply(record); err != nil {
+			return err
 		}
 		if err := next.inbox.apply(record, true); err != nil {
 			return err
@@ -304,6 +308,9 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 	}
 	record.Added = len(record.Files)
 	next.recordChanges(s.current, &record)
+	if err := next.drafts.apply(record); err != nil {
+		return err
+	}
 	if err := next.inbox.apply(record, false); err != nil {
 		return err
 	}

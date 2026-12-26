@@ -107,6 +107,8 @@ func (s *session) handler(host string) http.Handler {
 		api("GET /api/priority/template/{id}", manage, s.priorityTemplate)
 		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
 		api("GET /api/analysis/regression/pack", evidenceAccess, s.regressionPack)
+		api("GET /api/analysis/crm/drafts", manage, s.compareDrafts)
+		api("POST /api/analysis/crm/drafts", manage, s.chooseDraft)
 		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)
 		api("GET /api/analysis/{module}/alternate", manage, s.analysisExample)
 		api("GET /api/analysis/{module}/compare/{scenario}", manage, s.compareAnalysis)
