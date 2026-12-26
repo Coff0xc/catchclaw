@@ -70,6 +70,9 @@ h3 { font-size: .98rem; }
 .filter { display: grid; gap: 4px; font-size: .8rem; font-weight: 650; color: var(--muted); }
 .filter.search { flex: 1 1 12rem; }
 .filter input, .filter select { min-width: 0; max-width: 100%; color: #273a2f; background: white; border: 1px solid #cddad1; border-radius: 7px; padding: 7px 9px; }
+.case-pager { padding: 0 15px 14px; }
+.table-wrap + .case-pager { padding-top: 14px; }
+.cases-table .compact-owner { display: none; }
 .results { padding: 0 15px 10px; color: var(--muted); font-size: .82rem; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: .9rem; }
@@ -140,6 +143,7 @@ details[open] small { display: block; margin-top: 6px; }
   .top-actions button { flex-shrink: 0; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
   .stat { padding: 9px 10px; }
+  .cases-table .compact-owner { display: block; }
   .cases-table th:nth-child(n+3), .cases-table td:nth-child(n+3) { display: none; }
   td, th { padding: 8px 10px; }
   .filter { min-width: 0; }
