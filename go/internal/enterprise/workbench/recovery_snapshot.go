@@ -2,6 +2,7 @@ package workbench
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -249,30 +250,49 @@ func materializeSnapshot(stage string, blocks []recoveryBlock) error {
 // newSession validates the hash chain, original report digests and scope,
 // recomputes supported projections, and checks the dispatch binding. No web
 // server, timer, dispatch action, or workbench mutation is invoked here.
-func verifyRecovery(stage, policy string, scope boundary, blocks []recoveryBlock, raw []byte) (recoveryReport, error) {
+func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, raw []byte) (recoveryReport, []byte, error) {
 	var result recoveryReport
 	if err := materializeSnapshot(stage, blocks); err != nil {
-		return result, err
+		return result, nil, err
 	}
-	s, err := newSession(stage, policy)
+	s, err := newSession(stage, guard.source.Access)
 	if err != nil {
-		return result, errRecoveryInvalid
+		return result, nil, errRecoveryInvalid
 	}
 	state := s.current
-	if s.access.scope != scope || state.Mode != "synthetic" || s.checkState.Enabled || s.checks != nil && !s.checkState.Authorized {
+	if s.access.scope != guard.source.Scope || state.Mode != "synthetic" || s.checkState.Enabled || s.checks != nil && !s.checkState.Authorized ||
+		(s.access.directory != nil) != (guard.realm != "") || s.access.directory != nil &&
+		(s.access.directory.Realm() != guard.realm || s.access.directory.Version() != guard.directory) {
 		_ = s.close()
-		return result, errRecoveryInvalid
+		return result, nil, errRecoveryInvalid
 	}
+	published := raw
+	var advance bool
 	err = s.db.View(func(tx *bolt.Tx) error {
+		var ledger auditLedger
+		if err := ledger.restore(context.Background(), tx, s.access, state); err != nil {
+			return errRecoveryInvalid
+		}
 		actual, err := encodeSnapshot(tx)
 		if err != nil || !bytes.Equal(raw, actual) {
 			return errRecoveryInvalid
 		}
+		if s.access.directory != nil {
+			var h workspaceHeader
+			if !recoveryRecord(tx.Bucket(metadata).Get([]byte("format")), &h) || h.Directory == nil {
+				return errRecoveryInvalid
+			}
+			advance = *h.Directory != guard.directory
+		}
 		return nil
 	})
-	if errors.Join(err, s.close()) != nil {
-		return result, errRecoveryInvalid
+	if err == nil && advance {
+		published, err = pinRecoveryDirectory(s, blocks)
 	}
+	if errors.Join(err, s.close()) != nil {
+		return result, nil, errRecoveryInvalid
+	}
+	result.DirectoryGeneration = guard.directory.Generation
 	result.Head, result.Sequence = state.head, state.sequence
 	result.Cases, result.Analyses, result.Originals = len(state.Cases), len(state.analyses), len(state.Artifacts)
 	for _, block := range blocks {
@@ -280,5 +300,39 @@ func verifyRecovery(stage, policy string, scope boundary, blocks []recoveryBlock
 			result.DispatchEvents = len(block.rows)
 		}
 	}
-	return result, nil
+	return result, published, nil
+}
+
+// A restore can be the first operation to observe a withdrawal. Do not
+// leave the new copy dependent on a later HTTP request to remember it.
+// The source was already verified byte for byte. Check that only its
+// directory version advanced, with every non-header record unchanged.
+func pinRecoveryDirectory(s *session, source []recoveryBlock) ([]byte, error) {
+	if !s.pinIdentity() {
+		return nil, errRecoveryInvalid
+	}
+	var published []byte
+	err := s.db.View(func(tx *bolt.Tx) error {
+		header, err := json.Marshal(s.access.workspaceHeader(s.current.head, s.current.sequence))
+		if err != nil || !bytes.Equal(tx.Bucket(metadata).Get([]byte("format")), header) {
+			return errRecoveryInvalid
+		}
+		for _, block := range source {
+			if bytes.Equal(block.name, metadata) {
+				continue
+			}
+			b := tx.Bucket(block.name)
+			if b == nil || b.Stats().KeyN != len(block.rows) {
+				return errRecoveryInvalid
+			}
+			for _, row := range block.rows {
+				if !bytes.Equal(b.Get(row.key), row.value) {
+					return errRecoveryInvalid
+				}
+			}
+		}
+		published, err = encodeSnapshot(tx)
+		return err
+	})
+	return published, err
 }

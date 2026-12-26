@@ -144,6 +144,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Restore a prior workspace and read the upgraded image from both builds
+        working-directory: .
+        run: |
+          set -euo pipefail
+          base="$(mktemp -d "$RUNNER_TEMP/recovery.XXXXXX")"
+          git archive 8b7430146244c4f0714d4baa3d5b1f53ae63b674 go | tar -x -C "$base"
+          CATCHCLAW_RECOVERY_BASE_GO="$base/go" go -C go test -mod=readonly -count=1 -v -run '^TestTenantRecoveryAcrossVersions$' ./internal/enterprise/workbench
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail

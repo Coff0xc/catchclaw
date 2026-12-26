@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -46,20 +47,23 @@ type recoveryRequest struct {
 }
 
 type recoveryReport struct {
-	Schema           string   `json:"schema"`
-	Mode             string   `json:"mode"`
-	Action           string   `json:"action"`
-	Scope            boundary `json:"scope"`
-	Digest           string   `json:"snapshot_digest"`
-	Bytes            int      `json:"snapshot_bytes"`
-	Head             string   `json:"journal_head"`
-	Sequence         uint64   `json:"journal_entries"`
-	Cases            int      `json:"cases"`
-	Originals        int      `json:"originals"`
-	Analyses         int      `json:"analysis_inputs"`
-	DispatchEvents   int      `json:"dispatch_events"`
-	Verified         bool     `json:"verified"`
-	SchedulerStarted bool     `json:"scheduler_started"`
+	Schema              string   `json:"schema"`
+	Mode                string   `json:"mode"`
+	Action              string   `json:"action"`
+	Scope               boundary `json:"scope"`
+	Digest              string   `json:"snapshot_digest"`
+	Bytes               int      `json:"snapshot_bytes"`
+	DirectoryGeneration uint64   `json:"directory_generation,omitempty"`
+	RestoredDigest      string   `json:"restored_digest,omitempty"`
+	RestoredBytes       int      `json:"restored_bytes,omitempty"`
+	Head                string   `json:"journal_head"`
+	Sequence            uint64   `json:"journal_entries"`
+	Cases               int      `json:"cases"`
+	Originals           int      `json:"originals"`
+	Analyses            int      `json:"analysis_inputs"`
+	DispatchEvents      int      `json:"dispatch_events"`
+	Verified            bool     `json:"verified"`
+	SchedulerStarted    bool     `json:"scheduler_started"`
 }
 
 func parseRecovery(args []string) (recoveryRequest, error) {
@@ -156,14 +160,20 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	defer os.Remove(stage)
 	defer os.Remove(filepath.Join(stage, localJournalFile))
 	defer os.Remove(filepath.Join(stage, recoveryFile))
-	result, err = verifyRecovery(stage, r.Access, r.Scope, blocks, raw)
+	result, published, err := verifyRecovery(stage, guard, blocks, raw)
 	if err != nil {
 		return recoveryReport{}, errRecoveryInvalid
 	}
 	if r.Action == "backup" {
+		raw = published
+		digest = evidence.HashBytes(raw)
 		if err := writeRecoveryFile(filepath.Join(stage, output), raw); err != nil {
 			return recoveryReport{}, errRecoveryWrite
 		}
+	} else if !bytes.Equal(raw, published) {
+		// Keep the independently supplied source digest. A newer directory
+		// changes only the authority floor of the restored logical image.
+		result.RestoredDigest, result.RestoredBytes = evidence.HashBytes(published), len(published)
 	}
 	after, err := r.sourceInfo(input)
 	if err != nil || !sameRecoveryFile(source, after) || !r.freshTarget() {
@@ -181,13 +191,14 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 }
 
 type recoveryGuard struct {
-	realm    string
-	binding  string
-	source   recoverySource
-	caller   principal
-	modified time.Time
-	token    []byte
-	policy   accessPolicy
+	directory identity.DirectoryVersion
+	realm     string
+	binding   string
+	source    recoverySource
+	caller    principal
+	modified  time.Time
+	token     []byte
+	policy    accessPolicy
 }
 
 func (s recoverySource) authorize() (recoveryGuard, error) {
@@ -216,6 +227,7 @@ func (s recoverySource) authorize() (recoveryGuard, error) {
 	for _, u := range policy.Users {
 		if u.Digest == digest && u.can(auditAccess) && u.can(evidenceAccess) && !u.Revoked && time.Now().Before(u.Expires) {
 			realm, binding := "", ""
+			var directory identity.DirectoryVersion
 			if policy.Identity != "" {
 				a, e := openAccess(s.Access, policy)
 				if e != nil || a.directory == nil {
@@ -226,10 +238,11 @@ func (s recoverySource) authorize() (recoveryGuard, error) {
 					return guard, errRecoveryAccess
 				}
 				realm = a.directory.Realm()
+				directory = a.directory.Version()
 			}
 			p := u.principal
 			p.lease = &accessLease{digest: digest, scope: s.Scope, expires: u.Expires}
-			return recoveryGuard{realm: realm, binding: binding, source: s, caller: p, modified: modified, token: token, policy: policy}, nil
+			return recoveryGuard{realm: realm, binding: binding, directory: directory, source: s, caller: p, modified: modified, token: token, policy: policy}, nil
 		}
 	}
 	return guard, errRecoveryAccess
@@ -240,7 +253,7 @@ func (g recoveryGuard) current() bool {
 	if err != nil || !now.modified.Equal(g.modified) || now.caller.Name != g.caller.Name || now.caller.lease.digest != g.caller.lease.digest {
 		return false
 	}
-	if now.realm != g.realm || now.binding != g.binding {
+	if now.realm != g.realm || now.binding != g.binding || now.directory != g.directory {
 		return false
 	}
 	if g.realm != "" {
