@@ -173,6 +173,9 @@ jobs:
       - name: Recheck workload leases across receiver restarts
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeWorkloadReceiver$' ./internal/enterprise/feedsync
 
+      - name: Verify dispatch ownership across an independent restart
+        run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestFailoverNativeRestart$' ./internal/enterprise/dispatch
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail
