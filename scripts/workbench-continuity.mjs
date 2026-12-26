@@ -10,6 +10,7 @@ export async function continuityJourney(h) {
   await caseCoverage(h);
   await archivePriorReceipts(h);
   await claimedReadback(h);
+  await currentReceipts(h);
 }
 
 async function advisoryCorrection({ runtime, samples, stage, serve, leave, navigate, upload, lookup, wait,
@@ -316,4 +317,127 @@ async function claimedReadback({runtime,stage,serve,leave,navigate,api,click,js,
     await leave();
   }
   report.cases.claimedReadback=result;
+}
+
+// Optional wall-clock run. Keep the server alive with a blank tab between
+// checks. The ordinary suite exercises the same UI without a 15-minute delay.
+export async function deadlineJourney({browser,runtime,stage,serve,leave,navigate,api,js,click,wait,until,exists,
+                                       textOf,measure,ready,report,delay}) {
+  stage("Server time, on-call escalation and current receipt expiry");
+  const args=["--state",join(runtime,"actual-window")];
+  const status=v=>"[data-current-receipt="+v+"]";
+  const current=()=>api("/api/checks");
+  await serve(...args);
+  await navigate("checks","en");
+  await click("[data-check=change]");
+  await wait("current request",exists(status("waiting")));
+  const first=await current();
+  const initial=first.tasks.find(t=>t.subject==="unobserved-mcp");
+  assert.equal(first.current_receipt.task_id,initial.id);
+  const time=field=>Date.parse(initial[field]);
+  assert.equal(time("due_at")-time("issued_at"),300000);
+  assert.equal(time("expires_at")-time("issued_at"),900000);
+  async function away(field) {
+    await browser.call("Page.navigate",{url:"about:blank"});
+    await wait("blank tab","location.href==='about:blank'");
+    const remaining=time(field)-Date.now();
+    assert(remaining>0 && remaining<=905000);
+    await delay(remaining+250);
+  }
+  await away("due_at");
+  const escalation=await until("5-minute on-call change",async()=>{
+    const s=await current();
+    return s.tasks.find(t=>t.id===initial.id && t.overdue);
+  });
+  assert.equal(escalation.assignee,"on-call");
+  assert.equal((await current()).current_receipt.status,"waiting");
+  await navigate("checks","zh");
+  await wait("after on-call and before cutoff",exists(status("waiting")+" [data-check=current-example]"));
+  await measure("current-on-call","zh",320,status("waiting"));
+  await away("expires_at");
+  assert.equal((await current()).current_receipt.status,"expired");
+  await leave();
+  await serve(...args);
+  for(const [lang,width] of [["en",1280],["zh",320]]) {
+    await navigate("checks",lang);
+    await wait("expired current request",exists(status("expired")+" [data-check=current-retry]"));
+    assert(!await js(exists("[data-check=current-example]")));
+    assert.match(await textOf(status("expired")),lang==="zh"?/回执已过期/:/Receipt window closed/);
+    await measure("current-expired",lang,width,status("expired"));
+  }
+  await click("[data-check=current-retry]");
+  await wait("new current task",ready+" && "+exists(status("waiting")+" [data-check=current-example]"));
+  const next=await current();
+  assert.equal(next.round,2);
+  assert.notEqual(next.current_receipt.task_id,initial.id);
+  assert.equal(next.archive_status[initial.id],"expired");
+  await click("[data-check=current-example]");
+  await wait("new observation",exists(status("received")));
+  assert.equal((await current()).coverage.verified,5);
+  report.cases.receiptClocks={onCall:"waiting",expired:"expired",restored:true,original:initial.issued_at,
+    onCallAt:initial.due_at,cutoff:initial.expires_at,newRequest:next.last_at,verified:5};
+  await leave();
+}
+
+async function currentReceipts({stage,serve,leave,navigate,api,js,click,wait,exists,measure,textOf,ready,report}) {
+  stage("Separate observation cutoffs, missing reports and revision gaps");
+  const current=()=>api("/api/checks");
+  const waiting="[data-current-receipt=waiting]";
+  const example="[data-check=current-example]";
+  const cutoff="[data-check=receipt-cutoff]";
+  const due="[data-check=handoff-due]";
+  const mismatch="[data-receipt-status=revision_mismatch][data-receipt-role=business]";
+  const missing="[data-receipt-status=missing][data-receipt-role=external]";
+  for(const [lang,width] of [["en",1280],["zh",320]]) {
+    await serve();
+    await navigate("checks",lang);
+    await click("[data-check=change]");
+    await wait("waiting on original task",exists(waiting+" "+example));
+    const first=await current();
+    const row=first.tasks.find(t=>t.id===first.current_receipt.task_id);
+    assert.equal(row.subject,"unobserved-mcp");
+    assert.equal(await js("document.querySelector('[data-check=receipt-cutoff]').title"),row.expires_at);
+    assert.equal(await js("document.querySelector('[data-check=handoff-due]').title"),row.due_at);
+    assert.match(await textOf(cutoff),lang==="zh"?/回执截止/:/Receipt cutoff/);
+    assert.match(await textOf(due),lang==="zh"?/转值班时限/:/On-call deadline/);
+    assert.match(await textOf(waiting),/15/);
+    await measure("receipt-window",lang,width,waiting);
+    await click(example);
+    await wait("receipt matched the current task",exists("[data-current-receipt=received]"));
+    const received=await current();
+    assert.equal(received.current_receipt.task_id,row.id);
+    assert.equal(received.current_receipt.status,"received");
+    assert.equal(received.coverage.verified,5);
+    assert(!await js(exists(example)));
+    await measure("receipt-confirmed",lang,width,"[data-current-receipt=received]");
+    await leave();
+    // Leave the original gap open in a separate run. A reported check of
+    // v2 must not be introduced as proof of business behavior on v3.
+    await serve();
+    await navigate("checks",lang);
+    for (const [name,next] of [["change","repair"],["repair","follow"]]) {
+      await click("[data-check="+name+"]");
+      await wait("advance "+name,exists("[data-check="+next+"]"));
+    }
+    await click("[data-check=follow]");
+    await wait("business revision mismatch",ready+" && "+exists(mismatch));
+    const after=await current();
+    assert.deepEqual([after.coverage.total,after.coverage.verified,after.coverage.pending],[5,3,2]);
+    assert(!after.current_receipt);
+    const expected=lang==="zh"?/已收到，修订不符/:/Received for a different revision/;
+    const absent=lang==="zh"?/缺少此入口的回执/:/Missing receipt for this endpoint/;
+    for(const [key,match] of [[mismatch,expected],[missing,absent]]) {
+      await js("document.querySelector("+JSON.stringify(key)+").closest('details').open=true");
+      assert.match(await textOf(key),match);
+    }
+    await measure("receipt-difference",lang,width,mismatch);
+    await navigate("home",lang);
+    await wait("two kinds of gaps",exists(".overview-checks "+mismatch)+" && "+exists(".overview-checks "+missing));
+    assert.match(await textOf(".overview-checks "+mismatch),expected);
+    assert.match(await textOf(".overview-checks "+mismatch),/agent-admin/);
+    assert.match(await textOf(".overview-checks "+missing),/unobserved-mcp/);
+    await measure("receipt-overview",lang,width,".overview-checks");
+    await leave();
+  }
+  report.cases.currentReceipts={current:5,followUp:3,missing:1,wrongRevision:1};
 }

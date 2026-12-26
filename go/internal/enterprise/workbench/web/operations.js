@@ -25,7 +25,7 @@ function requireCurrentAccess(generation) {
 async function localRequest(path, init = {}) {
   const archiveRoute = init.method === "POST"
     ? /^\/api\/checks\?archive_task=sha256%3A[0-9a-f]{64}&archive_round=[1-9][0-9]{0,19}$/.test(path)
-    : (!init.method || init.method === "GET") && /^\/api\/checks\/example\?archive_task=sha256%3A[0-9a-f]{64}$/.test(path);
+    : (!init.method || init.method === "GET") && /^\/api\/checks\/example\?(?:archive|current)_task=sha256%3A[0-9a-f]{64}$/.test(path);
   const gatewaySample = (!init.method || init.method === "GET") &&
     /^\/api\/checks\/example\?gateway_task=sha256%3A[0-9a-f]{64}&sample=(aligned|disputed)$/.test(path);
   if (!archiveRoute && !gatewaySample && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
