@@ -288,6 +288,7 @@ func (s *session) inScope(w snapshot) bool {
 
 func (w *snapshot) recordActivity(a activity, head string) {
 	w.sequence, w.head = a.Sequence, head
+	w.shiftHistory.observe(a, head)
 	// Older entries remain in the local journal. Only the latest 256 are
 	// returned to the UI. No original bytes or credentials enter this list.
 	if len(w.audit) >= 256 {

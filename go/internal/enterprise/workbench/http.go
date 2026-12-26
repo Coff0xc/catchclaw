@@ -104,6 +104,7 @@ func (s *session) handler(host string) http.Handler {
 		if s.checks != nil {
 			api("GET /api/shift", readCases, s.getShift)
 			api("POST /api/shift/{step}", manage, s.advanceShift)
+			api("POST /api/shift/impact/review", manage, s.reviewShiftImpact)
 			api("GET /api/checks", readCases, s.getChecks)
 			api("POST /api/checks", manage, s.applyChecks)
 			api("GET /api/checks/example", manage, s.exampleReceipt)

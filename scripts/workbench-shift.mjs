@@ -3,7 +3,7 @@ import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 
 export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,
-                                    exists,measure,textOf,ready,api,lookup,report}) {
+                                    exists,measure,textOf,ready,api,lookup,report,expectRevoke}) {
   stage("First run, evidence-backed gateway and advisory walkthrough");
   const guide=await readFile(new URL("../docs/enterprise/guided-shift.md",import.meta.url),"utf8");
   const steps=["change","repair","follow","claim","discovery","upgrade","rollback"];
@@ -16,6 +16,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert.equal(v.next,steps[n]);
     assert.equal(Boolean(v.revision),n!==7);
     if (n) assert(await js(exists("[data-outcome=shift]:focus")));
+    if (n<7) assert(!v.impact_revision && !await js(exists(impactOpen)));
     assert(!v.checks.enabled);
     return v;
   };
@@ -30,6 +31,75 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await wait("dialog closed","!"+exists("dialog.brief"));
   };
   const inspection=mode=>"[data-shift-inspection="+mode+"]";
+  const impactOpen="[data-shift-impact=open]";
+  const impactTotals='[data-shift-distinct="1/2/2/1"]';
+  const proof=call=>"[data-shift-proof="+call+"]";
+  async function blockedImpact(path,lang,locked=false) {
+    if (locked) {
+      await js("location.hash="+JSON.stringify("#"+path));
+    } else await navigate(path,lang);
+    await wait("unavailable business comparison",ready+" && "+exists(inspection("impact-unavailable")));
+    assert(!await js(exists("[data-shift-call],[data-shift-distinct],"+impactOpen)));
+    assert.doesNotMatch(await textOf("main"),/case-publisher|ledger-proof|worker-301/);
+    await click(back);
+    await wait("return from business comparison",ready+" && "+exists("[data-shift]"));
+  }
+  async function reviewImpact(lang,width,original,live,serviceArgs) {
+    const before=await api("/api/shift"), cases=await api("/api/cases");
+    stage("Guided business comparison · "+lang);
+    assert.match(before.impact_revision,/^sha256:[a-f0-9]{64}$/,"Missing per-actor guided business revision");
+    assert.equal(before.revision,undefined);
+    const path="shift/impact/"+before.impact_revision;
+    assert.equal(await textOf(impactOpen),lang==="zh"?"核对业务结果":"Check business outcomes");
+    await click(impactOpen);
+    await wait("distinct business impact",ready+" && "+exists(impactTotals));
+    assert.equal(await js("location.hash"),"#"+path);
+    assert.equal(await textOf("main h1"),lang==="zh"?"两案业务结果":"Business outcomes across two cases");
+    assert.equal(await textOf(back),lang==="zh"?"返回交接":"Back to handoff");
+    assert(!await js(exists(writeActions)));
+    assert(await js(exists("[data-configured-only=case-analyst]")));
+    assert.deepEqual(await js("Array.from(document.querySelectorAll('main .stat strong'),s=>s.textContent)"),["1","2","2","1"]);
+    assert.deepEqual((await js("Array.from(document.querySelectorAll('main a.case-link'),a=>a.hash.split('/').pop())")).sort(),[original,live].sort());
+    stage("Guided business evidence · "+lang);
+    assert.doesNotMatch(await textOf("main"),/T-17|plugin-other|candidate-mcp/,"Unexpected business case");
+    assert.match(await textOf(".page-head"),lang==="zh"?/业务损失/:/prove a loss/,"Missing scope guard");
+    for (const w of [width===320?1440:320,width]) await measure("shift-impact",lang,w,".page-head");
+    for (let i=0;i<2;i++) {
+      const call="call-"+i;
+      const box="[data-shift-call="+call+"]";
+      const body=await textOf(box);
+      for(const fact of [call,"case-publisher","task-301","operation-"+i,"root-301","worker-301","receipt-"+i,
+        lang==="zh"?"授权范围内":"Within granted scope",i?(lang==="zh"?"未请求传输":"No transfer requested"):"delivery-0"]) assert(body.includes(fact),fact);
+      assert.equal(body.includes("delivery-0"),!i);
+      await click(proof(call)+" > summary");
+      const evidence=await textOf(proof(call));
+      for (const ref of ["shift-ingress-"+call,"shift-supply-"+call,"proof-planner","proof-worker","tool-proof-"+i,"ledger-proof-"+i]) {
+        assert(evidence.includes(ref),ref);
+      }
+      assert.equal(evidence.includes("delivery-proof-0"),!i);
+      const refs=["proof-planner","proof-worker","tool-proof-"+i,"ledger-proof-"+i];
+      if(!i) refs.push("delivery-proof-0");
+      assert(refs.slice(1).every((r,j)=>evidence.indexOf(r)>evidence.indexOf(refs[j])),"Evidence must follow the action timeline");
+      if (!i) for (const w of [width===320?1440:320,width]) await measure("shift-impact-proof",lang,w,proof(call));
+    }
+    await click(staged("case",original));
+    await expectInspection("case",original,"support-mcp");
+    await js("history.back()");
+    await wait("recomputed after back",ready+" && "+exists(impactTotals));
+    await returnToStep(7);
+    await blockedImpact("shift/impact/sha256:"+"0".repeat(64),lang);
+    await blockedImpact(path+"/other",lang);
+    if (serviceArgs.length) {
+      await leave();
+      await serve(...serviceArgs);
+      await navigate(path,lang);
+      assert(await js(exists(impactTotals)));
+      await returnToStep(7);
+    }
+    assert.deepEqual(await api("/api/shift"),before);
+    assert.deepEqual(await api("/api/cases"),cases);
+    return path;
+  }
   const staged=(mode,id)=>'a[href="#shift/'+mode+'/'+id+'"]';
   const back="[data-shift-return]";
   const writeActions="main .verify,main .handoff,main [data-shift-step],main [data-source],main button,main input";
@@ -223,11 +293,30 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await summary("mcp-live",lang);
     await js("window.scrollTo(0,0)");
     for(const w of [wide,width]) await measure("shift-complete",lang,w);
+    const beforeHandoff=await reviewImpact(lang,width,original,live,args);
+    await navigate("case/"+original,lang);
+    const handoff=".handoff-controls";
+    await wait("ordinary case handoff",ready+" && "+exists(handoff+" input[placeholder]"));
+    await js("document.querySelector('.handoff-controls [data-handoff=assignee]').value='shift-lead';"+
+      "document.querySelector('.handoff-controls input[placeholder]').value='SHIFT-01';void 0");
+    await click(handoff+" button");
+    await wait("assigned current shift",ready+" && document.querySelectorAll('.handoff-controls button').length===2");
+    await js("document.querySelector('.handoff-controls input[placeholder]').value='SHIFT-02';void 0");
+    await click(handoff+" button:last-child");
+    await wait("handoff accepted",ready+" && document.querySelector('details[data-handoff=history]')?.textContent.includes('SHIFT-02')");
+    await blockedImpact(beforeHandoff,lang);
+    await wait("business comparison after handoff",ready+" && "+exists(impactOpen));
+    await click(impactOpen);
+    await wait("handoff preserved the distinct totals",ready+" && "+exists(impactTotals));
+    const frozenPath=await js("location.hash.slice(1)");
+    assert.notEqual(frozenPath,beforeHandoff);
+    await returnToStep(7);
     // A schedule pauses the guide even though the same reports are still stored.
     await navigate("checks",lang);
     await js("document.querySelector('.plan input').value='3600'");
     await click("[data-check=enable]");
     await wait("schedule active",exists("[data-check=pause]"));
+    await blockedImpact(frozenPath,lang);
     await stale("review/"+original,lang);
     await click(back);
     await wait("guided inspection paused",exists("[data-shift=paused]"));
@@ -243,6 +332,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert(!await js(exists("[data-shift-step]")));
     assert.deepEqual(await api("/api/cases"),cases);
     for (const w of [wide,width]) await measure("shift-history",lang,w);
+    await blockedImpact(frozenPath,lang);
     await stale("case/"+original,lang);
     await click(back);
     await wait("full sample stays in history",exists("[data-shift=history]"));
@@ -293,7 +383,45 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     await wait("still read-only",ready+" && "+exists("[data-shift=active]"));
     assert(!await js(exists("[data-shift-step]")));
   }
+  await click("#logout");
+  await signIn(tokens,"operator");
+  for (const step of steps.slice(2)) {
+    await wait("remaining protected step "+step,ready+" && "+exists(action(step)));
+    await click(action(step));
+  }
+  await wait("operator business comparison",ready+" && "+exists(impactOpen));
+  await click(impactOpen);
+  await wait("operator verified counts",ready+" && "+exists(impactTotals));
+  const operatorRoute=await js("location.hash.slice(1)");
+  await returnToStep(7);
+  for (const role of ["viewer","reviewer","admin"]) {
+    await click("#logout");
+    await signIn(tokens,role);
+    await wait("role-aware completed shift",ready+" && "+exists(selection(7)));
+    assert.equal(await js(exists(impactOpen)),role==="admin");
+    await blockedImpact(operatorRoute,"en",true);
+  }
+  await click(impactOpen);
+  await wait("administrator verified counts",ready+" && "+exists(impactTotals));
+  const adminRoute=await js("location.hash.slice(1)");
+  assert.notEqual(adminRoute,operatorRoute);
+  await returnToStep(7);
+  await click("#checks-link");
+  await wait("authorized source",ready+" && "+exists("[data-check=revoke]"));
+  expectRevoke();
+  await click("[data-check=revoke]");
+  await wait("source grant revoked",ready+" && "+exists("[data-check=resume]"));
+  await blockedImpact(adminRoute,"en",true);
+  assert(await js(exists("[data-shift=paused]")));
+  await click("#checks-link");
+  await wait("renewal possible",ready+" && "+exists("[data-check=resume]"));
+  await click("[data-check=resume]");
+  await wait("grant renewed",ready+" && "+exists("[data-check=enable]"));
+  await blockedImpact(adminRoute,"en",true);
+  assert(!await js(exists(impactOpen)));
   await leave();
+  report.cases.shiftImpact={cases:2,configuredOnly:1,calls:2,effects:2,delivered:1,
+    writable:false,restart:"identical",afterHandoff:true,roles:["operator","admin"],blocked:["viewer","reviewer","old revision","revoked","renewed","other history"]};
   report.cases.shift={steps:steps.length,workflows:2,initial:[4,5],claimed:6,deployments:3,recurrences:2,
     inspections,unavailable,restarts:2,history:14,viewer:"read_only",reviewer:"read_only",manifest:"unchanged"};
 }
