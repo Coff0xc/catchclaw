@@ -107,5 +107,5 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(res, brief)
+	writeJSON(res, s.current.briefDelivery(brief, who))
 }

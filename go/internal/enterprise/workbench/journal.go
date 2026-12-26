@@ -63,6 +63,7 @@ type change struct {
 	Draft          *draftDecision   `json:"draft,omitempty"`
 	Exception      *exceptionRecord `json:"exception,omitempty"`
 	Changed        []string         `json:"changed,omitempty"`
+	ActionUpdates  []actionUpdate   `json:"action_updates,omitempty"`
 	ReadRevision   uint64           `json:"read_revision,omitempty"`
 	Files          []fileRecord     `json:"files,omitempty"`
 	Run            *reviewRun       `json:"run,omitempty"`
@@ -322,6 +323,9 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 	}
 	record.Added = len(record.Files)
 	next.recordChanges(s.current, &record)
+	if record.Added > 0 && len(s.current.inbox.delivery) > 0 {
+		s.access.deliveryAuthority().renewedActions(s.current, *next, &record)
+	}
 	if err := next.drafts.apply(record); err != nil {
 		return err
 	}
@@ -349,7 +353,7 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 	}
 	// The disk writes above are still staged in the caller's transaction.
 	// A changed lease aborts them together with any staged dispatch update.
-	if !s.canPublish(record) {
+	if !s.canPublish(record) || len(record.ActionUpdates) > 0 && !s.access.deliveryAuthority().updatesCurrent(*next, record.ActionUpdates) {
 		return errAccessChanged
 	}
 	if tx != nil {
