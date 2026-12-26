@@ -103,3 +103,9 @@ All six targets were cross-built on Windows amd64 with Go 1.27.5 from the #213 w
 历史对照中，#203 的 Windows x64 归档为 6,070,782 字节，摘要为 `1e195c4f0205dea16a19860432eb4ded09f4cd1372a0b3b1c7ef55a609b5f25e`。两代内嵌资源由 48 项变为 50 项，规则和语言内容版本均发生变化。独立构建的工作台用 `--reports <synthetic-directory> --check` 读取同一份 10 报告清单，依次验证原版、拒绝错包后的原版、授权升级后的新版、拒绝错误回退后的新版、授权回退后的原版。五次结果均为 14 案、37,465 字节，SHA-256 为 `f3b1aa0e63d9c19d4f3f1d0a74f4687e9a96dfc6d07b20e402a5150575d2096a`。两代包、接收方材料及原始合成清单的前后摘要一致。
 
 The historical Windows run produced byte-identical output across five checks of the same ten-report fixture, including rejection and explicit rollback. Both generations, the receiver material and the reports were unchanged. Additional negative tests cover damaged or ambiguous JSON, a foreign signer, altered expiry, omitted or modified members, inconsistent signed package metadata, changed embedded bytes and expiry at each staging checkpoint. The evidence concerns read-only manifest compatibility. It does not establish native execution on the other five targets or compatibility of live customer state.
+
+### Git 换行与原件校验 / Git line endings and exact inputs
+
+在 #203 上，Git 的 `core.autocrlf` 设置会改变网页资源字节。同一提交的两次 Windows amd64 实测中，默认 CRLF 工作树的语言资源摘要为 `c471bb54…776ca4`，以 `git -c core.autocrlf=false archive` 导出的 LF 版本为 `a54bd842…e5f0b2`。两个清单对应不同的程序和 ZIP。上述数字仅适用于当次构建。历史测试按[完整摘要](../../go/cmd/package-workbench/offline_recovery_test.go)识别这两组输入，并分别固定 Windows amd64 与 Linux amd64 的规则来源。正式验包依然逐字节核对该次授权清单。
+
+The historical fixture test accepts two measured inventories of the same commit, one per line-ending convention. It pins the selected Go source inventory separately on the two tested native targets. Other hosts only have the static UI fixture check. Distribution verification still binds the one authorized archive, executable, rule set and embedded resources. It never substitutes an alternate digest or normalizes any signed input.

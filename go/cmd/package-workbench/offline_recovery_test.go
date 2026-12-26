@@ -112,6 +112,43 @@ func directorySnapshot(t *testing.T, paths ...string) string {
 	return digest
 }
 
+// These are exact inventories for the #203 fixture. Git archives of the
+// same commit have different JS and CSS bytes with core.autocrlf enabled.
+// Only the local historic test has this allowlist. Never normalize signed
+// release bytes or treat the two content fingerprints as interchangeable.
+const (
+	priorLanguageLF   = "sha256:a54bd842762160bd72068f1c8db5202ea3d891ac29277d648839df6ee4e5f0b2"
+	priorLanguageCRLF = "sha256:c471bb5443465fb45e32d44bc65da956f64a3e7815d7cd7a6f86c904f9776ca4"
+	priorWindowsRules = "sha256:279600116438edf9557533122a2f056ad869d9ad76a7c2f8e844f07f3f5d24a3"
+	priorLinuxRules   = "sha256:0b4458f2c4a4cc598f620a9d03b7cd9e1fc19abfb6664cb62a6651fdf0cd4e65"
+)
+
+func previous203(target, rules, language string) bool {
+	if language != priorLanguageLF && language != priorLanguageCRLF {
+		return false
+	}
+	// The Go source closure is platform-specific. Pin each measured
+	// native target separately and require the exact UI on every host.
+	switch target {
+	case "windows-amd64":
+		return rules == priorWindowsRules
+	case "linux-amd64":
+		return rules == priorLinuxRules
+	default:
+		return evidence.IsHash(rules)
+	}
+}
+
+func TestPrevious203ContentIdentities(t *testing.T) {
+	for _, lang := range []string{priorLanguageLF, priorLanguageCRLF} {
+		if !previous203("windows-amd64", priorWindowsRules, lang) || !previous203("linux-amd64", priorLinuxRules, lang) ||
+			previous203("windows-amd64", priorLinuxRules, lang) || previous203("linux-amd64", priorWindowsRules, lang) ||
+			previous203("linux-amd64", priorLinuxRules, evidence.HashBytes([]byte(lang))) {
+			t.Fatal("unexpected historic source acceptance")
+		}
+	}
+}
+
 func TestOfflinePrevious203(t *testing.T) {
 	if os.Getenv("CATCHCLAW_OFFLINE_PREVIOUS_203") != "1" {
 		t.Skip("requires a locally provisioned, trusted #203 source checkout and a native Go toolchain")
@@ -132,10 +169,7 @@ func TestOfflinePrevious203(t *testing.T) {
 	v1, v2 := filepath.Join(base, "v1"), filepath.Join(base, "v2")
 	fixture := copyReports(t, current)
 	old := buildForCheck(t, p, s, previous, v1, 1)
-	// Anchor the historic fixture to the preserved bytes of #203. The
-	// selected local Go source closure can differ across target platforms.
-	if old.pin.Language != "sha256:c471bb5443465fb45e32d44bc65da956f64a3e7815d7cd7a6f86c904f9776ca4" ||
-		(p.label() == "windows-amd64" && old.pin.Rules != "sha256:279600116438edf9557533122a2f056ad869d9ad76a7c2f8e844f07f3f5d24a3") {
+	if !previous203(p.label(), old.pin.Rules, old.pin.Language) {
 		t.Fatal("expected the byte-preserved #203 source fixture")
 	}
 	original := old.check(t, fixture, old.pin)
