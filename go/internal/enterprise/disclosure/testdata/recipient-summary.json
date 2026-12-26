@@ -1,0 +1,8 @@
+{
+  "schema": "catchclaw.review-recipient/v1",
+  "recipient_id": "independent-reviewer",
+  "tenant": "synthetic-company",
+  "region": "region-west",
+  "purpose": "offline_profile_review",
+  "level": "summary"
+}

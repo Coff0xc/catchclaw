@@ -1,0 +1,8 @@
+{
+  "schema": "catchclaw.review-copy-origin/v1",
+  "tenant": "synthetic-company",
+  "region": "region-east",
+  "purpose": "offline_profile_review",
+  "manifest_digest": "sha256:38238718cfdf74f78d70ed51accbd04856dc3fd02768008e8e42264e9e29558b",
+  "source_policy_digest": "sha256:6273904c65dfb81701151e57d3b527f3eb661d9f567e72dea62ec87255e09c61"
+}

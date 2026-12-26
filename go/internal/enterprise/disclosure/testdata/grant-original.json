@@ -1,0 +1,24 @@
+{
+  "schema": "catchclaw.review-copy-grant/v1",
+  "status": "approved",
+  "scope": {
+    "schema": "catchclaw.review-copy-scope/v1",
+    "mode": "synthetic",
+    "tenant": "synthetic-company",
+    "source_region": "region-east",
+    "purpose": "offline_profile_review",
+    "level": "original",
+    "manifest_digest": "sha256:38238718cfdf74f78d70ed51accbd04856dc3fd02768008e8e42264e9e29558b",
+    "source_policy_digest": "sha256:6273904c65dfb81701151e57d3b527f3eb661d9f567e72dea62ec87255e09c61",
+    "recipient_digest": "sha256:d28e72b27b8c63e8f0f9bb7da0cc41a133eda592b4ebbb3a2cc31c7620be5c8f",
+    "fields": [
+      "manifest.json",
+      "profile.json",
+      "evidence.json",
+      "semantics.json"
+    ],
+    "valid_from": "2026-12-26T00:00:00Z",
+    "valid_until": "2029-01-01T00:00:00Z"
+  },
+  "expected_digest": "sha256:4738f2a96eb893897748fe5b393a2b25992e41894aedbde15396c0f7067d3091"
+}
