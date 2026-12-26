@@ -370,12 +370,12 @@ function attributes(pairs) {
   return dl;
 }
 
-function historyPanel(c, events, selected, reviewing) {
+function historyPanel(path, events, selected, reviewing) {
   const t = strings[lang];
   const p = panel(reviewing ? t.reviewHistory : t.history);
   const ul = make("ol", undefined, "history");
   for (const event of events) {
-    const a = link("", `${reviewing ? "#review/" : "#case/"}${c.id}/${event.artifact}`);
+    const a = link("", path + "/" + event.artifact);
     a.append(status(event.decision), make("small", time(event.at)));
     if (event === selected) a.setAttribute("aria-current", "true");
     const li = make("li");
@@ -593,16 +593,23 @@ function detailPage(c, reviewing, selectedId) {
     if (permitted("verify") || c.comparisons?.length) wrap.append(refundPanel(c));
   } else if (workspace.interactive && permitted("verify")) wrap.append(verificationPanel(c, event));
   if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));
+  const path = (reviewing ? "#review/" : "#case/") + c.id;
+  const { split, rail } = reportPanels(c, events, event, reviewing, path);
+  if (c.runs?.length) rail.append(runsPanel(c));
+  wrap.append(split);
+  return wrap;
+}
+
+// Share the saved evidence without bringing ordinary case actions into guided views.
+function reportPanels(c, events, event, reviewing, path) {
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");
   if (reviewing) stack.append(reviewPanel(event, c.advisory_hold));
   stack.append(factsPanel(event), evidencePanel(event));
   const rail = make("div", undefined, "stack");
-  rail.append(historyPanel(c, events, event, reviewing));
-  if (c.runs?.length) rail.append(runsPanel(c));
+  rail.append(historyPanel(path, events, event, reviewing));
   split.append(rail, stack);
-  wrap.append(split);
-  return wrap;
+  return { split, rail };
 }
 
 // Use the already validated, visible result. Do not leave report content in
@@ -642,7 +649,8 @@ async function render(intent = "") {
   for (const [id, text] of [["workspace-name", t.workbench], ["skip", t.skip], ["environment", t.environment]]) {
     byId(id).textContent = text;
   }
-  const [route, id, artifact] = location.hash.slice(1).split("/");
+  const parts = location.hash.slice(1).split("/");
+  const [route, id, artifact] = parts;
   const reviewing = route === "review" || route === "reviews";
   main.setAttribute("aria-label", t.workbench);
   main.setAttribute("aria-labelledby", "page-heading");
@@ -656,10 +664,10 @@ async function render(intent = "") {
     let view;
     if (workspace.interactive && home) {
       view = homePage();
-    } else if (workspace.checks && route === "shift") {
-      const shift = await fetchJSON("/api/shift");
+    } else if (route === "shift" && (workspace.checks || parts.length > 1)) {
+      const shift = workspace.checks ? await fetchJSON("/api/shift") : null;
       if (seq !== request) return;
-      view = shiftPage(shift);
+      view = parts.length === 1 ? shiftPage(shift) : await shiftInspection(shift, parts, seq);
     } else if (workspace.interactive && route === "triage") {
       const results = await fetchJSON("/api/triage");
       if (seq !== request) return;

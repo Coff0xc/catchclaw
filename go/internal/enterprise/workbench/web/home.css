@@ -301,3 +301,7 @@ details.nav-section { border-bottom: 1px solid #e3ebe6; padding-bottom: 5px; }
   .shift-rail li { font-size: .8rem; }
   .shift-item { grid-template-columns: minmax(0,1fr); }
 }
+@media (max-width: 380px) {
+  [data-shift-inspection] .lifecycle .description,
+  [data-shift-inspection] .description > div { grid-template-columns: minmax(0,1fr); }
+}
