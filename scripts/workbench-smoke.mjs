@@ -1206,6 +1206,7 @@ async function operationsMatrix() {
   stage("Independent comparison across registered analyses");
   await serve();
   const checks=[
+    ["calibration","calibration",r=>[r.state,r.summary.samples,r.summary.families,r.summary.regressions,r.summary.recoveries,r.summary.unknown_strata]],
     ["knowledge","knowledge",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
     ["receiver","totals",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
     ["priority","priority",r=>[r.decisions.length,...["respond","verify_urgent","verify","review","monitor"].map(v=>r.decisions.filter(d=>d.lane===v).length)]],
@@ -1226,6 +1227,18 @@ async function operationsMatrix() {
     await matrix(name,expandedWidths,async()=>assert.equal(await tallyShown(),expected));
     const choices=await js("Array.from(document.querySelectorAll('.analysis-exercises select option'),v=>v.value)");
     assert(choices.length>1,name+" missing comparison cases");
+    if (name==="calibration") {
+      assert.equal(choices.length,13);
+      assert.equal(expected,"comparable/72/24/6/1/0");
+      assert(await js(exists('[data-worst="ar"]')));
+      assert(await js(rows(".calibration-strata > .data-grid tbody tr",6)));
+      await select(".calibration-pairs select","regression");
+      await wait("six changed decisions",rows(".calibration-pairs tbody tr",6));
+      await select(".calibration-pairs select","recovery");
+      await wait("one recovery",rows(".calibration-pairs tbody tr",1));
+      await click(".calibration-method > summary");
+      assert(await js(rows(".calibration-method[open] tbody tr",7)));
+    }
     if (name==="handoff") {
       assert.equal(choices.length,18);
       assert.equal(active.report.expansion_recommended,false);
@@ -1244,6 +1257,19 @@ async function operationsMatrix() {
       } else {
         await compareScenario(name,scenario,exists(selector));
         assert.equal(await tallyShown(),tally(ref.report).join("/"),name+" "+scenario);
+        if(name==="calibration") {
+          if(scenario==="revoked") {
+            assert.equal(ref.report.state,"blocked");
+            assert(!await js(exists(".calibration-pairs, .calibration-strata, [data-calibration] .stat")));
+          } else if(scenario.endsWith("-drift")) {
+            assert.equal(ref.report.state,"incomparable");
+            assert.equal(ref.report.summary.recoveries,0);
+            assert(!await js(exists("[data-worst], .calibration-method")));
+          } else if(["missing-epoch","low-sample"].includes(scenario)) {
+            assert(ref.report.summary.unknown_strata>0);
+            assert(await js(exists('[data-worst="unknown"]')));
+          }
+        }
         if(name==="priority") {
           const target=ref.report.decisions.find(d=>d.subject==="mcp-secondary");
           if(["revoked","expired","self-reported"].includes(scenario)) assert.equal(target.rank,2);

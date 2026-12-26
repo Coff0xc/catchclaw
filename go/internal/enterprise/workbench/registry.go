@@ -38,6 +38,7 @@ var registry = []registration{
 	{"toolchange", operationSection, toolchangeModule()},
 	{"provenance", assuranceSection, provenanceModule()},
 	{"regression", assuranceSection, regressionModule()},
+	{"calibration", assuranceSection, calibrationModule()},
 	{"governance", assuranceSection, governanceModule()},
 	{"rehearsal", assuranceSection, rehearsalModule()},
 	{"handoff", assuranceSection, handoffModule()},
