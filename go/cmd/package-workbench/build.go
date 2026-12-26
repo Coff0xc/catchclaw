@@ -28,6 +28,10 @@ func (t target) goTool(args ...string) (string, error) {
 }
 
 func assemble(t target, out string, smoke bool) ([]byte, error) {
+	return assembleWithGuide(t, out, smoke, true)
+}
+
+func assembleWithGuide(t target, out string, smoke, guided bool) ([]byte, error) {
 	files, err := t.notices()
 	if err != nil {
 		return nil, err
@@ -51,7 +55,7 @@ func assemble(t target, out string, smoke bool) ([]byte, error) {
 	}
 	files[t.executable()] = member{payload, 0o755}
 	files[t.launcher()] = member{t.script(), 0o755}
-	files["README.txt"] = member{t.instructions(), 0o644}
+	files["README.txt"] = member{t.guide(guided), 0o644}
 	archive, err := t.archive(files)
 	if err != nil {
 		return nil, err
