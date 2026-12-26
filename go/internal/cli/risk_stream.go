@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -31,6 +32,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	connector := set.String("connector", "", "Authorized connector")
 	input := set.String("input", "", "NDJSON source exports and coverage records; - reads stdin")
 	task := set.String("task", "", "Root task to query or follow")
+	tasks := set.String("tasks", "", "Ordered JSON array of 1–500 task IDs for one read-only first-page batch")
+	workers := set.Int("workers", 1, "Concurrent readers for --tasks (1–20)")
+	prepare := set.Bool("prepare-dynamic", false, "Require successful dynamic preparation with --tasks and --reuse-tail")
 	atFlag := set.String("at", "", "Business cutoff (RFC3339); follow defaults to the current clock")
 	knownFlag := set.String("known-at", "", "Collection cutoff (RFC3339); defaults to the business cutoff")
 	full := set.Bool("full-report", false, "Include the full behavior report")
@@ -49,6 +53,22 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 			return nil
 		}
 		return err
+	}
+	if batch, err := selectRefundBatch(set); err != nil {
+		return err
+	} else if batch {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		plan := refundBatchPlan{
+			path: *db, policyPath: *policyPath, region: *region,
+			scope:   ingest.Scope{Environment: *environment, Connector: *connector},
+			workers: *workers, reuse: *reuse, checked: *checked, prepare: *prepare, preloadMiB: *preload,
+			options: stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments},
+		}
+		if err := plan.bind(*tasks, *atFlag, *knownFlag); err != nil {
+			return err
+		}
+		return plan.run(ctx, output)
 	}
 	maintain := *buildCheckpoint || *repackCheckpoint
 	if *checked && (*task == "" || *input != "" || *build || maintain || *checkpoint || *full || *reuse) {

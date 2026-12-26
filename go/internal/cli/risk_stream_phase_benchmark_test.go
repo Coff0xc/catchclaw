@@ -17,10 +17,14 @@ import (
 // Independent, single-task batches increase source visibility, not task size.
 func refundPhaseStore(t testing.TB, runs int) *stream.Store {
 	t.Helper()
+	return refundPhaseFixture(t, filepath.Join(t.TempDir(), "query-phases.db"), runs)
+}
+
+func refundPhaseFixture(t testing.TB, path string, runs int) *stream.Store {
+	t.Helper()
 	if runs != 428 && runs != 3007 {
 		t.Fatal("unexpected small fixture size")
 	}
-	path := filepath.Join(t.TempDir(), "query-phases.db")
 	_, policy := readRefundPolicy(t)
 	store, err := stream.Open(path, policy, refundScope, false)
 	if err != nil {
