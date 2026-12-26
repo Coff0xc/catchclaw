@@ -1,0 +1,39 @@
+{
+  "schema": "catchclaw.synthetic-ticket-approval/v1",
+  "approval_id": "followup-2",
+  "scope": {
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim"
+  },
+  "ticket": {
+    "site_ref": "demo-eu",
+    "project_id": "10001",
+    "issue_id": "7002",
+    "plan_ref": "sha256:e09b2716513266823c0f879de5153a70cb87da8e674a921c834c3c7b6105764d"
+  },
+  "requester": "triage-desk",
+  "approver": "independent-change-board",
+  "issued_at": "2026-12-20T12:55:10Z",
+  "until": "2026-12-20T12:59:30Z",
+  "assignments": [
+    {
+      "item_id": "sha256:90b29db011f6824446dd5ede54769f474dee034acacfe946c47494bd131725bd",
+      "deployment_id": "mcp-live",
+      "binding_id": "mcp-live-v1",
+      "round": 2,
+      "owner": "owner-mcp-live",
+      "backup": "backup-mcp-live",
+      "case_digest": "sha256:218cd3ad25adda65d33fc79c1fb19b625514c66a44a8f55198be3d6cce31b340"
+    },
+    {
+      "item_id": "sha256:abc03d7453fd6dbfa7395cde2a9b0a29c76309ce4031cf07da7e8008b4203d1e",
+      "deployment_id": "deployment-support-mcp",
+      "binding_id": "support-mcp-binding-v1",
+      "round": 2,
+      "owner": "team-support-mcp",
+      "backup": "eu-duty-queue",
+      "case_digest": "sha256:24efbd20eddd982a392f4209dcf8b3d9e24dc03472c84ec64cc02cf38c8c5d5f"
+    }
+  ]
+}

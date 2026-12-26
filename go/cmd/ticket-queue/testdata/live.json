@@ -1,0 +1,30 @@
+{
+  "schema": "catchclaw.synthetic-ticket-approval/v1",
+  "approval_id": "live-review-1",
+  "scope": {
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "environment": "prod-sim"
+  },
+  "ticket": {
+    "site_ref": "demo-eu",
+    "project_id": "10001",
+    "issue_id": "7001",
+    "plan_ref": "sha256:13008cff0435684761303924816a1e425ebdd70285ad823b72b7d59c12ca2e52"
+  },
+  "requester": "triage-desk",
+  "approver": "independent-change-board",
+  "issued_at": "2026-12-20T12:55:10Z",
+  "until": "2026-12-20T12:59:30Z",
+  "assignments": [
+    {
+      "item_id": "sha256:b036f5e5dd66c479145084c109db2546032df9531518945d2b320cb0f471fd70",
+      "deployment_id": "mcp-live",
+      "binding_id": "mcp-live-v1",
+      "round": 1,
+      "owner": "owner-mcp-live",
+      "backup": "backup-mcp-live",
+      "case_digest": "sha256:4ebbec9c24fbdc21b226c359cf8c5c2a6659fbf67e2b1b8c9db04119be3a1aa0"
+    }
+  ]
+}
