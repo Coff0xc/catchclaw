@@ -47,7 +47,8 @@ flowchart TB
 | 变更与行为质量 | [toolchange](../../go/internal/enterprise/toolchange/) · [changeimpact](../../go/internal/enterprise/changeimpact/) · [provenance](../../go/internal/enterprise/provenance/) · [governance](../../go/internal/enterprise/governance/) · [calibration](../../go/internal/enterprise/calibration/) · [regression](../../go/internal/enterprise/regression/) | 对照工具变更、生产者证据、流程回归、样本族和语言。缺少样本时限制结论 |
 | 案件、计划与复核 | [risk](../../go/internal/enterprise/risk/) · [remediation](../../go/internal/enterprise/remediation/) · [verification](../../go/internal/enterprise/verification/) · [crmreview](../../go/internal/enterprise/crmreview/) · [rehearsal](../../go/internal/enterprise/rehearsal/) · [exceptions](../../go/internal/enterprise/exceptions/) · [ledger](../../go/internal/enterprise/ledger/) · [pilot](../../go/internal/enterprise/pilot/) · [review](../../go/internal/enterprise/review/) | 冻结作用域与业务约束，生成差异，核实独立回读和正反用例。区分建议、例外与人工决议 |
 | 退款流与案件复算 | [stream](../../go/internal/enterprise/stream/) · [refundreview](../../go/internal/enterprise/refundreview/) | [退款轨迹](refund-timeline.md#zh)在临时事件库逐时点重放。持久事件库及批查由 CLI 打开 |
-| 实时接收与执行前核对 | [livefeed](../../go/internal/enterprise/livefeed/) · [runtimeview](../../go/internal/enterprise/runtimeview/) · [preflight](../../go/internal/enterprise/preflight/) · [crossplatform](../../go/internal/enterprise/crossplatform/) · [runtimeapi](../../go/internal/enterprise/runtimeapi/) | 受权推送、序号和缺口，限定范围快照，拟执行请求、跨平台任务及独立结果，服务消费权限和复核回执 |
+| 实时接收与执行前核对 | [livefeed](../../go/internal/enterprise/livefeed/) · [runtimeview](../../go/internal/enterprise/runtimeview/) · [preflight](../../go/internal/enterprise/preflight/) · [crossplatform](../../go/internal/enterprise/crossplatform/) · [runtimeapi](../../go/internal/enterprise/runtimeapi/) | 原始回执、增量检查点、限定范围快照、拟执行请求、跨平台任务及结果、单次准入与复核回执 |
+| 实时证据适配与展示 | [runtimeconnector](../../go/internal/enterprise/runtimeconnector/) · [runtimeweb](../../go/internal/enterprise/runtimeweb/) | 本机 OTLP 导出转换、明确授权范围与采样未知、合成实时工作台 |
 | 调度、分派与交接 | [dispatch](../../go/internal/enterprise/dispatch/) · [inspection](../../go/internal/enterprise/inspection/) · [handoff](../../go/internal/enterprise/handoff/) · [ticket](../../go/internal/enterprise/ticket/) | 跟踪检查、回执和责任人。工单受理不能证明业务变化 |
 | 工作台与托管 | [workbench](../../go/internal/enterprise/workbench/) · [identity](../../go/internal/enterprise/identity/) · [residency](../../go/internal/enterprise/residency/) · [portable](../../go/internal/enterprise/portable/) | 本机页面、登录与目录、材料边界、离线交接及恢复。按工作流选择持久化方式 |
 | 接收方验收 | [profilereview](../../go/internal/enterprise/profilereview/) · [reviewsummary](../../go/internal/enterprise/reviewsummary/) · [disclosure](../../go/internal/enterprise/disclosure/) · [reviewoci](../../go/internal/enterprise/reviewoci/) · [recheck](../../go/internal/enterprise/recheck/) | 独立核对登记原件、授权、声明与异议。受限摘要保留可复核上限 |
@@ -56,7 +57,7 @@ flowchart TB
 
 ## 独立程序包含哪些能力
 
-当前源码包含 52 个企业 Go 包和 12 个独立命令。工作台程序依赖其中 39 个企业包。独立复核和受限披露由单独程序完成，百万事件查询通过完整 CLI 运行。本轮五个实时包由 `catchclaw-runtime` 服务调用。安装工作台本身不会创建这些服务。
+当前源码包含 54 个企业 Go 包和 13 个独立命令。工作台程序依赖其中 39 个企业包。独立复核和受限披露由单独程序完成，百万事件查询通过完整 CLI 运行。`catchclaw-runtime` 提供本机运行时服务与合成浏览器入口，`catchclaw-runtime-connector` 独立转换已获准的本机原生导出。安装工作台本身不会创建这些服务。
 
 [联合巡检](combined-checks.md)将权限、组件和退款核对加入已有的入口检查。[巡检内核](inspection.md)逐类核对目标和证据。[调度器](inspection-schedule.md)维护轮次与本机交接。检查完成不能证明业务获准。[业务影响视图](shift-impact.md)另外核对有时效的映射、实际调用和独立结果。恢复交付前还得[核对发送与接收两端](recovery-delivery.md)，有一端回退就先查清差异。
 

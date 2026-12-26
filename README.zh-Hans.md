@@ -65,7 +65,7 @@ go -C go run ./cmd/catchclaw-workbench --open
 go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 ```
 
-服务手册列出当前接入范围和现场部署条件。实际执行和原子额度预留由客户的业务控制点负责。
+本机合成实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)。[增量执行前核对](docs/enterprise/preflight-incremental.md)可从已提交检查点在重启后继续，[原生 OTLP 导出适配](docs/enterprise/runtime-connectors.md)与[单次准入](docs/enterprise/runtime-admission.md)提供首条来源和控制接入路径。现场使用、跨平台增量历史以及占用额度的独立核销仍需分别验收。
 
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 

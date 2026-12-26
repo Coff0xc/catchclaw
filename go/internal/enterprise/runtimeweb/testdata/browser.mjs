@@ -1,0 +1,278 @@
+// Opt-in. Run through TestRuntimeBrowser, never against an operator profile.
+// Stdout carries only fixed progress labels and commands to the Go fixture.
+import {spawn} from "node:child_process";
+import {once} from "node:events";
+import {readFile} from "node:fs/promises";
+import {join} from "node:path";
+import {createInterface} from "node:readline";
+import {setTimeout as sleep} from "node:timers/promises";
+
+const pipe=createInterface({input:process.stdin});
+const lines=pipe[Symbol.asyncIterator]();
+const next=async()=>JSON.parse((await lines.next()).value);
+function emit(name) { process.stdout.write(name+"\n"); }
+function ensure(condition) { if (!condition) throw new Error("check failed"); }
+async function command(name) { emit(name); ensure(await next()===true); }
+const {origin,tokens,profile}=await next();
+ensure(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
+const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
+  "--headless=new","--incognito","--disable-background-networking","--disable-default-apps",
+  "--no-first-run","--no-default-browser-check","--disable-sync","--disable-extensions",
+  "--disable-component-update","--disable-gpu","--disable-breakpad","--disable-crash-reporter",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+  "--no-proxy-server","--remote-debugging-address=127.0.0.1","--remote-debugging-port=0",
+  "--user-data-dir="+profile,"about:blank"
+],{stdio:"ignore",windowsHide:true});
+const exited=once(chrome,"exit");
+let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false;
+const pending=new Map(), counts=new Map();
+const allowed=new Map([
+  ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
+  ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
+  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"]
+]);
+async function connect() {
+  for (let i=0;i<200;i++) {
+    try {
+      const [port]=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split(/\r?\n/);
+      ensure(/^\d+$/.test(port));
+      const target=await fetch("http://127.0.0.1:"+port+"/json/list",{redirect:"error"});
+      const tab=(await target.json()).find(t=>t.type==="page" && t.url==="about:blank");
+      ensure(tab?.webSocketDebuggerUrl.startsWith("ws://127.0.0.1:"+port+"/devtools/page/"));
+      socket=new WebSocket(tab.webSocketDebuggerUrl);
+      await once(socket,"open");
+      return;
+    } catch { await sleep(60); }
+  }
+  throw new Error("no browser");
+}
+
+function send(method,params={}) {
+  return new Promise((resolve,reject)=>{
+    const id=++serial;
+    const timer=setTimeout(()=>{pending.delete(id);reject(new Error("timeout"));},5000);
+    pending.set(id,msg=>{
+      clearTimeout(timer);
+      if (msg.error) reject(new Error("browser command failed"));
+      else resolve(msg.result);
+    });
+    socket.send(JSON.stringify({id,method,params}));
+  });
+}
+
+function intercept(msg) {
+  const {requestId,request}=msg.params;
+  const url=new URL(request.url);
+  const ok=url.origin===origin && allowed.get(url.pathname)===request.method && !url.search && !url.hash;
+  if (!ok) unsafe=true;
+  counts.set(url.pathname,(counts.get(url.pathname)||0)+1);
+  const fail=failStatus && url.pathname==="/v1/runtime/status";
+  if (fail) failStatus=false;
+  const action=ok && !fail?send("Fetch.continueRequest",{requestId}):
+    send("Fetch.failRequest",{requestId,errorReason:"Failed"});
+  action.catch(()=>{unsafe=true;});
+}
+
+async function evaluate(expression) {
+  const response=await send("Runtime.evaluate",{expression,returnByValue:true});
+  ensure(!response.exceptionDetails);
+  return response.result.value;
+}
+async function wait(predicate,timeout=5000) {
+  check++;
+  const stop=Date.now()+timeout;
+  do {
+    ensure(!jsError && !unsafe);
+    if (await evaluate(predicate)) return;
+    await sleep(60);
+  } while (Date.now()<stop);
+  throw new Error("condition not met");
+}
+const field=selector=>"document.querySelector("+JSON.stringify(selector)+")";
+async function click(selector) {
+  await wait(field(selector)+"?.getClientRects().length && !"+field(selector)+".disabled");
+  await evaluate(field(selector)+".click()");
+}
+const view=name=>click('[data-view="'+name+'"]');
+const idle=()=>wait("document.querySelector('#desk').getAttribute('aria-busy')==='false'");
+async function key(key,code) {
+  const params={key,code:key,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code};
+  await send("Input.dispatchKeyEvent",key==="Enter"?{...params,type:"keyDown",text:"\r"}:{...params,type:"rawKeyDown"});
+  await send("Input.dispatchKeyEvent",{...params,type:"keyUp"});
+}
+async function size(width) {
+  await send("Emulation.setDeviceMetricsOverride",{width,height:840,deviceScaleFactor:1,mobile:false});
+  await wait("window.innerWidth==="+width+" && document.documentElement.scrollWidth<=window.innerWidth");
+}
+async function login(id,token) {
+  await wait("!document.querySelector('#welcome').hidden && !document.querySelector('#connect').disabled");
+  await evaluate("document.querySelector('#consumer').focus()");
+  await send("Input.insertText",{text:id});
+  await key("Tab",9);
+  await wait("document.activeElement.id==='generation'");
+  await send("Input.insertText",{text:"1"});
+  await key("Tab",9);
+  await wait("document.activeElement.id==='token'");
+  await send("Input.insertText",{text:token});
+  await key("Enter",13);
+}
+async function cleared() {
+  await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
+    "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
+    "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
+    "!document.querySelector('#source-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
+}
+async function review(kind,decision) {
+  const result=field("#"+kind+"-result");
+  const button=field("#run-"+kind);
+  await idle();
+  await evaluate(button+".click();"+button+".click()");
+  await wait(result+".dataset.decision==="+JSON.stringify(decision));
+  await idle();
+  await wait("document.activeElement==="+result);
+}
+const text=(selector,literal)=>field(selector)+".textContent.includes("+JSON.stringify(literal)+")";
+
+async function journey() {
+  await connect();
+  socket.addEventListener("message",event=>{
+    const msg=JSON.parse(event.data);
+    if (msg.id) {
+      pending.get(msg.id)?.(msg);
+      pending.delete(msg.id);
+    } else if (msg.method==="Fetch.requestPaused") intercept(msg);
+    else if (msg.method==="Runtime.exceptionThrown" || msg.method==="Runtime.consoleAPICalled") jsError=true;
+  });
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
+  await send("Page.navigate",{url:origin+"/runtime/"});
+  await wait("document.readyState==='complete' && document.querySelector('#p-request_id')");
+  await size(320);
+  await login("crm-reader",tokens["reviewer-demo"]);
+  await wait(text("#login-error","rejected"));
+  await cleared();
+  await login("reviewer-demo",tokens["reviewer-demo"]);
+  await wait("document.querySelectorAll('#source-list [data-state=waiting]').length===10");
+  await size(1366);
+  await click("#attention");
+  await wait("document.querySelectorAll('#source-list tbody tr').length===10");
+  await click("#attention");
+  emit("ready");
+
+  await view("authorize");
+  await click("#sample-allow");
+  await review("authorize","hold");
+  await wait(text("#authorize-result","Unknown"));
+  await view("correlate");
+  await click("#sample-query");
+  await review("correlate","pending");
+  await view("sources");
+  emit("missing");
+
+  const before=counts.get("/v1/runtime/status");
+  await command("seed");
+  await wait("document.querySelectorAll('#source-list [data-state=fresh]').length===10",12500);
+  ensure(counts.get("/v1/runtime/status")>before);
+  await wait("!document.querySelector('#authorize-result').dataset.decision && !document.querySelector('#correlate-result').dataset.decision");
+  await click("#poll");
+  await view("authorize");
+  await review("authorize","allow");
+  await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));
+  await size(320);
+  await click("#language");
+  await wait(text("#authorize-result","增量覆盖")+" && "+text("#authorize-result","核对时允许"));
+  await size(320);
+  emit("review");
+
+  await evaluate("const minor=document.querySelector('#p-amount_minor');minor.value='6001';minor.dispatchEvent(new Event('input',{bubbles:true}))");
+  await wait("!document.querySelector('#authorize-result').dataset.decision");
+  await click("#run-authorize");
+  await wait(text("#authorize-result","已绑定"));
+  await click("#sample-deny");
+  await review("authorize","deny");
+  await wait(text("#authorize-result","amount_limit_exceeded"));
+  emit("conflict");
+
+  await view("correlate");
+  await review("correlate","linked");
+  await wait(text("#correlate-result","crm-a")+" && "+text("#correlate-result","billing-b")+
+    " && document.querySelectorAll('#correlate-result details[open] .record').length===2");
+  await size(320);
+  await size(1366);
+  emit("effects");
+
+  await view("audit");
+  await wait("document.querySelectorAll('#receipts .record').length===5");
+  await click("#receipts summary");
+  await wait("document.querySelector('#receipts details').open");
+  await idle();
+  await click("#refresh");
+  await idle();
+  await wait("document.querySelector('#receipts details').open");
+  ensure(counts.get("/v1/runtime/authorize")===4 && counts.get("/v1/runtime/correlate")===2);
+  await size(320);
+  emit("receipts");
+
+  await view("authorize");
+  await click("#sample-allow");
+  await review("authorize","allow");
+  await command("gap");
+  await click("#refresh");
+  await wait(text("#health","断流")+" && !document.querySelector('#authorize-result').dataset.decision");
+  await review("authorize","hold");
+  await wait(text("#authorize-result","source_gap"));
+  await view("sources");
+  await click("#attention");
+  await wait("document.querySelectorAll('#source-list tbody tr').length===1 && document.querySelector('#source-list [data-state=gap]')");
+  failStatus=true;
+  await click("#refresh");
+  await wait(text("#health","服务不可用")+" && !document.querySelector('#source-list').childElementCount && document.querySelector('#run-authorize').disabled");
+  await click("#refresh");
+  await wait("document.querySelector('#source-list [data-state=gap]')");
+  await wait("document.querySelector('#scope').value.includes('crm-a')");
+  await click("#logout");
+  await cleared();
+  emit("disconnected");
+
+  await login("crm-reader",tokens["crm-reader"]);
+  await wait("document.querySelectorAll('#source-list tbody tr').length===7 && !document.body.textContent.includes('billing-b')");
+  await view("audit");
+  await wait(text("#receipts","暂无回执"));
+  await view("correlate");
+  await click("#sample-query");
+  await click("#run-correlate");
+  await wait(text("#correlate-result","无此操作")+" && !document.querySelector('#correlate-result').dataset.decision");
+  await size(320);
+  emit("limited");
+
+  await command("revoke");
+  await click("#refresh");
+  await wait(text("#login-error","已撤销"));
+  await cleared();
+  emit("revoked");
+
+  await login("reviewer-demo",tokens["reviewer-demo"]);
+  await view("audit");
+  await wait("document.querySelectorAll('#receipts .record').length===7");
+  await send("Page.reload",{ignoreCache:true});
+  await wait("document.readyState==='complete' && document.querySelector('#p-request_id') && !document.querySelector('#welcome').hidden");
+  await cleared();
+  ensure(!unsafe && !jsError);
+  emit("done");
+}
+
+try {
+  await journey();
+} catch {
+  process.exitCode=unsafe?249:jsError?248:Math.min(247,check+1);
+} finally {
+  if (socket?.readyState===WebSocket.OPEN) {
+    socket.send(JSON.stringify({id:++serial,method:"Browser.close"}));
+    socket.close();
+  }
+  const timer=setTimeout(()=>chrome.kill(),3500);
+  await exited;
+  clearTimeout(timer);
+  pipe.close();
+}

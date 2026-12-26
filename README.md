@@ -65,7 +65,7 @@ The separate [runtime service](docs/enterprise/runtime-service.md) accepts regis
 go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 ```
 
-The service's limits and field integration requirements are documented in its guide. A customer control point owns actual execution and atomic quota reservation.
+The [runtime workbench](docs/enterprise/runtime-workbench.md) opens at `/runtime/` on a running synthetic instance. The [incremental preflight](docs/enterprise/preflight-incremental.md) resumes from committed checkpoints across restarts. A [local native OTLP adapter](docs/enterprise/runtime-connectors.md) and [one-shot admission boundary](docs/enterprise/runtime-admission.md) provide the first source and control integrations. Field use, cross-platform incremental history and reservation reconciliation have separate acceptance requirements.
 
 [Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 

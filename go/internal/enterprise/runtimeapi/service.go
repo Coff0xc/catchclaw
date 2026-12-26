@@ -22,6 +22,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/preflight"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeview"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeweb"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -236,6 +237,17 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		errorJSON(w, http.StatusBadRequest, "query_parameters_not_supported")
 		return
 	}
+	if browserRequest(req) && !sameLocalBrowser(req) {
+		errorJSON(w, http.StatusForbidden, "browser_origin_denied")
+		return
+	}
+	if strings.HasPrefix(req.URL.Path, "/runtime/") {
+		if !s.syntheticWorkspace(w) {
+			return
+		}
+		runtimeweb.Handler().ServeHTTP(w, req)
+		return
+	}
 	switch req.URL.Path {
 	case HealthPath:
 		if req.Method != http.MethodGet {
@@ -354,6 +366,10 @@ func (s *Service) begin(w http.ResponseWriter, req *http.Request, capability str
 	defer s.mu.Unlock()
 	if err := s.refreshLocked(); err != nil {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+		return consumerContext{}, false
+	}
+	if browserRequest(req) && s.config.Feed.Policy.DataClass != "synthetic" {
+		errorJSON(w, http.StatusForbidden, "browser_workspace_unavailable")
 		return consumerContext{}, false
 	}
 	grant, ok := authenticateConsumer(s.config, req, time.Now().UTC())
