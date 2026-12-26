@@ -16,6 +16,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/regression"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/rehearsal"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sharing"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/toolchange"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/usage"
 )
 
@@ -53,6 +54,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 		emit(crmSignal(r))
 	case receiver.Report:
 		receiverSignals(r, emit)
+	case toolchange.Report:
+		toolchangeSignals(r, emit)
 	case knowledge.Report:
 		knowledgeSignals(r, emit)
 	case governance.Report:
