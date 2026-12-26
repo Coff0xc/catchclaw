@@ -63,8 +63,14 @@ func (s *behaviorSession) countAmounts(effects []assessedEffect) {
 		state := perGrant[id]
 		result := &state.result
 		result.Citations = citations(result.Citations)
+		// A settlement without a usable grant currency still contributes
+		// uncertainty. Never present another grant's subtotal or currency
+		// as the whole task's. Nonmonetary grants have no such uncertainty.
+		known = known && !state.unknown
+		if result.Currency == "" && state.unknown {
+			sameCurrency = false
+		}
 		if result.Currency != "" {
-			known = known && !state.unknown
 			sameCurrency = sameCurrency && (!hasMoney || r.Currency == result.Currency)
 			hasMoney = true
 			r.Currency = result.Currency

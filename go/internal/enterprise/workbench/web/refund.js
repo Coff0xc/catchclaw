@@ -2,6 +2,11 @@
 
 function refundReason(code) {
   return translated({
+    currency_outside_authorization: copy("A settlement used a currency the grant did not cover. The task total is unknown.", "有一笔入账的币种不在授权范围内，无法确认任务总额。"),
+    ledger_amount_or_currency_missing: copy("A ledger receipt is missing its amount or currency.", "账本回执缺少金额或币种。"),
+    attempt_operation_missing: copy("An attempt has no matching operation.", "一次调用尝试缺少对应的操作记录。"),
+    attempt_binding_conflict: copy("The attempt and operation disagree about the authorized target.", "调用尝试与操作记录的授权目标不一致。"),
+    operation_identity_conflict: copy("The same operation ID refers to different actions.", "同一操作编号指向不同的操作。"),
     amount_limit_exceeded: copy("The settled amount exceeded the grant.", "累计入账金额超出授权。"),
     authorization_revoked_at_attempt: copy("The approval had been revoked when the attempt was made.", "发起尝试时审批已经撤销。"),
     source_coverage_incomplete: copy("The source window is incomplete.", "来源覆盖不完整。"),

@@ -19,7 +19,10 @@ import (
 )
 
 const (
-	checkpointSchema = "catchclaw.refund-checkpoint/v1"
+	// The v1 catalog predates finding-only citations and propagation of
+	// uncertain currency to root amounts. Rebuild these derived pages from
+	// the original store. The public page contract and bucket stay unchanged.
+	checkpointSchema = "catchclaw.refund-checkpoint/v2"
 	firstPageSchema  = "catchclaw.refund-stream-page/v1"
 )
 

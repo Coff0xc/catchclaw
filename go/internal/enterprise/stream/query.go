@@ -451,22 +451,12 @@ func (s Snapshot) firstPage(timing *QueryTiming, reuse bool) (Page, error) {
 		At: r.At, KnownAt: r.KnownAt, Decision: s.Decision, ReasonCodes: r.ReasonCodes, CoverageGaps: s.Gaps,
 		TransactionCount: r.TransactionCount, Currency: r.Currency, GrossMinor: r.GrossMinor, NetMinor: r.NetMinor,
 		ExcessMinor: r.ExcessMinor, Evidence: []verification.BehaviorCitation{}, ComparedFullReplay: s.ComparedFullReplay}
-	seen := make(map[verification.BehaviorCitation]bool)
-	for _, item := range r.Timeline {
-		for _, ref := range item.Citations {
-			if seen[ref] {
-				continue
-			}
-			if len(out.Evidence) == 50 {
-				out.MoreEvidence = true
-				break
-			}
-			seen[ref] = true
-			out.Evidence = append(out.Evidence, ref)
-		}
-		if out.MoreEvidence {
+	for ref := range r.EvidenceCitations {
+		if len(out.Evidence) == 50 {
+			out.MoreEvidence = true
 			break
 		}
+		out.Evidence = append(out.Evidence, ref)
 	}
 	var hashing time.Time
 	if timing != nil {

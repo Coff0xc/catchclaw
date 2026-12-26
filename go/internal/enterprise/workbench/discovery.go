@@ -98,6 +98,7 @@ func behaviorRows(a Artifact, r verification.BehaviorReport) ([]entry, error) {
 	if r.Mode != "synthetic_reported" {
 		return nil, fmt.Errorf("unsupported behavior report mode %q", r.Mode)
 	}
+	r = visibleRefundTotals(r)
 	e := eventFor(a, r.At, r.KnownAt, r.Decision)
 	e.refund = reportedAmounts(r)
 	e.Reasons = append(e.Reasons, r.ReasonCodes...)
@@ -110,15 +111,8 @@ func behaviorRows(a Artifact, r verification.BehaviorReport) ([]entry, error) {
 	if r.ExcessMinor != nil {
 		e.fact("excess_minor", strconv.FormatInt(*r.ExcessMinor, 10))
 	}
-	seen := map[Reference]bool{}
-	for _, item := range r.Timeline {
-		for _, proof := range item.Citations {
-			c := Reference{Observation: proof.ObservationRef, Run: proof.SourceRunRef, Revision: proof.Revision}
-			if !seen[c] {
-				seen[c] = true
-				e.Evidence = append(e.Evidence, c)
-			}
-		}
+	for proof := range r.EvidenceCitations {
+		e.Evidence = append(e.Evidence, Reference{Observation: proof.ObservationRef, Run: proof.SourceRunRef, Revision: proof.Revision})
 	}
 	for _, item := range r.Coverage {
 		e.Coverage = append(e.Coverage, Coverage{item.Format, item.State})
