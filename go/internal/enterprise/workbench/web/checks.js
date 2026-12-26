@@ -571,6 +571,45 @@ function inspectionRow(v,c,item,canEdit) {
   return row;
 }
 
+// Re-read the selected publication. Never jump to another handoff by
+// subject, or open the ordinary action controls from a triage link.
+async function linkedInspection(parts) {
+  const [, , id, version]=parts;
+  const {wrap,head}=page(copy("Inspection handoff","联合巡检待办"),
+    copy("Check the evidence before following up. This local handoff records no ticket delivery or acceptance.",
+      "请核对依据后跟进。本机待办不代表工单已送达或有人签收。"));
+  head.append(link(copy("Refresh all work items","刷新全部待办"),"#triage","case-link"));
+  if (workspace.checks) head.append(link(copy("All checks","全部检查任务"),"#checks","case-link"));
+  if (workspace.checks && parts.length===4 && [id,version].every(x=>/^sha256:[0-9a-f]{64}$/.test(x))) {
+    const query=new URLSearchParams({inspection:id,version});
+    const response=await localRequest("/api/checks?"+query);
+    if (response.ok) {
+      const v=await response.json();
+      if (currentInspection(v)) {
+        for (const c of v.inspection.report.checks) {
+          const item=c.items.find(x=>inspectionHandoff(v,c,x)?.id===id);
+          if (!item) continue;
+          const box=panel(inspectionLabel(c.kind)+" · "+copy("Round ","第 ")+v.round+copy(""," 轮"));
+          box.classList.add("inspection");
+          const row=inspectionRow(v,c,item,false);
+          row.dataset.inspectionSelected="true";
+          row.querySelector("[data-inspection-proof]").open=true;
+          box.append(make("small",[v.scope.tenant_id,v.scope.region,v.scope.environment,
+            copy("Effective ","生效 ")+time(c.at),copy("Known by ","知悉截止 ")+time(v.inspection.report.known_at)].join(" · ")),row);
+          wrap.append(box);
+          return wrap;
+        }
+      }
+    } else if (![409,404].includes(response.status)) throw new Error("Inspection unavailable");
+  }
+  const note=make("p",copy("The check changed or is unavailable. Refresh the list and select a current handoff.",
+    "检查已变化或暂不可用。请刷新清单后重新选择当前待办。"),"notice");
+  note.dataset.inspectionStale="true";
+  note.setAttribute("role","alert");
+  wrap.append(note);
+  return wrap;
+}
+
 function inspectionResults(v,canEdit) {
   const r=v.inspection.report;
   const body=make("div",undefined,"inspection-body");

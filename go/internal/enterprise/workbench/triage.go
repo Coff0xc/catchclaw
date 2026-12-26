@@ -35,7 +35,7 @@ func (q triageFilter) valid() bool {
 		q.Revision != "" && len(q.Revision) != len(evidence.HashPrefix)+64 || utf8.RuneCountInString(q.Search) > 160 {
 		return false
 	}
-	if q.Domain != "" && q.Domain != "cases" {
+	if q.Domain != "" && q.Domain != "cases" && q.Domain != "inspection" {
 		if _, ok := modules[q.Domain]; !ok {
 			return false
 		}
@@ -47,6 +47,7 @@ func (q triageFilter) valid() bool {
 }
 
 type triageRow struct {
+	Handoff    *inspectionRef     `json:"handoff,omitempty"`
 	Deployment string             `json:"deployment,omitempty"`
 	Priority   *priority.Decision `json:"priority,omitempty"`
 	Domain     string             `json:"domain"`
@@ -73,18 +74,19 @@ type triageWindow struct {
 }
 
 type triagePage struct {
-	Prioritized int            `json:"prioritized,omitempty"`
-	Revision    string         `json:"revision"`
-	Page        int            `json:"page"`
-	Size        int            `json:"size"`
-	Cases       int            `json:"cases"`
-	Signals     int            `json:"signals"`
-	Unowned     int            `json:"unowned"`
-	Gaps        int            `json:"gaps"`
-	Matched     int            `json:"matched"`
-	Windows     []triageWindow `json:"windows"`
-	Scopes      []boundary     `json:"scopes"`
-	Rows        []triageRow    `json:"rows"`
+	Inspection  *inspectionSummary `json:"inspection_queue,omitempty"`
+	Prioritized int                `json:"prioritized,omitempty"`
+	Revision    string             `json:"revision"`
+	Page        int                `json:"page"`
+	Size        int                `json:"size"`
+	Cases       int                `json:"cases"`
+	Signals     int                `json:"signals"`
+	Unowned     int                `json:"unowned"`
+	Gaps        int                `json:"gaps"`
+	Matched     int                `json:"matched"`
+	Windows     []triageWindow     `json:"windows"`
+	Scopes      []boundary         `json:"scopes"`
+	Rows        []triageRow        `json:"rows"`
 }
 
 // A journal head alone survives restart, while redacted, transient
@@ -106,6 +108,9 @@ func (q triageFilter) matches(r triageRow) bool {
 		return true
 	}
 	fields := []string{r.Subject, r.Deployment, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	if r.Handoff != nil {
+		fields = append(fields, r.Handoff.Kind)
+	}
 	if d := r.Priority; d != nil {
 		fields = append(fields, d.Lane, d.Control, d.Sensitivity, d.Criticality)
 		fields = append(fields, d.Reasons...)
@@ -142,8 +147,12 @@ func (r triageRow) band() int {
 }
 
 func (w snapshot) triage(q triageFilter) triagePage {
+	return w.triageWithChecks(q, nil, w.triageRevision())
+}
+
+func (w snapshot) triageWithChecks(q triageFilter, queue *inspectionQueue, revision string) triagePage {
 	q.Search = strings.ToLower(strings.TrimSpace(q.Search))
-	out := triagePage{Revision: w.triageRevision(), Page: q.Page, Size: triageSize, Cases: len(w.Cases), Scopes: []boundary{}, Rows: []triageRow{}}
+	out := triagePage{Revision: revision, Page: q.Page, Size: triageSize, Cases: len(w.Cases), Scopes: []boundary{}, Rows: []triageRow{}}
 	seen := map[boundary]bool{}
 	addScope := func(b boundary) {
 		if !seen[b] {
@@ -206,6 +215,15 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		out.Signals += window.Signals
 		out.Windows = append(out.Windows, window)
 	}
+	if queue != nil {
+		out.Inspection = &queue.inspectionSummary
+		for _, row := range queue.Rows {
+			addScope(row.Scope)
+			collect(row)
+		}
+	} else if q.Domain == "inspection" {
+		out.Inspection = &inspectionSummary{Unavailable: true}
+	}
 	skip := q.Page * triageSize
 	for _, groups := range bands {
 		for _, key := range triageOrder {
@@ -236,10 +254,14 @@ func (s *session) searchTriage(res http.ResponseWriter, req *http.Request) {
 			return
 		}
 	}
-	w := s.read()
-	if q.Revision != "" && q.Revision != w.triageRevision() {
+	s.mu.RLock()
+	w := s.current
+	queue := s.inspectionQueueLocked(actor(req))
+	s.mu.RUnlock()
+	revision := queue.cursor(w.triageRevision())
+	if q.Revision != "" && q.Revision != revision {
 		http.Error(res, "workspace changed, refresh the list", http.StatusConflict)
 		return
 	}
-	writeJSON(res, w.triage(q))
+	writeJSON(res, w.triageWithChecks(q, queue, revision))
 }

@@ -27,18 +27,52 @@ function triageSources(data) {
 
 function triageDomain(id) {
   if (id==="cases") return strings[lang].cases;
+  if (id==="inspection") return copy("Inspection handoffs","联合巡检待办");
   if (id==="catalog") return catalogLabels().assets;
   return reportViews.get(id)?.title() || id;
 }
 
 function triageTarget(row) {
   if (row.domain==="cases") return "#case/"+row.case_id;
+  if (row.handoff) return "#checks/inspection/"+row.handoff.id+"/"+row.handoff.version;
   if (row.domain==="catalog") return row.target_id ? "#asset/"+row.target_id : "#sources";
   if (["delegation","sharing","receiver","knowledge","toolchange"].includes(row.domain) && row.target_id) return "#"+row.domain+"/"+row.target_id;
   return "#"+row.domain;
 }
 
+function inspectionSummary(queue) {
+  const line=make("div",undefined,"panel-title");
+  line.dataset.inspectionQueue=queue.unavailable?"unavailable":String(queue.round);
+  if (queue.unavailable) {
+    line.append(make("p",copy("Inspection handoffs are unavailable. Refresh Checks before following up.",
+      "联合巡检待办暂不可用。请刷新检查任务后再核对。"),"notice"));
+    return line;
+  }
+  const opened=queue.opened||0, retained=queue.retained||0;
+  line.dataset.inspectionOpened=opened;
+  line.dataset.inspectionRetained=retained;
+  line.append(make("strong",triageDomain("inspection")+" · "+(opened+retained)),
+    make("span",copy("Round ","第 ")+queue.round+copy(" · "," 轮 · ")+
+      copy("New ","新增 ")+opened+copy(" · Carried over "," · 沿用 ")+retained));
+  return line;
+}
+
+function inspectionAge(row) {
+  return copy("Since round ","始于第 ")+row.handoff.since_round+copy(""," 轮");
+}
+
+function inspectionFinding(row) {
+  return inspectionResult({...row,status:row.group==="incomplete"?"pending":"confirmed"});
+}
+
+function triageLink(row) {
+  const a=link(row.subject,triageTarget(row),"case-link");
+  if (row.handoff) a.dataset.inspectionLink=row.handoff.kind;
+  return a;
+}
+
 function triageWhy(row) {
+  if (row.handoff) return inspectionLabel(row.handoff.kind)+" · "+inspectionAge(row);
   if (row.domain==="catalog" && row.label) {
     return copy("Rule · ","规则 · ")+bilingual(row.label)+" / "+catalogReason(row.reason);
   }
@@ -66,7 +100,8 @@ function triageResults(rows,groups) {
       (["business","recurrence","risk","limit"].includes(v.group) ? "risk" : v.group==="incomplete" ? "pending" : ""));
     const why=triageWhy(v);
     const custom=reportViews.get(v.domain)?.decision;
-    const decision=custom ? custom(v.decision) : v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
+    const decision=v.handoff ? inspectionFinding(v) :
+      custom ? custom(v.decision) : v.decision==="exceeded" ? usageWords().exceeded : t.status[v.decision] || v.decision;
     const timing=make("details",undefined,"refs");
     timing.append(make("summary",v.scope.tenant_id),make("small",v.scope.region+" · "+v.scope.environment),
       make("small",t.at+" · "+shortUTC(v.at)),make("small",t.known+" · "+shortUTC(v.known_at)));
@@ -79,7 +114,7 @@ function triageResults(rows,groups) {
         link(copy("View priority evidence","查看处置依据"),"#priority","case-link"));
       direction.append(context);
     }
-    const subject = richCell(link(v.subject,triageTarget(v),"case-link"),v.context);
+    const subject = richCell(triageLink(v),v.context);
     if (v.deployment) subject.append(make("small",deploymentLabel(v.deployment),"deployment-match"));
     return [direction,subject,
       richCell(why || decision,why ? decision : ""),
@@ -103,6 +138,15 @@ function triagePage(initial) {
   wrap.classList.add("triage-page");
   wrap.append(statCards([[t.total,initial.cases],[copy("Analysis findings","专项发现"),initial.signals],
     [copy("Evidence gaps","待补证项"),initial.gaps],[copy("Owner not recorded","未记录责任人"),initial.unowned]]),triageSources(initial));
+  const queue=initial.inspection_queue;
+  if (queue) {
+    const summary=inspectionSummary(queue);
+    summary.classList.add("panel","panel-inner");
+    if (!queue.unavailable) summary.append(make("small",copy(
+      "Local check assignments are separate from cases, analysis findings and signed receipts.",
+      "本机巡检待办单列，与案件、专项发现和人工签收分别统计。")));
+    wrap.append(summary);
+  }
   if (initial.prioritized) {
     const explanation=make("p",copy("Business context applies to ","已有业务分级的案件数 · ")+initial.prioritized+" / "+initial.cases+
       copy(". Unmatched cases retain their original urgency. ","。未匹配的案件保留原顺序。"),"fine-print");
@@ -133,7 +177,9 @@ function triagePage(initial) {
   }
   const section=make("section",undefined,"panel triage-list");
   const form=make("form",undefined,"filters");
-  const domain=selectFilter(copy("Source","来源"),[["",t.all],["cases",t.cases],...initial.windows.filter(w=>w.loaded && w.domain!=="priority").map(w=>[w.domain,triageDomain(w.domain)])]);
+  const domains=[["",t.all],["cases",t.cases]];
+  if (queue && !queue.unavailable) domains.push(["inspection",triageDomain("inspection")]);
+  const domain=selectFilter(copy("Source","来源"),[...domains,...initial.windows.filter(w=>w.loaded && w.domain!=="priority").map(w=>[w.domain,triageDomain(w.domain)])]);
   const group=selectFilter(copy("Follow-up","处置方向"),[["",t.all],...Object.entries(groups)]);
   const scope=selectFilter(t.scope,[["",t.all],...initial.scopes.map((b,i)=>[String(i),[b.tenant_id,b.region,b.environment].join(" / ")])]);
   const owner=selectFilter(t.owner,[["",t.all],["missing",copy("Not recorded","未记录")]]);

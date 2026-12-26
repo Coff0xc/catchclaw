@@ -749,6 +749,8 @@ async function render(intent = "") {
       view = exceptionPage(result);
     } else if (workspace.interactive && route === "advisories") {
       view = advisoryPage(await fetchJSON("/api/advisories"), id);
+    } else if (route === "checks" && id === "inspection") {
+      view = await linkedInspection(parts);
     } else if (workspace.checks && route === "checks") {
       view = checkPage(await fetchJSON("/api/checks"));
     } else if (workspace.interactive && catalogRoutes.includes(route)) {
