@@ -323,7 +323,7 @@ function listPage(reviews) {
   function renderRows() {
     const q = search.value.trim().toLocaleLowerCase();
     const visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
-      [c.subject, c.context, c.owner, workspace.assignments?.[c.id]?.assignee, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
+      [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
     grid.body.replaceChildren();
     for (const c of visible) {
       const row = grid.body.insertRow();
@@ -335,7 +335,7 @@ function listPage(reviews) {
       if (matchState(c, "waiting")) outcome.append(make("small", t.waiting));
       const owner = row.insertCell();
       owner.textContent = c.owner || t.notRecorded;
-      const item = workspace.assignments?.[c.id];
+      const item = currentAssignment(c, workspace.assignments?.[c.id]);
       if (item) owner.append(make("small", item.assignee + " · " + assignmentInfo(c, item)));
       row.insertCell().textContent = scope(c.scope);
       row.insertCell().textContent = time(c.at);

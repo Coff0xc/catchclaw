@@ -21,11 +21,12 @@ type assignment struct {
 }
 
 type assignmentCommand struct {
-	Version   uint64    `json:"version"`
-	Action    string    `json:"action"`
-	Assignee  string    `json:"assignee"`
-	Due       time.Time `json:"due_at"`
-	Reference string    `json:"reference"`
+	ExpectedRound *uint64   `json:"expected_round,omitempty"`
+	Version       uint64    `json:"version"`
+	Action        string    `json:"action"`
+	Assignee      string    `json:"assignee"`
+	Due           time.Time `json:"due_at"`
+	Reference     string    `json:"reference"`
 }
 
 func (w *snapshot) setAssignment(id string, a assignment) {
@@ -57,6 +58,12 @@ func (s *session) handoff(res http.ResponseWriter, req *http.Request) {
 	c := next.byID[id]
 	if c == nil {
 		http.NotFound(res, req)
+		return
+	}
+	// The assignment version does not advance when a case reopens.
+	// A tab opened before recurrence must not assign the new round.
+	if cmd.ExpectedRound != nil && (c.Lifecycle == nil || *cmd.ExpectedRound != c.Lifecycle.Round) {
+		http.Error(res, "case round changed, refresh the case", http.StatusConflict)
 		return
 	}
 	item := next.assignments[id]
