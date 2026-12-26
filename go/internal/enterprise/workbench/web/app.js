@@ -317,15 +317,47 @@ function listPage(reviews) {
   results.setAttribute("aria-live", "polite");
   const grid = table([t.subject, t.result, t.owner, t.scope, t.at], "cases-table");
   const empty = make("p", t.noResults, "empty");
-  panel.append(filters, results, grid.wrap, empty);
+  function makePager(below) {
+    const wrap = make("div", undefined, "actions case-pager");
+    const previous = button(copy("Previous", "上一页"), () => turn(-1, below));
+    const next = button(copy("Next", "下一页"), () => turn(1, below));
+    wrap.append(previous, next);
+    return { wrap, previous, next };
+  }
+  const top = makePager(false), bottom = makePager(true);
+  panel.append(filters, results, top.wrap, grid.wrap, bottom.wrap, empty);
   wrap.append(stats, panel);
 
-  function renderRows() {
+  // Search the complete authorized list, then render only the current page.
+  // Keep the controls mounted so a page change cannot lose the active filter.
+  const size = 50;
+  let visible, offset;
+  function filterRows() {
     const q = search.value.trim().toLocaleLowerCase();
-    const visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
+    visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
       [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
+    offset = 0;
+    renderRows();
+  }
+
+  function turn(delta, below) {
+    const position = offset + delta * size;
+    if (position < 0 || position >= visible.length) return;
+    offset = position;
+    renderRows();
+    if (below) {
+      results.tabIndex = -1;
+      results.focus({preventScroll:true});
+      results.scrollIntoView({block:"start"});
+    } else if ((delta < 0 && top.previous.disabled) || (delta > 0 && top.next.disabled)) {
+      (delta < 0 ? top.next : top.previous).focus();
+    }
+  }
+
+  function renderRows() {
     grid.body.replaceChildren();
-    for (const c of visible) {
+    const end = Math.min(visible.length, offset + size);
+    for (const c of visible.slice(offset, end)) {
       const row = grid.body.insertRow();
       const first = row.insertCell();
       first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
@@ -337,18 +369,26 @@ function listPage(reviews) {
       owner.textContent = c.owner || t.notRecorded;
       const item = currentAssignment(c, workspace.assignments?.[c.id]);
       if (item) owner.append(make("small", item.assignee + " · " + assignmentInfo(c, item)));
+      const team = [c.owner, item?.assignee].filter(Boolean).join(" · ");
+      if (team) first.append(make("small", t.owner + " · " + team, "compact-owner"));
       row.insertCell().textContent = scope(c.scope);
       row.insertCell().textContent = time(c.at);
     }
-    results.textContent = `${visible.length} ${t.count}`;
+    for (const pager of [top, bottom]) {
+      pager.previous.disabled = busy || offset === 0;
+      pager.next.disabled = busy || end === visible.length;
+      pager.wrap.hidden = visible.length <= size;
+    }
+    const range = top.wrap.hidden ? "" : (offset + 1) + "–" + end + " / ";
+    results.textContent = range + visible.length + " " + t.count;
     grid.wrap.hidden = visible.length === 0;
     empty.hidden = visible.length !== 0;
   }
 
-  search.addEventListener("input", renderRows);
-  kind.field.addEventListener("change", renderRows);
-  state.field.addEventListener("change", renderRows);
-  renderRows();
+  search.addEventListener("input", filterRows);
+  kind.field.addEventListener("change", filterRows);
+  state.field.addEventListener("change", filterRows);
+  filterRows();
   return wrap;
 }
 
