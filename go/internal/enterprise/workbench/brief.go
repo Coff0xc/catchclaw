@@ -14,11 +14,13 @@ import (
 )
 
 type caseBrief struct {
-	CaseID   string `json:"case_id"`
-	Owner    string `json:"owner"`
-	Assignee string `json:"assignee"`
-	ZH       string `json:"zh"`
-	EN       string `json:"en"`
+	supported    bool
+	Confirmation *confirmation `json:"confirmation,omitempty"`
+	CaseID       string        `json:"case_id"`
+	Owner        string        `json:"owner"`
+	Assignee     string        `json:"assignee"`
+	ZH           string        `json:"zh"`
+	EN           string        `json:"en"`
 }
 
 // Use only short operational identifiers. Never copy arbitrary explanations,
@@ -191,6 +193,7 @@ func (w snapshot) brief(id string) (caseBrief, bool) {
 	} else {
 		b.add("待补可核对的证据引用。", "Verifiable evidence references needed.")
 	}
+	out.supported = len(b.refs) > 0 && b.decision == c.Decision && !c.Lifecycle.Conflict
 	out.ZH = strings.Join(append(head.zh, b.zh...), "\n")
 	out.EN = strings.Join(append(head.en, b.en...), "\n")
 	return out, true

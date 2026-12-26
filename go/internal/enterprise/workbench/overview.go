@@ -14,6 +14,7 @@ type analysisWindow struct {
 }
 
 type overview struct {
+	Delivery         *deliverySummary          `json:"delivery,omitempty"`
 	MissingTemporary []string                  `json:"missing_temporary,omitempty"`
 	Exercises        []guidedPlan              `json:"exercises,omitempty"`
 	ExceptionCount   int                       `json:"exception_count,omitempty"`
@@ -51,6 +52,7 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 		}
 	}
 	if p.can(manage) {
+		o.Delivery = s.access.deliveryAuthority().summary(w, p)
 		o.Exercises = s.exercises(w)
 	}
 	if w.inbox.last.Revision != 0 {

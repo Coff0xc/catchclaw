@@ -52,11 +52,12 @@ The test uses the running Go server, browser navigation, real file inputs and th
 | [Response priorities](impact-priority.md) | The live policy applies to 13 of 14 cases. The priority view explains why a critical deployment needs urgent verification and why an independently confirmed control changes one action's rank. A refund without ledger evidence keeps its violation, with the effect unconfirmed. No comparison adds to the case count. |
 | [Asset paths and permission checks](access-review.md) | Follow 20 assets across 22 configured relationships. Inspect three calls, one confirmed transfer and one business effect separately. Check truncation and reverse traversal. Filter the CRM policy table by approval context and checkpoint. Of 18 combinations, one remains unknown. Excess actions move from two to zero and back to one on recurrence. |
 | CRM change approval | An earlier input without approval stays pending. Adding matching evidence preserves the native verification. Compare all 13 exercises, including six blocked or missing approval cases. Check three readbacks, four positive and eight negative business probes, plus the separate historic and current versions after recurrence. |
+| [Recipient confirmation](evidence-delivery.md) | Distinguish assignment, personal read, opening the evidence, and confirming receipt. Withdraw a role mapping while the summary is open. Verify a fresh protected receipt, then reload after restart and withdrawal. Exclude the unprotected exercise. Use `--refund-only` for this pair of workflows. |
 | [Refund handoff](display.md) | Compare task, outcome, deadlines, amounts and timestamps with the native CLI, inbox, case, archived bytes and downloadable handoff. Include a half-hour offset, a repeated hour, a stale link, English fallback and a 320 px RTL layout. |
 | Refund replay | Run seven comparisons on one task. Check exact minor units and visible CNY amounts, duplicate delivery, a missing ledger, late withdrawal and a reversal. Restart and compare the full history. The original decision must stay unchanged. |
 | Exceptions and incidents | Run eleven dispositions and counterexamples. Import a twelfth record with a short control window. The page must move from active to expired without a click. The independent incident remains open after restart and successful control repair. |
 
-The full run covers 56 named views and 207 layout checks. It includes English and Simplified Chinese mobile (390 × 876) and desktop (1366 or 1440 × 960) screens and narrower 320-pixel mixed-direction stress cases. The language and clock cases have their own matrix.
+The full run covers 59 named views and 213 layout checks. It includes English and Simplified Chinese mobile (390 × 876) and desktop (1366 or 1440 × 960) screens and narrower 320-pixel mixed-direction stress cases. The language and clock cases have their own matrix.
 
 - Verify fallbacks and keyboard navigation, preserve both repeated clock hours, keep original UTC values and handle invalid options. Pseudo-RTL and expanded labels test layout only.
 - Compare 18 paired handoff, 22 knowledge, 17 receiver, 30 recovery, 17 provenance, 20 governance and 15 multilingual regression scenarios with the Go projections. Revoking access must hide prior scores.
@@ -69,11 +70,11 @@ The full run covers 56 named views and 207 layout checks. It includes English an
 
 | Metric | Measurement boundary |
 | --- | --- |
-| `browserLaunch` | 2 | 700.77 | 751.03 | 751.03 |
-| `homeNavigationToAction` | 4 | 190.38 | 217.03 | 217.03 |
-| `sampleToFirstCase` | 4 | 49.9 | 53.3 | 53.3 |
-| `homeFilter` | 20 | 33.1 | 34.7 | 34.7 |
-| `homeRefresh` | 12 | 30 | 32 | 32 |
+| `browserLaunch` | 2 | 676.68 | 715.26 | 715.26 |
+| `homeNavigationToAction` | 4 | 186.69 | 264.34 | 264.34 |
+| `sampleToFirstCase` | 4 | 48.1 | 54.5 | 54.5 |
+| `homeFilter` | 20 | 33.2 | 34.3 | 34.5 |
+| `homeRefresh` | 12 | 30.3 | 32.6 | 32.6 |
 
 The four home runs use fresh local services with en/zh and desktop/mobile in one browser profile. Each performs five filter changes and three refreshes. `workload` records the bounded fixture size. Case events count the displayed history rows. Raw telemetry volume is outside this measurement. Distinct supply deployment counts use the case scope and deployment identifier. Catalog counts come from a separate inventory exercise. The suite does not benchmark concurrent customers, a million events or a production SLA.
 
@@ -91,23 +92,23 @@ Use `sampleModule(module, expected)` to load the workspace result, then select e
 
 ### Recorded local run
 
-A local Windows run on 2026-12-26 UTC with Node.js v24.19.0 and Chrome 159.0.8154.113 passed all 207 layouts with screenshots enabled. The runner checked rendered content 1135 times. The periodic check advanced from round 4 to 5 while the browser was closed. A separate `--core-only` run passed its 44 layouts.
+A local Windows run on 2026-12-26 UTC with Node.js v24.19.0 and Chrome 159.0.8154.113 passed all 213 layouts with screenshots enabled. The runner checked rendered content 1184 times. The periodic check advanced from round 4 to 5 while the browser was closed. A separate `--core-only` run passed its 44 layouts.
 
 | Metric | n | p50 (ms) | p95 (ms) | p99 (ms) |
 | --- | ---: | ---: | ---: | ---: |
-| `browserLaunch` | 2 | 700.77 | 751.03 | 751.03 |
-| `homeNavigationToAction` | 4 | 190.38 | 217.03 | 217.03 |
-| `sampleToFirstCase` | 4 | 49.9 | 53.3 | 53.3 |
-| `homeFilter` | 20 | 33.1 | 34.7 | 34.7 |
-| `homeRefresh` | 12 | 30 | 32 | 32 |
+| `browserLaunch` | 2 | 676.68 | 715.26 | 715.26 |
+| `homeNavigationToAction` | 4 | 186.69 | 264.34 | 264.34 |
+| `sampleToFirstCase` | 4 | 48.1 | 54.5 | 54.5 |
+| `homeFilter` | 20 | 33.2 | 34.3 | 34.5 |
+| `homeRefresh` | 12 | 30.3 | 32.6 | 32.6 |
 
-The slowest of four home navigations in this run took 217.03 ms. A previous run reached 4.46 seconds. These small samples cannot establish a performance improvement. Use fresh runs on each target platform to assess variability.
+The slowest of four home navigations in this run took 264.34 ms. A previous run reached 4.46 seconds. These small samples cannot establish a performance improvement. Use fresh runs on each target platform to assess variability.
 
 ## 中文操作说明
 
 从仓库根目录执行上方命令即可。使用已编译的独立工作台时传入 `--bin`，浏览器可用 `CHROME_BIN` 指定。脚本只需要本机 Node.js 24 和 Chrome 或 Chromium。无需 npm 包、已有服务、凭据或客户数据。
 
-默认运行保留原有 52 组布局，并检查纯键盘复核、首页、个人已读、切换用户后的慢响应、会话到期、只读模式、跨 Agent 委托、共享与交付、部署影响、追踪缺证、来源分页与断点续传、资产多跳路径、CRM 授权三态矩阵、业务处置顺序、预算与服务恢复、退款复算与精确金额交接、CRM 事前批准、限时例外和历史事件。还会核对知识权限、工作负载接收、恢复、来源证明、治理、两条流程逐项对比、变更影响全量核对、逐语言回归、工具变更、交接对照和工单处置。共 56 个具名视图、207 组布局，包含 320 像素的混排测试。独立登录演练使用本地模拟身份源。检查定时巡检时会真正退出本轮浏览器。
+默认运行保留原有 52 组布局，并检查纯键盘复核、首页、个人已读、切换用户后的慢响应、会话到期、只读模式、跨 Agent 委托、共享与交付、部署影响、追踪缺证、来源分页与断点续传、资产多跳路径、CRM 授权三态矩阵、业务处置顺序、预算与服务恢复、退款复算与精确金额交接、[指定账号确认与撤权](evidence-delivery.md)、CRM 事前批准、限时例外和历史事件。还会核对知识权限、工作负载接收、恢复、来源证明、治理、两条流程逐项对比、变更影响全量核对、逐语言回归、工具变更、交接对照和工单处置。共 59 个具名视图、213 组布局，包含 320 像素的混排测试。独立登录演练使用本地模拟身份源。检查定时巡检时会真正退出本轮浏览器。
 
 终端会输出本次 `summary.json` 的路径。`milliseconds` 中保留每项的原始值、样本数和分位数。首页计时覆盖 10 份报告、14 个案件、21 条案件历史和其中 8 个供应链部署。资产目录的 21 个资产属于独立演练。单标签页按顺序操作，无法据此推断企业并发容量或生产服务承诺。
 

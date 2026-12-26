@@ -78,7 +78,10 @@ func (a accessControl) operatorRevisions() map[string]string {
 	if err != nil || p.Identity != "" {
 		return nil
 	}
-	now := time.Now()
+	return localOperatorRevisions(p, modified, time.Now())
+}
+
+func localOperatorRevisions(p accessPolicy, modified, now time.Time) map[string]string {
 	revisions := make(map[string]string)
 	for _, u := range p.Users {
 		if u.can(manage) && !u.Revoked && now.Before(u.Expires) {
@@ -151,6 +154,9 @@ func (s *session) activeTimer(p principal) bool {
 
 func (s *session) canPublish(record change) bool {
 	p := principal{Name: record.Actor, Role: record.Role, lease: record.lease}
+	if record.Confirmation != nil {
+		return s.canPublishConfirmation(record, p)
+	}
 	if record.Exception != nil || record.Action == "exception" {
 		if record.Exception == nil || record.Action != "exception" || !p.can(manage) || record.Assignment != nil ||
 			record.CaseID != record.Exception.Record.Input.Subject.CaseID {

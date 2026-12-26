@@ -94,7 +94,12 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "handoff belongs to another operator", http.StatusForbidden)
 		return
 	}
-	if err := s.commit(s.current, logChange(who, "brief", id, brief.Owner)); err != nil {
+	if req.Method == http.MethodGet {
+		brief.Confirmation = s.access.deliveryAuthority().recipient(s.current, s.current.byID[id], who, brief)
+	}
+	r := logChange(who, "brief", id, brief.Owner)
+	r.Confirmation = brief.Confirmation
+	if err := s.commit(s.current, r); err != nil {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return
 	}

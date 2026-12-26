@@ -80,10 +80,11 @@ type credential struct {
 }
 
 type accessPolicy struct {
-	Schema   string       `json:"schema"`
-	Scope    boundary     `json:"scope"`
-	Users    []credential `json:"users"`
-	Identity string       `json:"identity,omitempty"`
+	Responsibilities []responsibility `json:"responsibilities,omitempty"`
+	Schema           string           `json:"schema"`
+	Scope            boundary         `json:"scope"`
+	Users            []credential     `json:"users"`
+	Identity         string           `json:"identity,omitempty"`
 }
 
 type accessControl struct {
@@ -133,7 +134,7 @@ func readPolicy(path string) (accessPolicy, error) {
 	}
 	buf, err := io.ReadAll(io.LimitReader(f, maxPolicy+1))
 	if err != nil || len(buf) > maxPolicy || !utf8.Valid(buf) || ingest.DecodeDocument(buf, &policy) != nil ||
-		policy.Schema != accessSchema || !validIdentityFile(policy.Identity) || !policy.Scope.valid() || len(policy.Users) == 0 || len(policy.Users) > 256 {
+		policy.Schema != accessSchema || !validResponsibilities(policy.Responsibilities) || !validIdentityFile(policy.Identity) || !policy.Scope.valid() || len(policy.Users) == 0 || len(policy.Users) > 256 {
 		return policy, errors.New("invalid local access policy")
 	}
 	// Accept only the exact, versioned wire representation, preventing aliases

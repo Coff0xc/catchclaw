@@ -65,6 +65,7 @@ function homePage() {
         link(copy("Cases on record · ","已登记案件 · ")+o.exception_count,"#exceptions","action"));
       side.append(registry);
     }
+    if (o.delivery?.rows?.length) side.append(deliveryProgress(o.delivery));
     side.append(homeSources(o));
     columns.append(list.panel,side);
     wrap.append(columns);
@@ -100,10 +101,11 @@ function startPaths() {
 
 function noticeRows(o) {
   const cases = new Map(workspace.cases.map(c => [c.id,c]));
+  const deliveries = new Map((o.delivery?.rows || []).map(row => [row.id,row.state]));
   return o.notices.map(n => {
     const c=cases.get(n.id), a=workspace.assignments?.[n.id];
     const current=a && a.round===c.lifecycle?.round && ["assigned","acknowledged"].includes(a.status);
-    return {n,c,a:current?a:null,mine:current && a.assignee===workspace.actor.name,
+    return {n,c,delivery:deliveries.get(n.id),a:current?a:null,mine:current && a.assignee===workspace.actor.name,
       overdue:current && Date.parse(a.due_at)<=Date.now()};
   });
 }
@@ -175,7 +177,7 @@ function inboxPanel(rows) {
   return {indicators,panel:list};
 }
 
-function inboxRow({n,c,a,overdue},names,refresh) {
+function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   const row=make("article",undefined,"inbox-item");
   row.dataset.case=c.id;
   row.dataset.priority=n.priority;
@@ -186,6 +188,11 @@ function inboxRow({n,c,a,overdue},names,refresh) {
   const owner=a ? [a.assignee,assignmentInfo(c,a)].join(" · ") : c.owner;
   info.append(title, make("span",[label,owner].filter(Boolean).join(" · "),overdue ? "late" : ""),
     make("small",[strings[lang][c.kind],c.context,time(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+time(n.known_at) : null].filter(Boolean).join(" · ")));
+  if (delivery && delivery!=="assignment") {
+    const progress=make("small",deliveryStatus(delivery),"inbox-delivery");
+    progress.dataset.delivery=delivery;
+    info.append(progress);
+  }
   if (n.refund_facts && permitted("original")) {
     title.querySelector(".case-link").dir = "ltr";
     info.append(refundNotice(n.refund_facts));
@@ -266,6 +273,61 @@ function checkCoverage(v) {
   } else if (v.authorized) box.append(make("p",copy("No completed round. Preview the scope and evidence providers first.",
     "尚无已完成的检查。可先预览纳管入口和证据来源。"),"muted"));
   box.append(link(copy("View checks","查看检查任务"),"#checks","action"));
+  return box;
+}
+
+function deliveryStatus(state) {
+  const labels={
+    assignment:copy("Assign this round","本轮待分派"),
+    assigned:copy("Review this summary","请核对本轮摘要"),
+    stale:copy("Review new evidence","依据已更新，需重新核对"),
+    authority:copy("Check owner and active mandate","核对责任人和有效授权"),
+    evidence:copy("Check evidence and owner","核对证据和归属"),
+    opened:copy("Summary opened · awaiting receipt","已查看依据，待确认收到"),
+    exercise:copy("Exercise receipt","演练已确认"),
+    received:copy("Confirmed by designated account","指定账号已确认")
+  };
+  return translated(labels,state);
+}
+
+function deliveryInterval(ms) {
+  if (ms<1000) return ms+" ms";
+  if (ms<60000) return Math.round(ms/10)/100+copy(" s"," 秒");
+  const minutes=Math.floor(ms/60000);
+  if (minutes<60) return minutes+copy(" min "," 分 ")+Math.floor(ms/1000%60)+copy(" s"," 秒");
+  const hours=Math.floor(minutes/60);
+  if (hours<24) return hours+copy(" h "," 时 ")+(minutes%60)+copy(" min"," 分");
+  return Math.floor(hours/24)+copy(" d "," 天 ")+(hours%24)+copy(" h"," 时");
+}
+
+function deliveryProgress(d) {
+  const box=panel(copy("Evidence handoff","风险交接"));
+  box.classList.add("overview-checks","delivery-progress");
+  box.append(make("strong",d.received+" / "+d.rows.length+copy(" acknowledged"," 已确认收到"),"coverage-total"),
+    make("small",copy("Only designated accounts count. Includes reopened cases.","仅统计指定账号的确认，含重开案件。")),
+    make("small",copy("Exercise receipts · ","演练回执 · ")+d.exercises+copy("   /   Uncertain · ","   /   待核案件 · ")+d.uncertain,"muted"));
+  const timings=[[copy("Local publication","本机发布"),d.from_publication],[copy("Observed in report","报告内观测"),d.from_observation]];
+  for(const [name,series] of timings) {
+    if (!series) continue;
+    const metric=make("div",undefined,"delivery-time");
+    const median=copy("Median ","中位 ")+deliveryInterval(series.median_ms);
+    metric.append(make("small",name+copy(" to receipt · n=","至确认 · 样本 ")+series.samples),
+      make("strong",median+" · P90 "+deliveryInterval(series.p90_ms)));
+    metric.title=series.median_ms+" ms · P90 "+series.p90_ms+" ms";
+    box.append(metric);
+  }
+  if (!d.from_publication) box.append(make("small",copy("No timed receipts. Exercises are excluded.","暂无可计时回执。演练不计时。"),"muted"));
+  const details=make("details",undefined,"delivery-list");
+  details.append(make("summary",copy("Review each handoff","逐案查看进度")));
+  const byId=new Map(workspace.cases.map(c=>[c.id,c]));
+  for (const item of d.rows) {
+    const c=byId.get(item.id);
+    if (!c) continue;
+    const entry=link(c.subject,"#case/"+item.id);
+    entry.append(make("small",deliveryStatus(item.state)));
+    details.append(entry);
+  }
+  box.append(details);
   return box;
 }
 

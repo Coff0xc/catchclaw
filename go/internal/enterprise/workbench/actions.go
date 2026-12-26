@@ -22,6 +22,7 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
+	Delivery       *deliveryRow    `json:"delivery,omitempty"`
 	BusinessImpact *caseImpactView `json:"business_impact,omitempty"`
 	Actions        []string        `json:"actions,omitempty"`
 	Runs           []reviewRun     `json:"runs,omitempty"`
@@ -41,6 +42,9 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 	}
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
 	if s.interactive {
+		if actor(req).can(manage) {
+			view.Delivery = s.access.deliveryAuthority().row(w, c, actor(req))
+		}
 		view.BusinessImpact = w.caseContext(c.ID)
 		if !actor(req).can(evidenceAccess) {
 			view.BusinessImpact = publicCaseImpact(view.BusinessImpact)

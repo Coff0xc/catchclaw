@@ -56,6 +56,7 @@ type activity struct {
 type change struct {
 	activity
 	lease          *accessLease
+	Confirmation   *confirmation    `json:"confirmation,omitempty"`
 	Exception      *exceptionRecord `json:"exception,omitempty"`
 	Changed        []string         `json:"changed,omitempty"`
 	ReadRevision   uint64           `json:"read_revision,omitempty"`

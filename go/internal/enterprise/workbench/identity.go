@@ -110,6 +110,10 @@ func (a accessControl) directoryOperators() map[string]string {
 	if err != nil {
 		return nil
 	}
+	return a.eligibleOperators(p)
+}
+
+func (a accessControl) eligibleOperators(p identity.Policy) map[string]string {
 	users, err := a.directory.Eligible(p)
 	if err != nil {
 		return nil
