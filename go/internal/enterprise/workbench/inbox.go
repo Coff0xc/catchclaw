@@ -35,7 +35,8 @@ func (a activity) stamp() updateStamp {
 }
 
 func currentChanged(old, c *Case) bool {
-	if old == nil || old.Decision != c.Decision || old.Owner != c.Owner || *old.Lifecycle != *c.Lifecycle {
+	if old == nil || old.Decision != c.Decision || old.Owner != c.Owner || *old.Lifecycle != *c.Lifecycle ||
+		!old.advisoryReissuedAt.Equal(c.advisoryReissuedAt) {
 		return true
 	}
 	a, b := old.Events[0], c.Events[0]

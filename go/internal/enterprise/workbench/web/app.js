@@ -331,6 +331,7 @@ function listPage(reviews) {
       first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
       const outcome = row.insertCell();
       outcome.append(status(c.decision));
+      if (c.advisory_hold) outcome.append(make("small", bilingual(c.advisory_hold.label)));
       if (matchState(c, "waiting")) outcome.append(make("small", t.waiting));
       const owner = row.insertCell();
       owner.textContent = c.owner || t.notRecorded;
@@ -429,11 +430,14 @@ function evidencePanel(event) {
   return p;
 }
 
-function reviewPanel(event) {
+function reviewPanel(event, advisoryHold) {
   const t = strings[lang];
   const r = event.review;
   const p = panel(t.review);
-  const notice = make("p", r.close_recommended ? t.close : t.hold, r.close_recommended ? "badge ok" : "notice");
+  const notice = advisoryHold && r.close_recommended ?
+    make("p", copy("This report recommended closure. The current advisory review requires more evidence.",
+      "这份原始报告曾建议关单。当前公告核对仍需补证。"), "notice") :
+    make("p", r.close_recommended ? t.close : t.hold, r.close_recommended ? "badge ok" : "notice");
   const fields = [[t.change, r.change_ref], [t.applied, time(r.applied_at)], [t.caseID, r.kernel_case_id],
     [t.baseline, status(r.baseline)], [t.readback, status(r.readback)]];
   if (r.follow_up) fields.push([t.follow, status(r.follow_up)]);
@@ -531,11 +535,23 @@ function runsPanel(c) {
   return p;
 }
 
-function lifecyclePanel(l) {
+function lifecyclePanel(l, hold) {
   const t = strings[lang];
   const p = panel(t.lifecycle);
   p.classList.add("lifecycle");
-  p.append(make("p", t.guidance[l.reason] || reason(l.reason), l.conflict ? "notice" : "muted"));
+  if (hold) {
+    const warning = make("div", undefined, "notice advisory-hold");
+    warning.append(make("strong", bilingual(hold.label)), make("p", copy(
+      "Closure is on hold. The deployment records below retain their original dates and results.",
+      "当前暂停关单。下方部署记录保留各自的原始时间和结论。")));
+    warning.append(attributes([
+      [copy("Vendor observation", "厂商声明观测时间"), time(hold.vendor_at)],
+      [copy("Vendor evidence cutoff", "厂商声明取证截止时间"), time(hold.vendor_known_at)],
+      [copy("Deployment-only assessment", "仅依据部署记录的结论"), t.status[hold.local_decision] || t.notRecorded]
+    ]));
+    if (workspace.interactive) warning.append(link(copy("Check advisory", "查看公告"), "#advisories/"+hold.group_id, "case-link"));
+    p.append(warning);
+  } else p.append(make("p", t.guidance[l.reason] || reason(l.reason), l.conflict ? "notice" : "muted"));
   const state = l.close_recommended ? status("ready_to_close") : t.states[l.state] || l.state;
   p.append(attributes([[t.stateLabel, state], [t.latestObservation, status(l.observation)],
     [t.lastReview, l.verification ? status(l.verification) : t.notRecorded], [t.cycle, String(l.round)]]));
@@ -565,7 +581,7 @@ function detailPage(c, reviewing, selectedId) {
     wrap.append(make("p", reviewing && !events.length ? t.noReview : t.error, "notice"));
     return wrap;
   }
-  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle));
+  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle, c.advisory_hold));
   else if (c.decision === "conflicting_reports") wrap.append(make("p", t.conflict, "notice"));
   if (event.at !== c.events[0].at || event.known_at !== c.events[0].known_at) wrap.append(make("p", t.historical, "notice"));
   if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
@@ -579,7 +595,7 @@ function detailPage(c, reviewing, selectedId) {
   if (workspace.interactive && (permitted("operate") || c.handoffs?.length)) wrap.append(handoffPanel(c));
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");
-  if (reviewing) stack.append(reviewPanel(event));
+  if (reviewing) stack.append(reviewPanel(event, c.advisory_hold));
   stack.append(factsPanel(event), evidencePanel(event));
   const rail = make("div", undefined, "stack");
   rail.append(historyPanel(c, events, event, reviewing));

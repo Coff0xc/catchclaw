@@ -176,6 +176,9 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		_, group := rank(c.Summary)
 		row := triageRow{Domain: "cases", Group: group, Priority: w.priorityFor(c), Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
 			Scope: scope, At: c.At, KnownAt: c.Events[0].KnownAt, Decision: c.Decision, Reason: c.Kind}
+		if h := c.AdvisoryHold; h != nil {
+			row.Label = &h.Label
+		}
 		if a, ok := w.assignments[c.ID]; ok && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
 			row.Assignee = a.Assignee
 		}

@@ -60,21 +60,23 @@ type Scope struct {
 }
 
 type Summary struct {
-	ID        string           `json:"id"`
-	Kind      string           `json:"kind"`
-	Subject   string           `json:"subject"`
-	Context   string           `json:"context,omitempty"`
-	Owner     string           `json:"owner,omitempty"`
-	Scope     Scope            `json:"scope"`
-	Decision  string           `json:"decision"`
-	At        time.Time        `json:"at"`
-	Reviewed  bool             `json:"reviewed"`
-	Lifecycle *risk.Projection `json:"lifecycle,omitempty"`
+	ID           string           `json:"id"`
+	Kind         string           `json:"kind"`
+	Subject      string           `json:"subject"`
+	Context      string           `json:"context,omitempty"`
+	Owner        string           `json:"owner,omitempty"`
+	Scope        Scope            `json:"scope"`
+	Decision     string           `json:"decision"`
+	At           time.Time        `json:"at"`
+	Reviewed     bool             `json:"reviewed"`
+	Lifecycle    *risk.Projection `json:"lifecycle,omitempty"`
+	AdvisoryHold *advisoryHold    `json:"advisory_hold,omitempty"`
 }
 
 type Case struct {
 	Summary
-	Events []Event `json:"events"`
+	Events             []Event `json:"events"`
+	advisoryReissuedAt time.Time
 }
 
 type Event struct {
@@ -279,7 +281,9 @@ func (w *Workspace) finish() {
 		}
 		projection, decision := risk.Project(signals)
 		c.Lifecycle, c.Decision = &projection, decision
+		c.AdvisoryHold = nil
 	}
+	w.applyAdvisoryHolds()
 	slices.SortFunc(w.Cases, func(a, b Case) int {
 		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.ID, b.ID))
 	})

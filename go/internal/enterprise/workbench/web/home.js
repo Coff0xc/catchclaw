@@ -184,7 +184,8 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   const info=make("div",undefined,"inbox-context");
   const title=make("div",undefined,"actions");
   title.append(link(c.subject,"#case/"+c.id,"case-link"),status(c.decision));
-  const label=c.lifecycle.close_recommended ? copy("Confirm closure recommendation","确认关单建议") : names[n.reason];
+  const label=c.advisory_hold ? bilingual(c.advisory_hold.label) :
+    c.lifecycle.close_recommended ? copy("Confirm closure recommendation","确认关单建议") : names[n.reason];
   const owner=a ? [a.assignee,assignmentInfo(c,a)].join(" · ") : c.owner;
   info.append(title, make("span",[label,owner].filter(Boolean).join(" · "),overdue ? "late" : ""),
     make("small",[strings[lang][c.kind],c.context,time(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+time(n.known_at) : null].filter(Boolean).join(" · ")));

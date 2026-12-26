@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Node 24+, no npm modules. Each run owns its workspaces, browser and ports.
 import assert from "node:assert/strict";
+import { continuityJourney } from "./workbench-continuity.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
@@ -14,10 +15,10 @@ import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
-  "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only | --refund-only | --draft-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only | --refund-only | --draft-only | --continuity-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -1871,10 +1872,13 @@ try {
     sink.listen(0,"127.0.0.1",resolve);
   });
   await openBrowser();
+  const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
+    matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
   if(options["identity-test"]) await identityBrowser();
   else if(options["keyboard-only"]) await keyboard();
   else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
+  else if(options["continuity-only"]) await continuity();
   else if(options["draft-only"]) await draftReview();
   else {
     if(!options["core-only"]) {
@@ -1886,6 +1890,7 @@ try {
       await home();
       await investigations();
       await pairedImpact();
+      await continuity();
       await portable();
       await usage();
       await crm();
