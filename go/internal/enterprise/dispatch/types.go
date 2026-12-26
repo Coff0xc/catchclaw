@@ -102,27 +102,28 @@ type Request struct {
 }
 
 type Task struct {
-	ID        string    `json:"id"`
-	CaseID    string    `json:"case_id"`
-	Check     string    `json:"check"`
-	Subject   string    `json:"subject"`
-	BindingID string    `json:"binding_id"`
-	RouteRef  string    `json:"route_ref"`
-	Owner     string    `json:"owner"`
-	Assignee  string    `json:"assignee"`
-	Reason    string    `json:"reason"`
-	Status    string    `json:"status"`
-	Trigger   string    `json:"trigger"`
-	Decision  string    `json:"decision"`
-	Overdue   bool      `json:"overdue"`
-	Revision  string    `json:"revision"`
-	Grant     uint64    `json:"grant"`
-	IssuedAt  time.Time `json:"issued_at"`
-	DueAt     time.Time `json:"due_at"`
-	ExpiresAt time.Time `json:"expires_at"`
-	At        time.Time `json:"at"`
-	KnownAt   time.Time `json:"known_at"`
-	Requests  []Request `json:"requests"`
+	ResultDigest string    `json:"result_digest,omitempty"`
+	ID           string    `json:"id"`
+	CaseID       string    `json:"case_id"`
+	Check        string    `json:"check"`
+	Subject      string    `json:"subject"`
+	BindingID    string    `json:"binding_id"`
+	RouteRef     string    `json:"route_ref"`
+	Owner        string    `json:"owner"`
+	Assignee     string    `json:"assignee"`
+	Reason       string    `json:"reason"`
+	Status       string    `json:"status"`
+	Trigger      string    `json:"trigger"`
+	Decision     string    `json:"decision"`
+	Overdue      bool      `json:"overdue"`
+	Revision     string    `json:"revision"`
+	Grant        uint64    `json:"grant"`
+	IssuedAt     time.Time `json:"issued_at"`
+	DueAt        time.Time `json:"due_at"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	At           time.Time `json:"at"`
+	KnownAt      time.Time `json:"known_at"`
+	Requests     []Request `json:"requests"`
 }
 
 type Lead struct {

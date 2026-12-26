@@ -22,7 +22,7 @@ func (e *Engine) ApplyTo(c Command, now time.Time, join Join) (Snapshot, error) 
 	if err := c.validate(); err != nil {
 		return Snapshot{}, err
 	}
-	return e.update(c, now.UTC(), join)
+	return e.update(c, now.UTC(), join, nil)
 }
 
 // Tick is independent of any UI. At most eight due windows are drained in one
@@ -32,7 +32,7 @@ func (e *Engine) Tick(now time.Time) (Snapshot, error) {
 }
 
 func (e *Engine) TickTo(now time.Time, join Join) (Snapshot, error) {
-	return e.update(Command{}, now.UTC(), join)
+	return e.update(Command{}, now.UTC(), join, nil)
 }
 
 func (c Command) validate() error {
@@ -65,7 +65,7 @@ func (c Command) validate() error {
 	return nil
 }
 
-func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
+func (e *Engine) update(c Command, now time.Time, join Join, owner *OwnerTimer) (Snapshot, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if now.IsZero() {
@@ -84,6 +84,10 @@ func (e *Engine) update(c Command, now time.Time, join Join) (Snapshot, error) {
 	if !s.currentGrant(c) {
 		return Snapshot{}, errors.New("source grant is no longer active")
 	}
+	if owner != nil && *owner != s.OwnerTimerFor(owner.taskID) {
+		return Snapshot{}, errors.New("the verified owner task changed")
+	}
+	s.owner = owner
 	hash := ""
 	if c.RequestID != "" {
 		hash, err = evidence.HashValue(c)
@@ -223,7 +227,7 @@ func (e *Engine) execute(s *state, c Command, now time.Time) error {
 		return e.driver.accept(s, c.Receipt, now)
 	case "reassign":
 		i := slices.IndexFunc(s.Tasks, func(t Task) bool { return t.ID == c.TaskID })
-		if i < 0 || !s.Tasks[i].waiting() || c.Reason == "" {
+		if i < 0 || !s.Tasks[i].waiting() || s.owner.Covers(s.Tasks[i]) || c.Reason == "" {
 			return errors.New("reassignment needs an active task and a reason code")
 		}
 		s.escalate(i, now, c.Reason)
@@ -287,7 +291,7 @@ func (s *state) run(driver evaluator, trigger string, window, now time.Time) err
 			}
 		}
 		same := exists && prior.Grant == t.Grant && prior.Decision == t.Decision && prior.Reason == t.Reason && prior.Revision == t.Revision
-		if same && t.waiting() {
+		if same && t.waiting() && !s.owner.Covers(prior) {
 			// Frequent successful polls must not postpone an unresolved handoff.
 			t.Status, t.DueAt, t.Assignee, t.Overdue = prior.Status, prior.DueAt, prior.Assignee, prior.Overdue
 		}
@@ -324,7 +328,7 @@ func (s *state) escalate(i int, now time.Time, why string) {
 
 func (s *state) sweep(now time.Time) {
 	for i, t := range s.Tasks {
-		if t.Overdue || now.Before(t.DueAt) {
+		if t.Overdue || now.Before(t.DueAt) || s.owner.Covers(t) {
 			continue
 		}
 		if t.waiting() {

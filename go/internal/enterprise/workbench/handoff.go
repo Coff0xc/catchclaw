@@ -72,7 +72,12 @@ func (s *session) handoff(res http.ResponseWriter, req *http.Request) {
 	p := actor(req)
 	switch cmd.Action {
 	case "assign":
-		if !ingest.EvidenceReference(cmd.Assignee) || !cmd.Due.After(now) ||
+		_, active := next.currentHandoff(c)
+		retain := active && s.access.ownerCase(id)
+		if retain {
+			cmd.Due = item.Due
+		}
+		if !ingest.EvidenceReference(cmd.Assignee) || !retain && !cmd.Due.After(now) ||
 			(s.access.path != "" && !slices.Contains(s.access.assignees(), cmd.Assignee)) {
 			http.Error(res, "provide an assignee and future deadline", http.StatusBadRequest)
 			return
@@ -97,6 +102,10 @@ func (s *session) handoff(res http.ResponseWriter, req *http.Request) {
 	next.setAssignment(id, item)
 	record := logChange(p, cmd.Action, id, item.Assignee)
 	record.Assignment = &item
+	if s.access.ownerCase(id) && !s.deliveryAuthorityLocked(now).handoff(next, p, &record) {
+		http.Error(res, "check the current owner assignment, evidence and grant", http.StatusConflict)
+		return
+	}
 	if err := s.commit(next, record); err != nil {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return

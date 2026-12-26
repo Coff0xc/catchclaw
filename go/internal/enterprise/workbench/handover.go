@@ -3,6 +3,7 @@ package workbench
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -95,10 +96,13 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	if req.Method == http.MethodGet {
-		brief.Confirmation = s.access.deliveryAuthority().recipient(s.current, s.current.byID[id], who, brief)
+		brief.Confirmation = s.deliveryAuthorityLocked(time.Now().UTC()).recipient(s.current, s.current.byID[id], who, brief)
 	}
 	r := logChange(who, "brief", id, brief.Owner)
 	r.Confirmation = brief.Confirmation
+	if r.Confirmation != nil && s.access.ownerCase(id) {
+		r.OwnerSubject = who.lease.subject
+	}
 	if err := s.commit(s.current, r); err != nil {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
 		return

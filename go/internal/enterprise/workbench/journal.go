@@ -27,12 +27,13 @@ var (
 )
 
 type workspaceHeader struct {
-	Directory *identity.DirectoryVersion `json:"directory,omitempty"`
-	Realm     string                     `json:"identity_realm,omitempty"`
-	Schema    string                     `json:"schema"`
-	Scope     boundary                   `json:"scope"`
-	Head      string                     `json:"head"`
-	Sequence  uint64                     `json:"sequence"`
+	ReceiptEpoch string                     `json:"receipt_epoch,omitempty"`
+	Directory    *identity.DirectoryVersion `json:"directory,omitempty"`
+	Realm        string                     `json:"identity_realm,omitempty"`
+	Schema       string                     `json:"schema"`
+	Scope        boundary                   `json:"scope"`
+	Head         string                     `json:"head"`
+	Sequence     uint64                     `json:"sequence"`
 }
 
 type fileRecord struct {
@@ -56,6 +57,8 @@ type activity struct {
 type change struct {
 	activity
 	lease          *accessLease
+	Owner          *ownerProof      `json:"owner_assignment,omitempty"`
+	OwnerSubject   string           `json:"owner_subject,omitempty"`
 	Confirmation   *confirmation    `json:"confirmation,omitempty"`
 	Draft          *draftDecision   `json:"draft,omitempty"`
 	Exception      *exceptionRecord `json:"exception,omitempty"`
@@ -87,6 +90,9 @@ func newSession(path, policyPath string) (*session, error) {
 		}
 	}
 	if path == "" {
+		if s.access.ownerRealm != "" {
+			return nil, errors.New("the protected owner exercise requires --state")
+		}
 		return s, s.attachChecks()
 	}
 	if err := os.MkdirAll(path, 0700); err != nil {
@@ -110,6 +116,9 @@ func newSession(path, policyPath string) (*session, error) {
 	}
 	s.db = db
 	if fresh {
+		if s.access.ownerRealm != "" {
+			s.access.setOwnerEpoch(newOwnerRef())
+		}
 		err = db.Update(func(tx *bolt.Tx) error {
 			for _, bucket := range [][]byte{metadata, journal, originals} {
 				if _, err := tx.CreateBucket(bucket); err != nil {
@@ -161,6 +170,9 @@ func (s *session) restore(tx *bolt.Tx) error {
 	}
 	if header.Scope != s.access.scope {
 		return errors.New("workspace access scope changed, open the original policy and state together")
+	}
+	if s.access.ownerRealm != "" {
+		s.access.setOwnerEpoch(header.ReceiptEpoch)
 	}
 	next := s.current
 	var files []Artifact

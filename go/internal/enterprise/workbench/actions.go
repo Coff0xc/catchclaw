@@ -34,7 +34,13 @@ type caseView struct {
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
-	w := s.read()
+	s.mu.RLock()
+	w := s.current
+	var auth deliveryAuthority
+	if s.interactive && actor(req).can(manage) {
+		auth = s.deliveryAuthorityLocked(time.Now().UTC())
+	}
+	s.mu.RUnlock()
 	c := w.byID[req.PathValue("id")]
 	if c == nil {
 		http.NotFound(res, req)
@@ -43,7 +49,7 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
 	if s.interactive {
 		if actor(req).can(manage) {
-			view.Delivery = s.access.deliveryAuthority().row(w, c, actor(req))
+			view.Delivery = auth.row(w, c, actor(req))
 		}
 		view.BusinessImpact = w.caseContext(c.ID)
 		if !actor(req).can(evidenceAccess) {

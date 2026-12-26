@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -47,6 +48,7 @@ func trimCheckReports(view dispatch.Snapshot) dispatch.Snapshot {
 
 type checkView struct {
 	dispatch.Snapshot
+	OwnerDelivery *ownerSummary     `json:"owner_delivery,omitempty"`
 	Links         map[string]string `json:"links"`
 	ScheduleError bool              `json:"schedule_error"`
 	Navigation    *feedNavigation   `json:"source_navigation,omitempty"`
@@ -61,6 +63,10 @@ func (s *session) viewChecks() checkView {
 }
 
 func (s *session) checkViewLocked() checkView {
+	return s.checkViewForLocked(principal{})
+}
+
+func (s *session) checkViewForLocked(p principal) checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
 	now := time.Now().UTC()
 	result.GatewayTask = result.Snapshot.GatewayTask(now)
@@ -78,12 +84,19 @@ func (s *session) checkViewLocked() checkView {
 			result.Links[t.ID] = id
 		}
 	}
+	if s.access.ownerRealm != "" {
+		result.OwnerDelivery = s.deliveryAuthorityLocked(now).ownerSummary(s.current, result, p)
+		result.Tasks = slices.Clone(result.Tasks)
+		for i := range result.Tasks {
+			result.Tasks[i].ResultDigest = ""
+		}
+	}
 	return result
 }
 
-func (s *session) getChecks(res http.ResponseWriter, _ *http.Request) {
+func (s *session) getChecks(res http.ResponseWriter, req *http.Request) {
 	s.mu.RLock()
-	view := s.checkViewLocked()
+	view := s.checkViewForLocked(actor(req))
 	view.Navigation = s.current.feedNavigation(view, time.Now().UTC())
 	s.mu.RUnlock()
 	writeJSON(res, view)
@@ -173,6 +186,14 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 		}
 	}
 	next := s.current
+	var timer dispatch.OwnerTimer
+	var err error
+	if s.access.ownerRealm != "" {
+		timer, err = s.ownerControl(cmd, now, p)
+		if err != nil {
+			return err
+		}
+	}
 	join := func(tx *bolt.Tx, reports []json.RawMessage, digest string) error {
 		if len(reports) > 0 {
 			files := make([]Artifact, 0, len(reports))
@@ -189,11 +210,25 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 		record.DispatchDigest = digest
 		next.dispatchDigest = digest
 		record.At = now.UTC()
-		return s.writeChange(tx, &next, record)
+		if err := s.writeChange(tx, &next, record); err != nil {
+			return err
+		}
+		if s.access.ownerRealm != "" {
+			final := time.Now().UTC()
+			if final.Before(now) {
+				final = now
+			}
+			current, err := s.ownerControl(cmd, final, p)
+			if err != nil || current != timer {
+				return errAccessChanged
+			}
+		}
+		return nil
 	}
 	var state dispatch.Snapshot
-	var err error
-	if cmd != nil {
+	if s.access.ownerRealm != "" {
+		state, err = s.checks.AdvanceWithOwner(cmd, now, timer, join)
+	} else if cmd != nil {
 		state, err = s.checks.ApplyTo(*cmd, now, join)
 	} else {
 		state, err = s.checks.TickTo(now, join)
@@ -221,6 +256,12 @@ func (s *session) due(now time.Time) bool {
 	}
 	for _, t := range v.Tasks {
 		if (t.Status == "assigned" || t.Status == "needs_evidence" || t.Status == "escalated") && !t.Overdue && !now.Before(t.DueAt) {
+			if s.access.ownerRealm != "" && t.Subject == ownerDemoSubject {
+				timer := s.deliveryAuthorityLocked(now).ownerTimer(s.current, v)
+				if timer.Covers(t) {
+					continue
+				}
+			}
 			return true
 		}
 	}

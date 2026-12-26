@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -74,12 +75,14 @@ type principal struct {
 
 type credential struct {
 	principal
-	Digest  string    `json:"digest"`
-	Expires time.Time `json:"expires"`
-	Revoked bool      `json:"revoked"`
+	SubjectRef string    `json:"subject_ref,omitempty"`
+	Digest     string    `json:"digest"`
+	Expires    time.Time `json:"expires"`
+	Revoked    bool      `json:"revoked"`
 }
 
 type accessPolicy struct {
+	OwnerRealm       string           `json:"owner_realm,omitempty"`
 	Responsibilities []responsibility `json:"responsibilities,omitempty"`
 	Schema           string           `json:"schema"`
 	Scope            boundary         `json:"scope"`
@@ -88,6 +91,8 @@ type accessPolicy struct {
 }
 
 type accessControl struct {
+	ownerRealm   string
+	epoch        *atomic.Pointer[string]
 	identityFile string
 	directory    *identity.Client
 	path         string
@@ -152,10 +157,17 @@ func readPolicy(path string) (accessPolicy, error) {
 		}
 		names[u.Name], digests[u.Digest] = true, true
 	}
+	if !validOwnerPolicy(policy) {
+		return accessPolicy{}, errors.New("invalid local owner registration")
+	}
 	return policy, nil
 }
 
 func initializeAccess(path string, scope boundary, out io.Writer) error {
+	return initializePolicy(path, scope, out, false)
+}
+
+func initializePolicy(path string, scope boundary, out io.Writer, ownerDemo bool) error {
 	if !scope.valid() {
 		return errors.New("invalid tenant, region or environment")
 	}
@@ -166,6 +178,11 @@ func initializeAccess(path string, scope boundary, out io.Writer) error {
 		token := rand.Text()
 		tokens[role] = token
 		policy.Users = append(policy.Users, credential{principal: principal{Name: "local-" + role, Role: role}, Digest: evidence.HashBytes([]byte(token)), Expires: expires})
+	}
+	if ownerDemo {
+		if err := registerOwnerDemo(&policy, expires); err != nil {
+			return err
+		}
 	}
 	f, err := os.OpenFile(path, os.O_EXCL|os.O_WRONLY|os.O_CREATE, 0600)
 	if err != nil {
@@ -194,7 +211,7 @@ func (a accessControl) assignees() []string {
 		return slices.Sorted(maps.Keys(a.directoryOperators()))
 	}
 	p, err := readPolicy(a.path)
-	if err != nil || p.Identity != "" || a.scope != p.Scope {
+	if err != nil || p.Identity != "" || a.scope != p.Scope || p.OwnerRealm != a.ownerRealm {
 		return nil
 	}
 	var names []string
@@ -224,14 +241,14 @@ func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 		return a.identityPrincipal(digest, req.Context().Done())
 	}
 	policy, err := readPolicy(a.path)
-	if err != nil || policy.Identity != "" || policy.Scope != a.scope {
+	if err != nil || policy.Identity != "" || policy.Scope != a.scope || policy.OwnerRealm != a.ownerRealm {
 		return principal{}, false
 	}
 	now := time.Now()
 	for _, u := range policy.Users {
 		if u.Digest == digest && !u.Revoked && now.Before(u.Expires) {
 			p := u.principal
-			p.lease = &accessLease{digest: digest, scope: policy.Scope, expires: u.Expires, canceled: req.Context().Done()}
+			p.lease = &accessLease{digest: digest, subject: u.SubjectRef, scope: policy.Scope, expires: u.Expires, canceled: req.Context().Done()}
 			return p, true
 		}
 	}
@@ -243,6 +260,9 @@ func (a accessControl) authenticate(req *http.Request) (principal, bool) {
 func (s *session) guard(permission string, handle http.HandlerFunc) http.HandlerFunc {
 	return func(res http.ResponseWriter, req *http.Request) {
 		p, ok := s.access.authenticate(req)
+		if s.access.ownerRealm != "" {
+			ok = s.pinOwnerMandate() && ok
+		}
 		if s.access.directory != nil {
 			defer s.pinIdentity()
 			ok = s.pinIdentity() && ok

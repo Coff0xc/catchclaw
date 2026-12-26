@@ -11,12 +11,13 @@ import (
 // An administrator designates one account to receive evidence for a specific
 // owner and case within the policy boundary. This is never a login grant.
 type responsibility struct {
-	CaseID   string    `json:"case_id"`
-	Owner    string    `json:"owner"`
-	Assignee string    `json:"assignee"`
-	Approval string    `json:"approval_ref"`
-	From     time.Time `json:"not_before"`
-	Until    time.Time `json:"expires_at"`
+	Dispatch *ownerRoute `json:"dispatch,omitempty"`
+	CaseID   string      `json:"case_id"`
+	Owner    string      `json:"owner"`
+	Assignee string      `json:"assignee"`
+	Approval string      `json:"approval_ref"`
+	From     time.Time   `json:"not_before"`
+	Until    time.Time   `json:"expires_at"`
 }
 
 func validResponsibilities(rows []responsibility) bool {
@@ -36,6 +37,7 @@ func validResponsibilities(rows []responsibility) bool {
 }
 
 type deliveryAuthority struct {
+	owner     *ownerAuthority
 	exercise  bool
 	scope     boundary
 	grants    map[string]responsibility
@@ -46,15 +48,20 @@ type deliveryAuthority struct {
 // Read the responsibility and the non-secret account revision from the
 // same local policy version. Directory mode also requires a current mapping.
 func (a accessControl) deliveryAuthority() deliveryAuthority {
-	auth := deliveryAuthority{exercise: a.path == "", scope: a.scope, now: time.Now().UTC()}
+	return a.deliveryAuthorityAt(time.Now().UTC())
+}
+
+func (a accessControl) deliveryAuthorityAt(now time.Time) deliveryAuthority {
+	auth := deliveryAuthority{exercise: a.path == "", scope: a.scope, now: now.UTC()}
 	if auth.exercise {
 		return auth
 	}
 	p, modified, err := a.versionedPolicy()
-	if err != nil || p.Identity != a.identityFile || len(p.Responsibilities) == 0 {
+	if err != nil || p.Identity != a.identityFile || p.OwnerRealm != a.ownerRealm || len(p.Responsibilities) == 0 && a.ownerRealm == "" {
 		return auth
 	}
 	auth.grants = make(map[string]responsibility, len(p.Responsibilities))
+	auth.owner = a.ownerAuthority(p, auth.now)
 	for _, r := range p.Responsibilities {
 		auth.grants[r.CaseID] = r
 	}
@@ -67,6 +74,7 @@ func (a accessControl) deliveryAuthority() deliveryAuthority {
 }
 
 type confirmation struct {
+	Owner    bool   `json:"owner,omitempty"`
 	Revision string `json:"revision"`
 	Exercise bool   `json:"exercise"`
 }
@@ -78,6 +86,8 @@ type deliveryStep struct {
 }
 
 type deliveryTrail struct {
+	owner           *ownerProof
+	accepted        updateStamp
 	assigned        updateStamp
 	opened, receipt deliveryStep
 }
@@ -97,16 +107,19 @@ func (b *inbox) applyDelivery(r change, restore bool) error {
 			b.published[f.ID] = r.stamp()
 		}
 	}
-	if r.Confirmation == nil && r.Action != "assign" {
+	trail := b.delivery[r.CaseID]
+	if err := trail.applyOwner(r); err != nil {
+		return err
+	}
+	if r.Confirmation == nil && r.Action != "assign" && r.OwnerSubject == "" {
 		return nil
 	}
-	trail := b.delivery[r.CaseID]
-	if r.Confirmation == nil {
+	if r.Confirmation == nil && r.Action == "assign" {
 		if r.Assignment == nil || r.CaseID == "" {
 			return errInvalidState
 		}
 		trail.assigned = r.stamp()
-	} else {
+	} else if r.Confirmation != nil {
 		if r.CaseID == "" || trail.assigned.Revision == 0 || !auditHash(r.Confirmation.Revision) ||
 			r.Actor == "" || !(principal{Role: r.Role}).can(manage) || r.Assignment != nil || r.Added != 0 {
 			return errInvalidState
@@ -152,6 +165,9 @@ func (a deliveryAuthority) authorize(w snapshot, c *Case, brief caseBrief) (*con
 		return nil, "assignment"
 	}
 	grant, account := a.grants[c.ID], a.operators[item.Assignee]
+	if grant.Dispatch != nil {
+		return a.authorizeOwner(w, c, brief)
+	}
 	if !a.exercise && (!a.scope.allows(c.Scope) || grant.CaseID != c.ID || grant.Owner != c.Owner ||
 		grant.Assignee != item.Assignee || account == "" || a.now.Before(grant.From) || !a.now.Before(grant.Until)) {
 		return nil, "authority"
@@ -175,7 +191,7 @@ func (a deliveryAuthority) authorize(w snapshot, c *Case, brief caseBrief) (*con
 	if v == "" {
 		return nil, "evidence"
 	}
-	return &confirmation{v, a.exercise}, ""
+	return &confirmation{Revision: v, Exercise: a.exercise}, ""
 }
 
 func (a deliveryAuthority) recipient(w snapshot, c *Case, p principal, brief caseBrief) *confirmation {
@@ -183,5 +199,11 @@ func (a deliveryAuthority) recipient(w snapshot, c *Case, p principal, brief cas
 		return nil
 	}
 	value, _ := a.authorize(w, c, brief)
+	if value != nil && a.grants[c.ID].Dispatch != nil {
+		proof := w.inbox.delivery[c.ID].owner
+		if proof == nil || !proof.holder(p) {
+			return nil
+		}
+	}
 	return value
 }

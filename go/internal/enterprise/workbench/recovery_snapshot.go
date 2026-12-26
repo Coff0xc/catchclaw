@@ -250,7 +250,7 @@ func materializeSnapshot(stage string, blocks []recoveryBlock) error {
 // newSession validates the hash chain, original report digests and scope,
 // recomputes supported projections, and checks the dispatch binding. No web
 // server, timer, dispatch action, or workbench mutation is invoked here.
-func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, raw []byte) (recoveryReport, []byte, error) {
+func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, raw []byte, restore bool) (recoveryReport, []byte, error) {
 	var result recoveryReport
 	if err := materializeSnapshot(stage, blocks); err != nil {
 		return result, nil, err
@@ -289,8 +289,8 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 		}
 		return nil
 	})
-	if err == nil && advance {
-		published, err = pinRecoveryDirectory(s, blocks)
+	if err == nil && (advance || restore && s.access.ownerRealm != "") {
+		published, err = pinRecoveryHeader(s, blocks)
 	}
 	if errors.Join(err, s.close()) != nil {
 		return result, nil, errRecoveryInvalid
@@ -308,10 +308,18 @@ func verifyRecovery(stage string, guard recoveryGuard, blocks []recoveryBlock, r
 
 // A restore can be the first operation to observe a withdrawal. Do not
 // leave the new copy dependent on a later HTTP request to remember it.
-// The source was already verified byte for byte. Check that only its
-// directory version advanced, with every non-header record unchanged.
-func pinRecoveryDirectory(s *session, source []recoveryBlock) ([]byte, error) {
-	if !s.pinIdentity() {
+// The source was already verified byte for byte. A restored owner exercise
+// keeps historical receipts but needs a fresh local assignment. Only the
+// header may change, never a previously recorded event or original.
+func pinRecoveryHeader(s *session, source []recoveryBlock) ([]byte, error) {
+	if s.access.ownerRealm != "" {
+		s.access.setOwnerEpoch(newOwnerRef())
+		if err := s.db.Update(func(tx *bolt.Tx) error {
+			return putHeader(tx, s.access.workspaceHeader(s.current.head, s.current.sequence))
+		}); err != nil {
+			return nil, errRecoveryInvalid
+		}
+	} else if !s.pinIdentity() {
 		return nil, errRecoveryInvalid
 	}
 	var published []byte

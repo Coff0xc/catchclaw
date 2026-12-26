@@ -26,6 +26,7 @@ var (
 
 type state struct {
 	Snapshot
+	owner     *OwnerTimer        // per-call host evidence, never persisted
 	Sequence  uint64             `json:"sequence"`
 	Window    string             `json:"window"`
 	ChangeKey string             `json:"change_key"`
