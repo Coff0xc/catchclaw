@@ -43,6 +43,7 @@ func (s *session) handler(host string) http.Handler {
 	index := bytes.Replace(embedded("index.html"), []byte("  <!--module-scripts-->"), []byte(scripts), 1)
 	serve("/{$}", "text/html; charset=utf-8", index)
 	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/preferences.js", "preferences.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/identity.js", "identity.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/identity-return.js", "identity-return.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/audit.js", "audit.js", "text/javascript; charset=utf-8")

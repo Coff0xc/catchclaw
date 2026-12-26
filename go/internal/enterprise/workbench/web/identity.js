@@ -30,7 +30,7 @@ function identityForm(p) {
       const target = new URL(start.authorization_url);
       if (target.protocol !== "https:" || target.username || target.password ||
           typeof start.proof !== "string" || !start.proof || start.proof.length > 128) throw new Error();
-      sessionStorage.setItem(proofKey, JSON.stringify({ proof: start.proof, lang }));
+      sessionStorage.setItem(proofKey, JSON.stringify({ proof: start.proof, lang, zone: display.zone }));
       location.assign(target.href);
     } catch {
       if (generation === accessGeneration) {
@@ -67,7 +67,7 @@ async function startIdentity() {
       sessionStorage.removeItem(proofKey);
       const saved = JSON.parse(item || "null");
       if (typeof saved?.proof !== "string" || !saved.proof || saved.proof.length > 128) throw new Error();
-      if (["zh", "en"].includes(saved.lang)) lang = saved.lang;
+      restoreDisplay(saved);
       const result = await identityPost("finish", saved.proof, generation);
       if (typeof result.token !== "string" || !result.token.startsWith("ccid_")) throw new Error();
       rotateAccess(result.token);

@@ -27,9 +27,17 @@ button, select { cursor: pointer; }
 .brand, .top-actions { display: flex; align-items: center; gap: 9px; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; background: var(--accent); color: white; border-radius: 7px; font-weight: 750; }
 .workspace-name { color: var(--muted); font-size: .9rem; border-left: 1px solid var(--line); padding-left: 16px; }
-.top-actions { margin-left: auto; }
+.top-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.top-inner { flex-wrap: wrap; }
+.display-note { margin: 10px auto; max-width: 95%; }
+.clock-dialog { color: inherit; background: var(--surface); border: 1px solid var(--line); padding: clamp(16px, 4vw, 28px); border-radius: 16px; max-width: min(420px, calc(100% - 32px)); box-shadow: 0 20px 54px rgb(4 43 30 / 20%); overflow-wrap: anywhere; }
+.clock-dialog::backdrop { background: rgb(8 30 22 / 35%); }
+.clock-dialog h2 { margin-top: 0; }
+.clock-dialog .filter, .clock-dialog select { width: 100%; }
+.clock-dialog .actions { margin-block-start: 20px; justify-content: flex-end; }
+.data-table td, .audit-table td, .attributes dd, code, .environment, .clock-dialog select { unicode-bidi: isolate; }
 .environment { color: var(--muted); font-size: .83rem; }
-#language, #logout { border: 1px solid var(--line); background: white; color: var(--accent); padding: 5px 10px; border-radius: 7px; }
+#language, #logout, #clock { border: 1px solid var(--line); background: white; color: var(--accent); padding: 5px 10px; border-radius: 7px; }
 .layout { display: grid; grid-template-columns: 176px minmax(0, 1fr); max-width: 1480px; min-height: calc(100vh - 65px); margin: 0 auto; }
 .sidebar { border-right: 1px solid var(--line); padding: 25px 14px; }
 .sidebar a { display: block; margin-bottom: 6px; padding: 10px 12px; color: #263c31; border-radius: 8px; font-size: .94rem; text-decoration: none; }

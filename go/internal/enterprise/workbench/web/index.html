@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/assets/home.css">
   <script src="/assets/navigation.js" defer></script>
   <script src="/assets/operations.js" defer></script>
+  <script src="/assets/preferences.js" defer></script>
   <script src="/assets/identity.js" defer></script>
   <script src="/assets/audit.js" defer></script>
   <script src="/assets/analysis.js" defer></script>
@@ -26,9 +27,10 @@
     <div class="top-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><strong>CatchClaw</strong></div>
       <span class="workspace-name" id="workspace-name">Risk workbench</span>
-      <div class="top-actions"><span class="environment" id="environment">Local synthetic data</span><button type="button" id="logout" hidden>Sign out</button><button type="button" id="language">中文</button></div>
+      <div class="top-actions"><span class="environment" id="environment">Local synthetic data</span><button type="button" id="logout" hidden>Sign out</button><button type="button" id="clock" aria-haspopup="dialog">UTC</button><button type="button" id="language">中文</button></div>
     </div>
   </header>
+  <p hidden class="notice display-note" id="display-note" role="status"></p>
   <div class="layout">
     <nav class="sidebar" aria-label="Workspace" id="nav">
       <a href="#cases" id="cases-link">Risk list</a>
