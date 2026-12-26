@@ -176,6 +176,9 @@ jobs:
       - name: Verify dispatch ownership across an independent restart
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestFailoverNativeRestart$' ./internal/enterprise/dispatch
 
+      - name: Check authorized offline custody through the packaged command
+        run: CATCHCLAW_RESIDENCY_SMOKE=1 go test -mod=readonly -v -count=1 -run '^TestResidency' ./internal/enterprise/residency ./internal/enterprise/workbench
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail
