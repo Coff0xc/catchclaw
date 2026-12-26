@@ -63,6 +63,7 @@ func minorAmount(v *int64) string {
 }
 
 func summarizeRefund(row refundRecord, a activity, r verification.BehaviorReport) refundSummary {
+	r = visibleRefundTotals(r)
 	out := refundSummary{Number: row.Number, Actor: a.Actor, Source: a.Target, Started: a.At, At: r.At, KnownAt: r.KnownAt,
 		Decision: r.Decision, Reasons: r.ReasonCodes, Grants: len(r.Authorizations), Checks: len(r.PermissionChecks), Attempts: r.AttemptCount, Calls: r.ObservedCallCount,
 		Transactions: r.TransactionCount, Reversals: r.ReversalCount, Unresolved: len(r.UnresolvedEffects), Currency: r.Currency,
