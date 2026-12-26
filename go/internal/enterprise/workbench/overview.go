@@ -45,7 +45,7 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 		checks = &v
 	}
 	s.mu.RUnlock()
-	o := &overview{ExceptionCount: len(w.exceptions), Notices: w.notices(p), Checks: checks, Analyses: map[string]analysisWindow{}}
+	o := &overview{ExceptionCount: len(w.exceptions), Notices: w.noticesFor(p, auth), Checks: checks, Analyses: map[string]analysisWindow{}}
 	// Use the bounded recent journal only for reminders. Expired results
 	// cannot be recovered from it or treated as active analyses.
 	missing := map[string]bool{}

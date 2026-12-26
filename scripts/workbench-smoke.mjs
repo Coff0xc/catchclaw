@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Node 24+, no npm modules. Each run owns its workspaces, browser and ports.
 import assert from "node:assert/strict";
+import { handoffJourney } from "./workbench-handoffs.mjs";
 import { shiftJourney } from "./workbench-shift.mjs";
 import { ownerJourney } from "./workbench-owner.mjs";
 import { queueJourney } from "./workbench-queue.mjs";
@@ -19,10 +20,10 @@ import { parseArgs } from "node:util";
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
-  "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "handoff-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --shift-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -1122,7 +1123,7 @@ async function protectedDelivery() {
   assert.equal(await textOf(action),"Confirm evidence received");
   await allow(false);
   await click(action);
-  await wait("withdrawn in dialog","document.querySelector('dialog [role=status]')?.textContent.includes('Reopen')");
+  await wait("withdrawn in dialog","document.querySelector('dialog .actions [role=status]')?.textContent.includes('Reopen')");
   assert(!await js(exists("[data-confirmed]")));
   await js("document.querySelector('dialog[open]').close()");
   await wait("withdrawn mandate",exists(".delivery-detail[data-state=authority]:focus"));
@@ -1176,15 +1177,19 @@ async function verifyDelivery(id,args) {
   for (const lang of ["zh","en"]) {
     await navigate("case/"+id,lang);
     await click("[data-handoff-summary]");
-    await wait("evidence summary",exists("dialog[open] [data-confirm-receipt]"));
     const action="dialog[open] [data-confirm-receipt]";
-    assert.equal(await textOf(action),lang==="en"?"Confirm in exercise":"演练确认收到");
     if (lang==="zh") {
+      await wait("evidence summary",exists(action));
+      assert.equal(await textOf(action),"演练确认收到");
       assert.equal((await getRow()).state,"opened");
       assert.equal((await state()).exercises,0);
+      await click(action);
+      await wait("confirmed receipt",exists("dialog[open] [data-confirmed=true]"));
+    } else {
+      await wait("persisted acknowledgment",exists("dialog[open] [data-brief-receipt=confirmed]"));
+      assert(!await js(exists(action)));
+      assert.match(await textOf("dialog [data-brief-receipt]"),/Confirmed in exercise/);
     }
-    await click(action);
-    await wait("confirmed receipt",exists("dialog[open] [data-confirmed=true]"));
     await js("document.querySelector('dialog[open]').close()");
     await wait("current exercise receipt",exists(".delivery-detail[data-state=exercise]"));
     await click(".delivery-detail summary");
@@ -1881,6 +1886,7 @@ try {
   await openBrowser();
   const queue=()=>queueJourney({executable:options["ticket-bin"],runtime,root,browser,stage,serve,leave,js,until,
     navigate,wait,click,exists,rows,api,measure,report});
+  const handoffs=()=>handoffJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
   const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
   const owners=()=>ownerJourney({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,report});
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
@@ -1890,6 +1896,7 @@ try {
   else if(options["keyboard-only"]) await keyboard();
   else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
   else if(options["queue-only"]) await queue();
+  else if(options["handoff-only"]) await handoffs();
   else if(options["shift-only"]) await shift();
   else if(options["owner-only"]) await owners();
   else if(options["deadline-only"]) await deadlineJourney({browser,runtime,stage,serve,leave,navigate,api,js,click,wait,until,exists,textOf,measure,ready,report,delay});
@@ -1909,6 +1916,7 @@ try {
       await continuity();
       await owners();
       await shift();
+      await handoffs();
       await portable();
       await usage();
       await crm();

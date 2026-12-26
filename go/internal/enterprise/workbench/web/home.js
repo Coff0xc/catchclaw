@@ -117,6 +117,7 @@ function inboxPanel(rows) {
   const names = {
     recurrence:copy("Investigate the recurrence","核查修复后复发的原因"),business:copy("Check the business impact","核实违规造成的业务影响"),
     risk:copy("Plan a fix","安排修复"),incomplete:copy("Resolve evidence gaps","补齐缺失或冲突的证据"),
+    action_changed:copy("Required action changed","处置要求已更新"),
     review:copy("Request independent verification","安排独立复核"),monitor:copy("Monitor for changes","持续观察")
   };
   const matches = {
@@ -182,6 +183,7 @@ function inboxPanel(rows) {
 function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   const row=make("article",undefined,"inbox-item");
   row.dataset.case=c.id;
+  if (n.reason==="action_changed") row.dataset.actionUpdate="true";
   row.dataset.priority=n.priority;
   const info=make("div",undefined,"inbox-context");
   const title=make("div",undefined,"actions");
@@ -191,6 +193,9 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   const owner=a ? [a.assignee,assignmentInfo(c,a)].join(" · ") : c.owner;
   info.append(title, make("span",[label,owner].filter(Boolean).join(" · "),overdue ? "late" : ""),
     make("small",[strings[lang][c.kind],c.context,time(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+time(n.known_at) : null].filter(Boolean).join(" · ")));
+  if (n.reason==="action_changed") {
+    info.append(make("small",copy("Action published ","处置要求发布于 ")+time(n.at)));
+  }
   if (delivery && delivery!=="assignment") {
     const progress=make("small",deliveryStatus(delivery),"inbox-delivery");
     progress.dataset.delivery=delivery;

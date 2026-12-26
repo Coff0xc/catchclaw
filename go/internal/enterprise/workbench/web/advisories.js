@@ -17,10 +17,26 @@ function briefButton(id) {
       const actions = make("div", undefined, "actions");
       const result = make("span", "", "muted");
       result.setAttribute("role","status");
+      const saved = make("p",undefined,"notice");
+      saved.setAttribute("role","status");
+      let receipt = data.confirmed && {...data.confirmed,owner:!!data.confirmation?.owner};
+      function showReceipt(zh) {
+        saved.hidden = !receipt;
+        if (!receipt) return;
+        saved.dataset.briefReceipt = "confirmed";
+        const label = receipt.owner ? (zh ? "已签收。本轮处置与随访仍需分别完成" : "Receipt recorded. Remediation and follow-up remain separate") :
+          receipt.exercise ? (zh ? "已在演练中确认" : "Confirmed in exercise") :
+          (zh ? "已确认收到本轮依据" : "Evidence receipt confirmed");
+        const revision = make("code",receipt.revision.slice(0,19));
+        revision.title = receipt.revision;
+        saved.replaceChildren(label+" · "+time(receipt.at)+(zh ? " · 版本 " : " · Version "),revision);
+      }
+      showReceipt(lang==="zh");
       const switchLanguage = button(lang === "zh" ? "English" : "中文", () => {
         const zh = text.value !== data.zh;
         text.value = zh ? data.zh : data.en;
         switchLanguage.textContent = zh ? "English" : "中文";
+        showReceipt(zh);
         result.textContent = "";
       });
       const copyText = button(copy("Copy text", "复制摘要"),async()=>{
@@ -36,18 +52,20 @@ function briefButton(id) {
       const generation=accessGeneration;
       const refresh=data.confirmation && permitted("operate");
       actions.append(copyText,switchLanguage);
-      if (refresh) {
+      if (refresh && !receipt) {
         const label=data.confirmation.exercise ? copy("Confirm in exercise","演练确认收到") : copy("Confirm evidence received","确认收到本轮依据");
         const confirm=button(label,async()=>{
           confirm.disabled=true;
           try {
             requireCurrentAccess(generation);
-            await submit("/api/cases/"+id+"/receipt",JSON.stringify({revision:data.confirmation.revision}));
+            const stamp=await submit("/api/cases/"+id+"/receipt",JSON.stringify({revision:data.confirmation.revision}));
             requireCurrentAccess(generation);
-            result.textContent=data.confirmation.owner ?
-              copy("Receipt recorded for this check. Repair and follow-up remain separate.","本轮检查已签收。处置和随访仍需分别完成。") :
-              deliveryStatus(data.confirmation.exercise?"exercise":"received");
+            receipt={...data.confirmation,at:stamp.at};
+            showReceipt(text.value===data.zh);
             confirm.dataset.confirmed="true";
+            confirm.hidden=true;
+            saved.tabIndex=-1;
+            saved.focus();
           } catch {
             result.textContent=copy("Reopen the summary and check the assignment and authorization.",
               "请重新打开摘要，核对最新分派和接收授权。");
@@ -57,11 +75,11 @@ function briefButton(id) {
         actions.append(confirm);
       }
       actions.append(button(copy("Done","完成"),()=>dialog.close()),result);
-      const instruction=data.confirmation?.owner ?
+      const instruction=data.confirmation?.owner && !receipt ?
         copy("Confirm only after checking this evidence. This stops the owner timer for this local check. It does not verify a repair or close the case.",
           "请核对本轮依据后签收。签收只停止本机这一项的责任人计时，修复仍需独立复核，案件不会自动关闭。") :
         copy("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。");
-      dialog.append(make("h2",title),make("p",instruction,"muted"),text,actions);
+      dialog.append(make("h2",title),make("p",instruction,"muted"),saved,text,actions);
       dialog.onclose=async()=>{
         const current=trigger.isConnected && generation===accessGeneration;
         dialog.remove();

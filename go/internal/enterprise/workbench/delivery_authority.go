@@ -175,6 +175,9 @@ func (a deliveryAuthority) authorize(w snapshot, c *Case, brief caseBrief) (*con
 	e := c.Events[0]
 	published := w.inbox.published[e.Artifact]
 	changed := w.inbox.changed[c.ID]
+	if action, ok := a.currentAction(w, c); ok {
+		changed = action.stamp
+	}
 	artifact := w.Artifacts[e.Artifact]
 	if published.Revision == 0 || changed.Revision == 0 || !auditHash(artifact.digest) {
 		return nil, "evidence"

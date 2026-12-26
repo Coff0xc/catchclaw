@@ -118,12 +118,16 @@ func (a deliveryAuthority) row(w snapshot, c *Case, p principal) *deliveryRow {
 	}
 	e := c.Events[0]
 	change := w.inbox.changed[c.ID]
+	_, read, _ := a.noticePosition(w, c, p)
+	if action, ok := a.currentAction(w, c); ok {
+		change = action.stamp
+	}
 	published := w.inbox.published[e.Artifact]
 	if change.Revision > published.Revision {
 		published = change
 	}
 	row := &deliveryRow{ID: c.ID, State: "assignment", Published: published.At, Observed: e.signal.ObservedAt, KnownAt: e.KnownAt,
-		Read: change.Revision > 0 && w.inbox.seen[reader{p.Name, p.Role}][c.ID] == change.Revision}
+		Read: read}
 	trail := w.inbox.delivery[c.ID]
 	row.Previous = trail.receipt.Stamp.At
 	row.Owner = a.ownerView(w, c, p)

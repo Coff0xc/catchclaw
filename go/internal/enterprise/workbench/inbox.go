@@ -23,6 +23,7 @@ type updateStamp struct {
 type reader struct{ name, role string }
 
 type inbox struct {
+	actions   map[string]actionPosition
 	published map[string]updateStamp
 	delivery  map[string]deliveryTrail
 	last      updateStamp
@@ -69,6 +70,9 @@ func (b *inbox) apply(r change, restore bool) error {
 	if err := b.applyDelivery(r, restore); err != nil {
 		return err
 	}
+	if err := b.applyActions(r, restore); err != nil {
+		return err
+	}
 	if r.Added > 0 {
 		b.last = r.stamp()
 		if !restore {
@@ -83,6 +87,9 @@ func (b *inbox) apply(r change, restore bool) error {
 	}
 	if r.ReadRevision == 0 {
 		return nil
+	}
+	if handled, err := b.readAction(r, restore); handled {
+		return err
 	}
 	who := reader{r.Actor, r.Role}
 	if r.CaseID == "" || r.Actor == "" || r.Role == "" || r.Added != 0 ||
@@ -164,14 +171,21 @@ func rank(c Summary) (int, string) {
 }
 
 func (w snapshot) notices(p principal) []notice {
+	return w.noticesFor(p, deliveryAuthority{})
+}
+
+func (w snapshot) noticesFor(p principal, auth deliveryAuthority) []notice {
 	out := make([]notice, 0, len(w.Cases))
-	marks := w.inbox.seen[reader{p.Name, p.Role}]
 	for _, c := range w.Cases {
-		n := notice{updateStamp: w.inbox.changed[c.ID], ID: c.ID, KnownAt: c.Events[0].KnownAt}
+		stamp, read, renew := auth.noticePosition(w, &c, p)
+		n := notice{updateStamp: stamp, ID: c.ID, KnownAt: c.Events[0].KnownAt}
 		n.Refund = w.refundFacts(&c, p)
 		n.Priority, n.Reason = rank(c.Summary)
+		if renew {
+			n.Reason = "action_changed"
+		}
 		n.Latest = n.Revision == w.inbox.last.Revision
-		n.Unread = n.Revision > marks[c.ID]
+		n.Unread = n.Revision > 0 && !read
 		out = append(out, n)
 	}
 	slices.SortStableFunc(out, func(a, b notice) int {
@@ -204,10 +218,11 @@ func (s *session) recordRead(p principal, id string, revision uint64) (int, stri
 	if w.byID[id] == nil {
 		return http.StatusNotFound, "unknown case"
 	}
-	if w.inbox.changed[id].Revision != revision {
+	stamp, read, _ := s.access.deliveryAuthority().noticePosition(w, w.byID[id], p)
+	if stamp.Revision != revision {
 		return http.StatusConflict, "notice changed"
 	}
-	if w.inbox.seen[reader{p.Name, p.Role}][id] != revision {
+	if !read {
 		r := logChange(p, "seen", id, "")
 		r.ReadRevision = revision
 		if err := s.commit(w, r); err != nil {
