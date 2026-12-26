@@ -61,16 +61,11 @@ func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest
 	if q.KnownAt.IsZero() {
 		q.KnownAt = q.At
 	}
-	if !points.FollowAt.IsZero() && points.FollowKnownAt.IsZero() {
-		points.FollowKnownAt = points.FollowAt
-	}
 	if change.Schema != ChangeSchema || change.TenantID != q.TenantID || change.Region != q.Region || change.Scope != q.Scope ||
 		!change.SupplyBinding.Valid() || !change.SupplyComponent.Valid() || change.SupplySlot != q.SupplySlot ||
 		q.AdvisoryID != change.AdvisoryID || !ingest.EvidenceReference(change.AdvisoryID) || !ingest.EvidenceReference(change.ChangeRef) ||
 		!ingest.EvidenceReference(change.ExpectedVersion) || !ingest.EvidenceReference(change.ExpectedRevision) || !ingest.EvidenceReference(change.BusinessCheck) ||
-		points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) || points.BeforeKnownAt.After(change.AppliedAt) ||
-		!change.AppliedAt.Before(q.At) || points.FollowAt.IsZero() != points.FollowKnownAt.IsZero() ||
-		(!points.FollowAt.IsZero() && (!q.At.Before(points.FollowAt) || points.FollowKnownAt.Before(points.FollowAt) || points.FollowKnownAt.Before(q.KnownAt))) {
+		!points.Ordered(change.AppliedAt, q.At, q.KnownAt) {
 		return Verification{}, fmt.Errorf("verification requires the scoped change, dependency, advisory and ordered cutoffs")
 	}
 	change.AppliedAt = change.AppliedAt.UTC()
