@@ -1208,6 +1208,7 @@ async function operationsMatrix() {
   const checks=[
     ["knowledge","knowledge",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
     ["receiver","totals",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
+    ["priority","priority",r=>[r.decisions.length,...["respond","verify_urgent","verify","review","monitor"].map(v=>r.decisions.filter(d=>d.lane===v).length)]],
     ["handoff","handoff",r=>[r.state,r.summary.complete_pairs,r.summary.complete_rows,r.summary.critical,r.summary.waiting,r.summary.duplicates]],
     ["rehearsal","drill",r=>[r.decision,r.handoff.state,r.drill.state]],
     ["provenance","provenance",r=>[r.summary.verified,r.summary.pending,r.summary.violations]],
@@ -1243,6 +1244,16 @@ async function operationsMatrix() {
       } else {
         await compareScenario(name,scenario,exists(selector));
         assert.equal(await tallyShown(),tally(ref.report).join("/"),name+" "+scenario);
+        if(name==="priority") {
+          const target=ref.report.decisions.find(d=>d.subject==="mcp-secondary");
+          if(["revoked","expired","self-reported"].includes(scenario)) assert.equal(target.rank,2);
+          if(scenario==="duplicate") assert.equal(ref.report.decisions.length,13);
+          if(scenario.startsWith("refund")) {
+            const d=ref.report.decisions.find(d=>d.subject==="T-17");
+            assert.equal(d.rank,scenario==="refund"?1:2);
+            assert.equal(d.consequence,scenario==="refund"?"confirmed":"unknown");
+          }
+        }
         if(name==="handoff" && scenario==="wrong-owner") {
           assert.equal(ref.report.state,"stop");
           assert.equal(await textOf("[data-handoff] .stat:last-child strong"),"—");
@@ -1255,6 +1266,46 @@ async function operationsMatrix() {
     await checkAnalysis(name,active.revision);
     report.cases[name]={expected,comparisons:choices.length};
   }
+  await leave();
+}
+
+async function businessPriorities() {
+  stage("#184 business impact, unknown outcome and activation");
+  await serve();
+  await navigate("cases","en");
+  await click(".choice button");
+  await wait("original cases",rows(".cases-table tbody tr",14));
+  const before=await api("/api/triage");
+  assert(!before.prioritized);
+  await sampleModule("priority",exists("[data-priority]"));
+  const data=await api("/api/analysis/priority");
+  assert.equal(data.report.decisions.length,13);
+  const priority=target=>data.report.decisions.find(row=>row.subject===target);
+  assert.equal(priority("mcp-live").rank,1);
+  assert.equal(priority("mcp-unknown").lane,"verify_urgent");
+  assert.equal(priority("mcp-secondary").control,"verified");
+  assert.equal(priority("mcp-secondary").rank,3);
+  const templatePath=await js("document.querySelector('main a[href^=\"/api/priority/template/\"]').getAttribute('href')");
+  const template=await api(templatePath);
+  assert(!template.reports && template.contexts.length>0);
+  assert(template.contexts.every(c=>c.sensitivity==="unknown" && c.criticality==="unknown" && !c.control));
+  await select(".priority-list select","verify_urgent");
+  assert((await textOf(".priority-list")).includes("mcp-unknown"));
+  await click('main [data-priority] a[href="#triage"]');
+  await wait("triage annotations",rows(".triage-page [data-priority-lane]",13));
+  const queue=await api("/api/triage");
+  assert.equal(queue.cases,before.cases);
+  assert.equal(queue.matched,before.matched);
+  assert.equal(queue.prioritized,13);
+  const ranks=queue.rows.filter(r=>r.priority).map(r=>r.priority.rank);
+  assert.deepEqual(ranks,[...ranks].sort((a,b)=>a-b));
+  await matrix("triage",expandedWidths,async()=>{
+    await wait("urgent check",exists('.triage-page [data-priority-lane="verify_urgent"]'));
+    await click('.triage-page summary:has([data-priority-lane="verify_urgent"])');
+    assert(await js(exists('.triage-page details[open] a[href="#priority"]')));
+  });
+  await checkAnalysis("priority",data.revision);
+  report.cases.businessOrder={cases:before.cases,prioritized:queue.prioritized,originalCountPreserved:true};
   await leave();
 }
 
@@ -1481,6 +1532,7 @@ try {
     if(!options["core-only"]) {
       await browserPreferences();
       await operationsMatrix();
+      await businessPriorities();
       await changesAndTickets();
       await home();
       await investigations();

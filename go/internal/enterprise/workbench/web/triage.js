@@ -16,7 +16,8 @@ function triageSources(data) {
   const grid=make("div",undefined,"analysis-windows");
   for (const w of data.windows) {
     const a=link("",w.domain==="catalog" ? "#assets" : "#"+w.domain);
-    const label=w.loaded ? w.signals+" "+copy("to review","项需跟进") : copy("No input loaded","未载入材料");
+    const label=!w.loaded ? copy("No input loaded","未载入材料") : w.domain==="priority" ?
+      (data.prioritized||0)+" "+copy("cases prioritized","项案件已分级") : w.signals+" "+copy("to review","项需跟进");
     a.append(make("strong",triageDomain(w.domain)),make("small",label+(w.transient ? copy(" · Temporary"," · 临时") : "")));
     grid.append(a);
   }
@@ -68,7 +69,16 @@ function triageResults(rows,groups) {
     const timing=make("details",undefined,"refs");
     timing.append(make("summary",v.scope.tenant_id),make("small",v.scope.region+" · "+v.scope.environment),
       make("small",t.at+" · "+shortUTC(v.at)),make("small",t.known+" · "+shortUTC(v.known_at)));
-    return [richCell(badge,area),richCell(link(v.subject,triageTarget(v),"case-link"),v.context),
+    const direction=richCell(badge,area);
+    if (v.priority) {
+      const context=make("details",undefined,"refs");
+      const toggle=make("summary");
+      toggle.append(priorityBadge(v.priority));
+      context.append(toggle,make("small",[...v.priority.reasons,...v.priority.gaps].map(priorityWord).join(" · ")),
+        link(copy("View priority evidence","查看处置依据"),"#priority","case-link"));
+      direction.append(context);
+    }
+    return [direction,richCell(link(v.subject,triageTarget(v),"case-link"),v.context),
       richCell(why || decision,why ? decision : ""),
       richCell(v.owner || copy("Owner not recorded","未记录责任人"),v.assignee ? copy("Assigned to ","转交给 ")+v.assignee : ""),timing];
   });
@@ -90,6 +100,12 @@ function triagePage(initial) {
   wrap.classList.add("triage-page");
   wrap.append(statCards([[t.total,initial.cases],[copy("Analysis findings","专项发现"),initial.signals],
     [copy("Evidence gaps","待补证项"),initial.gaps],[copy("Owner not recorded","未记录责任人"),initial.unowned]]),triageSources(initial));
+  if (initial.prioritized) {
+    const explanation=make("p",copy("Business context applies to ","已有业务分级的案件数 · ")+initial.prioritized+" / "+initial.cases+
+      copy(". Unmatched cases retain their original urgency. ","。未匹配的案件保留原顺序。"),"fine-print");
+    explanation.append(link(copy("Check the order","核对处理顺序"),"#priority","case-link"));
+    wrap.append(explanation);
+  }
   if (!initial.matched) {
     const loaded=initial.windows.filter(w=>w.loaded);
     if (loaded.length) {
@@ -114,7 +130,7 @@ function triagePage(initial) {
   }
   const section=make("section",undefined,"panel triage-list");
   const form=make("form",undefined,"filters");
-  const domain=selectFilter(copy("Source","来源"),[["",t.all],["cases",t.cases],...initial.windows.filter(w=>w.loaded).map(w=>[w.domain,triageDomain(w.domain)])]);
+  const domain=selectFilter(copy("Source","来源"),[["",t.all],["cases",t.cases],...initial.windows.filter(w=>w.loaded && w.domain!=="priority").map(w=>[w.domain,triageDomain(w.domain)])]);
   const group=selectFilter(copy("Follow-up","处置方向"),[["",t.all],...Object.entries(groups)]);
   const scope=selectFilter(t.scope,[["",t.all],...initial.scopes.map((b,i)=>[String(i),[b.tenant_id,b.region,b.environment].join(" / ")])]);
   const owner=selectFilter(t.owner,[["",t.all],["missing",copy("Not recorded","未记录")]]);

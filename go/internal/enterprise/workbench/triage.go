@@ -10,6 +10,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/priority"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -46,20 +47,21 @@ func (q triageFilter) valid() bool {
 }
 
 type triageRow struct {
-	Domain   string        `json:"domain"`
-	Group    string        `json:"group"`
-	Scope    boundary      `json:"scope"`
-	At       time.Time     `json:"at"`
-	KnownAt  time.Time     `json:"known_at"`
-	Subject  string        `json:"subject"`
-	Context  string        `json:"context,omitempty"`
-	Owner    string        `json:"owner,omitempty"`
-	Assignee string        `json:"assignee,omitempty"`
-	Decision string        `json:"decision"`
-	Reason   string        `json:"reason,omitempty"`
-	Label    *catalog.Text `json:"label,omitempty"`
-	CaseID   string        `json:"case_id,omitempty"`
-	TargetID string        `json:"target_id,omitempty"`
+	Priority *priority.Decision `json:"priority,omitempty"`
+	Domain   string             `json:"domain"`
+	Group    string             `json:"group"`
+	Scope    boundary           `json:"scope"`
+	At       time.Time          `json:"at"`
+	KnownAt  time.Time          `json:"known_at"`
+	Subject  string             `json:"subject"`
+	Context  string             `json:"context,omitempty"`
+	Owner    string             `json:"owner,omitempty"`
+	Assignee string             `json:"assignee,omitempty"`
+	Decision string             `json:"decision"`
+	Reason   string             `json:"reason,omitempty"`
+	Label    *catalog.Text      `json:"label,omitempty"`
+	CaseID   string             `json:"case_id,omitempty"`
+	TargetID string             `json:"target_id,omitempty"`
 }
 
 type triageWindow struct {
@@ -70,17 +72,18 @@ type triageWindow struct {
 }
 
 type triagePage struct {
-	Revision string         `json:"revision"`
-	Page     int            `json:"page"`
-	Size     int            `json:"size"`
-	Cases    int            `json:"cases"`
-	Signals  int            `json:"signals"`
-	Unowned  int            `json:"unowned"`
-	Gaps     int            `json:"gaps"`
-	Matched  int            `json:"matched"`
-	Windows  []triageWindow `json:"windows"`
-	Scopes   []boundary     `json:"scopes"`
-	Rows     []triageRow    `json:"rows"`
+	Prioritized int            `json:"prioritized,omitempty"`
+	Revision    string         `json:"revision"`
+	Page        int            `json:"page"`
+	Size        int            `json:"size"`
+	Cases       int            `json:"cases"`
+	Signals     int            `json:"signals"`
+	Unowned     int            `json:"unowned"`
+	Gaps        int            `json:"gaps"`
+	Matched     int            `json:"matched"`
+	Windows     []triageWindow `json:"windows"`
+	Scopes      []boundary     `json:"scopes"`
+	Rows        []triageRow    `json:"rows"`
 }
 
 // A journal head alone survives restart, while redacted, transient
@@ -102,6 +105,11 @@ func (q triageFilter) matches(r triageRow) bool {
 		return true
 	}
 	fields := []string{r.Subject, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	if d := r.Priority; d != nil {
+		fields = append(fields, d.Lane, d.Control, d.Sensitivity, d.Criticality)
+		fields = append(fields, d.Reasons...)
+		fields = append(fields, d.Gaps...)
+	}
 	if r.Label != nil {
 		fields = append(fields, r.Label.EN, r.Label.ZH)
 	}
@@ -111,6 +119,25 @@ func (q triageFilter) matches(r triageRow) bool {
 		}
 	}
 	return false
+}
+
+// Keep every existing group (and its filter) intact. Within each rank,
+// traverse in the original group order. With no applicable context this
+// produces exactly the pre-priority order, including across page boundaries.
+func (r triageRow) band() int {
+	if d := r.Priority; d != nil && d.Rank >= 1 && d.Rank <= 4 {
+		return d.Rank - 1
+	}
+	switch r.Group {
+	case "recurrence", "business":
+		return 0
+	case "risk":
+		return 1
+	case "monitor":
+		return 3
+	default:
+		return 2
+	}
 }
 
 func (w snapshot) triage(q triageFilter) triagePage {
@@ -123,7 +150,10 @@ func (w snapshot) triage(q triageFilter) triagePage {
 			out.Scopes = append(out.Scopes, b)
 		}
 	}
-	groups := make(map[string][]triageRow, len(triageOrder))
+	var bands [4]map[string][]triageRow
+	for i := range bands {
+		bands[i] = make(map[string][]triageRow)
+	}
 	collect := func(row triageRow) {
 		if row.Group == "incomplete" {
 			out.Gaps++
@@ -131,7 +161,11 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		if row.Owner == "" {
 			out.Unowned++
 		}
+		if row.Priority != nil {
+			out.Prioritized++
+		}
 		if q.matches(row) {
+			groups := bands[row.band()]
 			groups[row.Group] = append(groups[row.Group], row)
 			out.Matched++
 		}
@@ -140,7 +174,7 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		scope := boundary{c.Scope.TenantID, c.Scope.Region, c.Scope.Environment}
 		addScope(scope)
 		_, group := rank(c.Summary)
-		row := triageRow{Domain: "cases", Group: group, Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
+		row := triageRow{Domain: "cases", Group: group, Priority: w.priorityFor(c), Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
 			Scope: scope, At: c.At, KnownAt: c.Events[0].KnownAt, Decision: c.Decision, Reason: c.Kind}
 		if a, ok := w.assignments[c.ID]; ok && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
 			row.Assignee = a.Assignee
@@ -162,18 +196,20 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		out.Windows = append(out.Windows, window)
 	}
 	skip := q.Page * triageSize
-	for _, key := range triageOrder {
-		rows := groups[key]
-		if skip >= len(rows) {
-			skip -= len(rows)
-			continue
+	for _, groups := range bands {
+		for _, key := range triageOrder {
+			rows := groups[key]
+			if skip >= len(rows) {
+				skip -= len(rows)
+				continue
+			}
+			count := min(triageSize-len(out.Rows), len(rows)-skip)
+			out.Rows = append(out.Rows, rows[skip:skip+count]...)
+			if len(out.Rows) == triageSize {
+				return out
+			}
+			skip = 0
 		}
-		count := min(triageSize-len(out.Rows), len(rows)-skip)
-		out.Rows = append(out.Rows, rows[skip:skip+count]...)
-		if len(out.Rows) == triageSize {
-			break
-		}
-		skip = 0
 	}
 	return out
 }
