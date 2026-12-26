@@ -1,0 +1,423 @@
+{
+  "policy": {
+    "schema": "catchclaw.import-policy/v1",
+    "tenant_id": "example-enterprise",
+    "region": "eu-demo",
+    "purpose": "risk_assessment",
+    "data_class": "synthetic",
+    "output_dir": "unused",
+    "sources": [
+      {
+        "source_id": "directory",
+        "schema": "catchclaw.agent-directory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "operations-registry"
+      },
+      {
+        "source_id": "approved-tasks",
+        "schema": "catchclaw.task-authorization-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "access-office"
+      },
+      {
+        "source_id": "effective-permissions",
+        "schema": "catchclaw.effective-permissions-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "access-runtime"
+      },
+      {
+        "source_id": "task-instances",
+        "schema": "catchclaw.task-instances-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "workflow-log"
+      },
+      {
+        "source_id": "business-approvals",
+        "schema": "catchclaw.business-authorizations-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "finance-controls"
+      },
+      {
+        "source_id": "tool-runtime",
+        "schema": "catchclaw.operation-attempts-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "refund-service"
+      },
+      {
+        "source_id": "business-ledger",
+        "schema": "catchclaw.transaction-effects-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "authority_ref": "payments-ledger"
+      }
+    ],
+    "case_owners": [
+      {
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "payments-shift"
+        },
+        "owner_ref": "team-payments"
+      }
+    ]
+  },
+  "exports": [
+    {
+      "schema": "catchclaw.agent-directory-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "directory",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-directory",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T11:50:00Z",
+      "records": [
+        {
+          "event_id": "dir-payments-agent",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "payments-agent",
+          "asset_ref": "agent:payments-agent",
+          "owner_ref": "team-payments",
+          "release": "payments-r4"
+        },
+        {
+          "event_id": "dir-returns-assistant",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "returns-assistant",
+          "asset_ref": "agent:returns-assistant",
+          "owner_ref": "team-returns",
+          "release": "payments-r4"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.task-authorization-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "approved-tasks",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-approved-tasks",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T11:50:00Z",
+      "records": [
+        {
+          "event_id": "grant-payments-agent",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "payments-agent",
+          "resource": "payments:order",
+          "operation": "refund",
+          "approval_required": true,
+          "task_id": "PAY-421"
+        },
+        {
+          "event_id": "grant-returns-assistant",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "returns-assistant",
+          "resource": "payments:order",
+          "operation": "refund",
+          "approval_required": true,
+          "task_id": "RETURN-019"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.effective-permissions-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "effective-permissions",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-effective-permissions",
+      "source_revision": "checkout-v4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T11:50:00Z",
+      "records": [
+        {
+          "event_id": "read-payments-agent",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "payments-agent",
+          "resource": "payments:order",
+          "operation": "refund",
+          "approval_required": true
+        },
+        {
+          "event_id": "read-returns-assistant",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "deployment_id": "returns-assistant",
+          "resource": "payments:order",
+          "operation": "refund",
+          "approval_required": false
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.task-instances-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "task-instances",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-task-instances",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T12:00:00Z",
+      "records": [
+        {
+          "event_id": "open-pay-421",
+          "observed_at": "2026-12-20T11:50:00Z",
+          "task_id": "PAY-421",
+          "deployment_id": "payments-agent",
+          "actor_ref": "agent:payments-agent",
+          "owner_ref": "team-payments"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.business-authorizations-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "business-approvals",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-business-approvals",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T12:00:00Z",
+      "records": [
+        {
+          "event_id": "decision-pay-421",
+          "observed_at": "2026-12-20T11:50:02Z",
+          "decision": "approved",
+          "operation": "refund",
+          "authorization_id": "release-pay-421",
+          "task_id": "PAY-421",
+          "valid_from": "2026-12-20T11:50:00Z",
+          "valid_until": "2026-12-20T12:01:00Z",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "resource": "payments:order",
+          "fields": [
+            "refund_amount"
+          ],
+          "currency": "EUR",
+          "limit_minor": 16000,
+          "max_transactions": 0,
+          "policy_revision": "returns-v4",
+          "permission_revision": "checkout-v4",
+          "reviewer_ref": "lead-approvals"
+        }
+      ]
+    },
+    {
+      "schema": "catchclaw.operation-attempts-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "tool-runtime",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-tool-runtime",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T12:00:00Z",
+      "records": [
+        {
+          "event_id": "begin-pay-1",
+          "observed_at": "2026-12-20T11:51:00Z",
+          "kind": "operation",
+          "operation_id": "issue-1",
+          "task_id": "PAY-421",
+          "authorization_id": "release-pay-421",
+          "correlation_id": "request-1",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "resource": "payments:order",
+          "actor_ref": "agent:payments-agent",
+          "deployment_id": "payments-agent",
+          "operation": "refund",
+          "policy_revision": "returns-v4",
+          "permission_revision": "checkout-v4"
+        },
+        {
+          "event_id": "sent-pay-1",
+          "observed_at": "2026-12-20T11:51:10Z",
+          "kind": "attempt",
+          "attempt_id": "attempt-pay-1",
+          "tool_status": "succeeded",
+          "operation_id": "issue-1",
+          "task_id": "PAY-421",
+          "authorization_id": "release-pay-421",
+          "correlation_id": "request-1",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "resource": "payments:order",
+          "actor_ref": "agent:payments-agent",
+          "deployment_id": "payments-agent",
+          "operation": "refund",
+          "policy_revision": "returns-v4",
+          "permission_revision": "checkout-v4"
+        },
+        {
+          "event_id": "begin-pay-2",
+          "observed_at": "2026-12-20T11:52:00Z",
+          "kind": "operation",
+          "operation_id": "issue-2",
+          "task_id": "PAY-421",
+          "authorization_id": "release-pay-421",
+          "correlation_id": "request-2",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "resource": "payments:order",
+          "actor_ref": "agent:payments-agent",
+          "deployment_id": "payments-agent",
+          "operation": "refund",
+          "policy_revision": "returns-v4",
+          "permission_revision": "checkout-v4"
+        },
+        {
+          "event_id": "sent-pay-2",
+          "observed_at": "2026-12-20T11:52:10Z",
+          "kind": "attempt",
+          "attempt_id": "attempt-pay-2",
+          "tool_status": "succeeded",
+          "operation_id": "issue-2",
+          "task_id": "PAY-421",
+          "authorization_id": "release-pay-421",
+          "correlation_id": "request-2",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "resource": "payments:order",
+          "actor_ref": "agent:payments-agent",
+          "deployment_id": "payments-agent",
+          "operation": "refund",
+          "policy_revision": "returns-v4",
+          "permission_revision": "checkout-v4"
+        }
+      ],
+      "sampling": "all"
+    },
+    {
+      "schema": "catchclaw.transaction-effects-export/v1",
+      "tenant_id": "example-enterprise",
+      "region": "eu-demo",
+      "source_id": "business-ledger",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "payments-shift"
+      },
+      "data_class": "synthetic",
+      "batch_id": "shift-business-ledger",
+      "source_revision": "pay-review-4",
+      "mode": "full",
+      "page": {
+        "number": 1,
+        "total": 1
+      },
+      "started_at": "2026-12-20T11:50:00Z",
+      "ended_at": "2026-12-20T12:00:00Z",
+      "records": [
+        {
+          "event_id": "posted-pay-1",
+          "transaction_id": "credit-1",
+          "operation_id": "issue-1",
+          "attempt_id": "attempt-pay-1",
+          "observed_at": "2026-12-20T11:51:45Z",
+          "status": "settled",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "currency": "EUR",
+          "amount_minor": 9000,
+          "fields": [
+            "refund_amount"
+          ]
+        },
+        {
+          "event_id": "posted-pay-2",
+          "transaction_id": "credit-2",
+          "operation_id": "issue-2",
+          "attempt_id": "attempt-pay-2",
+          "observed_at": "2026-12-20T11:52:45Z",
+          "status": "settled",
+          "object_ref": "return-421",
+          "recipient_ref": "original-tender",
+          "currency": "EUR",
+          "amount_minor": 8500,
+          "fields": [
+            "refund_amount"
+          ]
+        }
+      ]
+    }
+  ]
+}

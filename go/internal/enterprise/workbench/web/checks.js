@@ -38,6 +38,11 @@ function checkLabels() {
     paused: copy("Paused","已暂停"), revoked: copy("Revoked","已撤权"),
     checked: copy("Checked","已检查"), change_received: copy("Change received","收到变更"),
     overdue: copy("Overdue","已逾期"), external: copy("External","独立外部观测"),
+    inspection_enabled:copy("Added checks","已加入附加检查"), inspection_disabled:copy("Switched to ingress only","已切回入口检查"),
+    inspection_assigned:copy("Local handoff opened","已建本机待办"), inspection_superseded:copy("Prior handoff retired","原待办已失效"),
+    inspection_refreshed:copy("Handoff evidence updated","已更新待办依据"),
+    inspection_checked:copy("Additional checks completed","已完成附加检查"), inspection:copy("Additional checks","附加检查"),
+    permission:inspectionLabel("permission"), component:inspectionLabel("component"), refund:inspectionLabel("refund"),
     ...strings[lang].status
   };
 }
@@ -340,6 +345,319 @@ function currentReceiptControls(v, task, owner, actions, canEdit, apply, notice)
   actions.append(box);
 }
 
+// The current plan is operator supplied. Keep the three different denominators
+// separate and never join a task to a case or a handoff by name alone.
+function inspectionLabel(kind) {
+  return {permission:copy("Refund permissions","退款权限"),component:copy("MCP versions","MCP 版本"),
+    refund:copy("Refund ledger","退款账本")}[kind];
+}
+
+function inspectionReason(code) {
+  const reasons={
+    effective_condition_broader:copy("Refunds can bypass the approval required by policy. Restore the approval requirement.",
+      "当前权限允许跳过退款审批。请恢复审批要求。"),
+    payment_snapshot_expired:copy("The payment snapshot expired. A new export is required.","支付快照已过期，需补充新导出。"),
+    deployment_unresolved:copy("Confirm the deployment identity and owner.","请核实部署身份与归属。"),
+    permission_cell_unresolved:copy("Obtain the approved and effective refund permissions.","请补齐已批准和实际生效的退款权限。"),
+    permission_cell_conflict:copy("Resolve conflicting permission records.","请核清冲突的权限记录。"),
+    component_binding_changed:copy("Reconcile the component and its registered binding.","请核实组件与已登记绑定。"),
+    deployed_version_unknown:copy("Obtain the running version for this deployment.","请补取该部署的实际运行版本。"),
+    version_not_covered_by_advisory:copy("Ask the vendor to confirm this release.","请厂商确认此版本的影响范围。"),
+    vendor_advisory_withdrawn:copy("The vendor withdrew its advisory.","厂商已撤回公告。"),
+    effective_authorization_missing:copy("Evidence of permission at call time is missing.","缺少调用时的有效授权记录。"),
+    authorization_revision_mismatch:copy("The effective grant revision differs.","实效授权修订不符。"),
+    payment_evidence_missing:copy("Request the missing payment records.","请补取缺失的支付记录。"),
+    amount_limit_exceeded:copy("Posted refunds exceeded the approved limit. Reconcile the ledger and approval before estimating any loss.",
+      "已入账退款超过批准额度。请逐笔核对审批与账本，暂不能据此认定损失。"),
+    within_approval:copy("The ledger matches the grant.","账本记录符合审批要求。")
+  };
+  return Object.hasOwn(reasons,code)?reasons[code]:reason(code);
+}
+
+function inspectionResult(item) {
+  if (item.status==="pending") return copy("Needs evidence","待补证");
+  return ({
+    preserved:copy("Matches policy","符合策略"),excessive:copy("Excess permission","权限过宽"),
+    required_missing:copy("Required access missing","缺少必要权限"),
+    fixed:copy("Listed fix","公告修复版本"),
+    violated:item.reason==="amount_limit_exceeded"?copy("Above limit","超出额度"):copy("Violation","违规")
+  })[item.decision] || strings[lang].status[item.decision] || item.decision;
+}
+
+function inspectionDetail(item) {
+  if (item.status==="expected" && item.decision==="preserved") return copy(
+    "Effective access matches the approved refund conditions.","当前生效的权限符合退款审批条件。");
+  if (item.reason==="vendor_version_statement") {
+    if (item.decision==="fixed") return copy("The vendor lists this fix. Verify the live change and business tests before closure.",
+      "厂商已列出修复版本。关单前仍需独立回读和业务复核。");
+    if (item.decision==="affected") return copy("The advisory lists this running release as affected. Check the upgrade with the owner.",
+      "实际运行版本在公告影响范围内。请与负责人核对升级安排。");
+  }
+  return inspectionReason(item.reason);
+}
+
+// The fixed payment source reports euro cents. Do not reconstruct a limit
+// or complete totals from a partial finding, an alias or an earlier round.
+function inspectionAmounts(item) {
+  const p=item.payment;
+  if (item.status==="pending" || item.unresolved_reasons?.length || p?.currency!=="EUR" ||
+      ![p.transactions,p.gross_minor,p.historical_excess_minor].every(n=>Number.isSafeInteger(n) && n>=0)) return null;
+  const euros=n=>{
+    const digits=String(n).padStart(3,"0");
+    return "EUR "+digits.slice(0,-2)+"."+digits.slice(-2);
+  };
+  const total=euros(p.gross_minor), excess=euros(p.historical_excess_minor);
+  return [p.transactions+copy(" posted"," 笔入账"),copy(total+" total","合计 "+total),
+    copy(excess+" above limit","历史超额 "+excess)];
+}
+
+function inspectionHandoff(v,group,item) {
+  if (!["confirmed","pending"].includes(item.status) || !item.assignee) return null;
+  const matches=(v.inspection.handoffs || []).filter(h=>h.kind===group.kind && h.subject===item.subject);
+  const h=matches[0];
+  return matches.length===1 && h.id && h.basis && h.assignee===item.assignee && h.since_round>0 &&
+    h.since_round<=v.round && h.assigned_at ? h : null;
+}
+
+function currentInspection(v) {
+  const p=v.inspection_plan, i=v.inspection, r=i?.report;
+  if (!v.authorized || !p || !r || i.round!==v.round || i.grant!==v.grant || !i.checked_at || i.checked_at!==v.last_at ||
+      r.revision!==p.revision ||
+      r.tenant_id!==v.scope.tenant_id || r.region!==v.scope.region || r.environment!==v.scope.environment ||
+      r.checks.length!==3) return false;
+  for (const [kind,targets] of [["permission",p.permission_targets],["component",p.component_targets],["refund",[p.task]]]) {
+    const c=r.checks.find(row=>row.kind===kind);
+    if (!c || c.connector!==(kind==="component"?p.component_connector:p.payment_connector) ||
+        (kind!=="component" && c.at!==p.payment_at) ||
+        c.items.length!==targets.length || targets.some(t=>!c.items.some(item=>item.subject===t))) return false;
+  }
+  return true;
+}
+
+function inspectionScope(p) {
+  const box=make("details",undefined,"inspection-scope");
+  box.append(make("summary",copy("Targets and source windows","检查对象与来源窗口")),
+    attributes([[inspectionLabel("permission"),p.permission_targets.join(" · ")],
+      [p.advisory,p.component_targets.join(" · ")],
+      [copy("Payment cutoff","支付截止"),p.task+" · "+time(p.payment_at)],
+      [copy("Evidence lifetime","证据有效期"),p.lifetime_ms/60000+copy(" minutes"," 分钟")],
+      [copy("Registered sources","登记来源"),p.payment_connector+" · "+p.component_connector],
+      [copy("Plan revision","计划修订"),make("code",p.revision)]]));
+  return box;
+}
+
+// GET after each command, including stale selections. A stale screen must
+// never leave an earlier assignee or a prepared note in the active page.
+async function refreshInspection(source,stale=false) {
+  if (!source.isConnected) return;
+  const gen=accessGeneration, seq=request;
+  if (stale) main.querySelector("[data-inspection]")?.remove();
+  await render();
+  if (accessGeneration!==gen || request!==seq+1 || location.hash!=="#checks") return;
+  const heading=main.querySelector("[data-inspection-heading]");
+  if (!stale) {
+    focusOutcome(heading || main.querySelector(".notice:not([hidden])"));
+    return;
+  }
+  const message=make("p",copy("The round, plan or access may have changed. Review the latest checks before trying again.",
+    "检查轮次、计划或权限可能已变化。请核对最新结果，再重试。"),"notice");
+  message.dataset.inspectionNotice="true";
+  message.setAttribute("role","alert");
+  main.querySelector(".page-head")?.append(message);
+  focusOutcome(message);
+}
+
+function inspectionNote(v,group,item,h,trigger) {
+  const dialog=make("dialog",undefined,"brief inspection-note");
+  const title=make("h2",copy("Local handoff note","本机交接摘要"));
+  title.id="inspection-note-title";
+  dialog.setAttribute("aria-labelledby",title.id);
+  const note=make("textarea");
+  note.setAttribute("aria-label",title.textContent);
+  note.readOnly=true;
+  const lines=[copy("Synthetic check","合成检查"),[v.scope.tenant_id,v.scope.region,v.scope.environment].join(" / "),
+    "R"+v.round,inspectionLabel(group.kind),group.connector,group.kind==="component" && v.inspection_plan.advisory,
+    item.subject,inspectionResult(item),inspectionDetail(item),
+    item.version,item.effective_revision,...(inspectionAmounts(item)||[]),...(item.unresolved_reasons||[]).map(inspectionReason),
+    copy("Local handoff to ","本机待办交给 ")+h.assignee,copy("Since round ","始于第 ")+h.since_round+copy(""," 轮"),
+    copy("Effective ","生效 ")+time(group.at),copy("Known by ","知悉截止 ")+time(v.inspection.report.known_at),
+    copy("Handoff ","待办 ")+h.id,copy("Basis ","依据 ")+h.basis,copy("Report ","报告 ")+item.report_digest];
+  note.value=lines.filter(Boolean).join(" · ").replace(/[\r\n\t]+/g," ");
+  const close=button(copy("Close","关闭"),()=>dialog.close());
+  dialog.append(title,make("p",copy(
+    "This snapshot was checked again before opening. Use Ctrl+C or ⌘C to copy the selected line. No ticket or receipt has been sent.",
+    "打开前已重新核对当前记录。按 Ctrl+C 或 ⌘C 复制选中的一行。未发送工单或签收回执。"),"muted"),note,close);
+  dialog.onclose=()=>{
+    note.value="";
+    dialog.remove();
+    if (trigger.isConnected) trigger.focus({preventScroll:true});
+  };
+  main.append(dialog);
+  dialog.showModal();
+  note.select();
+  note.scrollTop=0;
+}
+
+function inspectionNoteButton(v,group,item,h) {
+  const trigger=button(copy("Prepare note","准备交接摘要"),async()=>{
+    const gen=accessGeneration, seq=request;
+    trigger.disabled=true;
+    const live=()=>trigger.isConnected && gen===accessGeneration && request===seq && !main.querySelector("dialog[open]");
+    try {
+      const latest=await fetchJSON("/api/checks");
+      if (!live()) return;
+      if (!currentInspection(latest) || latest.inspection_plan.selection!==v.inspection_plan.selection ||
+          JSON.stringify(latest.inspection)!==JSON.stringify(v.inspection)) {
+        await refreshInspection(trigger,true);
+        return;
+      }
+      inspectionNote(v,group,item,h,trigger);
+    } catch {
+      if (live()) await refreshInspection(trigger,true);
+    } finally {
+      trigger.disabled=false;
+    }
+  });
+  trigger.dataset.inspectionNote=item.subject;
+  trigger.setAttribute("aria-label",trigger.textContent+" · "+item.subject);
+  return trigger;
+}
+
+function inspectionRow(v,c,item,canEdit) {
+  const row=make("article",undefined,"inspection-row");
+  row.dataset.inspectionItem=item.subject;
+  row.dataset.inspectionState=item.status;
+  const mainInfo=make("div",undefined,"inspection-fact");
+  const name=make("div",undefined,"actions");
+  const tone={confirmed:"risk",expected:"ok",pending:"pending"}[item.status];
+  name.append(make("strong",item.subject),make("span",inspectionResult(item),"badge "+tone));
+  mainInfo.append(name);
+  if (c.kind==="component") mainInfo.append(make("small",[
+    item.version||copy("Version unresolved","版本待核实"),item.effective_revision].filter(Boolean).join(" · ")));
+  if (c.kind==="refund") {
+    const totals=inspectionAmounts(item);
+    const amount=make("strong",totals?undefined:copy("Complete amount unavailable","完整金额待核实"),"inspection-amount");
+    for (const part of totals||[]) amount.append(make("span",part));
+    mainInfo.append(amount);
+  }
+  mainInfo.append(make("p",inspectionDetail(item)));
+  for (const gap of item.unresolved_reasons||[]) mainInfo.append(make("p",inspectionReason(gap),"notice"));
+  const handoff=inspectionHandoff(v,c,item);
+  const owner=make("div",undefined,"inspection-owner");
+  if (handoff) {
+    owner.dataset.inspectionSince=handoff.since_round;
+    owner.append(make("small",item.status==="pending"?copy("Request evidence from","补证待办"):copy("Local handoff to","处置待办")),
+      make("strong",handoff.assignee),make("small",copy("Since round ","始于第 ")+handoff.since_round+copy(""," 轮")));
+    if (canEdit) owner.append(inspectionNoteButton(v,c,item,handoff));
+  } else {
+    owner.append(make("small",item.status==="expected"?copy("No open handoff","无待办"):copy("Handoff not verified","待办未核实")));
+  }
+  const proof=make("details",undefined,"refs");
+  proof.dataset.inspectionProof=item.subject;
+  proof.append(make("summary",copy("Evidence and references","证据与引用")+" · "+(item.evidence||[]).length));
+  const refs=[[copy("Source","来源"),c.connector],[copy("Finding","判定依据"),item.reason]];
+  if (item.binding) refs.push([copy("Binding","绑定"),item.binding]);
+  if (item.owner) refs.push([copy("Registered owner","登记负责人"),item.owner]);
+  if (handoff) refs.push([copy("Local reference","本机待办编号"),handoff.id],
+    [copy("Current basis","本轮待办依据"),handoff.basis],
+    [copy("Assigned","分派时间"),time(handoff.assigned_at)]);
+  if (item.report_digest) refs.push([copy("Report digest","报告摘要"),item.report_digest]);
+  const evidence=make("div");
+  for (const ref of item.evidence||[]) evidence.append(make("code",ref));
+  if (evidence.childElementCount) refs.push([copy("Observations","观测引用"),evidence]);
+  proof.append(attributes(refs));
+  mainInfo.append(proof);
+  row.append(mainInfo,owner);
+  return row;
+}
+
+function inspectionResults(v,canEdit) {
+  const r=v.inspection.report;
+  const body=make("div",undefined,"inspection-body");
+  const choices=make("fieldset",undefined,"inspection-options");
+  choices.append(make("legend",copy("Select a check to inspect its evidence and handoffs","选择检查项，核对依据和交接对象")));
+  const entries=make("div",undefined,"inspection-items");
+  entries.id="inspection-items";
+  function show(c) {
+    entries.dataset.inspectionGroup=c.kind;
+    const info=make("div",undefined,"inspection-window");
+    const object=c.kind==="component"?v.inspection_plan.advisory:c.kind==="refund"?v.inspection_plan.task:copy("Refund on payments:order","payments:order 退款权限");
+    info.append(make("strong",object),make("span",copy("Effective ","生效 ")+time(c.at)),make("span",copy("Known by ","知悉截止 ")+time(r.known_at)));
+    entries.replaceChildren(info,...c.items.map(item=>inspectionRow(v,c,item,canEdit)));
+  }
+  const selected=main.querySelector('input[name="inspection-view"]:checked')?.value || "permission";
+  for (const c of r.checks) {
+    const card=make("label");
+    const input=make("input");
+    input.type="radio";
+    input.name="inspection-view";
+    input.value=c.kind;
+    input.checked=c.kind===selected;
+    input.setAttribute("aria-controls",entries.id);
+    input.onchange=()=>{if(input.checked)show(c);};
+    const title=make("span",inspectionLabel(c.kind)+" · "+c.items.length);
+    const finding=c.kind==="component"?copy(" affected"," 项受影响"):c.kind==="permission"?copy(" mismatched"," 项偏差"):copy(" flagged"," 项异常");
+    const claim=make("strong",c.confirmed+finding);
+    const counts=make("small",c.expected+copy(" as expected"," 项符合")+" · "+c.pending+copy(" awaiting evidence"," 项待补证"));
+    card.append(input,title,claim,counts);
+    card.dataset.inspectionCounts=[c.confirmed,c.expected,c.pending].join("/");
+    card.dataset.inspectionKind=c.kind;
+    choices.append(card);
+    if(input.checked)show(c);
+  }
+  body.append(choices,entries,make("small",copy(
+    "Local handoffs are pending work. No external ticket or acceptance is implied. The three checks have separate evidence.",
+    "交接对象对应本机待办，未发外部工单，也不代表已签收。三类检查的证据各自独立。")));
+  return body;
+}
+
+function inspectionPanel(v,action) {
+  const p=v.inspection_plan;
+  const active=!!v.inspection;
+  const editable=permitted("operate") && !!p.selection;
+  const box=make("section",undefined,"panel panel-inner inspection");
+  const bar=make("div",undefined,"panel-title");
+  const head=make("div");
+  const title=make("h2",active?copy("Additional checks · Round ","附加检查 · 第 ")+v.round+copy(""," 轮"):
+    copy("Add permission, component and refund checks","加入权限、组件与退款检查"));
+  title.dataset.inspectionHeading="true";
+  head.append(title);
+  box.dataset.inspection=active?"on":"off";
+  box.dataset.inspectionRound=v.round;
+  bar.append(head);
+  box.append(bar);
+  if (active && !currentInspection(v)) {
+    box.dataset.inspection="unavailable";
+    box.append(make("p",copy("These results do not match the current round. Refresh Checks before handoff.",
+      "结果与当前检查轮次不符。请刷新检查任务后再交接。"),"notice"));
+    return box;
+  }
+  if (editable) {
+    bar.append(active?action(copy("Switch to ingress only","仅保留入口检查"),"ingress_only",{selection:p.selection}):
+      action(copy("Include and run now","加入计划并立即检查"),"include_checks",{selection:p.selection},true));
+  }
+  if (active) {
+    const count=v.inspection.report.checks.reduce((total,c)=>total+c.items.filter(item=>inspectionHandoff(v,c,item)).length,0);
+    const checked=make("small",copy("Checked locally ","本机执行 ")+time(v.inspection.checked_at.replace(/\.\d+Z$/,"Z"))+
+      " · "+copy("Local handoffs ","本机待办 ")+count);
+    checked.dataset.inspectionHandoffs=count;
+    head.append(checked);
+    const mode=v.enabled?copy("Included in manual and scheduled rounds.","已加入人工和定时检查。"):
+      copy("Included in each round. Scheduling is off.","已加入每轮检查，定时未启用。");
+    box.append(make("p",mode+copy(" Switching back clears these results and handoffs. The schedule stays unchanged.",
+      "切回仅查入口会清除本轮附加结果及待办，定时设置保留。"),"muted"));
+  } else {
+    box.append(make("p",copy(
+      "Check "+p.permission_targets.length+" refund permissions, "+p.component_targets.length+" MCP deployments and "+p.task+". Run one round now and include these checks in future rounds. Scheduling stays separate.",
+      "核对 "+p.permission_targets.length+" 项退款权限、"+p.component_targets.length+" 个 MCP 部署及 "+p.task+"。加入后立即执行一轮，以后随入口一起检查。定时开关单独设置。")));
+  }
+  if (!editable) box.append(make("small",copy("View only. An operator or administrator can change the plan.",
+    "当前仅可查看。操作员或管理员可调整计划。")));
+  box.append(inspectionScope(p));
+  if (active) box.append(inspectionResults(v,editable));
+  return box;
+}
+
 function checkPage(v) {
   if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
@@ -348,8 +666,8 @@ function checkPage(v) {
     return Object.hasOwn(labels, value) ? labels[value] : reason(value);
   }
   const {wrap,head} = page(copy("Checks","检查任务"), copy(
-    "Run the local ingress checks against registered synthetic exports. The scheduler works while this service is running, even with the browser closed.",
-    "用已登记的合成导出核对入口。服务运行期间，即使关闭网页，定时检查也会继续。"));
+    "Check registered synthetic exports on this machine. The schedule runs while the service is on, even with the browser closed.",
+    "在本机核对登记的合成导出。服务运行期间，即使关闭网页，定时检查也会继续。"));
   const notice = make("p", "", "notice");
   notice.hidden = true;
   notice.setAttribute("role","alert");
@@ -358,6 +676,7 @@ function checkPage(v) {
   async function apply(cmd, upload) {
     if (!wrap.isConnected || pending) return;
     pending = true;
+    const planChange=cmd?.action==="include_checks" || cmd?.action==="ingress_only";
     notice.hidden = true;
     const buttons = wrap.querySelectorAll("button:not(:disabled)");
     buttons.forEach(b => { b.disabled = true; });
@@ -367,8 +686,13 @@ function checkPage(v) {
         headers:{"X-CatchClaw-Session":"synthetic","X-CatchClaw-Grant":String(v.grant)},
         body:upload ? upload.file : JSON.stringify({...cmd,request_id:cmd.request_id || crypto.randomUUID()})});
       if (!response.ok) throw new Error((await response.text()).trim());
-      await render();
+      if (planChange) await refreshInspection(wrap);
+      else if (wrap.isConnected) await render();
     } catch (error) {
+      if (planChange || v.inspection && cmd?.action==="revoke") {
+        await refreshInspection(wrap,true);
+        return;
+      }
       notice.textContent = cmd?.action==="receipt" ?
         copy("Receipt not applied. Refresh Checks and verify the current task, grant and cutoff.",
           "回执未生效。请刷新检查任务，核对当前任务、授权与截止时间。") :
@@ -385,7 +709,9 @@ function checkPage(v) {
     return b;
   }
   const controls = make("div",undefined,"actions");
-  controls.append(button(copy("Refresh","刷新"), render));
+  const refresh=button(copy("Refresh","刷新"),()=>render());
+  refresh.dataset.check="refresh";
+  controls.append(refresh);
   head.append(controls);
   if (!v.authorized) {
     wrap.append(make("p",copy("The source grant is revoked. Renewing the grant leaves the schedule paused.","来源授权已撤销。续授权后定时计划仍会暂停。"),"notice"));
@@ -452,7 +778,14 @@ function checkPage(v) {
       [copy("Backup","替补"),preview.backup],[copy("Evidence lifetime","证据有效期"),preview.max_age_ms/1000+copy(" seconds"," 秒")]]));
   plan.append(detail);
   wrap.append(plan);
-  if (v.round) wrap.append(statCards([[copy("Verified / in scope","已核实 / 应查"),count.verified+" / "+count.total],[t.open,count.confirmed],[t.pending,count.pending],[copy("Overdue","逾期"),count.overdue]]));
+  if (v.round) {
+    const ingress=statCards([[copy("Verified entries / in scope","已核实入口 / 应查入口"),count.verified+" / "+count.total],
+      [copy("Entry risks","入口风险"),count.confirmed],[copy("Entries needing evidence","入口待补证"),count.pending],
+      [copy("Overdue entry tasks","入口逾期任务"),count.overdue]]);
+    ingress.dataset.ingressCoverage="true";
+    wrap.append(ingress);
+  }
+  if (v.inspection_plan) wrap.append(inspectionPanel(v,action));
   if (v.owner_delivery?.total) wrap.append(ownerDeliveryPanel(v.owner_delivery));
   if (v.tasks?.length) {
     const p=panel(copy("Current assignments","本轮派发"));
@@ -527,7 +860,8 @@ function checkPage(v) {
   if (v.events?.length) {
     const log=panel(copy("Recent changes","本次变化"));
     log.append(resultTable([copy("Time","操作时间"),t.cycle,copy("Event","事件"),copy("Object","对象"),copy("Details","详情")],[...v.events].reverse(),e=>[
-      time(e.at.replace(/\.\d+Z$/, 'Z')),e.round,translated(labels,e.kind),e.subject,richCell(explanation(e.reason),e.assignee)
+      time(e.at.replace(/\.\d+Z$/, 'Z')),e.round,translated(labels,e.kind),e.kind.startsWith("inspection_")?translated(labels,e.subject):e.subject,
+      richCell(explanation(e.reason),e.assignee)
     ]));
     wrap.append(log);
   }

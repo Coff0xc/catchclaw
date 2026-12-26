@@ -9,13 +9,25 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/dispatch"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inspection"
 )
+
+// This immutable plan uses only the operator's embedded synthetic sources.
+// Its visibility and current selection remain local to each workspace.
+var bundledInspection = sync.OnceValues(func() (*inspection.Plan, error) {
+	raw, err := material.ReadFile("material/supply.json")
+	if err != nil {
+		return nil, err
+	}
+	return inspection.New(raw)
+})
 
 // The bundled ingress driver operates on a single declared scope. Never
 // register the routes or start a scheduler for a different workspace.
@@ -27,7 +39,11 @@ func (s *session) attachChecks() error {
 	if err != nil {
 		return err
 	}
-	engine, err := dispatch.Attach(s.db, raw, s.current.dispatchDigest)
+	plan, err := bundledInspection()
+	if err != nil {
+		return err
+	}
+	engine, err := dispatch.AttachWithPlan(s.db, raw, s.current.dispatchDigest, plan)
 	if err != nil {
 		return err
 	}
@@ -48,13 +64,14 @@ func trimCheckReports(view dispatch.Snapshot) dispatch.Snapshot {
 
 type checkView struct {
 	dispatch.Snapshot
-	OwnerDelivery  *ownerSummary           `json:"owner_delivery,omitempty"`
-	Links          map[string]string       `json:"links"`
-	ScheduleError  bool                    `json:"schedule_error"`
-	Navigation     *feedNavigation         `json:"source_navigation,omitempty"`
-	ArchiveStatus  map[string]string       `json:"archive_status,omitempty"`
-	GatewayTask    string                  `json:"gateway_task,omitempty"`
-	CurrentReceipt *dispatch.ReceiptWindow `json:"current_receipt,omitempty"`
+	InspectionPlan *dispatch.InspectionPreview `json:"inspection_plan,omitempty"`
+	OwnerDelivery  *ownerSummary               `json:"owner_delivery,omitempty"`
+	Links          map[string]string           `json:"links"`
+	ScheduleError  bool                        `json:"schedule_error"`
+	Navigation     *feedNavigation             `json:"source_navigation,omitempty"`
+	ArchiveStatus  map[string]string           `json:"archive_status,omitempty"`
+	GatewayTask    string                      `json:"gateway_task,omitempty"`
+	CurrentReceipt *dispatch.ReceiptWindow     `json:"current_receipt,omitempty"`
 }
 
 func (s *session) viewChecks() checkView {
@@ -69,6 +86,12 @@ func (s *session) checkViewLocked() checkView {
 
 func (s *session) checkViewForLocked(p principal) checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
+	if p.can(readCases) {
+		result.InspectionPlan = s.checks.PreviewInspection(result.Snapshot)
+		if result.InspectionPlan != nil && !p.can(manage) {
+			result.InspectionPlan.Selection = ""
+		}
+	}
 	now := time.Now().UTC()
 	result.GatewayTask = result.Snapshot.GatewayTask(now)
 	result.CurrentReceipt = result.Snapshot.CurrentReceipt(now)
@@ -163,6 +186,10 @@ func (s *session) applyChecks(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	p := actor(req)
+	if (cmd.Action == dispatch.IncludeChecks || cmd.Action == dispatch.IngressOnly) && !p.can(manage) {
+		http.Error(res, "inspections require an operator", http.StatusForbidden)
+		return
+	}
 	if cmd.Action == "resume" && !p.can(auditAccess) {
 		http.Error(res, "only a local administrator can renew the source grant", http.StatusForbidden)
 		return

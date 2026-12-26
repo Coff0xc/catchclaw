@@ -39,7 +39,14 @@ func (c Command) validate() error {
 	if c.RequestID != "" && !ingest.EvidenceReference(c.RequestID) || c.Reason != "" && !ingest.EvidenceReference(c.Reason) {
 		return errors.New("request and reason must be opaque identifiers")
 	}
+	if c.Action != IncludeChecks && c.Action != IngressOnly && c.Selection != "" {
+		return errInspection
+	}
 	switch c.Action {
+	case IncludeChecks, IngressOnly:
+		if !evidence.IsHash(c.Selection) || c.Reason != "" {
+			return errInspection
+		}
 	case ClaimedGateway:
 		if c.Receipt == nil || c.Reason != "" {
 			return errors.New("a scoped gateway receipt is required")
@@ -145,7 +152,7 @@ func (e *Engine) advance(s *state, c Command, now time.Time) error {
 
 func (e *Engine) execute(s *state, c Command, now time.Time) error {
 	run := func(trigger string, window time.Time) error {
-		return s.run(e.driver, trigger, window, now)
+		return e.run(s, trigger, window, now)
 	}
 	switch c.Action {
 	case "":
@@ -155,6 +162,8 @@ func (e *Engine) execute(s *state, c Command, now time.Time) error {
 			}
 			s.NextAt = s.NextAt.Add(time.Duration(s.IntervalSeconds) * time.Second)
 		}
+	case IncludeChecks, IngressOnly:
+		return e.selectInspection(s, c, now)
 	case "enable":
 		interval := c.IntervalSeconds
 		if interval == 0 {
@@ -174,6 +183,7 @@ func (e *Engine) execute(s *state, c Command, now time.Time) error {
 			s.log(now, "paused", s.Scope.Connector, c.Reason)
 		}
 	case "revoke":
+		s.dropInspection(now)
 		s.Enabled, s.Authorized, s.NextAt = false, false, time.Time{}
 		s.Grant++
 		s.Submitted = map[string]Receipt{}
@@ -237,12 +247,8 @@ func (e *Engine) execute(s *state, c Command, now time.Time) error {
 
 // A driver translates locally registered source data into checks. Scheduling,
 // task identity, timeout handoff and audit do not depend on a specific schema.
-type evaluator interface {
-	evaluate(*state, time.Time) ([]Task, error)
-	collectLeads(*state, time.Time) error
-}
-
-func (s *state) run(driver evaluator, trigger string, window, now time.Time) error {
+func (e *Engine) run(s *state, trigger string, window, now time.Time) error {
+	driver := e.driver
 	s.retainPastChecks(now)
 	if s.Phase == phaseReady {
 		s.Phase = phaseDiscovery
@@ -312,6 +318,11 @@ func (s *state) run(driver evaluator, trigger string, window, now time.Time) err
 	s.Tasks = tasks
 	if err := driver.collectLeads(s, now); err != nil {
 		return err
+	}
+	if s.Inspection != nil {
+		if err := e.inspect(s); err != nil {
+			return err
+		}
 	}
 	s.count()
 	s.log(now, "round_complete", trigger, fmt.Sprintf("%d/%d", s.Coverage.Verified, s.Coverage.Total))

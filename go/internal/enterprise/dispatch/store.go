@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inspection"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 	bolt "go.etcd.io/bbolt"
 )
@@ -44,6 +45,7 @@ type Engine struct {
 	raw       []byte
 	memoryIDs map[string]string
 	driver    *ingressSource
+	plan      *inspection.Plan
 }
 
 // Open uses a separate dispatch database, or a process-local session if path
@@ -81,9 +83,26 @@ func Open(path string, material []byte) (*Engine, error) {
 // Attach joins a host-owned database. The caller must close the engine
 // before closing the host DB. The three dispatch buckets are namespaced.
 func Attach(db *bolt.DB, material []byte, expected string) (*Engine, error) {
+	return AttachWithPlan(db, material, expected, nil)
+}
+
+// AttachWithPlan registers an optional plan for a host workspace. Merely
+// registering a plan cannot start it or change the persisted queue.
+func AttachWithPlan(db *bolt.DB, material []byte, expected string, plan *inspection.Plan) (*Engine, error) {
 	e, err := Open("", material)
-	if err != nil || db == nil {
-		return e, err
+	if err != nil {
+		return nil, err
+	}
+	if plan != nil {
+		scope := e.driver.scope
+		if scope.TenantID != inspection.Tenant || scope.Region != inspection.Region || scope.Environment != inspection.Environment ||
+			scope.Connector != "public-ingress" || !evidence.IsHash(plan.Preview().Revision) {
+			return nil, errInspection
+		}
+		e.plan = plan
+	}
+	if db == nil {
+		return e, nil
 	}
 	e.db, e.shared = db, true
 	if err := db.Update(func(tx *bolt.Tx) error {
@@ -140,6 +159,13 @@ func (e *Engine) initialize(tx *bolt.Tx) error {
 	if err != nil {
 		return err
 	}
+	if uint64(len(s.Events)) > s.Sequence || len(s.Events) > recentEvents || (s.Inspection != nil && len(s.Events) == 0) {
+		return errors.New("invalid dispatch journal tail")
+	}
+	// Compare only the retained suffix. Earlier ingress-only installations
+	// need neither a new anchor nor a rewrite before their first opt-in.
+	tail := s.Sequence - uint64(len(s.Events))
+	var history inspectionHistory
 	var seen uint64
 	err = tx.Bucket(journalBucket).ForEach(func(key, value []byte) error {
 		seen++
@@ -147,12 +173,24 @@ func (e *Engine) initialize(tx *bolt.Tx) error {
 		if !bytes.Equal(key, sequenceKey(seen)) || json.Unmarshal(value, &event) != nil || event.Sequence != seen {
 			return errors.New("dispatch journal is incomplete")
 		}
+		if seen > s.Sequence || (seen > tail && event != s.Events[seen-tail-1]) {
+			return errors.New("dispatch journal and retained events differ")
+		}
+		if !history.observe(event) {
+			return errInspection
+		}
 		return nil
 	})
-	if err != nil || seen != s.Sequence {
+	if err != nil {
+		return err
+	}
+	if seen != s.Sequence {
 		return errors.New("dispatch journal and state differ")
 	}
-	return nil
+	if !history.matches(s.Inspection) {
+		return errInspection
+	}
+	return e.verifyInspection(&s)
 }
 
 func (e *Engine) Close() error {
@@ -176,10 +214,13 @@ func (e *Engine) decode() (state, error) {
 	if err := json.Unmarshal(e.raw, &s); err != nil {
 		return s, err
 	}
-	if s.Schema != Schema || s.Mode != "synthetic" || s.Scope != e.driver.scope || s.Grant == 0 ||
+	if !s.ValidEnvelope() || s.Mode != "synthetic" || s.Scope != e.driver.scope || s.Grant == 0 ||
 		s.IntervalSeconds < 1 || s.IntervalSeconds > 86400 || (s.Enabled && (s.NextAt.IsZero() || !s.Authorized)) ||
 		s.Submitted == nil || s.RunHashes == nil || len(s.PastChecks) > MaxPastChecks {
 		return s, errors.New("invalid dispatch state")
+	}
+	if s.Inspection != nil && (e.plan == nil || s.Inspection.Report.Revision != e.plan.Preview().Revision) {
+		return s, errInspection
 	}
 	return s, nil
 }

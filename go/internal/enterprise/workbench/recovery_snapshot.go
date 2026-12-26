@@ -196,7 +196,7 @@ func (b recoveryBlock) valid(scope boundary) bool {
 		if len(b.rows) != 3 || string(b.rows[0].key) != "digest" || string(b.rows[1].key) != "identity" || string(b.rows[2].key) != "state" || string(b.rows[0].value) != evidence.HashBytes(b.rows[2].value) {
 			return false
 		}
-		// Pin the v1 persisted envelope. Unknown fields cannot hitch a ride
+		// Pin the complete persisted envelope. Unknown fields cannot hitch a ride
 		// even if both the snapshot digest and journal were replaced.
 		var view struct {
 			dispatch.Snapshot
@@ -206,7 +206,7 @@ func (b recoveryBlock) valid(scope boundary) bool {
 			Submitted map[string]dispatch.Receipt `json:"submitted"`
 			RunHashes map[string]string           `json:"run_hashes"`
 		}
-		return recoveryRecord(b.rows[2].value, &view) && view.Schema == dispatch.Schema && view.Mode == "synthetic" && !view.Enabled && view.NextAt.IsZero() && view.Authorized && scope.includes(view.Scope.TenantID, view.Scope.Region, view.Scope.Environment)
+		return recoveryRecord(b.rows[2].value, &view) && view.ValidEnvelope() && view.Mode == "synthetic" && !view.Enabled && view.NextAt.IsZero() && view.Authorized && scope.includes(view.Scope.TenantID, view.Scope.Region, view.Scope.Environment)
 	default:
 		return false
 	}
