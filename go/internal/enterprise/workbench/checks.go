@@ -48,6 +48,7 @@ type checkView struct {
 	dispatch.Snapshot
 	Links         map[string]string `json:"links"`
 	ScheduleError bool              `json:"schedule_error"`
+	Navigation    *feedNavigation   `json:"source_navigation,omitempty"`
 }
 
 func (s *session) viewChecks() checkView {
@@ -70,7 +71,11 @@ func (s *session) checkViewLocked() checkView {
 }
 
 func (s *session) getChecks(res http.ResponseWriter, _ *http.Request) {
-	writeJSON(res, s.viewChecks())
+	s.mu.RLock()
+	view := s.checkViewLocked()
+	view.Navigation = s.current.feedNavigation(view, time.Now().UTC())
+	s.mu.RUnlock()
+	writeJSON(res, view)
 }
 
 func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
