@@ -43,6 +43,8 @@ func (s *session) handler(host string) http.Handler {
 	index := bytes.Replace(embedded("index.html"), []byte("  <!--module-scripts-->"), []byte(scripts), 1)
 	serve("/{$}", "text/html; charset=utf-8", index)
 	serveAsset("/assets/operations.js", "operations.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/identity.js", "identity.js", "text/javascript; charset=utf-8")
+	serveAsset("/assets/identity-return.js", "identity-return.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/audit.js", "audit.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/analysis.js", "analysis.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/checks.js", "checks.js", "text/javascript; charset=utf-8")
@@ -59,6 +61,7 @@ func (s *session) handler(host string) http.Handler {
 		mux.HandleFunc(pattern, s.guard(permission, fn))
 	}
 	if s.interactive {
+		s.identityRoutes(mux, host)
 		api("GET /api/triage", readCases, s.searchTriage)
 		api("POST /api/triage", readCases, s.searchTriage)
 		api("GET /api/session", readCases, func(res http.ResponseWriter, req *http.Request) {
@@ -111,6 +114,13 @@ func (s *session) handler(host string) http.Handler {
 		res.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		if req.Host != host {
 			http.Error(res, "unexpected workbench host", http.StatusBadRequest)
+			return
+		}
+		if s.handleCallback(res, req, host) {
+			return
+		}
+		if len(req.Header.Values("Origin")) > 1 || len(req.Header.Values("Sec-Fetch-Site")) > 1 || len(req.Header.Values("X-CatchClaw-Session")) > 1 {
+			http.Error(res, "ambiguous workbench headers", http.StatusForbidden)
 			return
 		}
 		origin, site := req.Header.Get("Origin"), req.Header.Get("Sec-Fetch-Site")

@@ -662,4 +662,4 @@ addEventListener("hashchange", () => {
     window.scrollTo(0, 0);
   });
 });
-render();
+startIdentity();

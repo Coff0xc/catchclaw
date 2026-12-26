@@ -181,6 +181,8 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 }
 
 type recoveryGuard struct {
+	realm    string
+	binding  string
 	source   recoverySource
 	caller   principal
 	modified time.Time
@@ -213,9 +215,21 @@ func (s recoverySource) authorize() (recoveryGuard, error) {
 	digest := evidence.HashBytes(token)
 	for _, u := range policy.Users {
 		if u.Digest == digest && u.can(auditAccess) && u.can(evidenceAccess) && !u.Revoked && time.Now().Before(u.Expires) {
+			realm, binding := "", ""
+			if policy.Identity != "" {
+				a, e := openAccess(s.Access, policy)
+				if e != nil || a.directory == nil {
+					return guard, errRecoveryAccess
+				}
+				binding = a.directoryOperators()[u.Name]
+				if binding == "" {
+					return guard, errRecoveryAccess
+				}
+				realm = a.directory.Realm()
+			}
 			p := u.principal
 			p.lease = &accessLease{digest: digest, scope: s.Scope, expires: u.Expires}
-			return recoveryGuard{s, p, modified, token, policy}, nil
+			return recoveryGuard{realm: realm, binding: binding, source: s, caller: p, modified: modified, token: token, policy: policy}, nil
 		}
 	}
 	return guard, errRecoveryAccess
@@ -225,6 +239,12 @@ func (g recoveryGuard) current() bool {
 	now, err := g.source.authorize()
 	if err != nil || !now.modified.Equal(g.modified) || now.caller.Name != g.caller.Name || now.caller.lease.digest != g.caller.lease.digest {
 		return false
+	}
+	if now.realm != g.realm || now.binding != g.binding {
+		return false
+	}
+	if g.realm != "" {
+		return now.policy.Identity == g.policy.Identity
 	}
 	return (accessControl{path: g.source.Access, scope: g.source.Scope}).current(g.caller)
 }

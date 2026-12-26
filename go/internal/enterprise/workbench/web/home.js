@@ -21,8 +21,8 @@ function homePage() {
     "Temporary analyses have expired. Reload their inputs to use them again. ",
     "部分临时核对已失效。请重新加载相关材料。")+o.missing_temporary.map(triageDomain).join(" · "),"notice"));
   if (empty) {
-    head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. No external systems are contacted.",
-      "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。整个过程不连接外部系统。")));
+    head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. The exercises run locally.",
+      "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。演练在本机运行。")));
     if (o.exercises?.length) wrap.append(guidedStart(o.exercises));
     if (permitted("operate")) importPanel(wrap);
     else wrap.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",

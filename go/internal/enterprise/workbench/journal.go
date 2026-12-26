@@ -13,6 +13,7 @@ import (
 
 	bolt "go.etcd.io/bbolt"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -26,10 +27,12 @@ var (
 )
 
 type workspaceHeader struct {
-	Schema   string   `json:"schema"`
-	Scope    boundary `json:"scope"`
-	Head     string   `json:"head"`
-	Sequence uint64   `json:"sequence"`
+	Directory *identity.DirectoryVersion `json:"directory,omitempty"`
+	Realm     string                     `json:"identity_realm,omitempty"`
+	Schema    string                     `json:"schema"`
+	Scope     boundary                   `json:"scope"`
+	Head      string                     `json:"head"`
+	Sequence  uint64                     `json:"sequence"`
 }
 
 type fileRecord struct {
@@ -75,7 +78,10 @@ func newSession(path, policyPath string) (*session, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.access = accessControl{path: policyPath, scope: policy.Scope}
+		s.access, err = openAccess(policyPath, policy)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if path == "" {
 		return s, s.attachChecks()
@@ -107,7 +113,7 @@ func newSession(path, policyPath string) (*session, error) {
 					return err
 				}
 			}
-			return putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope})
+			return putHeader(tx, s.access.workspaceHeader("", 0))
 		})
 	}
 	if err == nil {
@@ -147,7 +153,7 @@ func putHeader(tx *bolt.Tx, h workspaceHeader) error {
 func (s *session) restore(tx *bolt.Tx) error {
 	meta, events, blobs := tx.Bucket(metadata), tx.Bucket(journal), tx.Bucket(originals)
 	var header workspaceHeader
-	if meta == nil || events == nil || blobs == nil || json.Unmarshal(meta.Get([]byte("format")), &header) != nil || header.Schema != storeSchema {
+	if meta == nil || events == nil || blobs == nil || json.Unmarshal(meta.Get([]byte("format")), &header) != nil || !header.matchesIdentity(s.access) {
 		return errInvalidState
 	}
 	if header.Scope != s.access.scope {
@@ -318,14 +324,16 @@ func (s *session) writeChange(tx *bolt.Tx, next *snapshot, record change) error 
 		if err := tx.Bucket(journal).Put(key, data); err != nil {
 			return err
 		}
-		if err := putHeader(tx, workspaceHeader{Schema: storeSchema, Scope: s.access.scope, Head: head, Sequence: record.Sequence}); err != nil {
-			return err
-		}
 	}
 	// The disk writes above are still staged in the caller's transaction.
 	// A changed lease aborts them together with any staged dispatch update.
 	if !s.canPublish(record) {
 		return errAccessChanged
+	}
+	if tx != nil {
+		if err := putHeader(tx, s.access.workspaceHeader(head, record.Sequence)); err != nil {
+			return err
+		}
 	}
 	next.recordActivity(record.activity, head)
 	return nil

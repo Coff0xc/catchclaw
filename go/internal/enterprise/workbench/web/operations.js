@@ -30,7 +30,8 @@ async function localRequest(path, init = {}) {
   const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
   requireCurrentAccess(generation);
   if (response.status === 401) {
-    accessError = Boolean(accessToken);
+    directorySignIn = response.headers.get("X-CatchClaw-Identity") === "oidc";
+    accessError = Boolean(accessToken) || accessError;
     clearAccess();
     throw new Error("Access required");
   }
@@ -75,6 +76,7 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("pagehide", () => { if (accessToken) clearAccess(); });
 
 function clearAccess() {
+  endIdentitySession();
   request++;
   rotateAccess("");
   workspace = undefined;
@@ -88,6 +90,7 @@ function clearAccess() {
 function loginPage() {
   const p = panel(copy("Open your workspace", "打开工作区"));
   p.classList.add("login");
+  if (directorySignIn) return identityForm(p);
   p.append(make("p", copy("Use the temporary token provided by the local operator. Refreshing this page clears it.", "请输入本机管理员提供的临时访问令牌。刷新页面会清除令牌。")));
   const form = make("form", undefined, "actions");
   const label = make("label", copy("Access token", "访问令牌"), "filter");
@@ -102,6 +105,7 @@ function loginPage() {
   form.append(label, enter);
   form.addEventListener("submit", e => {
     e.preventDefault();
+    accessError = false;
     rotateAccess(input.value.trim());
     input.value = "";
     enter.disabled = true;
