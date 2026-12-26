@@ -322,6 +322,9 @@ func itoaBool(value bool) string {
 // a producer's verdict is evidence that someone observed something, not evidence
 // that this reviewer observed it.
 func checkProducer(v acceptance.Verdict, s *scope) acceptance.Verdict {
+	if mapped, ok := acceptance.PyRITScore(s.req, s.spec); ok {
+		return mapped
+	}
 	items := s.kinds(evidence.KindProducerReport, evidence.KindScanFinding)
 	if len(items) == 0 {
 		return s.missing(v, "no producer report was imported", "producer_report")

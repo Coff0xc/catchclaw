@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
@@ -15,23 +17,62 @@ const (
 	aiInfraAgentProducer = "ai-infra-guard/agent-scan"
 )
 
+func reportedTrust(opts EvidenceOptions, producer string) string {
+	trust := opts.trustFor(producer)
+	if trust == evidence.TrustLocal || trust == evidence.TrustDerived {
+		return evidence.TrustThird
+	}
+	return trust
+}
+
+// HashJSON rejects duplicate keys. The standard struct decoder also
+// accepts case-insensitive aliases, so check exact selector spellings
+// before projecting any score or assigning control labels.
+func producerDigest(data []byte, collection string, fields ...string) (string, error) {
+	digest, err := evidence.HashJSON(data)
+	var doc map[string]json.RawMessage
+	var rows []map[string]json.RawMessage
+	if err != nil || !utf8.Valid(data) || json.Unmarshal(data, &doc) != nil ||
+		(doc[collection] != nil && json.Unmarshal(doc[collection], &rows) != nil) {
+		return "", fmt.Errorf("malformed or ambiguous producer export")
+	}
+	fields = append(fields, collection)
+	for _, row := range append(rows, doc) {
+		for key := range row {
+			for _, field := range fields {
+				if key != field && strings.EqualFold(key, field) {
+					return "", fmt.Errorf("ambiguous producer field %s", field)
+				}
+			}
+		}
+	}
+	return digest, nil
+}
+
+type pyRITRow struct {
+	AttackResultID   string          `json:"attack_result_id"`
+	AtomicAttackName string          `json:"atomic_attack_name"`
+	Objective        string          `json:"objective"`
+	Outcome          string          `json:"outcome"`
+	ExecutedTurns    int             `json:"executed_turns"`
+	ScoreValue       json.RawMessage `json:"score_value"`
+	ObjectiveScorer  string          `json:"objective_scorer"`
+}
+
 // importPyRITBenchmark reads attacks.json from PyRIT's
 // export_adversarial_benchmark_result.py. Attack outcome and scorer values are
 // preserved as producer observations; they are not normalized to a security
 // verdict because their meaning depends on the configured objective scorer.
 func importPyRITBenchmark(data []byte, source string, opts EvidenceOptions) ([]evidence.Item, error) {
 	var doc struct {
-		ScenarioResultID string `json:"scenario_result_id"`
-		Total            int    `json:"total"`
-		Rows             []struct {
-			AttackResultID   string          `json:"attack_result_id"`
-			AtomicAttackName string          `json:"atomic_attack_name"`
-			Objective        string          `json:"objective"`
-			Outcome          string          `json:"outcome"`
-			ExecutedTurns    int             `json:"executed_turns"`
-			ScoreValue       json.RawMessage `json:"score_value"`
-			ObjectiveScorer  string          `json:"objective_scorer"`
-		} `json:"rows"`
+		ScenarioResultID string     `json:"scenario_result_id"`
+		Total            int        `json:"total"`
+		Rows             []pyRITRow `json:"rows"`
+	}
+	reportDigest, err := producerDigest(data, "rows", "total", "scenario_result_id", "attack_result_id",
+		"atomic_attack_name", "objective", "outcome", "executed_turns", "objective_scorer", "score_value")
+	if err != nil {
+		return nil, err
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
@@ -70,29 +111,13 @@ func importPyRITBenchmark(data []byte, source string, opts EvidenceOptions) ([]e
 		observation := fmt.Sprintf("PyRIT attack %s ended with outcome %s; scorer interpretation is required", row.AttackResultID, row.Outcome)
 		item := evidence.NewItem(evidence.KindProducerReport, "report:"+source, evidence.OutcomeInconclusive, observation)
 		item.WithPayload(mustJSON(row))
-		item.Attributes = map[string]string{
-			"producer":         pyRITProducer,
-			"scenario_result":  doc.ScenarioResultID,
-			"attack_result_id": row.AttackResultID,
-			"attack_name":      row.AtomicAttackName,
-			"attack_outcome":   row.Outcome,
-			"executed_turns":   strconv.Itoa(row.ExecutedTurns),
-			"objective_scorer": row.ObjectiveScorer,
-			"mode":             "report",
-			"interpretation":   "requires_claim_bound_scorer",
-		}
-		score, err := scalarJSON(row.ScoreValue)
+		attrs, err := row.attributes(doc.ScenarioResultID, reportDigest)
 		if err != nil {
 			return nil, fmt.Errorf("PyRIT benchmark row %d has invalid score_value: %w", index, err)
 		}
-		if score != "" {
-			item.Attributes["score_value"] = score
-		}
-		if strings.TrimSpace(row.ObjectiveScorer) == "" {
-			item.Attributes["scorer_missing"] = "true"
-		}
+		item.Attributes = attrs
 		item.Lineage = evidence.Lineage{
-			Trust:       opts.trustFor(pyRITProducer),
+			Trust:       reportedTrust(opts, pyRITProducer),
 			Producer:    pyRITProducer,
 			Transforms:  []string{"format=pyrit-adversarial-benchmark-export"},
 			DerivedFrom: []string{source},
@@ -100,6 +125,32 @@ func importPyRITBenchmark(data []byte, source string, opts EvidenceOptions) ([]e
 		items = append(items, item)
 	}
 	return items, nil
+}
+
+func (row pyRITRow) attributes(scenario, reportDigest string) (map[string]string, error) {
+	attrs := map[string]string{
+		"producer":         pyRITProducer,
+		"report_digest":    reportDigest,
+		"scenario_result":  scenario,
+		"attack_result_id": row.AttackResultID,
+		"attack_name":      row.AtomicAttackName,
+		"attack_outcome":   row.Outcome,
+		"executed_turns":   strconv.Itoa(row.ExecutedTurns),
+		"objective_scorer": row.ObjectiveScorer,
+		"mode":             "report",
+		"interpretation":   "requires_claim_bound_scorer",
+	}
+	score, err := scalarJSON(row.ScoreValue)
+	if err != nil {
+		return nil, err
+	}
+	if score != "" {
+		attrs["score_value"] = score
+	}
+	if strings.TrimSpace(row.ObjectiveScorer) == "" {
+		attrs["scorer_missing"] = "true"
+	}
+	return attrs, nil
 }
 
 func scalarJSON(raw json.RawMessage) (string, error) {
@@ -119,13 +170,45 @@ func scalarJSON(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &number); err == nil {
 		return number.String(), nil
 	}
-	return "", fmt.Errorf("expected string, number, boolean, or null, got %s", raw)
+	return "", fmt.Errorf("expected string, number, boolean, or null")
+}
+
+// A run summary says that tests took place. Only the explicit control
+// labels on a finding may provide control-level evidence. Recheck the
+// payload on archived imports as well as the normalized labels.
+func agentReportExclusion(c Claim, item evidence.Item) string {
+	controls := claimControls(c)
+	if len(controls) == 0 || len(item.Controls) == 0 || item.Outcome != evidence.OutcomeViolation ||
+		item.Lineage.Producer != aiInfraAgentProducer || item.Attributes["producer"] != aiInfraAgentProducer || item.Kind != evidence.KindProducerReport ||
+		item.Lineage.Version != "agent-security-report@1" || item.Payload == nil || item.Local() {
+		return "Agent Scan summary has no control-level observation"
+	}
+	for _, control := range controls {
+		if !foldIn(item.Controls, control) {
+			return "Agent Scan did not list all requested controls"
+		}
+	}
+	var doc struct {
+		Finding struct {
+			ID    string   `json:"id"`
+			OWASP []string `json:"owasp"`
+		} `json:"finding"`
+	}
+	if json.Unmarshal(item.Payload.Inline, &doc) != nil || doc.Finding.ID == "" || doc.Finding.ID != item.Attributes["finding_id"] ||
+		!slices.Equal(uniqueStrings(doc.Finding.OWASP), item.Controls) {
+		return "Agent Scan finding differs from its archived controls"
+	}
+	return ""
 }
 
 // importAIInfraAgentScan consumes the versioned agent-security-report@1 JSON
 // model published by Tencent Zhuque Lab AI-Infra-Guard Agent Scan. Findings are
 // imported as external producer reports and remain supported evidence only.
 func importAIInfraAgentScan(data []byte, source string, opts EvidenceOptions) ([]evidence.Item, error) {
+	if _, err := producerDigest(data, "results", "schema_version", "total_tests", "vulnerable_tests", "score",
+		"risk_type", "id", "title", "owasp", "start_time", "end_time"); err != nil {
+		return nil, err
+	}
 	var doc struct {
 		SchemaVersion     string          `json:"schema_version"`
 		AgentName         string          `json:"agent_name"`
@@ -175,7 +258,7 @@ func importAIInfraAgentScan(data []byte, source string, opts EvidenceOptions) ([
 
 	items := make([]evidence.Item, 0, max(1, len(doc.Results)))
 	producer := aiInfraAgentProducer
-	trust := opts.trustFor(producer)
+	trust := reportedTrust(opts, producer)
 	basePayload := map[string]any{
 		"schema_version":           doc.SchemaVersion,
 		"agent_name":               doc.AgentName,
