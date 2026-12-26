@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"time"
 )
@@ -27,6 +28,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	set.SetOutput(diagnostics)
 	dir := set.String("reports", "", "Open a read-only manifest directory instead of an interactive session")
 	check := set.Bool("check", false, "Print the normalized case workspace as JSON")
+	open := set.Bool("open", false, "Open the local workbench in your default browser")
 	port := set.Int("port", 0, "Loopback port (0 selects a free port)")
 	state := set.String("state", "", "Optional local data directory (default keeps data in memory)")
 	policy := set.String("access", "", "Path to a scoped local access policy")
@@ -44,6 +46,9 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	}
 	if set.NArg() != 0 || *port < 0 || *port > 65535 {
 		return errors.New("risk workbench accepts a port in [0,65535] and no positional arguments")
+	}
+	if *open && (*initPath != "" || *check) {
+		return errors.New("--open requires a browser session")
 	}
 	if *moduleName != "" || *input != "" {
 		other := false
@@ -81,7 +86,7 @@ func Run(args []string, output, diagnostics io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return errors.Join(serveRiskWorkbench(s.handler, *port, output, s.schedule), s.close())
+		return errors.Join(serveRiskWorkbench(s.handler, *port, output, s.schedule, *open, diagnostics), s.close())
 	}
 	if *state != "" || *policy != "" {
 		return errors.New("--reports is a separate read-only mode without state or access options")
@@ -93,10 +98,10 @@ func Run(args []string, output, diagnostics io.Writer) error {
 	if *check {
 		return json.NewEncoder(output).Encode(w.Check())
 	}
-	return serveRiskWorkbench(w.Handler, *port, output, nil)
+	return serveRiskWorkbench(w.Handler, *port, output, nil, *open, diagnostics)
 }
 
-func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer, background func(context.Context) func()) error {
+func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.Writer, background func(context.Context) func(), open bool, diagnostics io.Writer) error {
 	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return err
@@ -116,6 +121,11 @@ func serveRiskWorkbench(handler func(string) http.Handler, port int, output io.W
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
+	if open {
+		if err := launchBrowser(runtime.GOOS, listener.Addr()); err != nil {
+			_, _ = fmt.Fprintln(diagnostics, "Open the printed loopback URL in your browser. The system launcher was unavailable.")
+		}
+	}
 	select {
 	case err := <-done:
 		return err

@@ -1,0 +1,158 @@
+name: Workbench packages
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: workbench-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Standalone workbench packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      - name: Test packaging and launchers
+        env:
+          CATCHCLAW_PACKAGE_INTEGRATION: "1"
+        run: go test -mod=readonly -count=1 ./cmd/package-workbench
+
+      - name: Rebuild all six archives and smoke test the packaged Linux host
+        run: go run -mod=readonly ./cmd/package-workbench --out "$RUNNER_TEMP/workbench-packages" --check-repeat --smoke
+
+      # Upload the ZIP bytes directly to preserve executable bits and keep
+      # the downloaded archive identical to the one named in SHA256SUMS.
+      - name: Retain catchclaw-workbench-windows-amd64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-windows-amd64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain catchclaw-workbench-windows-arm64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-windows-arm64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain catchclaw-workbench-darwin-amd64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-darwin-amd64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain catchclaw-workbench-darwin-arm64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-darwin-arm64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain catchclaw-workbench-linux-amd64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-linux-amd64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain catchclaw-workbench-linux-arm64.zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/catchclaw-workbench-linux-arm64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain SHA256SUMS
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/workbench-packages/SHA256SUMS
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+  native:
+    name: Native workbench on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Build twice, inspect the ZIP and start its native binary
+        env:
+          CATCHCLAW_PACKAGE_INTEGRATION: "1"
+        working-directory: go
+        run: go test -mod=readonly -count=1 -v ./cmd/package-workbench
+
+  browser:
+    name: Browser workflows and identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check display settings
+        run: node --test scripts/workbench-preferences.test.mjs
+      - name: Exercise the local identity redirect using the synthetic provider
+        working-directory: go
+        env:
+          CATCHCLAW_IDENTITY_BROWSER: "1"
+        run: go test -mod=readonly -count=1 -v -run '^TestWorkbenchIdentityBrowser$' ./internal/enterprise/workbench
+      - name: Check the workbench in isolated Chrome profiles
+        run: |
+          (cd go && go run -mod=readonly ./cmd/package-workbench --target linux-amd64 --out "$RUNNER_TEMP/native")
+          unzip -q "$RUNNER_TEMP/native/catchclaw-workbench-linux-amd64.zip" -d "$RUNNER_TEMP/checked"
+          node scripts/workbench-smoke.mjs --bin "$RUNNER_TEMP/checked/catchclaw-workbench-linux-amd64/catchclaw-workbench"
+      - name: Retain synthetic browser summaries
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: workbench-browser-checks
+          path: dist/platform-100/smoke-check/run-*/summary.json
+          retention-days: 7
+          if-no-files-found: warn
