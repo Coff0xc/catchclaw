@@ -24,6 +24,7 @@ func main() {
 
 type command struct {
 	action, state, scenario, approval, grant, request, stop, delivery, recipient, reply string
+	handoff                                                                             string
 	at                                                                                  time.Time
 	limit                                                                               int
 	missing                                                                             bool
@@ -38,6 +39,7 @@ func parse(args []string, log io.Writer) (command, error) {
 	at := set.String("at", "", "Synthetic UTC clock, e.g. 2026-12-20T12:55:20Z / 合成时间")
 	set.BoolVar(&c.missing, "unassigned", false, "Init without the secondary owner / 缺少次部署负责人")
 	set.StringVar(&c.scenario, "scenario", "default", "Built-in ticket exercise, e.g. default, duplicate, rollback, paired / 工单样例")
+	set.StringVar(&c.handoff, "handoff", "", "Compare the workbench reference with the original three deployments / 核对三部署交接引用")
 	set.StringVar(&c.approval, "approval", "", "Registered synthetic approval file / 独立批准文件")
 	set.StringVar(&c.grant, "approval-id", "", "Approval to revoke / 撤销的批准编号")
 	set.StringVar(&c.request, "request", "", "Stable send request ID / 派发请求编号")
@@ -50,7 +52,7 @@ func parse(args []string, log io.Writer) (command, error) {
 		return c, err
 	}
 	flags, ok := map[string]string{
-		"init": "unassigned", "status": "", "prepare": "at scenario limit", "approve": "at approval", "send": "at request limit stop",
+		"init": "unassigned", "status": "", "prepare": "at scenario limit handoff", "approve": "at approval", "send": "at request limit stop",
 		"callback": "at delivery recipient reply", "timeout": "at", "pause": "at", "resume": "at", "reconcile": "at", "rollback": "at", "revoke": "at approval-id",
 	}[c.action]
 	if !ok || c.state == "" || set.NArg() != 0 {
@@ -58,7 +60,7 @@ func parse(args []string, log io.Writer) (command, error) {
 	}
 	allowed := " state action " + flags + " "
 	set.Visit(func(f *flag.Flag) {
-		if !strings.Contains(allowed, " "+f.Name+" ") {
+		if !strings.Contains(allowed, " "+f.Name+" ") || f.Name == "handoff" && (c.handoff == "" || c.scenario != "default") {
 			ok = false
 		}
 	})
@@ -117,6 +119,13 @@ func (c command) apply(q *ticket.Queue) error {
 		if err != nil {
 			return err
 		}
+		if c.handoff != "" {
+			ref, err := readLocalInput(c.handoff, ticket.MaxHandoffBytes)
+			if err != nil {
+				return errors.New("provide one synthetic --handoff reference file")
+			}
+			return q.PrepareWorkspace(c.at, raw, r, c.limit, ref)
+		}
 		return q.Prepare(c.at, raw, r, c.limit)
 	case "approve":
 		a, err := readApproval(c.approval)
@@ -134,21 +143,33 @@ func (c command) apply(q *ticket.Queue) error {
 }
 
 func readApproval(path string) (ticket.QueueApproval, error) {
-	invalid := errors.New("provide one registered synthetic --approval file")
+	raw, err := readLocalInput(path, 16<<10)
+	if err != nil {
+		return ticket.QueueApproval{}, errors.New("provide one registered synthetic --approval file")
+	}
+	return ticket.ParseQueueApproval(raw)
+}
+
+func readLocalInput(path string, limit int64) ([]byte, error) {
+	invalid := errors.New("expected one bounded regular file")
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 16<<10 {
-		return ticket.QueueApproval{}, invalid
+	if err != nil || !info.Mode().IsRegular() || info.Size() < 1 || info.Size() > limit {
+		return nil, invalid
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return ticket.QueueApproval{}, invalid
+		return nil, invalid
 	}
 	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, (16<<10)+1))
-	if err != nil {
-		return ticket.QueueApproval{}, invalid
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return nil, invalid
 	}
-	return ticket.ParseQueueApproval(raw)
+	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || int64(len(raw)) != info.Size() {
+		return nil, invalid
+	}
+	return raw, nil
 }
 
 type progress struct {

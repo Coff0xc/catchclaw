@@ -202,7 +202,7 @@ func (w *guardedResponse) WriteHeader(code int) {
 	w.started = true
 	if !w.access.current(w.caller) {
 		w.denied = true
-		for _, key := range []string{"Content-Disposition", "Content-Length", "Content-Type"} {
+		for _, key := range []string{"Content-Disposition", "Content-Length", "Content-Type", ticketRevisionHeader} {
 			w.Header().Del(key)
 		}
 		if w.access.directory != nil {

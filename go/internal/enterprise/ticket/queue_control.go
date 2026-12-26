@@ -19,6 +19,10 @@ func (s *queueData) find(id string) *QueueItem {
 // Update all safety holds, even if only one new assignment can be staged.
 // A recurrence on one deployment does not cancel its neighbors.
 func (q *Queue) Prepare(now time.Time, exchange []byte, report Report, limit int) error {
+	return q.prepare(now, exchange, report, limit, "")
+}
+
+func (q *Queue) prepare(now time.Time, exchange []byte, report Report, limit int, workspaceRef string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.update(now, func(s *queueData) error {
@@ -29,15 +33,27 @@ func (q *Queue) Prepare(now time.Time, exchange []byte, report Report, limit int
 		if limit < 1 || limit > MaxBatch || now.Before(p.summary.KnownAt) {
 			return ErrScope
 		}
+		if workspaceRef != "" {
+			_, expected, err := s.workspaceHandoff(exchange, p)
+			if err != nil || expected != workspaceRef || s.Paused {
+				return errHandoff
+			}
+		}
 		for _, next := range p.items {
 			if !now.Before(next.Until) {
 				return errInactive
 			}
 			item := s.find(next.Assignment.ItemID)
+			// A pre-existing standalone delivery cannot be retrospectively
+			// attributed to a workbench export, even for identical originals.
+			if workspaceRef != "" && item != nil && item.WorkspaceRef != workspaceRef {
+				return errHandoff
+			}
 			if item != nil && item.Status == "superseded" {
 				return errors.New("obsolete ticket evidence")
 			}
 			if item == nil {
+				next.WorkspaceRef = workspaceRef
 				if err := s.replace(next); err != nil {
 					return err
 				}

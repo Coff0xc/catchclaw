@@ -107,6 +107,7 @@ type QueueItem struct {
 	ApprovalID   string     `json:"approval_id,omitempty"`
 	Recipient    string     `json:"recipient,omitempty"`
 	DeliveryID   string     `json:"delivery_id,omitempty"`
+	WorkspaceRef string     `json:"workspace_ref,omitempty"`
 }
 
 // QueueInput is produced from a trusted local call to Reconcile. The CLI

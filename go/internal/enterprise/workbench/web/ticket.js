@@ -147,6 +147,113 @@ function ticketResult(report,current) {
   return box;
 }
 
+function ticketDownload(blob, name) {
+  const url=URL.createObjectURL(blob);
+  const anchor=link("",url);
+  anchor.download=name;
+  anchor.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+function queueLabel(state) {
+  const labels={
+    matched:["All three deployments match the registered originals.","三个部署均与本机登记的原件一致。"],
+    changed:["A review or handoff changed. Recheck each deployment before preparing another batch.",
+      "复核依据或交接状态已变化，请逐部署核对后再准备下一批。"],
+    unregistered:["Registration failed. Check the queue directory and restart the workbench.","发件箱登记失败，请核对目录后重启工作台。"],
+    unavailable:["The queue is busy or inconsistent. Check both local stores and retry.","发件箱被占用或记录不一致，请核对两份本机记录后重试。"],
+    blocked:["Ticket access or scope is no longer valid.","工单授权或范围已失效。"],
+    different_exchange:["The exchange differs from the registered three-deployment exercise.","工单材料与登记的三部署演练不一致。"],
+    paused:["Queue paused","发件箱已暂停"],retired:["Exercise retired","交接演练已退出"],
+    expired:["Authorization expired","授权过期"],revoked:["Approval revoked","审批已撤销"],
+    superseded:["Replaced by a later review","已由后续复核替换"],withdrawn:["Withdrawn","已撤回"],
+    different_evidence:["Review originals differ","复核原件不一致"],
+    unlinked:["Separate CLI exercise","独立 CLI 演练"],
+    ready:["Ready to prepare","可交接"],backlog:["Waiting for a batch","等待分批"],
+    hold_plan:["Review the plan and case round","待核对计划和案件轮次"],
+    hold_evidence:["Needs evidence","待补证"],hold_ownership:["Check ownership","待核实负责人"],
+    pending_approval:["Needs independent approval","待独立审批"],approved:["Approved, awaiting send","已批准，待发送"],
+    reserved:["Reserved, no receipt","已预留，未收回执"],
+    awaiting_reconciliation:["Receiver recorded it. Reconcile in CLI.","接收器已记录，待 CLI 对账"],
+    delivered:["Received in local simulation","本机模拟已接收"],
+    owner_accepted:["Owner accepted in local simulation","本机模拟负责人已接受"]
+  };
+  return copy(...(Object.hasOwn(labels,state)?labels[state]:labels.unavailable));
+}
+
+function ticketQueuePanel(raw,revision,ready) {
+  const box=panel(copy("Local handoff simulation","本机交接演练"));
+  box.classList.add("ticket-queue");
+  const intro=make("p",copy("Read the local outbox and receiver together. A receipt confirms local delivery only. Approval, evidence confirmation and repair remain separate.",
+    "同时读取本机发件箱与接收器。回执仅证明本机模拟送达，审批、证据确认和修复复核需分别完成。"),"muted");
+  const controls=make("div",undefined,"actions");
+  const compare=button(copy("Check local receipts","核对本机回执"),()=>inspect(false));
+  compare.dataset.action="ticket-queue-review";
+  const download=button(copy("Download handoff references","下载交接引用"),()=>inspect(true));
+  download.dataset.action="ticket-queue-download";
+  download.hidden=true;
+  const note=make("p",undefined,"results");
+  note.setAttribute("role","status");
+  note.hidden=true;
+  const details=make("div");
+  controls.append(compare,download);
+  box.append(intro,controls,note,details);
+  async function inspect(exporting) {
+    if (!box.isConnected || compare.disabled) return;
+    compare.disabled=download.disabled=true;
+    note.hidden=false;
+    note.className="results";
+    note.textContent=copy("Rechecking current cases and the local queue…","正在重新核对当前原案和本机发件箱…");
+    if (!exporting) {
+      details.replaceChildren();
+      download.hidden=true;
+      box.dataset.queueState="loading";
+    }
+    try {
+      const response=await localRequest("/api/tickets/"+(exporting?"handoff":"queue"),{method:"POST",
+        headers:{"X-CatchClaw-Session":"synthetic","X-CatchClaw-Ticket-Revision":revision},body:raw});
+      if (!response.ok) throw new Error("unavailable");
+      const result=exporting ? await response.blob() : await response.json();
+      if (!ready() || !box.isConnected) return;
+      if (exporting) {
+        ticketDownload(result,"ticket-handoff.json");
+        note.textContent=copy("References downloaded. Use ticket-queue to compare the originals and seek independent approval.",
+          "已下载交接引用。请用 ticket-queue 重算原件，再单独提交审批。");
+        return;
+      }
+      box.dataset.queueState=result.state;
+      note.textContent=queueLabel(result.state);
+      if (result.queue_at) details.append(make("p",copy("Queue time · ","发件箱合成时间 · ")+time(result.queue_at),"muted"));
+      if (result.rows?.length) details.append(resultTable([
+        copy("Deployment","部署"),copy("Local handoff","本机交接"),copy("Receipt","接收回执"),
+        copy("Prior receipts","历史回执数")],result.rows,row=>{
+        const state=make("span",queueLabel(row.state));
+        state.dataset.delivery=row.state;
+        state.dataset.localDeployment=row.deployment_id;
+        const recipient=row.recipient_role==="backup" ? copy("Backup or duty queue","替补或值班队列") :
+          row.recipient_role==="owner" ? copy("Owner","负责人") : "";
+        const received=row.received_at ? richCell(time(row.received_at),recipient) : "—";
+        if (row.receipt_ref) received.append(evidenceList([row.receipt_ref]));
+        return [row.deployment_id,state,received,String(row.prior_receipts||0)];
+      }));
+      download.hidden=!result.can_export || !permitted("operate");
+      if (!download.hidden) details.append(make("small",copy("The reference file contains only local identifiers and digests. Preparing, approving and sending are separate CLI actions.",
+        "交接文件只包含本机引用和摘要。准备、审批、发送均在 CLI 独立操作。"),"fine-print"));
+    } catch {
+      if (!ready() || !box.isConnected) return;
+      box.dataset.queueState="stale";
+      download.hidden=true;
+      details.replaceChildren();
+      note.className="notice";
+      note.textContent=copy("Check your access and run Check current cases again. No handoff was sent.",
+        "请核对权限并重新点击「核对当前原案」。本次没有发送交接。");
+    } finally {
+      compare.disabled=download.disabled=false;
+    }
+  }
+  return box;
+}
+
 async function ticketPage(id) {
   const scenarios=ticketScenarios();
   const name=scenarios.some(([key])=>key===id)?id:"default";
@@ -212,15 +319,16 @@ async function ticketPage(id) {
       }
       if (!ready()) return;
       if (download) {
-        const url=URL.createObjectURL(raw);
-        const anchor=link("",url);
-        anchor.download=action==="bundle"?"ticket-bundle.json":"ticket-exchange.json";
-        anchor.click();
-        setTimeout(()=>URL.revokeObjectURL(url),30000);
+        ticketDownload(raw,action==="bundle"?"ticket-bundle.json":"ticket-exchange.json");
       } else {
-        const report=await submit("/api/tickets/current",raw);
+        const response=await localRequest("/api/tickets/current",{method:"POST",headers:{"X-CatchClaw-Session":"synthetic"},body:raw});
+        if (!response.ok) throw new Error("ticket");
+        const report=await response.json();
         if (!ready()) return;
-        host.replaceChildren(ticketResult(report,true));
+        const result=ticketResult(report,true);
+        const revision=response.ticketRevision;
+        if (revision) result.append(ticketQueuePanel(raw,revision,ready));
+        host.replaceChildren(result);
       }
       note.hidden=true;
     } catch {

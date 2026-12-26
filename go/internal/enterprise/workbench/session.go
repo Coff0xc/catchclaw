@@ -15,6 +15,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/dispatch"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ticket"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -32,6 +33,7 @@ type session struct {
 	checks      *dispatch.Engine
 	checkState  dispatch.Snapshot
 	checkError  bool
+	ticketQueue *ticket.WorkspaceQueue
 }
 
 type snapshot struct {
