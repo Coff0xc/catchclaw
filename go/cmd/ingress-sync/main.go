@@ -33,13 +33,24 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	at := flags.String("at", "", "receiver effective cutoff in RFC3339, required with --state")
 	known := flags.String("known-at", "", "receiver knowledge cutoff in RFC3339, required with --state")
 	legacy := flags.Bool("perimeter", false, "emit the native ingress-risk report of a complete stateless replay")
+	workload := flags.String("workload", "", "independent local synthetic workload broker directory, requires persistent sync")
+	status := flags.Bool("status-only", false, "require an ingress.status lease, empty delivery and unchanged source cutoffs")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected arguments")
 	}
-	persist := *state != "" || *contract != "" || *at != "" || *known != ""
+	specified := false
+	flags.Visit(func(f *flag.Flag) {
+		if f.Name == "workload" {
+			specified = true
+		}
+	})
+	if (specified || *status) && (*workload == "" || *workload == "-") {
+		return errors.New("expected an independent --workload directory")
+	}
+	persist := *state != "" || *contract != "" || *at != "" || *known != "" || specified
 	if *sample || *scenario != "" {
 		if *sample && *scenario != "" || persist || *input != "" || *legacy {
 			return errors.New("choose exactly one exercise or an input file")
@@ -65,6 +76,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 	raw, err := readInput(*input, stdin)
 	if err != nil {
+		if specified {
+			return errors.New("protected delivery unavailable")
+		}
 		return err
 	}
 	var result feedsync.Report
@@ -77,15 +91,26 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		if e != nil {
 			return errors.New("invalid receiver --known-at cutoff")
 		}
+		root, e := os.OpenRoot(*state)
+		if e != nil {
+			if specified {
+				return errors.New("protected state unavailable")
+			}
+			return e
+		}
+		defer root.Close()
+		if specified {
+			readContract := func() ([]byte, error) { return readInput(*contract, stdin) }
+			event, failure := feedsync.ReceiveProtected(root, readContract, raw, effective, available, *workload, *status, stdout)
+			if json.NewEncoder(stderr).Encode(event) != nil {
+				return errors.New("protected outcome logging failed")
+			}
+			return failure
+		}
 		policy, e := readInput(*contract, stdin)
 		if e != nil {
 			return e
 		}
-		root, e := os.OpenRoot(*state)
-		if e != nil {
-			return e
-		}
-		defer root.Close()
 		result, err = feedsync.Sync(root, policy, raw, effective, available)
 	} else {
 		result, err = feedsync.Evaluate(raw)
