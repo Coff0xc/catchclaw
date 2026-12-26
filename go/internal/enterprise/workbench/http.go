@@ -179,6 +179,7 @@ type workspaceIdentity struct {
 }
 
 type workspaceActivity struct {
+	Deployments map[string]string     `json:"deployments,omitempty"`
 	Assignments map[string]assignment `json:"assignments,omitempty"`
 	Overview    *overview             `json:"overview,omitempty"`
 	Assignees   []string              `json:"assignees,omitempty"`
@@ -192,6 +193,11 @@ func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
 			Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts)},
 		Cases:             w.summaries,
 		workspaceActivity: workspaceActivity{Overview: home, Assignments: w.assignments},
+	}
+	// List searches use the very same authorized publication as the rows.
+	// Keep ordinary summaries and the read-only manifest byte-compatible.
+	if values := req.Header.Values("X-CatchClaw-Deployments"); len(values) == 1 && values[0] == "current" {
+		view.Deployments = w.endpointDeployments()
 	}
 	view.Checks = s.checks != nil
 	if view.Protected {

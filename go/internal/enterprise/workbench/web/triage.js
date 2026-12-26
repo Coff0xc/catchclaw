@@ -79,7 +79,9 @@ function triageResults(rows,groups) {
         link(copy("View priority evidence","查看处置依据"),"#priority","case-link"));
       direction.append(context);
     }
-    return [direction,richCell(link(v.subject,triageTarget(v),"case-link"),v.context),
+    const subject = richCell(link(v.subject,triageTarget(v),"case-link"),v.context);
+    if (v.deployment) subject.append(make("small",deploymentLabel(v.deployment),"deployment-match"));
+    return [direction,subject,
       richCell(why || decision,why ? decision : ""),
       richCell(v.owner || copy("Owner not recorded","未记录责任人"),v.assignee ? copy("Assigned to ","转交给 ")+v.assignee : ""),timing];
   });
@@ -140,7 +142,7 @@ function triagePage(initial) {
   term.type="search";
   term.autocomplete="off";
   term.maxLength=160;
-  term.placeholder=copy("Task, asset, rule or owner","任务、资产、规则或责任人");
+  term.placeholder=copy("Task, deployment, asset, rule or owner","任务、部署、资产、规则或责任人");
   label.append(term);
   const reset=button(copy("Reset","重置"),()=>{form.reset();search(0);});
   form.append(label,group.wrap,domain.wrap,scope.wrap,owner.wrap,reset);

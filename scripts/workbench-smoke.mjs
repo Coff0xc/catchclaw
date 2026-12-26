@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { handoffJourney } from "./workbench-handoffs.mjs";
 import { ownerChangeJourney } from "./workbench-owner-change.mjs";
+import { deploymentJourney } from "./workbench-deployment.mjs";
 import { shiftJourney } from "./workbench-shift.mjs";
 import { inspectionJourney } from "./workbench-inspection.mjs";
 import { ownerJourney } from "./workbench-owner.mjs";
@@ -1942,6 +1943,7 @@ try {
     const h={runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,upload};
     await handoffJourney(h);
     await ownerChangeJourney(h);
+    await deploymentJourney(h);
   };
   const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,expectRevoke:()=>{ browser.expectRevoke=true; }});
   const inspection=()=>inspectionJourney({runtime,samples,browser,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,until,

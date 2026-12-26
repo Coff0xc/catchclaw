@@ -47,21 +47,22 @@ func (q triageFilter) valid() bool {
 }
 
 type triageRow struct {
-	Priority *priority.Decision `json:"priority,omitempty"`
-	Domain   string             `json:"domain"`
-	Group    string             `json:"group"`
-	Scope    boundary           `json:"scope"`
-	At       time.Time          `json:"at"`
-	KnownAt  time.Time          `json:"known_at"`
-	Subject  string             `json:"subject"`
-	Context  string             `json:"context,omitempty"`
-	Owner    string             `json:"owner,omitempty"`
-	Assignee string             `json:"assignee,omitempty"`
-	Decision string             `json:"decision"`
-	Reason   string             `json:"reason,omitempty"`
-	Label    *catalog.Text      `json:"label,omitempty"`
-	CaseID   string             `json:"case_id,omitempty"`
-	TargetID string             `json:"target_id,omitempty"`
+	Deployment string             `json:"deployment,omitempty"`
+	Priority   *priority.Decision `json:"priority,omitempty"`
+	Domain     string             `json:"domain"`
+	Group      string             `json:"group"`
+	Scope      boundary           `json:"scope"`
+	At         time.Time          `json:"at"`
+	KnownAt    time.Time          `json:"known_at"`
+	Subject    string             `json:"subject"`
+	Context    string             `json:"context,omitempty"`
+	Owner      string             `json:"owner,omitempty"`
+	Assignee   string             `json:"assignee,omitempty"`
+	Decision   string             `json:"decision"`
+	Reason     string             `json:"reason,omitempty"`
+	Label      *catalog.Text      `json:"label,omitempty"`
+	CaseID     string             `json:"case_id,omitempty"`
+	TargetID   string             `json:"target_id,omitempty"`
 }
 
 type triageWindow struct {
@@ -104,7 +105,7 @@ func (q triageFilter) matches(r triageRow) bool {
 	if q.Search == "" {
 		return true
 	}
-	fields := []string{r.Subject, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	fields := []string{r.Subject, r.Deployment, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
 	if d := r.Priority; d != nil {
 		fields = append(fields, d.Lane, d.Control, d.Sensitivity, d.Criticality)
 		fields = append(fields, d.Reasons...)
@@ -170,12 +171,19 @@ func (w snapshot) triage(q triageFilter) triagePage {
 			out.Matched++
 		}
 	}
+	var deployments map[string]string
+	if q.Search != "" && (q.Domain == "" || q.Domain == "cases") {
+		deployments = w.endpointDeployments()
+	}
 	for _, c := range w.Cases {
 		scope := boundary{c.Scope.TenantID, c.Scope.Region, c.Scope.Environment}
 		addScope(scope)
 		_, group := rank(c.Summary)
 		row := triageRow{Domain: "cases", Group: group, Priority: w.priorityFor(c), Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
 			Scope: scope, At: c.At, KnownAt: c.Events[0].KnownAt, Decision: c.Decision, Reason: c.Kind}
+		if id := deployments[c.ID]; id != "" && strings.Contains(strings.ToLower(id), q.Search) {
+			row.Deployment = id
+		}
 		if h := c.AdvisoryHold; h != nil {
 			row.Label = &h.Label
 		}

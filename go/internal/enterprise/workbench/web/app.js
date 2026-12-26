@@ -137,8 +137,8 @@ function scope(value) {
   return [value.tenant_id, value.region, value.environment, value.connector].join(" / ");
 }
 
-async function fetchJSON(path) {
-  const response = await localRequest(path);
+async function fetchJSON(path, init) {
+  const response = await localRequest(path, init);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -287,6 +287,10 @@ function priority(c) {
   return 3;
 }
 
+function deploymentLabel(id) {
+  return id ? copy("Deployment · ", "部署 · ") + id : "";
+}
+
 function listPage(reviews) {
   const t = strings[lang];
   const start = workspace.interactive && permitted("operate") && !workspace.reports;
@@ -331,11 +335,16 @@ function listPage(reviews) {
   // Search the complete authorized list, then render only the current page.
   // Keep the controls mounted so a page change cannot lose the active filter.
   const size = 50;
-  let visible, offset;
+  let visible, offset, query;
+  function deploymentMatch(c) {
+    const id = workspace.deployments?.[c.id];
+    return query && id?.toLowerCase().includes(query) ? id : "";
+  }
   function filterRows() {
-    const q = search.value.trim().toLocaleLowerCase();
+    query = search.value.trim().toLowerCase();
     visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
-      [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee, t[c.kind], scope(c.scope)].join(" ").toLocaleLowerCase().includes(q));
+      (deploymentMatch(c) || [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee,
+        t[c.kind], scope(c.scope)].join(" ").toLowerCase().includes(query)));
     offset = 0;
     renderRows();
   }
@@ -361,6 +370,8 @@ function listPage(reviews) {
       const row = grid.body.insertRow();
       const first = row.insertCell();
       first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
+      const matched = deploymentMatch(c);
+      if (matched) first.append(make("small", deploymentLabel(matched), "deployment-match"));
       const outcome = row.insertCell();
       outcome.append(status(c.decision));
       if (c.advisory_hold) outcome.append(make("small", bilingual(c.advisory_hold.label)));
@@ -697,7 +708,9 @@ async function render(intent = "") {
   main.setAttribute("aria-busy", "true");
   try {
     const home = !route || route === "home";
-    const data = await fetchJSON(home ? "/api/home" : "/api/cases");
+    const list = home || route === "cases" || route === "reviews";
+    const data = await fetchJSON(home ? "/api/home" : "/api/cases",
+      list ? {headers: {"X-CatchClaw-Deployments": "current"}} : undefined);
     if (seq !== request) return;
     workspace = data;
     workspaceNav(route);
