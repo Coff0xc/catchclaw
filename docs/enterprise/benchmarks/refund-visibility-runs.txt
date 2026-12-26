@@ -1,0 +1,116 @@
+2026-12-26 UTC   go1.27.5 windows/amd64   GOMAXPROCS=16   workers=20   500 calls/process
+A=control, B=candidate. New file, restart with 64 cutoffs, restart with fixed time.
+Trial control1 failed before measurement, CLI arguments split by PowerShell.
+trial=control1 copy_ms=55519.8356 bytes=3221225472 seed=1582236524
+flag provided but not defined: -test
+source_size_utc_unchanged=yes cleanup=confirmed
+The corrected invocation was first checked on both builds without a data file.
+Trial control1b is the control1 sample in the attached files. No samples were discarded.
+
+trial=control1b copy_ms=55452.1611 bytes=3221225472 seed=1582236524
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=482.662 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1585.391 p95_ms=658.284 max_ms=2714.994 wall_ms=6322.151 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (6.81s)
+PASS
+fresh first_p95_ms=1954.3823 p95_ms=658.2841 p99_ms=1952.1299 over_100=281 wall_ms=6322.1513 alloc_B=5022335
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=0.518 ready_ms=0.000 preloaded_bytes=0 slot0_ms=20.660 p95_ms=97.076 max_ms=123.367 wall_ms=1969.944 pages_sha256=a4ecb70ea0ca04c6426d220ec435c33835adb30a1d18de2e26a9e9b792cee43f
+--- PASS: TestMeasureRefundCheckpoint (1.98s)
+PASS
+moving first_p95_ms=82.2179 p95_ms=97.0755 p99_ms=104.1705 over_100=13 wall_ms=1969.9435 alloc_B=5989139
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=0.523 ready_ms=0.000 preloaded_bytes=0 slot0_ms=37.526 p95_ms=44.973 max_ms=58.059 wall_ms=819.569 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.83s)
+PASS
+repeat first_p95_ms=48.1126 p95_ms=44.9734 p99_ms=51.4779 over_100=0 wall_ms=819.569 alloc_B=5042242
+source_size_utc_unchanged=yes cleanup=confirmed
+
+trial=candidate1 copy_ms=55019.8616 bytes=3221225472 seed=1582236524
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=555.615 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1912.957 p95_ms=582.906 max_ms=2150.637 wall_ms=5861.945 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (6.43s)
+PASS
+fresh first_p95_ms=1962.9894 p95_ms=582.9058 p99_ms=1912.9566 over_100=292 wall_ms=5861.9448 alloc_B=5014668
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=0.518 ready_ms=0.000 preloaded_bytes=0 slot0_ms=44.196 p95_ms=46.958 max_ms=62.272 wall_ms=848.116 pages_sha256=a4ecb70ea0ca04c6426d220ec435c33835adb30a1d18de2e26a9e9b792cee43f
+--- PASS: TestMeasureRefundCheckpoint (0.86s)
+PASS
+moving first_p95_ms=58.3911 p95_ms=46.958 p99_ms=56.1795 over_100=0 wall_ms=848.116 alloc_B=5044599
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1582236524 open_ms=0.533 ready_ms=0.000 preloaded_bytes=0 slot0_ms=46.110 p95_ms=53.428 max_ms=68.043 wall_ms=940.557 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.95s)
+PASS
+repeat first_p95_ms=51.499 p95_ms=53.4283 p99_ms=64.1741 over_100=0 wall_ms=940.5566 alloc_B=5048952
+source_size_utc_unchanged=yes cleanup=confirmed
+
+trial=candidate2 copy_ms=56087.8361 bytes=3221225472 seed=857089304
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=358.468 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1563.437 p95_ms=457.371 max_ms=2524.939 wall_ms=5557.767 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (5.92s)
+PASS
+fresh first_p95_ms=1643.7911 p95_ms=457.3711 p99_ms=1621.5293 over_100=278 wall_ms=5557.7672 alloc_B=5017919
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=0.641 ready_ms=0.000 preloaded_bytes=0 slot0_ms=41.216 p95_ms=46.967 max_ms=58.306 wall_ms=878.961 pages_sha256=0084b8e199161fa4a57134340e8708854d666bf0fc8a4d9fdc518d9456e4c266
+--- PASS: TestMeasureRefundCheckpoint (0.89s)
+PASS
+moving first_p95_ms=49.75 p95_ms=46.967 p99_ms=53.1125 over_100=0 wall_ms=878.9613 alloc_B=5049053
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=0.522 ready_ms=0.000 preloaded_bytes=0 slot0_ms=50.980 p95_ms=46.452 max_ms=63.752 wall_ms=856.738 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.86s)
+PASS
+repeat first_p95_ms=50.9795 p95_ms=46.452 p99_ms=56.2389 over_100=0 wall_ms=856.7376 alloc_B=5050696
+source_size_utc_unchanged=yes cleanup=confirmed
+
+trial=control2 copy_ms=56391.5179 bytes=3221225472 seed=857089304
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=337.952 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1196.198 p95_ms=613.987 max_ms=2758.083 wall_ms=5843.477 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (6.19s)
+PASS
+fresh first_p95_ms=1386.2905 p95_ms=613.9875 p99_ms=1372.3517 over_100=285 wall_ms=5843.4775 alloc_B=5029334
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=0.000 ready_ms=0.000 preloaded_bytes=0 slot0_ms=49.172 p95_ms=93.594 max_ms=104.776 wall_ms=1977.864 pages_sha256=0084b8e199161fa4a57134340e8708854d666bf0fc8a4d9fdc518d9456e4c266
+--- PASS: TestMeasureRefundCheckpoint (1.98s)
+PASS
+moving first_p95_ms=87.3304 p95_ms=93.5936 p99_ms=97.4667 over_100=3 wall_ms=1977.8642 alloc_B=5986542
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=857089304 open_ms=0.530 ready_ms=0.000 preloaded_bytes=0 slot0_ms=46.587 p95_ms=51.877 max_ms=72.632 wall_ms=932.893 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.99s)
+PASS
+repeat first_p95_ms=46.5865 p95_ms=51.8768 p99_ms=61.2178 over_100=0 wall_ms=932.8932 alloc_B=5019320
+source_size_utc_unchanged=yes cleanup=confirmed
+
+trial=control3 copy_ms=55326.1131 bytes=3221225472 seed=1064129939
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=478.279 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1764.470 p95_ms=549.947 max_ms=2078.672 wall_ms=5440.367 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (5.92s)
+PASS
+fresh first_p95_ms=1803.9546 p95_ms=549.9474 p99_ms=1783.6297 over_100=244 wall_ms=5440.367 alloc_B=5006496
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=0.538 ready_ms=0.000 preloaded_bytes=0 slot0_ms=27.397 p95_ms=90.584 max_ms=126.966 wall_ms=1949.071 pages_sha256=10c849a8952b26c9e3df3a95faad32031860c33ae2955c701bdb7298d04f9a3e
+--- PASS: TestMeasureRefundCheckpoint (1.98s)
+PASS
+moving first_p95_ms=83.4868 p95_ms=90.584 p99_ms=95.2176 over_100=1 wall_ms=1949.0707 alloc_B=5991053
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=0.000 ready_ms=0.000 preloaded_bytes=0 slot0_ms=39.859 p95_ms=45.988 max_ms=57.974 wall_ms=825.445 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (0.84s)
+PASS
+repeat first_p95_ms=47.9062 p95_ms=45.988 p99_ms=55.0991 over_100=0 wall_ms=825.4447 alloc_B=5035176
+source_size_utc_unchanged=yes cleanup=confirmed
+
+trial=candidate3 copy_ms=55299.5451 bytes=3221225472 seed=1064129939
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=405.839 ready_ms=0.000 preloaded_bytes=0 slot0_ms=1728.168 p95_ms=568.524 max_ms=2376.576 wall_ms=5846.201 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (6.26s)
+PASS
+fresh first_p95_ms=1728.1676 p95_ms=568.5244 p99_ms=1727.6297 over_100=287 wall_ms=5846.2006 alloc_B=5028226
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=0.533 ready_ms=0.000 preloaded_bytes=0 slot0_ms=51.776 p95_ms=52.331 max_ms=70.344 wall_ms=924.681 pages_sha256=10c849a8952b26c9e3df3a95faad32031860c33ae2955c701bdb7298d04f9a3e
+--- PASS: TestMeasureRefundCheckpoint (0.93s)
+PASS
+moving first_p95_ms=56.6753 p95_ms=52.3311 p99_ms=59.8516 over_100=0 wall_ms=924.6809 alloc_B=5043994
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:331: mode=block-reference seed=1064129939 open_ms=0.523 ready_ms=0.000 preloaded_bytes=0 slot0_ms=39.154 p95_ms=48.346 max_ms=68.385 wall_ms=873.438 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (0.88s)
+PASS
+repeat first_p95_ms=52.079 p95_ms=48.3464 p99_ms=59.1978 over_100=0 wall_ms=873.4377 alloc_B=5037531
+source_size_utc_unchanged=yes cleanup=confirmed
