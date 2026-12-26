@@ -225,3 +225,24 @@ details.nav-section { border-bottom: 1px solid #e3ebe6; padding-bottom: 5px; }
 .delivery-time small { color: var(--muted); }
 .inbox-item .inbox-delivery { font-weight: 650; color: var(--accent); }
 .inbox-item [data-delivery="authority"], .inbox-item [data-delivery="stale"] { color: var(--pending); }
+
+.crm-drafts { overflow-wrap: anywhere; }
+.crm-drafts > .action { margin-block: 8px; }
+.draft-note { color: var(--accent); font-weight: 600; }
+.draft-note:empty, .draft-content:empty { display: none; }
+.draft-content, .draft-example { display: grid; gap: 12px; min-width: 0; }
+.draft-content > .filter { max-width: 32rem; }
+.draft-content select { width: 100%; }
+.draft-comparison { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.draft-comparison.dismissed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.draft-comparison article { display: grid; align-content: start; gap: 7px; padding: 15px; border-radius: 10px; background: #f2f6f4; }
+.draft-comparison article:last-child { background: #e9f5ee; }
+.draft-comparison small { color: var(--muted); }
+.draft-example + .actions { margin-top: 15px; }
+.draft-example > p { margin: 0; }
+.draft-evidence summary, .draft-history summary { color: var(--accent); font-weight: 650; cursor: pointer; }
+.draft-history > div { display: grid; gap: 5px; padding-block: 11px; border-bottom: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .draft-comparison, .draft-comparison.dismissed { grid-template-columns: 1fr; gap: 7px; }
+  .draft-comparison article { padding: 10px; gap: 4px; }
+}

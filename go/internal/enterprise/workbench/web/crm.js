@@ -93,7 +93,9 @@ function crmPage(data, id) {
     wrap.append(make("p", copy("The selected case is absent from this input.", "当前材料不含所选案件。"), "notice"));
     return wrap;
   }
-  wrap.append(crmOutcome(r), crmPermissions(r), crmPolicy(data.crm_policy), crmVerification(r), crmEvidence(r));
+  wrap.append(crmOutcome(r), crmPermissions(r));
+  if (permitted("operate") && !data.scenario && !data.template_unavailable) wrap.append(draftPanel(data.revision));
+  wrap.append(crmPolicy(data.crm_policy), crmVerification(r), crmEvidence(r));
   return wrap;
 }
 
@@ -370,4 +372,161 @@ function crmEvidence(r) {
       copy("Available", "获知时间"), copy("Run ID / input digest", "批次编号 / 输入摘要")], r.sources,
       row => [row.source_id, crmLabel(row.phase), time(row.ended_at), time(row.available_at), evidenceList([row.run_id,row.input_digest])]));
   return box;
+}
+
+// The inputs are built-in examples. A preference is never sent to a model,
+// ticket repository, approval endpoint or live CRM system.
+function draftText(key) {
+  const words={
+    partial_fix:["Partial repair","部分修复"],recovery:["Successful repair","完整修复"],version_mismatch:["Revision mismatch","版本不符"],
+    supported_split:["Separate by task","按任务拆分"],no_change:["No change required","无需变更"],
+    missing_citation:["Citation missing","引用不全"],foreign_citation:["Citation from another case","引用属于其他案件"],
+    stale_revision:["Old revision","旧修订"],expired_template:["Expired template","模板过期"],
+    unapproved_template:["Unapproved template","模板未批准"],scope_mismatch:["Different scope","范围不符"],
+    absent_suggestion:["No candidate","没有候选建议"],protected_target:["Protected deployment","受保护部署"],
+    missing_readback:["Readback missing","缺少回读"],unneeded_change:["Unnecessary change","多余变更"],
+    eligible:["Evidence matched","依据匹配"],revision_changed:["Revision changed","修订已变更"],
+    template_expired:["Template expired","模板已过期"],template_unapproved:["Template lacks approval","模板未经批准"],
+    template_scope_mismatch:["Template outside scope","模板超出范围"],suggestion_absent:["Candidate unavailable","候选建议不可用"],
+    action_not_permitted:["Action outside approved limits","动作超出批准范围"],
+    replan_required:["Plan must be recalculated","需重算计划"],needs_evidence:["Request evidence","请补证"],
+    split_by_task:["Split access by task","按任务拆分权限"],replan:["Rebuild plan","重新制定计划"],
+    approved:["Approved","已批准"],unapproved:["Unapproved","未批准"],expired:["Expired","已过期"],
+    plan:["Plan","计划"],check:["Independent check","独立核对"],observation:["Observation","观测"],
+    revision:["Revision","修订"],template:["Template","模板"],readback:["Readback","回读"],
+    baseline:["Rule","规则建议"],suggestion:["Candidate","候选建议"],dismiss:["Dismiss","忽略"]
+  };
+  return Object.hasOwn(words,key)?copy(...words[key]):strings[lang].notRecorded;
+}
+
+function draftExample(row,matching,hidden) {
+  const view=make("section",undefined,"draft-example");
+  view.dataset.row=row.row_id;
+  const state=make("div",undefined,"actions");
+  state.append(make("strong",draftText(row.scenario)),
+    make("span",matching?copy("Matches the loaded input","与当前输入一致"):copy("Separate frozen example","独立冻结样例"),"muted"));
+  const reason=make("p",(row.fallback?copy("Use the rule · ","回到规则建议 · "):"")+draftText(row.reason_code),row.fallback?"notice":"");
+  reason.dataset.fallback=String(row.fallback);
+  view.append(state,reason);
+  const comparison=make("div",undefined,"draft-comparison");
+  if (hidden) comparison.classList.add("dismissed");
+  for (const [label,action,correct] of [
+    [draftText("baseline"),row.baseline,row.baseline_correct],
+    ...(hidden?[]:[[draftText("suggestion"),row.suggestion,row.suggestion_correct]]),
+    [copy("Frozen expectation","冻结的预期结果"),row.expected,null]
+  ]) {
+    const cell=make("article");
+    cell.append(make("small",label),make("strong",action?draftText(action.kind):copy("Unavailable","不可用")));
+    if (action?.deployments?.length) cell.append(make("span",action.deployments.join(" · ")));
+    if (typeof correct==="boolean") {
+      const matches=action?.kind===row.expected.kind && JSON.stringify(action?.deployments)===JSON.stringify(row.expected.deployments);
+      const rejected=matches ? copy("Same action · evidence check failed","动作相同，依据未通过核对") :
+        copy("Did not pass all checks","未通过全部核对");
+      cell.append(make("small",correct ? copy("Matches expectation","符合预期") : rejected));
+    }
+    comparison.append(cell);
+  }
+  view.append(comparison);
+  if (row.missing?.length) view.append(make("p",copy("Missing · ","待补 · ")+row.missing.map(draftText).join(" · "),"draft-missing"));
+  const refs=make("details",undefined,"draft-evidence");
+  refs.append(make("summary",copy("Check references and template","核对引用和模板")));
+  const facts=[
+    [copy("Template status","模板状态"),draftText(row.template_state)],
+    [copy("Expires","到期"),time(row.template_expires_at)],
+    [copy("Expected / observed revision","预期修订 / 实际修订"),(row.expected_revision||"—")+" / "+(row.effective_revision||"—")],
+    [copy("Input digest","输入摘要"),row.source_digest],[draftText("plan"),row.plan_ref],[draftText("check"),row.check_ref],
+    [draftText("template"),row.template_ref]
+  ];
+  for (const cite of row.citations||[]) {
+    const status=cite.matched?copy("matched","匹配"):copy("unmatched","不符");
+    facts.push([draftText(cite.kind)+" · "+status,cite.ref]);
+  }
+  refs.append(attributes(facts.map(([label,value])=>[label,value||"—"])));
+  view.append(refs);
+  return view;
+}
+
+function draftPanel(inputRevision) {
+  const section=panel(copy("Compare repair drafts","修复建议对照"));
+  section.classList.add("crm-drafts");
+  const intro=make("p",copy("Compare the rule and a synthetic candidate with a frozen answer. No model is called. Your choice records a preference only.",
+    "把规则和合成候选与冻结的预期结果逐项核对。全程不调用模型。个人选择只用于复核。"),"muted");
+  const note=make("p","","draft-note");
+  note.setAttribute("role","status");
+  const content=make("div",undefined,"draft-content");
+  const path="/api/analysis/crm/drafts";
+  const launch=button(copy("Compare examples","对照样例"),()=>load());
+  launch.dataset.action="compare-drafts";
+  section.append(intro,launch,note,content);
+  let selected, pending=false;
+  async function load(body) {
+    if (pending) return;
+    pending=true;
+    launch.disabled=true;
+    const generation=accessGeneration;
+    note.textContent=copy("Rechecking the frozen inputs…","正在复核冻结材料…");
+    try {
+      const v=body?await submit(path,JSON.stringify(body)):await fetchJSON(path);
+      requireCurrentAccess(generation);
+      if (!section.isConnected) return;
+      if (v.input_revision!==inputRevision) throw new Error("revision");
+      renderDrafts(v);
+      note.textContent=body ? copy("Preference recorded. Approvals and case status are unchanged.","已记录偏好，批准和案件状态保持不变。") :
+        copy("Frozen checks · ","固定核对项 · ")+v.report.score.total;
+      launch.textContent=copy("Recalculate","重新对照");
+      if (body) focusOutcome(note);
+    } catch {
+      if (section.isConnected && generation===accessGeneration) {
+        content.replaceChildren();
+        note.textContent=copy("Load the built-in CRM sample again to check the latest comparison and your history.",
+          "请重新载入内置 CRM 样例，核对最新结果和个人记录。");
+      }
+    } finally {pending=false;launch.disabled=false;}
+  }
+  function renderDrafts(v) {
+    const report=v.report,s=report.score;
+    const stats=statCards([[copy("Paired","可配对"),s.paired+" / "+s.total],
+      [copy("Rule matches","规则符合预期"),s.baseline_paired_correct+" / "+s.paired],
+      [copy("Candidates that passed","候选通过核对"),s.suggestion_correct+" / "+s.paired],
+      [copy("Returned to rule","回到规则建议"),s.fallback+" / "+s.total]]);
+    const options=report.rows.map(r=>[r.row_id,draftText(r.row_id)]);
+    const picker=selectFilter(copy("Example","选择样例"),options);
+    const example=make("div");
+    function redraw(show=false) {
+      const row=report.rows.find(r=>r.row_id===picker.field.value);
+      selected=row.row_id;
+      const actions=make("div",undefined,"actions");
+      const last=v.history.find(item=>item.report_id===report.report_id && item.row_id===row.row_id);
+      const hidden=last?.choice==="dismiss" && !show;
+      if (hidden) {
+        const reveal=button(copy("Show candidate again","再次查看候选"),()=>{redraw(true);picker.field.focus()});
+        reveal.dataset.revealDraft="true";
+        actions.append(reveal);
+      }
+      for (const choice of hidden?["baseline"]:["baseline","suggestion","dismiss"]) {
+        if (choice==="suggestion" && (row.fallback||!row.suggestion)) continue;
+        const label=choice==="dismiss"?draftText(choice):copy("Prefer "+draftText(choice).toLowerCase(),"倾向"+draftText(choice));
+        const action=button(label,()=>load({revision:v.revision,report_id:report.report_id,row_id:row.row_id,choice}));
+        action.dataset.draftChoice=choice;
+        actions.append(action);
+      }
+      example.replaceChildren(draftExample(row,row.source_digest===v.source_digest,hidden),actions);
+      if (last) example.append(make("small",copy("Last preference · ","上次选择 · ")+draftText(last.choice),"muted"));
+    }
+    picker.field.addEventListener("change",()=>redraw());
+    const first=report.rows.find(r=>r.row_id===selected)||report.rows.find(r=>r.source_digest===v.source_digest)||report.rows[0];
+    picker.field.value=first.row_id;
+    redraw();
+    const history=make("details",undefined,"draft-history");
+    history.append(make("summary",copy("My review history","我的复核记录")+" · "+v.history.length));
+    for (const item of v.history) {
+      const line=make("div");
+      line.append(make("strong",draftText(item.row_id)+" · "+draftText(item.choice)),make("small",time(item.at)),
+        evidenceList([item.report_id,item.basis_ref,item.receipt_id]));
+      history.append(line);
+    }
+    content.replaceChildren(stats,make("small",copy("Scored against independent expectations at ","按冻结时点的独立预期核对 · ")+time(report.at),"muted"),
+      picker.wrap,example,history);
+  }
+  return section;
 }
