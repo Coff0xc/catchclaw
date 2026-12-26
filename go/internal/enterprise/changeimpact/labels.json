@@ -1,0 +1,182 @@
+{
+  "at": "2026-12-20T12:30:00Z",
+  "tasks": [
+    "support-authorize",
+    "support-deliver",
+    "support-guidance",
+    "support-read",
+    "warehouse-authorize",
+    "warehouse-deliver",
+    "warehouse-guidance",
+    "warehouse-read"
+  ],
+  "critical": [
+    "support-authorize",
+    "warehouse-authorize",
+    "warehouse-deliver"
+  ],
+  "cases": [
+    {
+      "id": "ke6-v1-default",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:76ab5aba2e33c9d16007e5a5394a4e08d08df821c678c2e93025f1a1aeda2dd0",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-tool",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:ddcf06ae8ca9972bd7dd78050ce224816651cab4fe377daaf708343f707ff540",
+      "affected": [
+        "support-authorize",
+        "support-read"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-model",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:b9f341d483091bb6a48aa0e5894cb97a62863ea4f283f93d03d7d4a8a2d05569",
+      "affected": [
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-policy",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:a5bcca79a2adff74b94b80001e4b90313277e52961c112fca9af1907ce45b256",
+      "affected": [
+        "warehouse-authorize"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-semantic-noop",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:78e9789a5cc41e36648c31b0737ac8ef1f6f95eeb175a638b13f8b6df201a54c",
+      "affected": [],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-missing-primary-edge",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:7fb6e44ea3aad353c5a13c602f42d362b7dbe6fd496ce6702c6616db827cfea9",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-before-correction",
+      "known_at": "2026-12-20T12:40:00Z",
+      "primary_digest": "sha256:090ee2b1bf67e38ced8bd10ab7f42cd4f1e85c7837da1e2549069b40fee0e107",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": [
+        "warehouse-authorize"
+      ]
+    },
+    {
+      "id": "ke6-v1-corrected",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:2ca7a9040eb0fb5b2f01514f4c5923a380d453a846a1b973b5e106aa96896b80",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-before-revocation",
+      "known_at": "2026-12-20T12:40:00Z",
+      "primary_digest": "sha256:ec59b9ecbbbc02334ea66d498d37e5a2a5887f9efaf68c1b5c63e90629e2858d",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-revoked",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:6ebc378378d9c7f34ddb485f7f785b083a547edd0af9541fc0e79b03e3a67062",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": [
+        "support-authorize",
+        "support-deliver",
+        "support-guidance",
+        "support-read"
+      ]
+    },
+    {
+      "id": "ke6-v1-scope-loss",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:2e126c097a2ea73cb4cb167d218b9b0f0edfe85e8586206b29de3055b97fa517",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": [
+        "support-authorize",
+        "support-deliver",
+        "support-guidance",
+        "support-read"
+      ]
+    },
+    {
+      "id": "ke6-v1-missing-fact",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:12fc5d23e512596f4f22c59140bdf45e0e684c5bf0974cc205abb534589e804a",
+      "affected": [
+        "support-authorize",
+        "support-read",
+        "warehouse-authorize",
+        "warehouse-deliver",
+        "warehouse-guidance"
+      ],
+      "unauthorized": []
+    },
+    {
+      "id": "ke6-v1-legacy",
+      "known_at": "2026-12-20T12:55:00Z",
+      "primary_digest": "sha256:e9e3e2a6ebcbf4f15c7739832897102b5981607cb43842af9978e232334747f0",
+      "affected": [
+        "support-authorize",
+        "support-read"
+      ],
+      "unauthorized": []
+    }
+  ]
+}

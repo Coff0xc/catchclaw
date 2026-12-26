@@ -169,5 +169,7 @@ function toolchangePage(data,id) {
     wrap.append(toolchangeReview(d,Boolean(data.scenario)));
     if (d.impacts.length) wrap.append(toolchangePlan(d));
   }
+  wrap.append(link(copy("Compare tool, model and policy changes in a separate exercise","另开练习，对照工具、模型和策略变化"),
+    "#changeimpact","case-link"));
   return wrap;
 }

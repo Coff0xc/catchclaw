@@ -37,6 +37,7 @@ var registry = []registration{
 	{"crm", operationSection, crmModule()},
 	{"usage", operationSection, usageModule()},
 	{"toolchange", operationSection, toolchangeModule()},
+	{"changeimpact", operationSection, changeImpactModule()},
 	{"provenance", assuranceSection, provenanceModule()},
 	{"regression", assuranceSection, regressionModule()},
 	{"calibration", assuranceSection, calibrationModule()},
