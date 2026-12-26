@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
+import {briefFreshness} from "./workbench-brief-freshness.mjs";
 
 export async function handoffJourney(h) {
+  await briefFreshness(h);
   await relatedAction(h);
   await advisoryCounts(h);
   await currentRound(h);

@@ -347,7 +347,31 @@ async function openBrowser() {
   const {targetId} = await send("Target.createTarget",{url:"about:blank"});
   const {sessionId} = await send("Target.attachToTarget",{targetId,flatten:true});
   browser.call = (method,params)=>send(method,params,sessionId);
-  for (const method of ["Page.enable","Runtime.enable","Log.enable","Fetch.enable"]) await browser.call(method);
+  const pageChecks=["Page.enable","Runtime.enable","Log.enable","Fetch.enable"];
+  for (const method of pageChecks) await browser.call(method);
+  // A second, temporary operator view is used only in functional checks.
+  // Attach the same request interception and error observers before loading it.
+  browser.withAdvisoryPeer=async action=>{
+    assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
+    const {targetId:peer}=await send("Target.createTarget",{url:"about:blank",background:true});
+    try {
+      const {sessionId:second}=await send("Target.attachToTarget",{targetId:peer,flatten:true});
+      for (const method of pageChecks) await send(method,{},second);
+      const url=origin+"/?lang=en#advisories";
+      await send("Page.navigate",{url},second);
+      const evaluate=async expression=>{
+        const result=await send("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true},second);
+        assert(!result.exceptionDetails,"Second operator view failed");
+        return result.result.value;
+      };
+      const expect=(name,expression)=>until(name,()=>evaluate(expression));
+      await expect("second operator ready","location.href==="+q(url)+" && "+ready);
+      await action(evaluate,expect);
+    } finally {
+      await send("Target.closeTarget",{targetId:peer});
+      await send("Target.activateTarget",{targetId});
+    }
+  };
   await send("Target.activateTarget",{targetId});
   observe("browserLaunch",performance.now()-started);
 }
@@ -1941,7 +1965,7 @@ try {
     navigate,wait,click,exists,rows,api,measure,report});
   const handoffs=async()=>{
     const h={runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,upload};
-    await handoffJourney(h);
+    await handoffJourney({...h,withAdvisoryPeer:browser.withAdvisoryPeer});
     await ownerChangeJourney(h);
     await deploymentJourney(h);
   };

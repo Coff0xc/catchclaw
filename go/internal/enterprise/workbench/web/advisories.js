@@ -1,17 +1,43 @@
 "use strict";
 
+async function readHandoffBrief(id, mode) {
+  const data = await fetchJSON("/api/cases/" + id + "/brief", {
+    cache: "no-store", headers: {"X-CatchClaw-Brief":mode}
+  });
+  if (data?.case_id !== id || !Number.isSafeInteger(data.round) || data.round < 1 ||
+      typeof data.owner !== "string" || typeof data.assignee !== "string" ||
+      !["decision","zh","en"].every(key => typeof data[key] === "string" && data[key].length) ||
+      !/^sha256:[a-f0-9]{64}$/.test(data.content_revision)) {
+    throw new Error(copy("Unable to check this summary.", "无法核对本次摘要。"));
+  }
+  return data;
+}
+
+// Receipt permission and confirmation history can change without changing
+// what the operator is allowed to share. Check both translations as a pair.
+function sameHandoffBrief(a, b) {
+  return ["case_id","round","decision","owner","assignee","zh","en","content_revision"]
+    .every(key => a[key] === b[key]);
+}
+
 function briefButton(id) {
   const trigger = button(copy("Handoff summary", "交接摘要"), async () => {
     trigger.disabled = true;
     const generation = accessGeneration;
     try {
-      const data = await fetchJSON("/api/cases/" + id + "/brief");
+      const data = await readHandoffBrief(id, "open");
       if (!trigger.isConnected || generation !== accessGeneration) return;
       const refresh = data.confirmation && permitted("operate");
       const dialog = briefDialog(id, data, generation, refresh);
       dialog.onclose = async () => {
         const current = trigger.isConnected && generation === accessGeneration;
         dialog.remove();
+        if (current && dialog.returnValue === "current") {
+          const route = "#case/" + id;
+          if (location.hash === route) await render("route");
+          else location.hash = route;
+          return;
+        }
         if (refresh && current) {
           await render();
           const detail = main.querySelector(".delivery-detail");
@@ -49,26 +75,22 @@ function briefDialog(id, data, generation, mayConfirm) {
   let failed = false;
   let receipt = data.confirmed && {...data.confirmed, owner: !!data.confirmation?.owner};
 
-  const copyText = button("", async () => {
-    const value = text.value;
-    const requested = language;
-    try {
-      await navigator.clipboard.writeText(value);
-      if (requested !== language || !dialog.isConnected) return;
-      copyResult.textContent = local("Copied", "已复制");
-    } catch {
-      if (requested !== language || !dialog.isConnected) return;
-      text.focus();
-      text.select();
-      copyResult.textContent = local("Text selected. Copy it with your keyboard.", "已选中文本，请使用键盘复制。");
-    }
-    copyResult.hidden = false;
-  }, true);
+  let attempt = 0, state = "ready", writing = false;
+  let manual;
+  const active = () => generation === accessGeneration && dialog.open && dialog.isConnected;
+  const blocked = () => state === "stale" || state === "unavailable";
+  const copyText = button("", () => copySelection(0, text.value.length), true);
+  copyText.dataset.briefCopy = "true";
   const switchLanguage = button("", () => {
+    attempt++;
+    manual = undefined;
+    if (!blocked()) state = "ready";
     language = language === "zh" ? "en" : "zh";
     present();
   });
   switchLanguage.dataset.briefLanguage = "true";
+  const currentCase = button("", () => dialog.close("current"));
+  currentCase.dataset.briefRefresh = "true";
   const close = button("", () => dialog.close());
   actions.append(copyText, switchLanguage);
   let confirm;
@@ -93,7 +115,79 @@ function briefDialog(id, data, generation, mayConfirm) {
     confirm.dataset.confirmReceipt = "true";
     actions.append(confirm);
   }
-  actions.append(close, result, copyResult);
+  actions.append(currentCase, close, result, copyResult);
+
+  function copyFeedback() {
+    const checking = state === "checking";
+    copyText.disabled = checking || writing || blocked();
+    currentCase.hidden = !blocked();
+    currentCase.textContent = local("View current case", "查看当前案件");
+    copyResult.dataset.briefCopyStatus = state;
+    copyResult.hidden = state === "ready" || blocked();
+    copyResult.textContent = checking ? local("Checking current evidence…", "正在核对当前证据…") :
+      state === "copied" ? local("Copied", "已复制") :
+      state === "manual" ? local("Text selected. Copy it with your keyboard.", "已选中文本，请使用键盘复制。") : "";
+  }
+
+  async function copySelection(start, end) {
+    if (!active() || copyText.disabled || start >= end) return;
+    const sequence = ++attempt, requested = language;
+    const valid = () => active() && sequence === attempt && requested === language;
+    manual = undefined;
+    state = "checking";
+    copyFeedback();
+    async function recheck() {
+      let latest;
+      try {
+        latest = await readHandoffBrief(id, "compare");
+      } catch {
+        // Never select the old text as a fallback after a failed read.
+      }
+      if (!valid()) return false;
+      if (latest && sameHandoffBrief(data, latest) && text.value === data[requested]) return true;
+      state = latest ? "stale" : "unavailable";
+      present();
+      currentCase.focus();
+      return false;
+    }
+    if (!await recheck() || !valid()) return;
+    writing = true;
+    try {
+      await navigator.clipboard.writeText(data[requested].slice(start, end));
+      if (valid()) state = "copied";
+    } catch {
+      // A browser permission prompt can outlive the reviewed evidence.
+      if (valid() && await recheck() && valid()) {
+        state = "manual";
+        manual = {start, end};
+        text.focus();
+        text.setSelectionRange(start, end);
+      }
+    } finally {
+      writing = false;
+      if (active()) copyFeedback();
+    }
+  }
+
+  // Native keyboard/context-menu copies follow the same check. The exact
+  // selection prepared after a clipboard refusal is available once.
+  text.addEventListener("copy", event => {
+    const start = text.selectionStart, end = text.selectionEnd;
+    if (active() && state === "manual" && manual?.start === start && manual.end === end && text.value === data[language]) {
+      manual = undefined;
+      state = "ready";
+      copyFeedback();
+      return;
+    }
+    event.preventDefault();
+    void copySelection(start, end);
+  });
+  text.addEventListener("blur", () => {
+    if (state !== "manual") return;
+    manual = undefined;
+    state = "ready";
+    copyFeedback();
+  });
 
   function showFailure() {
     if (failed) result.textContent = local("Reopen the summary and check the assignment and authorization.",
@@ -109,13 +203,29 @@ function briefDialog(id, data, generation, mayConfirm) {
       local("Confirm only after checking this evidence. This stops the owner timer for this local check. It does not verify a repair or close the case.",
         "请核对本轮依据后签收。签收只停止本机这一项的责任人计时，修复仍需独立复核，案件不会自动关闭。") :
       local("Only this case is included. Check the recipient before sharing.", "仅包含当前案件。交接前请核对接收人。");
-    if (text.value !== data[language]) {
+    if (blocked()) {
+      instruction.textContent = state === "stale"
+        ? local("Previous summary. This case changed. Nothing was copied. Open the current case before sharing.",
+          "历史摘要。案件已经变化，未复制。请先查看当前案件再交接。")
+        : local("Unable to verify the current summary or access. Nothing was copied. Reopen the case to retry.",
+          "无法核对当前摘要或访问权限，未复制。请重新打开案件后再试。");
+      instruction.className = "notice";
+      instruction.setAttribute("role", "alert");
+      instruction.dataset.briefWarning = state;
+      if (confirm) confirm.disabled = true;
+      if (state === "unavailable") {
+        text.value = "";
+        text.hidden = true;
+        saved.replaceChildren();
+        receipt = undefined;
+      }
+    }
+    if (!text.hidden && text.value !== data[language]) {
       text.value = data[language];
       text.setSelectionRange(0, 0);
       text.scrollTop = 0;
-      copyResult.textContent = "";
-      copyResult.hidden = true;
     }
+    copyFeedback();
     switchLanguage.textContent = local("中文", "English");
     switchLanguage.lang = local("zh-Hans", "en");
     copyText.textContent = local("Copy text", "复制摘要");

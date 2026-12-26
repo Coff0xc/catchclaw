@@ -78,7 +78,35 @@ func (s *session) loadAdvisory(res http.ResponseWriter, req *http.Request) {
 	writeJSON(res, result)
 }
 
+const briefReadHeader = "X-CatchClaw-Brief"
+
+// Only the interactive reader opts in. Keep the existing HTTP representation
+// and the approval digest of the underlying caseBrief byte-compatible.
+type copyableBrief struct {
+	deliveredBrief
+	Round    uint64 `json:"round"`
+	Decision string `json:"decision"`
+	Content  string `json:"content_revision"`
+}
+
+func (w snapshot) copyableBrief(b caseBrief, who principal) copyableBrief {
+	c := w.byID[b.CaseID]
+	// Include the current owner and local observations even when individual
+	// identifiers are redacted in the text. Exclude log position, receipt
+	// status and all unrelated cases. This is not a confirmation token.
+	content := auditID(struct {
+		Schema, Case, Owner, Decision, Facts, ZH, EN string
+		Round                                        uint64
+	}{"catchclaw.brief-content/v1", c.ID, c.Owner, c.Decision, c.Events[0].signal.Facts, b.ZH, b.EN, c.Lifecycle.Round})
+	return copyableBrief{w.briefDelivery(b, who), c.Lifecycle.Round, c.Decision, content}
+}
+
 func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
+	mode := req.Header.Get(briefReadHeader)
+	if len(req.Header.Values(briefReadHeader)) > 1 || mode != "" && mode != "open" && mode != "compare" {
+		http.Error(res, "unknown summary request", http.StatusBadRequest)
+		return
+	}
 	id := req.PathValue("id")
 	who := actor(req)
 	s.mu.Lock()
@@ -92,7 +120,9 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 		http.Error(res, "handoff belongs to another operator", http.StatusForbidden)
 		return
 	}
-	if req.Method == http.MethodGet {
+	// A comparison is still an audited read under the current assignment.
+	// Do not mark a new version as opened or offer a receipt for it.
+	if req.Method == http.MethodGet && mode != "compare" {
 		brief.Confirmation = s.deliveryAuthorityLocked(time.Now().UTC()).recipient(s.current, s.current.byID[id], who, brief)
 	}
 	r := logChange(who, "brief", id, brief.Owner)
@@ -102,6 +132,10 @@ func (s *session) handoffBrief(res http.ResponseWriter, req *http.Request) {
 	}
 	if err := s.commit(s.current, r); err != nil {
 		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if mode != "" {
+		writeJSON(res, s.current.copyableBrief(brief, who))
 		return
 	}
 	writeJSON(res, s.current.briefDelivery(brief, who))
