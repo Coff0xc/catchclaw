@@ -22,6 +22,7 @@ const navPaths = {
   provenance:"M12 2l8 4v5c0 5-3 9-8 11-5-2-8-6-8-11V6zM8 11l3 3 5-6",
   rehearsal:"M3 12a9 9 0 1 0 2-6.2M3 3v6h6m1 0v6m4-6v6",
   regression:"M5 20V4h14v16H5M8 8h8M8 12l2 2 5-4M8 17h6",
+  ticket:"M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v3m0 3v2m0 3v3",
   usage:"M4 20V9l5 3 5-7 6 4v11zM4 16h16",
   impact:"M5 20V10m7 10V4m7 16v-6M3 20h18",
   audit:"M4 11a8 8 0 1 1 2 7M4 5v6h5M12 7v5l3 2",
@@ -51,6 +52,7 @@ const routeHints={
   checks:"checks dispatch perimeter changes schedule 入口 派发 检查 网关",
   cases:"cases risk list search import refund 案件 风险 导入 退款",
   reviews:"reviews repair recovery recurrence 修复 复核 复发",
+  ticket:"ticket status external workflow deployment done service desk 工单 对账 部署 交接",
   exceptions:"acceptance expiration review 风险例外 到期",
   advisories:"supply chain advisories plugins mcp dependencies 供应链 公告 插件 依赖",
   assets:"catalog inventory endpoint deployments mcp 资产 清单 入口 部署",
@@ -80,6 +82,7 @@ function navGroups() {
   operations.push(["cases",t.cases],["reviews",t.reviews]);
   if (!workspace.interactive) return [["",operations]];
   operations.push(["advisories",copy("Advisories","供应链公告")],["exceptions",copy("Exceptions","风险例外")]);
+  if (permitted("original")) operations.push(["ticket",copy("Ticket reconciliation","工单对账")]);
   const areas=new Map([
     ["inventory",[copy("Assets & sources","资产与来源"),Object.entries(catalogLabels())]],
     ["data",[copy("Data access","数据访问"),[]]],
