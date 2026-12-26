@@ -6,6 +6,7 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/calibration"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/catalog"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/changeimpact"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crmreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/delegation"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/governance"
@@ -30,6 +31,8 @@ func (a analysis) eachSignal(emit func(triageRow)) {
 		catalogSignals(r, emit)
 	case feedView:
 		feedSignals(r, emit)
+	case changeimpact.Report:
+		changeImpactSignals(r, emit)
 	case delegation.Comparison:
 		for _, f := range r.Findings {
 			if f.Decision == "expected" {

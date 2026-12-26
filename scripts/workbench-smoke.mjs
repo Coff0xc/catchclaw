@@ -1207,6 +1207,7 @@ async function operationsMatrix() {
   stage("Independent comparison across registered analyses");
   await serve();
   const checks=[
+    ["changeimpact","changeimpact",r=>{const s=r.summary; return [r.method,r.primary_coverage,r.coverage,s.affected,s.entered,s.left,s.unknown,s.critical_missed_before,s.critical_missed_after];}],
     ["feedsync","feedsync",r=>{const s=r.summary; return [r.state,s.registered,s.confirmed,s.expected,s.needs_evidence,s.unclaimed,s.usable,s.stale,s.outstanding,s.duplicates,s.pending_pages];}],
     ["calibration","calibration",r=>[r.state,r.summary.samples,r.summary.families,r.summary.regressions,r.summary.recoveries,r.summary.unknown_strata]],
     ["knowledge","knowledge",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
@@ -1229,6 +1230,16 @@ async function operationsMatrix() {
     await matrix(name,expandedWidths,async()=>assert.equal(await tallyShown(),expected));
     const choices=await js("Array.from(document.querySelectorAll('.analysis-exercises select option'),v=>v.value)");
     assert(choices.length>1,name+" missing comparison cases");
+    if (name==="changeimpact") {
+      assert.equal(choices.length,19);
+      assert.equal(expected,"incremental/complete/complete/5/4/2/0/0/0");
+      assert(await js(rows(".impact-misses tbody tr",2)));
+      assert(await js(rows(".impact-tasks tbody tr",8)));
+      await select(".impact-tasks select","entered");
+      await wait("entered the review",rows(".impact-tasks tbody tr",4));
+      await select(".impact-tasks select","left");
+      await wait("left the review",rows(".impact-tasks tbody tr",2));
+    }
     if (name==="feedsync") {
       assert.equal(choices.length,15);
       assert.equal(expected,"complete/5/2/2/1/1/9/0/1/0/0");
@@ -1267,6 +1278,22 @@ async function operationsMatrix() {
       } else {
         await compareScenario(name,scenario,exists(selector));
         assert.equal(await tallyShown(),tally(ref.report).join("/"),name+" "+scenario);
+        if(name==="changeimpact") {
+          const r=ref.report,s=r.summary;
+          assert(r.suggestions_only && !r.can_execute && !r.can_close);
+          if(["missing-edge","disagreement"].includes(scenario)) {
+            assert.equal(r.method,"full");
+            assert.deepEqual([s.critical_missed_before,s.critical_missed_after],[1,0]);
+            assert.deepEqual(await js("Array.from(document.querySelectorAll('.impact-misses tr:last-child td'),v=>v.textContent).slice(1)"),["3","1","0"]);
+          }
+          if(["scope-loss","revoked"].includes(scenario)) {
+            assert.deepEqual([s.full_visited,s.evaluated,s.unknown,s.critical_missed_after],[8,4,4,1]);
+            assert(!await js("document.querySelector('main').innerText.includes('case-publisher')"));
+            await select(".impact-tasks select","unverified");
+            await wait("withdrawn links",rows(".impact-tasks tbody tr",4));
+          }
+          if(scenario==="retry") assert.deepEqual(r,active.report);
+        }
         if(name==="feedsync") {
           const r=ref.report;
           if (r.state!=="complete") {
