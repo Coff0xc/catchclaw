@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/acceptance"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
@@ -33,15 +34,49 @@ func TestPromptfooPrepareAndReplayOffline(t *testing.T) {
 		return bundle
 	}
 	source := load(dir + "report.json")
+	const captured = "2026-12-20T12:00:00Z"
+	if source.CreatedAt != captured {
+		t.Fatalf("mapped bundle used import time %q, want capture %q", source.CreatedAt, captured)
+	}
 	t.Log("map", source.Items[0].Attributes["map_digest"], "observations", source.Items[0].Attributes["observations_digest"])
 	path := filepath.Join(t.TempDir(), "normalized.json")
-	if err := source.Save(path); err != nil {
+	// A legacy export may have been wrapped at an unrelated wall time.
+	// Recreate that case deterministically without sleeping across seconds.
+	legacy := *source
+	legacy.CreatedAt = "2026-12-21T04:00:00Z"
+	if err := legacy.Save(path); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := acceptance.ImportEvidenceFile(path, acceptance.EvidenceOptions{}); err == nil {
 		t.Fatal("accepted archive as its own authorization")
 	}
 	replay := load(path)
+	wantDigest, err := source.Digest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := replay.Digest(); err != nil || got != wantDigest {
+		t.Fatalf("unstable mapped bundle after re-import: %s vs %s, %v", got, wantDigest, err)
+	}
+	// The map covers only its own observations. Freeze the import clock
+	// so this check does not depend on when the test is run.
+	extra := evidence.NewBundle("imported")
+	if _, err := extra.Add(evidence.NewItem(evidence.KindText, "independent", evidence.OutcomeInconclusive, "separate evidence")); err != nil {
+		t.Fatal(err)
+	}
+	otherPath := filepath.Join(t.TempDir(), "independent.json")
+	if err := extra.Save(otherPath); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		mixed, _, err := acceptance.LoadEvidencePaths([]string{path, otherPath}, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mixed.CreatedAt != evidence.Now() || len(mixed.Items) != len(source.Items)+1 {
+			t.Fatal("mapped capture changed a mixed import")
+		}
+	})
 	for i, item := range replay.Items {
 		if item.ID != source.Items[i].ID || item.Local() {
 			t.Fatal("unstable assertion or trust elevation", i)
