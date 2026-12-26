@@ -145,8 +145,11 @@ function inputField(label, value, type = "text") {
   return {wrap, field};
 }
 
+function currentAssignment(c, item) {
+  return item && c?.lifecycle && item.round === c.lifecycle.round && ["assigned", "acknowledged"].includes(item.status) ? item : null;
+}
+
 function assignmentInfo(c, item) {
-  if (item.round && item.round !== c.lifecycle?.round) return copy("Reassign for this round", "新一轮待重新分派");
   const owner=c.delivery?.owner;
   if (owner && !owner.current) return copy("Previous assignment","上次分派");
   if (owner ? owner.repair_overdue : Date.parse(item.due_at) <= Date.now()) return copy("Overdue", "已逾期");
@@ -156,7 +159,9 @@ function assignmentInfo(c, item) {
 function deliveryDetail(d) {
   const box=make("div",undefined,"delivery-detail");
   box.dataset.state=d.state;
-  box.append(make("strong",deliveryStatus(d.state)));
+  const status=make("strong",deliveryStatus(d.state));
+  if (d.state==="assignment") status.dataset.handoff="pending";
+  box.append(status);
   const read=d.read?copy("Read by you","你已读"):copy("Unread by you","你未读");
   const assigned=d.accepted?copy("Assignment accepted","已确认接手"):copy("Assignment not accepted","未确认接手");
   box.append(make("small",read+" · "+assigned));
@@ -201,20 +206,34 @@ function handoffPanel(c) {
   const p = panel(copy("Case handoff", "案件交接"));
   p.classList.add("handoff");
   if (c.delivery) p.append(deliveryDetail(c.delivery));
-  const current = c.handoffs?.[0];
-  const owner=c.delivery?.owner;
+  // The latest version guards every write, even when it belongs to an earlier round.
+  const latest = c.handoffs?.[0];
+  const current = currentAssignment(c, latest);
+  const owner = c.delivery?.owner;
+  p.dataset.assignment = current?.status || "unassigned";
   if (current) {
-    p.append(attributes([[copy("Assignee", "接手人"), current.assignee], [copy("Handoff", "进度"), assignmentInfo(c, current)],
-      [owner?copy("Remediation due","处置期限"):copy("Due", "到期"), time(current.due_at)], [copy("Reference", "交接编号"), current.reference]]));
+    const info = attributes([[copy("Assignee", "接手人"), current.assignee], [copy("Handoff", "进度"), assignmentInfo(c, current)],
+      [owner?copy("Remediation due","处置期限"):copy("Due", "到期"), time(current.due_at)], [copy("Reference", "交接编号"), current.reference]]);
+    info.dataset.handoff = "current";
+    p.append(info);
+  } else if (latest && !c.delivery) {
+    const pending = make("strong", deliveryStatus("assignment"));
+    pending.dataset.handoff = "pending";
+    p.append(pending);
   }
   if (permitted("operate") && (!owner || owner.can_accept || (owner.can_assign && !owner.current))) {
     const form = make("div", undefined, "handoff-controls");
     const title = copy("Assignee ID", "接手人 ID");
-    const assignee = workspace.protected ? selectFilter(title, (workspace.assignees || []).map(n => [n, n])) :
-      inputField(title, current?.assignee || c.owner || workspace.actor.name);
+    const choose = latest && !current && !owner;
+    const candidates = (workspace.assignees || []).map(n => [n, n]);
+    if (choose) candidates.unshift(["", copy("Choose an assignee", "选择本轮接手人")]);
+    const assignee = workspace.protected ? selectFilter(title, candidates) :
+      inputField(title, choose ? "" : current?.assignee || c.owner || workspace.actor.name);
+    assignee.field.dataset.handoff = "assignee";
     if (workspace.protected) {
       assignee.field.required = true;
-      assignee.field.value = workspace.assignees?.includes(current?.assignee) ? current.assignee : workspace.actor.name;
+      const selected = workspace.assignees?.includes(current?.assignee) ? current.assignee : workspace.actor.name;
+      assignee.field.value = choose ? "" : selected;
       if (owner) {
         assignee.field.value=owner.recipient || "";
         assignee.field.disabled=true;
@@ -230,7 +249,7 @@ function handoffPanel(c) {
     async function save(action) {
       if (busy || !ref.field.reportValidity()) return;
       if (action === "assign" && (!assignee.field.reportValidity() || !due.field.reportValidity())) return;
-      const cmd = {action, reference: ref.field.value.trim(), version: current?.version || 0};
+      const cmd = {action, reference: ref.field.value.trim(), version: latest?.version || 0, expected_round:c.lifecycle?.round};
       if (action === "assign") {
         cmd.assignee = assignee.field.value.trim();
         cmd.due_at = owner?.repair_due_at || new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
@@ -243,7 +262,9 @@ function handoffPanel(c) {
         busy = false;
         await render();
       } catch (error) {
-        response.textContent = error.message;
+        response.textContent = error.message==="case round changed, refresh the case"
+          ? copy("This case reopened. Refresh and check the current round before assigning it.","案件已重开。请刷新并核对本轮依据后再分派。")
+          : error.message;
       } finally { if (generation === accessGeneration) busy = false; }
     }
     if (!owner?.can_accept) {
@@ -252,16 +273,24 @@ function handoffPanel(c) {
     }
     form.append(ref.wrap);
     if (!owner?.can_accept) form.append(button(current ? copy("Reassign", "改派") : copy("Assign", "分派"), () => save("assign"), true));
-    if (owner ? owner.can_accept : current?.status === "assigned" && current.round === c.lifecycle?.round && (!workspace.protected || current.assignee === workspace.actor.name)) {
+    if (owner ? owner.can_accept : current?.status === "assigned" && (!workspace.protected || current.assignee === workspace.actor.name)) {
       form.append(button(copy("Acknowledge", "确认接手"), () => save("acknowledge")));
     }
     p.append(form, response);
   }
   if (c.handoffs?.length) {
     const log = make("details");
+    log.dataset.handoff = "history";
     log.append(make("summary", copy("Handoff history", "交接历史") + " · " + c.handoffs.length));
     for (const h of c.handoffs) {
-      log.append(make("p", [time(h.updated_at), h.actor, h.status === "assigned" ? copy("assigned", "分派") : copy("acknowledged", "确认接手"), h.assignee, h.reference].join(" · ")));
+      const previous = h.round !== c.lifecycle?.round;
+      const round = h.round ? copy("Round ", "轮次 ") + h.round : copy("Earlier assignment", "历史分派");
+      const entry = make("p", [round, time(h.updated_at), h.actor, h.status === "assigned" ? copy("assigned", "分派") : copy("acknowledged", "确认接手"), h.assignee, h.reference].join(" · "));
+      const label = previous ? copy("Previous round due", "上轮到期") : copy("Due", "到期");
+      const deadline = make("small", label + " · " + time(h.due_at), "muted");
+      if (previous) deadline.dataset.handoff = "previous-due";
+      entry.append(" · ", deadline);
+      log.append(entry);
     }
     p.append(log);
   }

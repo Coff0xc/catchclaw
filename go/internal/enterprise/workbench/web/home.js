@@ -67,7 +67,7 @@ function homePage() {
         link(copy("Cases on record · ","已登记案件 · ")+o.exception_count,"#exceptions","action"));
       side.append(registry);
     }
-    if (o.delivery?.rows?.length) side.append(deliveryProgress(o.delivery));
+    if (o.delivery?.rows?.length || o.delivery?.uncertain) side.append(deliveryProgress(o.delivery));
     side.append(homeSources(o));
     columns.append(list.panel,side);
     wrap.append(columns);
@@ -105,10 +105,9 @@ function noticeRows(o) {
   const cases = new Map(workspace.cases.map(c => [c.id,c]));
   const deliveries = new Map((o.delivery?.rows || []).map(row => [row.id,row.state]));
   return o.notices.map(n => {
-    const c=cases.get(n.id), a=workspace.assignments?.[n.id];
-    const current=a && a.round===c.lifecycle?.round && ["assigned","acknowledged"].includes(a.status);
-    return {n,c,delivery:deliveries.get(n.id),a:current?a:null,mine:current && a.assignee===workspace.actor.name,
-      overdue:current && Date.parse(a.due_at)<=Date.now()};
+    const c=cases.get(n.id), a=currentAssignment(c, workspace.assignments?.[n.id]);
+    return {n,c,delivery:deliveries.get(n.id),a,mine:a && a.assignee===workspace.actor.name,
+      overdue:a && Date.parse(a.due_at)<=Date.now()};
   });
 }
 
@@ -320,6 +319,14 @@ function deliveryInterval(ms) {
 function deliveryProgress(d) {
   const box=panel(copy("Evidence handoff","风险交接"));
   box.classList.add("overview-checks","delivery-progress");
+  if (!d.rows.length) {
+    box.dataset.deliveryPopulation="uncertain";
+    box.append(make("strong",copy("No risks eligible for receipt","当前无可签收风险"),"coverage-total"),
+      make("small",copy("Uncertain cases · ","待核案件 · ")+d.uncertain),
+      make("small",copy("These cases need evidence and do not count toward receipts. No timed receipts.",
+        "这些案件待补证，单独统计。暂无可计时回执。"),"muted"));
+    return box;
+  }
   box.append(make("strong",d.received+" / "+d.rows.length+copy(" acknowledged"," 已确认收到"),"coverage-total"),
     make("small",copy("Only designated accounts count. Includes reopened cases.","仅统计指定账号的确认，含重开案件。")),
     make("small",copy("Exercise receipts · ","演练回执 · ")+d.exercises+copy("   /   Uncertain · ","   /   待核案件 · ")+d.uncertain,"muted"));
