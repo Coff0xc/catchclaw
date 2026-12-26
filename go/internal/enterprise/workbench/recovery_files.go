@@ -107,9 +107,9 @@ func publishRecovery(stage, target, name string, guard recoveryGuard) error {
 	if err := os.Mkdir(target, 0700); err != nil {
 		return errRecoveryWrite
 	}
-	if !guard.current() {
+	if err := guard.ready(); err != nil {
 		_ = os.Remove(target)
-		return errRecoveryAccess
+		return err
 	}
 	if err := os.Link(filepath.Join(stage, name), filepath.Join(target, name)); err != nil {
 		_ = os.Remove(target)

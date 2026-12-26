@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"time"
@@ -17,7 +18,9 @@ import (
 )
 
 const (
-	recoveryUsage    = "workbench --recovery backup|restore|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...]"
+	recoveryUsage    = "workbench --recovery backup|inspect|restore|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...] [--expect-preview sha256:...]"
+	recoveryGuide    = "Inspect and restore require an independent --expect snapshot digest. Inspect leaves the destination absent. Only restore accepts the optional --expect-preview comparison. Audit-page requires --expect for the pending batch."
+	recoveryInspect  = "inspect"
 	recoveryFile     = "snapshot.bin"
 	localJournalFile = "workspace.db"
 )
@@ -41,30 +44,32 @@ type recoverySource struct {
 
 type recoveryRequest struct {
 	recoverySource
-	Action   string
-	Target   string
-	Expected string
-	Site     string
+	Action          string
+	Target          string
+	Expected        string
+	ExpectedPreview string
+	Site            string
 }
 
 type recoveryReport struct {
-	Schema              string   `json:"schema"`
-	Mode                string   `json:"mode"`
-	Action              string   `json:"action"`
-	Scope               boundary `json:"scope"`
-	Digest              string   `json:"snapshot_digest"`
-	Bytes               int      `json:"snapshot_bytes"`
-	DirectoryGeneration uint64   `json:"directory_generation,omitempty"`
-	RestoredDigest      string   `json:"restored_digest,omitempty"`
-	RestoredBytes       int      `json:"restored_bytes,omitempty"`
-	Head                string   `json:"journal_head"`
-	Sequence            uint64   `json:"journal_entries"`
-	Cases               int      `json:"cases"`
-	Originals           int      `json:"originals"`
-	Analyses            int      `json:"analysis_inputs"`
-	DispatchEvents      int      `json:"dispatch_events"`
-	Verified            bool     `json:"verified"`
-	SchedulerStarted    bool     `json:"scheduler_started"`
+	Preview             *recoveryPreview `json:"-"`
+	Schema              string           `json:"schema"`
+	Mode                string           `json:"mode"`
+	Action              string           `json:"action"`
+	Scope               boundary         `json:"scope"`
+	Digest              string           `json:"snapshot_digest"`
+	Bytes               int              `json:"snapshot_bytes"`
+	DirectoryGeneration uint64           `json:"directory_generation,omitempty"`
+	RestoredDigest      string           `json:"restored_digest,omitempty"`
+	RestoredBytes       int              `json:"restored_bytes,omitempty"`
+	Head                string           `json:"journal_head"`
+	Sequence            uint64           `json:"journal_entries"`
+	Cases               int              `json:"cases"`
+	Originals           int              `json:"originals"`
+	Analyses            int              `json:"analysis_inputs"`
+	DispatchEvents      int              `json:"dispatch_events"`
+	Verified            bool             `json:"verified"`
+	SchedulerStarted    bool             `json:"scheduler_started"`
 }
 
 func parseRecovery(args []string) (recoveryRequest, error) {
@@ -73,13 +78,16 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 		return r, errors.New(recoveryUsage)
 	}
 	r.Action = args[0]
-	if r.Action != residency.Backup && r.Action != residency.Restore && !r.projected() {
+	if r.Action != residency.Backup && r.Action != recoveryInspect && r.Action != residency.Restore && !r.projected() {
 		return r, errors.New(recoveryUsage)
 	}
 	options := map[string]*string{"--source": &r.Source, "--target": &r.Target, "--access": &r.Access, "--token-file": &r.TokenFile,
 		"--tenant": &r.Scope.TenantID, "--region": &r.Scope.Region, "--environment": &r.Scope.Environment}
 	options["--site"] = &r.Site
-	needsDigest := r.Action == residency.Restore || r.Action == residency.Audit
+	if r.Action == residency.Restore {
+		options["--expect-preview"] = &r.ExpectedPreview
+	}
+	needsDigest := r.Action == residency.Restore || r.Action == recoveryInspect || r.Action == residency.Audit
 	if needsDigest {
 		options["--expect"] = &r.Expected
 	}
@@ -94,7 +102,9 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	if !r.projected() {
 		delete(options, "--site")
 	}
-	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) {
+	delete(options, "--expect-preview")
+	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) ||
+		r.ExpectedPreview != "" && !evidence.IsHash(r.ExpectedPreview) {
 		return r, errors.New(recoveryUsage)
 	}
 	for _, field := range []*string{&r.Source, &r.Target, &r.Access, &r.TokenFile} {
@@ -110,7 +120,7 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 // RunRecovery is deliberately separate from browser setup and policy creation.
 func RunRecovery(args []string, output, diagnostics io.Writer) error {
 	if len(args) == 1 && args[0] == "--help" {
-		_, err := fmt.Fprintln(diagnostics, recoveryUsage)
+		_, err := fmt.Fprintln(diagnostics, recoveryUsage+"\n"+recoveryGuide)
 		return err
 	}
 	if len(args) == 1 && args[0] == recoveryWorker {
@@ -128,7 +138,17 @@ func RunRecovery(args []string, output, diagnostics io.Writer) error {
 }
 
 func (r recoveryRequest) run() (recoveryReport, error) {
+	return r.runWithClock(time.Now)
+}
+
+func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, error) {
 	var result recoveryReport
+	// Inspection is a restore into disposable staging. It never inherits
+	// the broader destinations available for a counts-only export.
+	inspect := r.Action == recoveryInspect
+	if inspect {
+		r.Action = residency.Restore
+	}
 	guard, err := r.authorize()
 	if err != nil {
 		return result, err
@@ -138,7 +158,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 		return result, err
 	}
 	input, output := localJournalFile, recoveryFile
-	if r.Action == "restore" {
+	if r.Action == residency.Restore {
 		input, output = recoveryFile, localJournalFile
 	}
 	source, err := r.sourceInfo(input)
@@ -155,7 +175,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 		return result, errRecoveryInvalid
 	}
 	digest := evidence.HashBytes(raw)
-	if r.Action == "restore" && r.Expected != digest {
+	if r.Action == residency.Restore && r.Expected != digest {
 		return result, errRecoveryInvalid
 	}
 	blocks, err := decodeSnapshot(raw, r.Scope)
@@ -164,6 +184,12 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	}
 	if !guard.current() {
 		return result, errRecoveryAccess
+	}
+	if inspect || r.ExpectedPreview != "" {
+		guard.preview, err = newRecoveryComparison(r, source, clock)
+		if err != nil {
+			return result, err
+		}
 	}
 	parent := filepath.Dir(r.Target)
 	if r.projected() {
@@ -198,8 +224,11 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 	if err != nil || !sameRecoveryFile(source, after) || !r.freshTarget() {
 		return recoveryReport{}, errRecoveryInput
 	}
-	if !guard.current() {
-		return recoveryReport{}, errRecoveryAccess
+	if err := guard.ready(); err != nil {
+		return recoveryReport{}, err
+	}
+	if inspect {
+		return recoveryReport{Preview: &guard.preview.summary}, nil
 	}
 	if r.projected() {
 		if err := guard.publishProjection(result); err != nil {
@@ -216,6 +245,7 @@ func (r recoveryRequest) run() (recoveryReport, error) {
 }
 
 type recoveryGuard struct {
+	preview     *recoveryComparison
 	designation *recoveryDesignation
 	directory   identity.DirectoryVersion
 	realm       string
@@ -280,6 +310,9 @@ func (g recoveryGuard) current() bool {
 		return false
 	}
 	if now.realm != g.realm || now.binding != g.binding || now.directory != g.directory {
+		return false
+	}
+	if g.preview != nil && !reflect.DeepEqual(now.policy, g.policy) {
 		return false
 	}
 	if g.realm != "" {

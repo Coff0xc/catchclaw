@@ -1,6 +1,7 @@
 package workbench
 
 import (
+	"fmt"
 	"os"
 	"syscall"
 )
@@ -26,3 +27,13 @@ func openRecoverySource(name string) (*os.File, error) {
 }
 
 func lockRecoverySource(*os.File) error { return nil }
+
+// Match the stable parts of a local file handle. Directory mtimes change
+// when the private staging folder is created or removed.
+func recoveryFileID(f *os.File) (string, error) {
+	var info syscall.ByHandleFileInformation
+	if syscall.GetFileInformationByHandle(syscall.Handle(f.Fd()), &info) != nil {
+		return "", errRecoveryInput
+	}
+	return fmt.Sprintf("%d/%d/%d", info.VolumeSerialNumber, info.FileIndexHigh, info.FileIndexLow), nil
+}

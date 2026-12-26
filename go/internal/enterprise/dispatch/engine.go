@@ -347,6 +347,19 @@ func (s *state) sweep(now time.Time) {
 	}
 }
 
+// PreviewPausedSweep runs only the deadline part of the first local tick.
+// Detached slices keep the verified snapshot immutable. The returned events
+// describe proposed changes only and are never appended to the engine log.
+func (v Snapshot) PreviewPausedSweep(now time.Time, owner OwnerTimer) []Event {
+	if v.Enabled || !v.Authorized || now.IsZero() {
+		return nil
+	}
+	s := state{Snapshot: Snapshot{Grant: v.Grant, Round: v.Round,
+		Tasks: slices.Clone(v.Tasks), Leads: slices.Clone(v.Leads)}, owner: &owner}
+	s.sweep(now.UTC())
+	return s.Events
+}
+
 func (s *state) count() {
 	var c Coverage
 	for _, t := range s.Tasks {
