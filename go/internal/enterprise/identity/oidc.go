@@ -182,36 +182,40 @@ func dateClaim(raw json.RawMessage) (time.Time, bool) {
 
 // go-oidc verifies the signed ID token. Enforce this narrower local profile
 // in addition to the library's checks, including exact claim spelling.
-func (c *Client) claims(token *oidc.IDToken, nonce string, now time.Time) bool {
+func (c *Client) claims(token *oidc.IDToken, nonce string, now time.Time) (verifiedLogin, bool) {
 	var raw json.RawMessage
 	if token.Claims(&raw) != nil || !utf8.Valid(raw) || !json.Valid(raw) ||
 		bytes.Count(raw, []byte("{")) > 256 || bytes.Count(raw, []byte("[")) > 256 {
-		return false
+		return verifiedLogin{}, false
 	}
 	if _, err := evidence.HashJSON(raw); err != nil {
-		return false
+		return verifiedLogin{}, false
 	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(raw, &m) != nil {
-		return false
+		return verifiedLogin{}, false
 	}
 	cfg := c.config
 	if !opaque(token.Subject) || token.Issuer != cfg.Issuer || len(token.Audience) != 1 ||
 		token.Audience[0] != cfg.ClientID || token.Nonce != nonce ||
 		!claimString(m["iss"], cfg.Issuer) || !claimString(m["sub"], token.Subject) ||
 		!claimString(m[cfg.TenantClaim], cfg.TenantValue) || !claimString(m["nonce"], nonce) {
-		return false
+		return verifiedLogin{}, false
 	}
 	names := map[string]bool{}
 	for key := range m {
 		name := strings.ToLower(key)
 		if names[name] || !printable(key, 256) {
-			return false
+			return verifiedLogin{}, false
 		}
 		switch name {
+		case providerClaim, upstreamClaim:
+			if cfg.Schema != BrokerConfigSchema || key != name {
+				return verifiedLogin{}, false
+			}
 		case "iss", "sub", "aud", "iat", "exp", "nbf", "nonce", "azp", "at_hash":
 			if key != name {
-				return false
+				return verifiedLogin{}, false
 			}
 		}
 		names[name] = true
@@ -219,28 +223,41 @@ func (c *Client) claims(token *oidc.IDToken, nonce string, now time.Time) bool {
 	if !claimString(m["aud"], cfg.ClientID) {
 		var audiences []string
 		if json.Unmarshal(m["aud"], &audiences) != nil || len(audiences) != 1 || audiences[0] != cfg.ClientID {
-			return false
+			return verifiedLogin{}, false
 		}
 	}
 	if azp, ok := m["azp"]; ok && !claimString(azp, cfg.ClientID) {
-		return false
+		return verifiedLogin{}, false
 	}
 	if hash, ok := m["at_hash"]; ok && !claimString(hash, token.AccessTokenHash) {
-		return false
+		return verifiedLogin{}, false
 	}
 	if v, ok := m["nbf"]; ok {
 		before, valid := dateClaim(v)
 		if !valid || before.After(now) {
-			return false
+			return verifiedLogin{}, false
 		}
 	}
 	issued, ok := dateClaim(m["iat"])
 	expires, valid := dateClaim(m["exp"])
-	return ok && valid && issued.Equal(token.IssuedAt) && expires.Equal(token.Expiry) &&
-		!issued.After(now) && now.Sub(issued) <= 5*time.Minute && now.Before(expires)
+	if !ok || !valid || !issued.Equal(token.IssuedAt) || !expires.Equal(token.Expiry) ||
+		issued.After(now) || now.Sub(issued) > 5*time.Minute || !now.Before(expires) {
+		return verifiedLogin{}, false
+	}
+	authenticated, accepted := cfg.authenticationTime(token.Subject, issued, m)
+	if !accepted {
+		return verifiedLogin{}, false
+	}
+	return verifiedLogin{subject: token.Subject, expires: expires, authenticatedAt: authenticated}, true
 }
 
-func (c *Client) exchange(ctx context.Context, f login) (string, time.Time, error) {
+type verifiedLogin struct {
+	subject         string
+	expires         time.Time
+	authenticatedAt int64
+}
+
+func (c *Client) exchange(ctx context.Context, f login) (verifiedLogin, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	base := &http.Transport{
@@ -257,23 +274,26 @@ func (c *Client) exchange(ctx context.Context, f login) (string, time.Time, erro
 	cfg := c.config.oauth(f.host)
 	token, err := cfg.Exchange(ctx, f.code, oauth2.VerifierOption(f.verifier))
 	if err != nil || !strings.EqualFold(token.TokenType, "Bearer") || !printable(token.AccessToken, 32<<10) {
-		return "", time.Time{}, ErrDenied
+		return verifiedLogin{}, ErrDenied
 	}
 	raw, ok := token.Extra("id_token").(string)
 	if !ok {
-		return "", time.Time{}, ErrDenied
+		return verifiedLogin{}, ErrDenied
 	}
 	keys, err := c.keySet(ctx, client, raw)
 	if err != nil {
-		return "", time.Time{}, ErrDenied
+		return verifiedLogin{}, ErrDenied
 	}
 	verifier := oidc.NewVerifier(c.config.Issuer, keys, &oidc.Config{
 		ClientID: c.config.ClientID, SupportedSigningAlgs: []string{string(jose.RS256)}, Now: c.now,
 	})
 	id, err := verifier.Verify(ctx, raw)
-	if err != nil || !c.claims(id, f.nonce, c.now()) ||
-		id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil {
-		return "", time.Time{}, ErrDenied
+	if err != nil || id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil {
+		return verifiedLogin{}, ErrDenied
 	}
-	return id.Subject, id.Expiry, nil
+	verified, ok := c.claims(id, f.nonce, c.now())
+	if !ok {
+		return verifiedLogin{}, ErrDenied
+	}
+	return verified, nil
 }

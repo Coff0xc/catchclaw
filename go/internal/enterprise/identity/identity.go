@@ -83,6 +83,11 @@ type login struct {
 	expires                            time.Time
 }
 
+type signedInGrant struct {
+	Grant
+	authenticatedAt int64
+}
+
 type Client struct {
 	mu                     sync.Mutex
 	config                 Config
@@ -99,7 +104,9 @@ type Client struct {
 	configBad              bool
 	flows                  map[string]login
 	exchanging             int
-	sessions               map[string]Grant
+	sessions               map[string]signedInGrant
+	logouts                map[string]int64
+	lastBrokerSecond       int64
 	roots                  *x509.CertPool
 	now                    func() time.Time
 	host                   string
@@ -114,7 +121,7 @@ func Open(path string, scope Scope) (*Client, error) {
 // OpenWithRoots accepts a dedicated CA pool only for IPv4 loopback TLS
 // integration tests. A nil pool uses system roots. Verification stays on.
 func OpenWithRoots(path string, scope Scope, roots *x509.CertPool) (*Client, error) {
-	c := &Client{path: path, now: time.Now, flows: map[string]login{}, sessions: map[string]Grant{}}
+	c := &Client{path: path, now: time.Now, flows: map[string]login{}, sessions: map[string]signedInGrant{}}
 	if roots != nil {
 		c.roots = roots.Clone()
 	}
@@ -138,6 +145,17 @@ func OpenWithRoots(path string, scope Scope, roots *x509.CertPool) (*Client, err
 	if err != nil {
 		return nil, ErrConfig
 	}
+	if c.config.Schema == BrokerConfigSchema {
+		c.realm, err = evidence.HashValue(struct {
+			DirectRealm string
+			Schema      string
+			Users       []Binding
+			Broker      []BrokerBinding
+		}{c.realm, c.config.Schema, c.config.Users, c.config.Broker})
+		if err != nil {
+			return nil, ErrConfig
+		}
+	}
 	c.source = c.config.source(path)
 	if c.refresh(c.now()) != nil {
 		return nil, ErrDirectory
@@ -145,8 +163,8 @@ func OpenWithRoots(path string, scope Scope, roots *x509.CertPool) (*Client, err
 	return c, nil
 }
 
-// Realm is the stable, non-secret workspace identity. Group, user and
-// endpoint configuration changes require a fresh client, not a new realm.
+// Realm is the stable, non-secret workspace identity. Broker mode also
+// pins the ordered local and upstream bindings used by the logout bookmark.
 func (c *Client) Realm() string { return c.realm }
 
 func (c *Client) prune(now time.Time) {
@@ -256,7 +274,7 @@ func (c *Client) Finish(ctx context.Context, host, proof string, p Policy) (Sess
 	c.exchanging++
 	c.mu.Unlock()
 
-	subject, expires, err := c.exchange(ctx, f)
+	idToken, err := c.exchange(ctx, f)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.exchanging--
@@ -264,25 +282,29 @@ func (c *Client) Finish(ctx context.Context, host, proof string, p Policy) (Sess
 		return Session{}, ErrDenied
 	}
 	now = c.now()
-	if ctx.Err() != nil || !now.Before(f.expires) || !now.Before(expires) || len(c.sessions) >= maxSessions {
+	if ctx.Err() != nil || !now.Before(f.expires) || !now.Before(idToken.expires) || len(c.sessions) >= maxSessions {
 		return Session{}, ErrFlow
 	}
 	grants, err := c.permissions(p, now)
 	if err != nil {
 		return Session{}, err
 	}
-	g, ok := grants[subject]
-	if !ok || g != before[subject] || f.snapshotID != c.snapshotID {
+	g, ok := grants[idToken.subject]
+	if !ok || g != before[idToken.subject] || f.snapshotID != c.snapshotID {
 		return Session{}, ErrDenied
 	}
-	if expires.Before(g.Expires) {
-		g.Expires = expires
+	if idToken.expires.Before(g.Expires) {
+		g.Expires = idToken.expires
 	}
 	if end := now.Add(sessionTTL); end.Before(g.Expires) {
 		g.Expires = end
 	}
+	session := signedInGrant{Grant: g, authenticatedAt: idToken.authenticatedAt}
+	if session.retired(c.logouts) {
+		return Session{}, ErrDenied
+	}
 	token := "ccid_" + rand.Text()
-	c.sessions[evidence.HashBytes([]byte(token))] = g
+	c.sessions[evidence.HashBytes([]byte(token))] = session
 	return Session{Token: token, Grant: g}, nil
 }
 
@@ -306,7 +328,7 @@ func (c *Client) Authorize(digest string, p Policy) (Grant, []Grant, bool) {
 	if err != nil || !ok {
 		return Grant{}, nil, false
 	}
-	return g, c.ordered(grants), true
+	return g.Grant, c.ordered(grants), true
 }
 
 // Eligible also works without a signed-in browser, for assignment and

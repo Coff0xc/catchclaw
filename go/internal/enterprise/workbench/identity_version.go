@@ -10,7 +10,8 @@ import (
 )
 
 func validDirectoryVersion(v *identity.DirectoryVersion) bool {
-	return v != nil && v.Generation > 0 && v.Generation <= 1<<53-1 && !v.AsOf.IsZero() && v.AsOf.Location() == time.UTC && evidence.IsHash(v.Digest)
+	return v != nil && v.Generation > 0 && v.Generation <= 1<<53-1 && !v.AsOf.IsZero() &&
+		v.AsOf.Location() == time.UTC && evidence.IsHash(v.Digest) && v.ValidBrokerLogouts()
 }
 
 // A conflict at the recorded generation survives restart. Only a strictly
@@ -20,7 +21,8 @@ func acceptsDirectory(previous, current *identity.DirectoryVersion) bool {
 	if previous == nil || current == nil {
 		return previous == current
 	}
-	if !validDirectoryVersion(previous) || !validDirectoryVersion(current) || current.Conflict || current.AsOf.Before(previous.AsOf) {
+	if !validDirectoryVersion(previous) || !validDirectoryVersion(current) || current.Conflict ||
+		current.AsOf.Before(previous.AsOf) || !current.PreservesBrokerLogouts(*previous) {
 		return false
 	}
 	return current.Generation > previous.Generation || !previous.Conflict && *current == *previous

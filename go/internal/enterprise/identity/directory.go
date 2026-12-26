@@ -27,18 +27,19 @@ const (
 )
 
 type Config struct {
-	Schema           string        `json:"schema"`
-	Scope            Scope         `json:"scope"`
-	Issuer           string        `json:"issuer"`
-	ClientID         string        `json:"client_id"`
-	AuthorizationURL string        `json:"authorization_url"`
-	TokenURL         string        `json:"token_url"`
-	JWKSURL          string        `json:"jwks_url"`
-	TenantClaim      string        `json:"tenant_claim"`
-	TenantValue      string        `json:"tenant_value"`
-	Directory        string        `json:"directory"`
-	Users            []Binding     `json:"users"`
-	Groups           []RoleBinding `json:"groups"`
+	Schema           string          `json:"schema"`
+	Scope            Scope           `json:"scope"`
+	Issuer           string          `json:"issuer"`
+	ClientID         string          `json:"client_id"`
+	AuthorizationURL string          `json:"authorization_url"`
+	TokenURL         string          `json:"token_url"`
+	JWKSURL          string          `json:"jwks_url"`
+	TenantClaim      string          `json:"tenant_claim"`
+	TenantValue      string          `json:"tenant_value"`
+	Directory        string          `json:"directory"`
+	Users            []Binding       `json:"users"`
+	Groups           []RoleBinding   `json:"groups"`
+	Broker           []BrokerBinding `json:"broker,omitempty"`
 }
 
 type Binding struct {
@@ -80,16 +81,17 @@ type Member struct {
 }
 
 type Directory struct {
-	Schema      string      `json:"schema"`
-	Scope       Scope       `json:"scope"`
-	Issuer      string      `json:"issuer"`
-	TenantValue string      `json:"tenant_value"`
-	Generation  uint64      `json:"generation"`
-	AsOf        time.Time   `json:"as_of"`
-	ExpiresAt   time.Time   `json:"expires_at"`
-	Complete    bool        `json:"complete"`
-	Users       List[User]  `json:"users"`
-	Groups      List[Group] `json:"groups"`
+	Schema      string          `json:"schema"`
+	Scope       Scope           `json:"scope"`
+	Issuer      string          `json:"issuer"`
+	TenantValue string          `json:"tenant_value"`
+	Generation  uint64          `json:"generation"`
+	AsOf        time.Time       `json:"as_of"`
+	ExpiresAt   time.Time       `json:"expires_at"`
+	Complete    bool            `json:"complete"`
+	Users       List[User]      `json:"users"`
+	Groups      List[Group]     `json:"groups"`
+	Broker      *BrokerSnapshot `json:"broker,omitempty"`
 }
 
 func printable(v string, max int) bool {
@@ -134,7 +136,7 @@ func (c Config) source(configPath string) string {
 
 func (c Config) valid(scope Scope) bool {
 	origin := httpsOrigin(c.Issuer)
-	if c.Schema != ConfigSchema || c.Scope != scope || !ingest.EvidenceReference(scope.TenantID) ||
+	if !c.validBroker() || c.Scope != scope || !ingest.EvidenceReference(scope.TenantID) ||
 		!ingest.EvidenceReference(scope.Region) || !ingest.EvidenceReference(scope.Environment) ||
 		!opaque(c.ClientID) || !ingest.EvidenceReference(c.TenantClaim) || !opaque(c.TenantValue) ||
 		!ingest.EvidenceReference(c.Directory) || !filepath.IsLocal(c.Directory) || strings.Contains(c.Directory, ":") || strings.HasSuffix(c.Directory, ".") ||
@@ -142,7 +144,7 @@ func (c Config) valid(scope Scope) bool {
 		return false
 	}
 	switch strings.ToLower(c.TenantClaim) {
-	case "iss", "sub", "aud", "exp", "nbf", "iat", "azp", "nonce", "at_hash", "acr", "amr", "email", "email_verified", "name", "preferred_username", "auth_time":
+	case "iss", "sub", "aud", "exp", "nbf", "iat", "azp", "nonce", "at_hash", "acr", "amr", "email", "email_verified", "name", "preferred_username", "auth_time", providerClaim, upstreamClaim:
 		return false
 	}
 	routes := map[string]bool{}
@@ -298,6 +300,14 @@ func (c *Client) refresh(now time.Time) error {
 		c.configBad = true
 		return ErrConfig
 	}
+	if c.config.Schema == BrokerConfigSchema {
+		// Match the precision of the signed auth_time and the logout feed.
+		// A backwards wall clock cannot extend an existing broker session.
+		if now.Unix() < c.lastBrokerSecond {
+			return ErrDirectory
+		}
+		c.lastBrokerSecond = now.Unix()
+	}
 	raw, err := readDocument(c.source, maxDirectoryBytes)
 	if err != nil {
 		return ErrDirectory
@@ -311,11 +321,15 @@ func (c *Client) refresh(now time.Time) error {
 	}
 	var d Directory
 	snapshot, err := decodeDocument(raw, &d)
-	if err != nil || d.Schema != DirectorySchema || d.Scope != c.config.Scope || d.Issuer != c.config.Issuer ||
+	if err != nil || d.Scope != c.config.Scope || d.Issuer != c.config.Issuer ||
 		d.TenantValue != c.config.TenantValue || d.Generation == 0 || d.Generation > 1<<53-1 ||
 		d.AsOf.IsZero() || d.AsOf.Location() != time.UTC || d.ExpiresAt.Location() != time.UTC || d.AsOf.After(now) ||
 		!now.Before(d.ExpiresAt) || d.ExpiresAt.Sub(d.AsOf) > 24*time.Hour || d.AsOf.Before(c.asOf) || d.Generation < c.generation {
 		return ErrDirectory
+	}
+	logouts, err := d.brokerLogouts(c.config, c.logouts)
+	if err != nil {
+		return err
 	}
 	if d.Generation == c.generation {
 		if c.conflict || snapshot != c.snapshotID {
@@ -340,12 +354,13 @@ func (c *Client) refresh(now time.Time) error {
 		}
 	}
 	for key, session := range c.sessions {
-		if changed[session.Name] {
+		if changed[session.Name] || session.retired(logouts) {
 			delete(c.sessions, key)
 		}
 	}
 	c.rawSnapshotID = key
 	c.members = members
+	c.logouts = logouts
 	c.generation, c.snapshotID, c.asOf, c.expiry, c.conflict = d.Generation, snapshot, d.AsOf, d.ExpiresAt, false
 	return nil
 }
