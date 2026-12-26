@@ -35,6 +35,7 @@ type frame struct {
 	KnownAt        time.Time     `json:"known_at"`
 	Revocations    [2]revocation `json:"revocations"`
 	Pages          []Page        `json:"pages"`
+	Workload       *accessStamp  `json:"workload,omitempty"`
 }
 
 type entry struct {
@@ -52,6 +53,10 @@ type journal struct {
 // contract and clocks independently. All pages in this delivery receive the
 // same local timestamp. The immutable journal stores no supplied decisions.
 func Sync(root *os.Root, contractRaw, deliveryRaw []byte, at, knownAt time.Time) (Report, error) {
+	return syncPages(root, contractRaw, deliveryRaw, at, knownAt, nil)
+}
+
+func syncPages(root *os.Root, contractRaw, deliveryRaw []byte, at, knownAt time.Time, gate *workloadGate) (Report, error) {
 	if root == nil {
 		return Report{}, errors.New("dedicated ingress state directory required")
 	}
@@ -70,13 +75,21 @@ func Sync(root *os.Root, contractRaw, deliveryRaw []byte, at, knownAt time.Time)
 	if err != nil {
 		return Report{}, err
 	}
-	j, err := loadJournal(root)
+	j, err := loadJournal(root, gate != nil)
 	if err != nil {
 		return Report{}, err
+	}
+	if gate != nil {
+		if err := gate.open(root, &j, c); err != nil {
+			return Report{}, err
+		}
 	}
 	next, err := r.nextFrame(j.last)
 	if err != nil {
 		return Report{}, err
+	}
+	if gate != nil && gate.status && (len(d.Pages) != 0 || !next.samePosition(j.last.Frame)) {
+		return Report{}, errWorkloadDenied
 	}
 	retries, err := j.stage(r, &next, d.Pages)
 	if err != nil {
@@ -87,11 +100,10 @@ func Sync(root *os.Root, contractRaw, deliveryRaw []byte, at, knownAt time.Time)
 		return Report{}, err
 	}
 	out.Summary.Duplicates += retries
-	prev := j.last.Frame
-	if len(next.Pages) == 0 && prev.At.Equal(next.At) && prev.KnownAt.Equal(next.KnownAt) && prev.Revocations == next.Revocations {
+	if len(next.Pages) == 0 && next.samePosition(j.last.Frame) {
 		return out, nil
 	}
-	if err := j.publish(root, next); err != nil {
+	if err := j.publish(root, next, gate); err != nil {
 		return Report{}, err
 	}
 	return out, nil
@@ -100,16 +112,12 @@ func Sync(root *os.Root, contractRaw, deliveryRaw []byte, at, knownAt time.Time)
 // The receiver registration cannot be redefined inside a state directory.
 // The sole permitted contract change appends irrevocable withdrawal times.
 func (r receiver) nextFrame(last entry) (frame, error) {
-	c := r.contract
-	c.Grants = slices.Clone(c.Grants)
 	next := frame{Schema: frameSchema, Sequence: last.Frame.Sequence + 1, Previous: last.Digest,
-		At: r.at, KnownAt: r.known, Pages: []Page{}}
-	for i := range c.Grants {
-		w := &c.Grants[i].Window
-		next.Revocations[i] = revocation{RevokedAt: w.RevokedAt.UTC(), KnownAt: w.RevocationKnownAt.UTC()}
-		w.RevokedAt, w.RevocationKnownAt = time.Time{}, time.Time{}
+		At: r.at, KnownAt: r.known, Pages: []Page{}, Workload: last.Frame.Workload}
+	if next.Workload != nil {
+		next.Schema = protectedFrameSchema
 	}
-	digest, err := evidence.HashValue(c)
+	digest, err := r.contract.identity(&next.Revocations)
 	if err != nil {
 		return frame{}, err
 	}
@@ -120,11 +128,30 @@ func (r receiver) nextFrame(last entry) (frame, error) {
 	return next, nil
 }
 
+func (c Contract) identity(withdrawals *[2]revocation) (string, error) {
+	c.Grants = slices.Clone(c.Grants)
+	for i := range c.Grants {
+		w := &c.Grants[i].Window
+		withdrawals[i] = revocation{RevokedAt: w.RevokedAt.UTC(), KnownAt: w.RevocationKnownAt.UTC()}
+		w.RevokedAt, w.RevocationKnownAt = time.Time{}, time.Time{}
+	}
+	return evidence.HashValue(c)
+}
+
+func (f frame) samePosition(prev frame) bool {
+	return prev.At.Equal(f.At) && prev.KnownAt.Equal(f.KnownAt) && prev.Revocations == f.Revocations
+}
+
 func (f frame) follows(last entry) bool {
 	prev := last.Frame
-	if f.Schema != frameSchema || f.Sequence != prev.Sequence+1 || f.Previous != last.Digest ||
-		!evidence.IsHash(f.ContractDigest) || prev.Sequence != 0 && f.ContractDigest != prev.ContractDigest ||
-		f.At.IsZero() || f.At.Before(prev.At) || f.KnownAt.Before(f.At) || f.KnownAt.Before(prev.KnownAt) || f.Pages == nil {
+	if f.Sequence != prev.Sequence+1 || f.Previous != last.Digest || f.Pages == nil ||
+		!evidence.IsHash(f.ContractDigest) || prev.Sequence != 0 && f.ContractDigest != prev.ContractDigest {
+		return false
+	}
+	if f.Schema == accessFrameSchema {
+		return len(f.Pages) == 0 && f.samePosition(prev) && f.Workload.advances(prev.Workload)
+	}
+	if !f.permittedBy(prev) || f.At.IsZero() || f.At.Before(prev.At) || f.KnownAt.Before(f.At) || f.KnownAt.Before(prev.KnownAt) {
 		return false
 	}
 	for i, rev := range f.Revocations {
@@ -176,7 +203,7 @@ func (j *journal) stage(r receiver, next *frame, pages []Page) (int, error) {
 
 func frameName(n int) string { return fmt.Sprintf("ingress-%04d.json", n) }
 
-func loadJournal(root *os.Root) (journal, error) {
+func loadJournal(root *os.Root, protected bool) (journal, error) {
 	j := journal{receipts: []Receipt{}}
 	dir, err := root.Open(".")
 	if err != nil {
@@ -212,6 +239,9 @@ func loadJournal(root *os.Root) (journal, error) {
 		if decode(data, &e) != nil || !e.Frame.follows(j.last) || len(j.receipts)+len(e.Frame.Pages) > maxPages {
 			return journal{}, errors.New("invalid ingress journal sequence")
 		}
+		if (e.Frame.Workload != nil) != protected {
+			return journal{}, errWorkloadDenied
+		}
 		digest, err := evidence.HashValue(e.Frame)
 		if err != nil || digest != e.Digest {
 			return journal{}, errors.New("corrupt ingress journal frame")
@@ -243,7 +273,7 @@ func readFrame(root *os.Root, name string, remaining int) ([]byte, error) {
 
 // As in ingest.Publish, publish by no-overwrite hard link. A process stopping
 // before the link leaves an ignored stage file. A racing writer must retry.
-func (j journal) publish(root *os.Root, next frame) error {
+func (j *journal) publish(root *os.Root, next frame, gate *workloadGate) error {
 	digest, err := evidence.HashValue(next)
 	if err != nil {
 		return err
@@ -252,7 +282,14 @@ func (j journal) publish(root *os.Root, next frame) error {
 	if err != nil {
 		return err
 	}
-	if j.bytes+len(raw) > ingest.MaxInputBytes || next.Sequence > maxFrames {
+	limit, frames := ingest.MaxInputBytes, maxFrames
+	// A protected page can never use the final slot for recording a
+	// subsequent rotation or withdrawal. That slot is metadata-only.
+	if next.Schema == protectedFrameSchema {
+		limit -= authorityReserve
+		frames--
+	}
+	if j.bytes+len(raw) > limit || next.Sequence > frames {
 		return errors.New("ingress journal full, preserve it and replay into a new receiver")
 	}
 	stage := stagePrefix + rand.Text()
@@ -265,8 +302,15 @@ func (j journal) publish(root *os.Root, next frame) error {
 	if err := errors.Join(writeErr, f.Sync(), f.Close()); err != nil {
 		return err
 	}
+	if gate != nil {
+		if err := gate.recheck(); err != nil {
+			return err
+		}
+	}
 	if err := root.Link(stage, frameName(next.Sequence)); err != nil {
 		return fmt.Errorf("ingress journal commit failed, retry from the committed prefix: %w", err)
 	}
+	j.last = entry{Frame: next, Digest: digest}
+	j.bytes += len(raw)
 	return nil
 }
