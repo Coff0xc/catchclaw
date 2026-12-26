@@ -101,6 +101,8 @@ func (s *session) handler(host string) http.Handler {
 			api("POST /api/checks/receipt", manage, s.applyChecks)
 		}
 		api("POST /api/catalog/trace", readCases, s.traceCatalog)
+		api("GET /api/priority/template", manage, s.priorityTemplate)
+		api("GET /api/priority/template/{id}", manage, s.priorityTemplate)
 		api("GET /api/analysis/{module}", readCases, s.getAnalysis)
 		api("GET /api/analysis/regression/pack", evidenceAccess, s.regressionPack)
 		api("GET /api/analysis/{module}/sample", manage, s.analysisExample)

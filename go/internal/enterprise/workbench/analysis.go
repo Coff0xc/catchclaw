@@ -69,6 +69,9 @@ type analysisView struct {
 // Pin each dependency independently, including a missing side of a join.
 func (w snapshot) dependencyRevision(mod module) string {
 	if len(mod.dependsOn) == 0 {
+		if mod.dependsOnCases {
+			return w.priorityRevision()
+		}
 		return ""
 	}
 	if len(mod.dependsOn) == 1 {
@@ -97,6 +100,9 @@ func (w snapshot) analysisView(name string) analysisView {
 	view.Dependency = w.dependencyRevision(modules[name])
 	view.Related = result.related
 	view.CRMPolicy = policyFor(result.report)
+	if name == "priority" && result.report != nil {
+		view.Report = w.priorityReport()
+	}
 	view.Pair = w.analysisPair(name)
 	if name == "catalog" || name == "usage" {
 		view.UsageDeployment = w.usageDeployment()
