@@ -18,7 +18,14 @@ func sampleItem(kind, component, outcome, observation string) Item {
 
 func TestBundleAddSealsAndDeduplicates(t *testing.T) {
 	bundle := NewBundle("demo-agent")
-	added, err := bundle.Add(sampleItem(KindHTTPExchange, "component:web", OutcomeNoViolation, "auth required"))
+	// Capture time participates in the identity. Recreate the same recorded
+	// observation even if sealing or importing crosses a wall-clock second.
+	replay := func() Item {
+		item := sampleItem(KindHTTPExchange, "component:web", OutcomeNoViolation, "auth required")
+		item.CapturedAt = "2026-12-20T12:00:59Z"
+		return item
+	}
+	added, err := bundle.Add(replay())
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
@@ -28,12 +35,30 @@ func TestBundleAddSealsAndDeduplicates(t *testing.T) {
 	if bundle.Items[0].ID == "" {
 		t.Fatal("item was not sealed")
 	}
-	again, err := bundle.Add(sampleItem(KindHTTPExchange, "component:web", OutcomeNoViolation, "auth required"))
+	again, err := bundle.Add(replay())
 	if err != nil {
 		t.Fatalf("Add duplicate: %v", err)
 	}
 	if again != 0 || len(bundle.Items) != 1 {
 		t.Fatalf("duplicate add changed the bundle: added=%d len=%d", again, len(bundle.Items))
+	}
+}
+
+func TestBundleRetainsSeparateCaptureTimes(t *testing.T) {
+	bundle := NewBundle("demo-agent")
+	before := sampleItem(KindHTTPExchange, "component:web", OutcomeNoViolation, "auth required")
+	before.CapturedAt = "2026-12-20T12:00:59Z"
+	after := before
+	after.CapturedAt = "2026-12-20T12:01:00Z"
+	added, err := bundle.Add(before, after)
+	if err != nil || added != 2 || len(bundle.Items) != 2 || bundle.Items[0].ID == bundle.Items[1].ID {
+		t.Fatalf("separate captures must have distinct identities: added=%d err=%v", added, err)
+	}
+	if err := bundle.Seal(); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := bundle.Add(after, before); err != nil || again != 0 || len(bundle.Items) != 2 {
+		t.Fatalf("replaying both captures changed the bundle: added=%d err=%v", again, err)
 	}
 }
 
