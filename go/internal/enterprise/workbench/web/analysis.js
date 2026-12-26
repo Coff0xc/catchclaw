@@ -79,6 +79,7 @@ function analysisHeader(data, title, intro, example, scenarios = [], alternate) 
     file.accept = ".json,application/json";
     file.hidden = true;
     const load = button(strings[lang].sample, () => run(), !report);
+    load.dataset.action = "load-analysis";
     const upload = button(copy("Import JSON", "导入 JSON"), () => file.click(), Boolean(report));
     const extra = alternate && button(alternate.label, () => run(undefined, "alternate"));
     if (extra) extra.dataset.action = "load-alternate";
@@ -94,10 +95,12 @@ function analysisHeader(data, title, intro, example, scenarios = [], alternate) 
             "X-CatchClaw-Dependency": data.dependency_revision || ""}, body: input
         });
         if (!response.ok) throw new Error((await response.text()).trim());
-        await render();
+        if (note.isConnected) await render("analysis");
       } catch (error) {
         note.textContent = strings[lang].invalid + " " + error.message;
         note.className = "notice";
+        note.setAttribute("role","alert");
+        focusOutcome(note);
       } finally { file.value = ""; upload.disabled = load.disabled = false; if (extra) extra.disabled = false; }
     }
     file.onchange = () => { if (file.files.length) run(file.files[0]); };
@@ -113,6 +116,7 @@ function analysisHeader(data, title, intro, example, scenarios = [], alternate) 
     bar.append(choices);
   } else if (!report) source.append(make("p", copy("An operator can load this analysis.", "请由处置人员导入核对材料。")));
   box.append(bar, note);
+  note.dataset.outcome = "analysis";
   if (data.pair && reportViews.has(data.pair.module)) {
     const pair=make("div",undefined,"actions analysis-exercises");
     pair.append(make("strong",copy("Matching source evidence","已核对同一份来源材料")),

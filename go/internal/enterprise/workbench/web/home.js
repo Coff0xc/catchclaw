@@ -39,6 +39,7 @@ function homePage() {
     const r=feedback.guided;
     const box=make("div",undefined,"receipt");
     box.setAttribute("role","status");
+    box.dataset.outcome="import";
     box.append(make("strong",copy("Exercise loaded","已加载演练")),
       make("span",[r.reports+copy(" reports"," 份报告"),r.modules.length+copy(" analyses"," 项核对"),
         r.skipped ? r.skipped+copy(" outside scope"," 份材料超出范围，已跳过") : ""].filter(Boolean).join(" · ")),
@@ -53,7 +54,7 @@ function homePage() {
     const rows = noticeRows(o);
     const list = inboxPanel(rows);
     wrap.append(list.indicators);
-    if (feedback?.error) wrap.append(make("p",feedback.error,"notice"));
+    importReceipt(wrap);
     const columns=make("div",undefined,"overview-columns");
     const side=make("div",undefined,"overview-side");
     if (o.checks) side.append(checkCoverage(o.checks));
@@ -392,7 +393,7 @@ function guidedStart(plans) {
       if (generation===accessGeneration) {
         busy=false;
         if (route) location.hash=route;
-        else render();
+        else render(request===before ? "import" : "");
       }
     }
   }

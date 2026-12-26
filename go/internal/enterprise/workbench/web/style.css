@@ -20,6 +20,12 @@ button, input, select { font: inherit; }
 a { color: var(--accent); text-underline-offset: .22em; }
 button, select { cursor: pointer; }
 :focus-visible { outline: 2px solid #2a7257; outline-offset: 3px; }
+[data-outcome] { scroll-margin-block: 1rem; }
+main:focus-visible { outline-offset: -2px; }
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight; }
+  .badge { border: 1px solid currentColor; }
+}
 .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .skip:focus { background: white; position: absolute; z-index: 3; padding: 8px 14px; }
 .top { background: var(--surface); border-bottom: 1px solid var(--line); }
