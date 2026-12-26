@@ -1,22 +1,53 @@
-# Enterprise AI agent security engineering plan
+# CatchClaw for enterprise AI risk and remediation
 
-[中文主计划](README.md) · [Current product](../../README.md) · [Go implementation](../../go/README.md)
+[中文主计划](README.md) · [Run the workbench](workbench-packages.md) · [Guided shift](guided-shift.md#en) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Acceptance record](platform-acceptance.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
 
-[GitHub roadmap and implementation issues](https://github.com/Coff0xc/catchclaw/issues/28)
+## What a team can check today
 
-[Public Agent API and MCP ingress risk exercise](../../examples/enterprise/perimeter/README.md)
+Start with a gateway change or a supplier advisory. Find the deployment owner, check whether a tool was actually called and follow the evidence to the affected business action. An upgrade, a closed ticket and an independently verified recovery answer different questions.
 
-[Third-party model, MCP and plugin supply-chain exercise](../../examples/enterprise/supply/README.md)
+This is a **local synthetic implementation**. The standalone workbench, offline CLI and independent receiver use registered inputs. Keep customer records, credentials and production connections out of the exercises. The [operator guide](../../examples/enterprise/workbench/README.md) covers import, state retention and repair history. **Load sample** opens 10 reports and 14 cases by default. The example access policy limits it to 9 reports and 13 cases, excluding another tenant’s refund.
 
-**Planning baseline**　[b6313cf](https://github.com/Coff0xc/catchclaw/tree/b6313cf1a1154eba88572062a5abbf28b21a1d30), 2026-12-22. This is the English overview of the forward plan. The detailed engineering documents are in Chinese. Dates, languages, capacity targets and integrations are proposals. Consult the implementation and release notes for shipped support.
+| Task | Reproducible result | Limit |
+| --- | --- | --- |
+| [Schedule a check](dispatch.md) | A running local service dispatches checks with the browser closed. Five entries yield two risks, two expected outcomes and one gap. A separate lead joins the next round after confirmation. | The receiver and evidence are simulated. Due times still pass while the service is down. Processing resumes on restart with persistent state. |
+| [Triage one advisory](advisory-operations.md) | Distinguish rollback, a previously affected version that needs a fresh check before upgrade, and a version that was never confirmed. Each deployment retains its own history, next step and owner. | A ticket cannot prove that a fix took effect. |
+| [Check dependencies](access-review.md) | Follow the direction and timing of a configured relationship, an observed call, a transfer and an independent business outcome. | Common dependencies cannot establish causality. |
+| [Replay a refund](refund-review.md) and [inspect both timelines](refund-timeline.md#en) | Distinguish duplicate tool activity, distinct settlements, a reversal and a late revocation. | An absent ledger leaves the amount unknown. |
+| [Compare workflows](evaluation-calibration.md) | Check family counts and failures per business task and language before comparing two sets of decisions. | No real model or human performance is measured. |
+| [Review offline](profile-review.md) | The receiver checks the grant, signed originals and independently pinned policy. | A signature on its own cannot replace missing source evidence. |
 
-## Product outcome
+### Follow a case through a shift
 
-Help security and business teams identify agents, understand what they are allowed to do and what actually happened, prepare a scoped fix, and verify that legitimate work still succeeds. Keep the current local Go acceptance engine available for release reviews. Use it to verify remediation after changes to permissions, tools, data or models, including changes made outside a release.
+Start with the [seven-step guided shift](guided-shift.md#en) in an empty workspace. The full sample already includes later reviews. Keep it in a separate session.
 
-The [first pilot](crm-pilot.md) covers two read-only agents and one after-sales agent using a shared CRM connector. Removing all update permissions would break approved after-sales work. The proposed product groups the two excessive grants into one case, previews separate bindings, checks the effective deployment and tests both permitted and prohibited operations. A missing observation keeps the case open. An exception expires. A later regression reopens the case without erasing prior evidence.
+- Follow a [source receipt to its task](check-navigation.md). [Escalation and expiry](current-receipt.md) have different deadlines. A [late observation](dispatch-late.md) belongs to its original task. [Registering an extra entry](claimed-gateway.md) changes the denominator before it can prove compliance.
+- Confirm the [designated recipient](owner-receipt.md) and the [exact evidence received](evidence-delivery.md). A [change in the required action](advisory-delivery.md) needs a fresh receipt. [Reopening a case](current-round.md) leaves its previous assignment in history.
+- Distinguish a [withdrawn notice](advisory-status.md), a [monitored version and an unmatched deployment](advisory-coverage.md). [Check the three ticket bindings](ticket-workspace.md) and [follow actual calls](case-continuity.md) separately. A business receipt proves a different fact from a ticket receipt.
+- Reconcile [local task takeover](dispatch-failover.md) before retries. For a stopped workspace, [preview the expected backlog](recovery-preview.md) before restoring to a new directory. The external receiver has its own records.
 
-## Work sequence
+After the last step, choose [Check business outcomes](shift-impact.md#en). Two cases refer to the same two calls. The ledger shows two completions and the recipient confirms one delivery. A second agent has permission and no observed call. [Closing the summary](shift-brief.md#en) refreshes the saved step.
+
+### Investigate a payment
+
+In a separate empty session, open **Checks → Targets and source windows → Include and run now**. The [Refund ledger](combined-checks.md#en) shows EUR 90 and EUR 85 posted against an approval of EUR 160 for `PAY-421`. Route EUR 15 to the payments team for reconciliation. A [permission mismatch](inspection.md) belongs to another deployment. The two observations alone cannot establish a cause or a loss.
+
+The [combined schedule](inspection-schedule.md) maintains five additional handoffs. Four remain after an upgrade. Five are current after rollback. [Overview and triage](inspection-triage.md) lead to their evidence separately from the ingress count.
+
+- [Compare selected files without importing](import-receipts.md#en) after a lost response. [Conflicting receipts](source-retry.md) keep the decision pending.
+- Find the [current deployment](deployment-search.md), check [new owners](current-owner.md), [validate summaries before copying](brief-freshness.md) and return to the [selected historical report](history-navigation.md).
+- Before restoring, compare local progress with the [independent receiver](recovery-delivery.md).
+
+## Delivery order
+
+1. **P0** covers local checks, ownership review for leads first seen outside the inventory, bilingual handoffs and reproducible packages. A new operator still has to complete both onboarding exercises independently.
+2. **P1** requires one authorized tenant, two teams, inventory, gateway and external observation records, and two independently labeled rounds. [The CRM pilot](crm-pilot.md) separately requires authorized independent exports, at least 20 real paired changes, effort records and 30 days of follow-up after closure under [#43](https://github.com/Coff0xc/catchclaw/issues/43).
+3. **P2** links behavior to business effects. Validate the synthetic joins against tenant-specific stable identifiers, revocations and late corrections before making claims about cross-platform coverage.
+4. **P3** depends on actual identity, ticket delivery and regional operations. Local failure drills leave customer sign-off pending.
+
+[The capability audit](capability-audit.md) separates deterministic exercises, partial integrations and gaps. [The initial baseline](https://github.com/Coff0xc/catchclaw/tree/b6313cf1a1154eba88572062a5abbf28b21a1d30) and the work packages below explain the original engineering estimates. Fifteen were completed, fourteen deferred, and one awaits field verification.
+
+## Original engineering estimates
 
 | Stage | Proposed window | Evidence required to advance |
 |---|---|---|
@@ -27,14 +58,18 @@ The [first pilot](crm-pilot.md) covers two read-only agents and one after-sales 
 | [S4](delivery.md#s4) | Months 4–6 | Evidence for software supply chains, delegated tasks, multilingual behavior and costs. One reversible action may proceed through a customer-approved execution system after recovery drills |
 | [S5](delivery.md#s5) | Months 7–12 | Regional operating limits, customer handover, governance reviews, full versus incremental verification and optional advisory AI |
 
-The first implementation task is [W01](delivery.md#w01). Restore the quality checks and separate the imported evidence examples from controlled local evaluation. Preserve the trust downgrade for unsigned input. Leave existing CLI and SDK behavior compatible as new capabilities become available.
+[W01](delivery.md#w01) established the separation between imported evidence and controlled local evaluation. The legacy CLI and SDK remain compatibility targets.
 
 ## Engineering boundaries
 
-- [Architecture](architecture.md) describes how the current collectors, artifact store, acceptance packages and signing workflow connect to a separate asset ledger, risk cases, change plans and verification records.
-- [Capability decisions](capabilities.md) assign 78 work items to internal development, independent behavioral reimplementation, format compatibility, integration or testing. [Upstream references](upstreams.md) identify 45 projects and the files consulted. No outside implementation is bundled by this plan.
+- [Architecture](architecture.en.md) describes how the current collectors, artifact store, acceptance packages and signing workflow connect to a separate asset ledger, risk cases, change plans and verification records.
+- [Capability decisions](capabilities.md) assign 78 work items to internal development, independent behavioral reimplementation, format compatibility, integration or testing. [Upstream references](upstreams.md) identify 45 projects and the files consulted. The register distinguishes direct library use, format contracts and designs implemented independently.
 - [Risk and remediation coverage](risks.md) assigns 48 candidate scenarios across 16 domains to an initial work package. Unknown scope, incomplete telemetry, policy exceptions and confirmed failures remain distinct.
 - [Enterprise requirements](global-requirements.md) define ten admission criteria covering data location, offline installation, retention, federation, access separation, audit, APIs, controlled changes, continuity and governance reviews.
+
+See the [historical query baseline](historical-query-acceptance.md), [visibility intervals](refund-visibility.md), [duplicate deliveries](refund-redelivery.md) and [current query timing](refund-query-phases.md) before comparing deployments. [Evidence citations and unknown amounts](refund-citations.md) explain the earlier-reader limit. The 100 ms P95 target on a fresh million-event copy with 20 readers remains open in [#80](https://github.com/Coff0xc/catchclaw/issues/80).
+
+For [ordered batch reads](refund-batch.md), include initialization, preparation and final output. Compare the [many-batch case](refund-operator-wait.md), [latency beyond the first worker calls](refund-query-residual.md) and [million-event command measurements](refund-batch-wait.md). The workbench records [concurrent reads](workbench-scale.md), [paging and filtering](workbench-browser-scale.md) and [first visit and return](workbench-startup.md) separately.
 
 ## International delivery
 
@@ -44,4 +79,4 @@ A locale does not authorize data movement. Keep evidence, credentials, processin
 
 ## Success measures
 
-Track verified fixes by root cause, time to independent confirmation, affected deployments, remaining blind spots, business regressions and recurrence. Compare against the customer's current workflow on pre-labelled changes. The initial target is a 30% reduction in median handling time with zero missed critical cases or incorrect closures in the labelled set. The targets are pilot criteria. Field measurements are pending.
+Track verified fixes by root cause, time to independent confirmation, affected deployments, remaining blind spots, business regressions and recurrence. Compare against the customer's current workflow on pre-labelled changes. For the CRM trial the targets include a 30% reduction in median elapsed time, a 50% reduction in median investigation and review effort, and no missed critical cases, unverified approvals, incorrect closures or severe business regressions in the labelled set. The targets are pilot criteria. Field measurements are pending.

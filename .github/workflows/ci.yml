@@ -129,6 +129,10 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
+      - name: Cross-check capability claims, sources and named tests
+        working-directory: .
+        run: node scripts/verify-capability-audit.mjs --self-test
+
       - name: Check upgrade and rollback with the original workbench baseline
         working-directory: .
         run: |

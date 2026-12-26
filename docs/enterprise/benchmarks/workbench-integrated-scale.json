@@ -1,0 +1,1164 @@
+{
+  "node": "v24.19.0",
+  "browser": "Chrome/159.0.8154.113",
+  "cases": {
+    "scaleList": "paged",
+    "scale": [
+      {
+        "deployments": 10,
+        "reports": 1,
+        "bytes": 14531,
+        "cases": 10,
+        "events": 10,
+        "lang": "en",
+        "width": 1440,
+        "pages": 1,
+        "ms": {
+          "setup": 242.58,
+          "navigate": 5226.92,
+          "import": 231.4,
+          "firstDetail": 47.4,
+          "refresh": 31.4,
+          "list": 31.1,
+          "filter": 31.1,
+          "targetDetail": 47.4
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 1,
+        "bytes": 14531,
+        "cases": 10,
+        "events": 10,
+        "lang": "en",
+        "width": 390,
+        "pages": 1,
+        "ms": {
+          "setup": 75.6,
+          "navigate": 247.02,
+          "import": 28.4,
+          "firstDetail": 29.3,
+          "refresh": 31.7,
+          "list": 29.5,
+          "filter": 30.5,
+          "targetDetail": 31.3
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 1,
+        "bytes": 14531,
+        "cases": 10,
+        "events": 10,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 1,
+        "ms": {
+          "setup": 74.88,
+          "navigate": 277.96,
+          "import": 79,
+          "firstDetail": 53.7,
+          "refresh": 31.2,
+          "list": 28.3,
+          "filter": 29.2,
+          "targetDetail": 48.8
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 1,
+        "bytes": 14531,
+        "cases": 10,
+        "events": 10,
+        "lang": "zh",
+        "width": 390,
+        "pages": 1,
+        "ms": {
+          "setup": 72.88,
+          "navigate": 171.28,
+          "import": 40.1,
+          "firstDetail": 45,
+          "refresh": 29.7,
+          "list": 29.7,
+          "filter": 29.8,
+          "targetDetail": 46.8
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 3,
+        "bytes": 43593,
+        "cases": 10,
+        "events": 30,
+        "lang": "en",
+        "width": 1440,
+        "pages": 1,
+        "ms": {
+          "setup": 87.37,
+          "navigate": 282.54,
+          "import": 53.4,
+          "firstDetail": 44.7,
+          "refresh": 32.5,
+          "list": 46.4,
+          "filter": 27.9,
+          "targetDetail": 44.6,
+          "history": 41.9
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 3,
+        "bytes": 43593,
+        "cases": 10,
+        "events": 30,
+        "lang": "en",
+        "width": 390,
+        "pages": 1,
+        "ms": {
+          "setup": 76.61,
+          "navigate": 342.71,
+          "import": 64.5,
+          "firstDetail": 41.6,
+          "refresh": 29.9,
+          "list": 36.2,
+          "filter": 26.6,
+          "targetDetail": 47.2,
+          "history": 56.3
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 3,
+        "bytes": 43593,
+        "cases": 10,
+        "events": 30,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 1,
+        "ms": {
+          "setup": 76.87,
+          "navigate": 265.74,
+          "import": 43.8,
+          "firstDetail": 47.4,
+          "refresh": 31.2,
+          "list": 29.2,
+          "filter": 25.9,
+          "targetDetail": 46.7,
+          "history": 43.8
+        }
+      },
+      {
+        "deployments": 10,
+        "reports": 3,
+        "bytes": 43593,
+        "cases": 10,
+        "events": 30,
+        "lang": "zh",
+        "width": 390,
+        "pages": 1,
+        "ms": {
+          "setup": 81.3,
+          "navigate": 350.74,
+          "import": 48.6,
+          "firstDetail": 60.1,
+          "refresh": 26.8,
+          "list": 43.6,
+          "filter": 30.3,
+          "targetDetail": 47,
+          "history": 58.9
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 1,
+        "bytes": 137993,
+        "cases": 100,
+        "events": 100,
+        "lang": "en",
+        "width": 1440,
+        "pages": 2,
+        "ms": {
+          "setup": 156.56,
+          "navigate": 338.23,
+          "import": 91.5,
+          "firstDetail": 56.5,
+          "refresh": 29,
+          "list": 43.1,
+          "filter": 30.4,
+          "targetDetail": 45.9
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 1,
+        "bytes": 137993,
+        "cases": 100,
+        "events": 100,
+        "lang": "en",
+        "width": 390,
+        "pages": 2,
+        "ms": {
+          "setup": 74.15,
+          "navigate": 331.42,
+          "import": 78.2,
+          "firstDetail": 43.9,
+          "refresh": 29,
+          "list": 42.8,
+          "filter": 29.8,
+          "targetDetail": 44.3
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 1,
+        "bytes": 137993,
+        "cases": 100,
+        "events": 100,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 2,
+        "ms": {
+          "setup": 87.16,
+          "navigate": 268.72,
+          "import": 67.6,
+          "firstDetail": 44.1,
+          "refresh": 44.1,
+          "list": 43.5,
+          "filter": 28,
+          "targetDetail": 56.9
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 1,
+        "bytes": 137993,
+        "cases": 100,
+        "events": 100,
+        "lang": "zh",
+        "width": 390,
+        "pages": 2,
+        "ms": {
+          "setup": 155.53,
+          "navigate": 356.25,
+          "import": 112.7,
+          "firstDetail": 57,
+          "refresh": 30.3,
+          "list": 45.3,
+          "filter": 29.8,
+          "targetDetail": 46.8
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 3,
+        "bytes": 413979,
+        "cases": 100,
+        "events": 300,
+        "lang": "en",
+        "width": 1440,
+        "pages": 2,
+        "ms": {
+          "setup": 169.19,
+          "navigate": 266.17,
+          "import": 142.3,
+          "firstDetail": 58.5,
+          "refresh": 38.2,
+          "list": 45.8,
+          "filter": 16.4,
+          "targetDetail": 44.3,
+          "history": 51
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 3,
+        "bytes": 413979,
+        "cases": 100,
+        "events": 300,
+        "lang": "en",
+        "width": 390,
+        "pages": 2,
+        "ms": {
+          "setup": 150.56,
+          "navigate": 358.25,
+          "import": 183.7,
+          "firstDetail": 50.7,
+          "refresh": 29.9,
+          "list": 44.5,
+          "filter": 26.6,
+          "targetDetail": 47.8,
+          "history": 37.1
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 3,
+        "bytes": 413979,
+        "cases": 100,
+        "events": 300,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 2,
+        "ms": {
+          "setup": 74.82,
+          "navigate": 447.99,
+          "import": 228.8,
+          "firstDetail": 71.3,
+          "refresh": 42.8,
+          "list": 47.3,
+          "filter": 24.8,
+          "targetDetail": 54.3,
+          "history": 56.4
+        }
+      },
+      {
+        "deployments": 100,
+        "reports": 3,
+        "bytes": 413979,
+        "cases": 100,
+        "events": 300,
+        "lang": "zh",
+        "width": 390,
+        "pages": 2,
+        "ms": {
+          "setup": 230.84,
+          "navigate": 345.59,
+          "import": 150.7,
+          "firstDetail": 52.5,
+          "refresh": 29.3,
+          "list": 44.1,
+          "filter": 28.1,
+          "targetDetail": 45.5,
+          "history": 54.6
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 1,
+        "bytes": 686713,
+        "cases": 500,
+        "events": 500,
+        "lang": "en",
+        "width": 1440,
+        "pages": 10,
+        "ms": {
+          "setup": 160.43,
+          "navigate": 355.13,
+          "import": 238.5,
+          "firstDetail": 53.3,
+          "refresh": 31.6,
+          "list": 43.3,
+          "filter": 27.3,
+          "targetDetail": 46.4
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 1,
+        "bytes": 686713,
+        "cases": 500,
+        "events": 500,
+        "lang": "en",
+        "width": 390,
+        "pages": 10,
+        "ms": {
+          "setup": 83.98,
+          "navigate": 265.47,
+          "import": 169.3,
+          "firstDetail": 65.8,
+          "refresh": 31.5,
+          "list": 59.5,
+          "filter": 29.3,
+          "targetDetail": 47.2
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 1,
+        "bytes": 686713,
+        "cases": 500,
+        "events": 500,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 10,
+        "ms": {
+          "setup": 78.27,
+          "navigate": 342.83,
+          "import": 315.3,
+          "firstDetail": 50,
+          "refresh": 30.2,
+          "list": 31.3,
+          "filter": 29.9,
+          "targetDetail": 48.6
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 1,
+        "bytes": 686713,
+        "cases": 500,
+        "events": 500,
+        "lang": "zh",
+        "width": 390,
+        "pages": 10,
+        "ms": {
+          "setup": 75.01,
+          "navigate": 250.89,
+          "import": 138.4,
+          "firstDetail": 56.4,
+          "refresh": 46.6,
+          "list": 44.7,
+          "filter": 29.5,
+          "targetDetail": 47.8
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 3,
+        "bytes": 2060139,
+        "cases": 500,
+        "events": 1500,
+        "lang": "en",
+        "width": 1440,
+        "pages": 10,
+        "ms": {
+          "setup": 75.07,
+          "navigate": 174.86,
+          "import": 269.7,
+          "firstDetail": 55.1,
+          "refresh": 29.7,
+          "list": 30.8,
+          "filter": 29.6,
+          "targetDetail": 48.2,
+          "history": 45.8
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 3,
+        "bytes": 2060139,
+        "cases": 500,
+        "events": 1500,
+        "lang": "en",
+        "width": 390,
+        "pages": 10,
+        "ms": {
+          "setup": 77.42,
+          "navigate": 190.23,
+          "import": 276,
+          "firstDetail": 40.9,
+          "refresh": 30.8,
+          "list": 29.1,
+          "filter": 31.4,
+          "targetDetail": 30.9,
+          "history": 28.9
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 3,
+        "bytes": 2060139,
+        "cases": 500,
+        "events": 1500,
+        "lang": "zh",
+        "width": 1440,
+        "pages": 10,
+        "ms": {
+          "setup": 80.63,
+          "navigate": 247.26,
+          "import": 268.3,
+          "firstDetail": 39.9,
+          "refresh": 30.2,
+          "list": 35.3,
+          "filter": 29.7,
+          "targetDetail": 48.3,
+          "history": 44.2
+        }
+      },
+      {
+        "deployments": 500,
+        "reports": 3,
+        "bytes": 2060139,
+        "cases": 500,
+        "events": 1500,
+        "lang": "zh",
+        "width": 390,
+        "pages": 10,
+        "ms": {
+          "setup": 75.72,
+          "navigate": 171.62,
+          "import": 223.2,
+          "firstDetail": 43.2,
+          "refresh": 31.3,
+          "list": 30.2,
+          "filter": 31,
+          "targetDetail": 31.4,
+          "history": 44
+        }
+      }
+    ]
+  },
+  "layouts": [
+    {
+      "name": "scale-10x1-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x1-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x1-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x1-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x1-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x1-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x1-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-10x3-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-10x3-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x1-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x1-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-100x3-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-100x3-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x1-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x1-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-home",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x3-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x3-detail",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "find-scale-0493-cases",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "find-scale-0493-triage",
+      "lang": "en",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "scale-500x3-home",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-detail",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "find-scale-0493-cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "find-scale-0493-triage",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-home",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x3-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "scale-500x3-detail",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1425,
+      "documentWidth": 1425,
+      "bodyWidth": 1425
+    },
+    {
+      "name": "find-scale-0493-cases",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "find-scale-0493-triage",
+      "lang": "zh",
+      "viewport": 1440,
+      "clientWidth": 1440,
+      "documentWidth": 1440,
+      "bodyWidth": 1440
+    },
+    {
+      "name": "scale-500x3-home",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "scale-500x3-detail",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "find-scale-0493-cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "find-scale-0493-triage",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    }
+  ],
+  "renderChecks": 584,
+  "workload": {
+    "uiConcurrency": 1,
+    "foregroundTabs": 1,
+    "source": "synthetic",
+    "host": "loopback"
+  },
+  "errors": [],
+  "milliseconds": {
+    "browserLaunch": {
+      "n": 1,
+      "p50": 579.93,
+      "p95": 579.93,
+      "p99": 579.93,
+      "max": 579.93,
+      "samples": [
+        579.93
+      ]
+    }
+  },
+  "status": "passed"
+}

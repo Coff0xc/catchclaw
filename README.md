@@ -1,497 +1,96 @@
 # CatchClaw
 
-**Find risks in the AI agents your company runs, see what was affected, and verify that a fix worked.**
+**Find out which AI deployments need a fix, who owns them and whether the fix held.**
 
-CatchClaw brings approvals, runtime records, gateway settings and vendor notices into the same review. A security reviewer can see why a risk was raised. A platform owner can see which deployment needs attention. A business owner can see whether the legitimate workflow still works after the change.
+One MCP service, three deployments, one advisory. The support team has upgraded its copy. A second team is still running the affected version. Nobody can confirm the third version. Would you close the ticket?
 
-[简体中文](README.zh-Hans.md) · [Product roadmap](https://github.com/Coff0xc/catchclaw/issues/28) · [Enterprise engineering plan](docs/enterprise/README.en.md)
+CatchClaw keeps a case for each deployment. Review the running version and business checks, assign the remaining work and see which case reopens after a rollback. When a tool call is in dispute, follow its authorization, execution record and independent business receipt.
+
+[简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
+
+[Start the workbench](docs/enterprise/workbench-packages.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+
+![Synthetic case inbox with owners, missing evidence and reopened cases](examples/enterprise/workbench/overview-en.png)
 
 ## Start with a case
 
-A shared MCP service has a vendor advisory. Two company deployments are running the affected release. One team upgrades and passes the business check. The other deployment remains on the affected release. If the upgraded deployment rolls back, CatchClaw reopens its original case with the earlier evidence attached.
+1. Pick a successful [Workbench packages build](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml) from a trusted commit. Select your Windows, macOS or Linux ZIP and the separate `SHA256SUMS` from that run. [Verify and extract the entire folder](docs/enterprise/workbench-packages.md). These unsigned CI artifacts are retained for seven days.
+2. Run **Start-CatchClaw** and keep the terminal running. On Linux, use `./Start-CatchClaw.sh` in the extracted folder. The workbench opens on your computer. If needed, copy the local URL from the terminal.
+3. On a fresh **Overview**, choose **Guided shift → Start exercise → Run check**. Four of the five registered entries have enough evidence for a decision. Open `support-mcp`, return to the exercise and select **Verify repair**, then **Run follow-up**. The same case reopens when the gateway rolls back.
+4. Continue with **Confirm ownership** and **Load advisory**. Check the three owners of `DEMO-MCP-01` before **Verify upgrade** and **Load rollback**. Only `mcp-live` reopens. For `mcp-secondary`, confirm whether the last affected version is still running before upgrading. `mcp-unknown` has no confirmed version. [Follow all seven steps](docs/enterprise/guided-shift.md#en).
 
-Open the [browser case viewer file](examples/enterprise/workbench/demo.html) on GitHub, choose **Download raw file**, then open the downloaded HTML file to explore this case and two others. The viewer works offline with the included sample data.
+**Already have the full sample?** **Load sample** opens 14 recorded cases with their later outcomes. Choose **Open support-mcp** for its verification history. Start another empty session for a step-by-step exercise. [MCP cases and Shared service](docs/enterprise/guided-exercise.md) trace actual calls and business effects. You can also [import your own synthetic Go reports](examples/enterprise/workbench/README.md).
 
-From the repository’s `go` directory run `go run . risk workbench` and open the printed local URL. Choose **Load sample**, then **Open support-mcp** to see why a repair didn't hold. You can also [import Go reports](examples/enterprise/workbench/README.md) to update cases immediately.
+<details>
+<summary>Run from source or open the static viewer</summary>
 
-| Question | What you can see today |
+From the repository root with the Go version in [go.mod](go/go.mod) or later, run
+
+```sh
+go -C go run ./cmd/catchclaw-workbench --open
+```
+
+The default session is local and in memory. The optional [T-17 timeline](docs/enterprise/refund-timeline.md#en) uses two temporary stores for synthetic events and removes them on return. Stop with Ctrl+C. For retained work use an [access policy and a protected local state directory](docs/enterprise/local-workspace.md). Existing `catchclaw risk workbench` and read-only `--reports` workflows remain available.
+
+For a quick preview, download the [single HTML case viewer](examples/enterprise/workbench/demo.html) and open the file locally. The viewer contains three recorded examples. Interactive verification, imports and scheduling run in the Go workbench.
+
+</details>
+
+## What can you investigate?
+
+| Question | Evidence to look for |
 |---|---|
-| Did the agent do more than it was approved to do? | Trace a refund from approval and tool calls to the ledger. The sample shows two ¥60 refunds under a ¥100 approval. [Refund example](examples/enterprise/behavior/README.md) |
-| Is an agent API or MCP service exposed to the internet? | Compare the asset register, gateway configuration and an independent outside observation. [Public ingress example](examples/enterprise/perimeter/README.md) |
-| Which deployed models, MCP services or plugins are affected by a vendor notice? | Match the actual release to the notice, see the affected deployments and review an upgrade. [Supply-chain example](examples/enterprise/supply/README.md) |
+| Did a gateway change expose an AI service? | Compare the asset register, effective gateway revision and independent observation. [Run scheduled checks, claim an unregistered lead and follow a recurrence](docs/enterprise/dispatch.md). |
+| Which teams need to upgrade? | Use [advisories](docs/enterprise/advisory-operations.md) to separate affected, verified and unknown versions. [Reconcile the ticket](docs/enterprise/ticket-workspace.md) with each deployment. |
+| Did an agent exceed its authority? | [Replay a ¥100 approval and two ¥60 refunds](docs/enterprise/refund-review.md). Check [delegation](docs/enterprise/delegation.md), actual settlement and late revocation. |
+| Was information delivered outside the approved scope? | Follow the [knowledge access and delivery receipts](docs/enterprise/knowledge.md) after revocation. A [separate MCP example](docs/enterprise/case-impact.md) distinguishes a configured route from an observed transfer. |
+| What changed with this tool or model? | Trace [tool changes](docs/enterprise/toolchange.md) to affected tasks, inspect [model provenance](docs/enterprise/provenance.md) and check [individual evaluation assertions](docs/enterprise/promptfoo-assertions.md). |
+| Who received the evidence? | Check [who signed for the current evidence](docs/enterprise/evidence-delivery.md) and [which action changed](docs/enterprise/advisory-delivery.md). A personal read and an acceptance of work each leave the receipt pending. |
+| Should we change a CRM permission? | Compare [the proposed change with the effective bindings](docs/enterprise/remediation-check.md), then [review the references behind a candidate](docs/enterprise/repair-drafts.md). |
+| Did the workflow save staff time? | Check the [paired handoff exercise](docs/enterprise/handoff.md). It includes rework, missing receipts and setup effort. The numbers are synthetic. |
 
-The report shows its evidence. Missing evidence keeps the result pending. A repair recommendation requires a fresh readback and the relevant business checks.
+### Scope of this build
 
-On **support-mcp**, choose **Verify the repair**, then **Verify with follow-up**. The Go verifier checks the original synthetic exports at each cutoff. Open earlier runs to compare the repair and the rollback while the current case status stays visible. A live pilot requires customer authorization and source exports. Release reviewers can also use the [AI security acceptance workflow](#ai-security-acceptance).
+The English and Simplified Chinese workbench runs locally with a Go decision engine. Its exercises use synthetic data. A background process can schedule checks against configured synthetic sources while the browser is closed. Closing a ticket cannot establish a fix. The workbench does not modify customer deployments or authorize live collection.
 
-[License](LICENSE) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml)
+Real trials require named tenant approval and independent records. [Customer pilot #43](https://github.com/Coff0xc/catchclaw/issues/43) and [million-event performance #80](https://github.com/Coff0xc/catchclaw/issues/80) have separate criteria. The [capability audit](docs/enterprise/capability-audit.md) distinguishes tested scenarios, partial support and gaps.
+
+[Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 
 ## AI security acceptance
 
-For release reviews, CatchClaw combines the system inventory, security claims,
-test reports and local checks into a decision that another reviewer can verify
-offline. Teams can import results from their existing security and evaluation tools.
+A release reviewer can compare a component inventory, a policy and imported evaluations with a local recomputation. Each claim has two results. One says how strongly the evidence supports the conclusion. The other says whether the control was satisfied. An unsupported claim stays visible. A verified violation rejects the release.
 
-The release workflow is AI-BOM + Assurance Overlay + policy → evidence bundle
-→ claim receipts → signed Acceptance Profile → drift and challenge gate. Each
-claim has two independent results: evidence strength (verified, supported,
-missing, or conflicted) and security state (satisfied, violated, unknown, or
-constrained). Missing evidence never becomes a pass, and a verified violation
-always rejects the release.
-
-    catchclaw accept init --bom examples/acceptance/bom.cdx.json --overlay examples/acceptance/overlay.yaml --policy examples/acceptance/policy-statistical.yaml --out plan.json
-    catchclaw accept run --plan plan.json --reports examples/acceptance/evidence/statistical.bundle.json --out profile.json
-    catchclaw accept keygen --private release-key.pem --public release-key.pub.pem
-    catchclaw accept sign profile.json --key release-key.pem
-    catchclaw accept verify profile.json --trust release-key.pub.pem
-    catchclaw accept gate profile.json --trust release-key.pub.pem
-
-This walkthrough uses synthetic evidence and a policy that accepts conditional
-claim receipts. The example guide also covers strict decisions and local
-configuration evaluation. See [acceptance examples](examples/acceptance/README.md).
-
-Existing scans, Nuclei, OOB, skillscan and producer reports remain evidence collectors.
-use accept seal to normalize reports or import them directly with accept run.
-The acceptance importer also reads [PyRIT adversarial benchmark exports](https://github.com/microsoft/PyRIT/blob/main/build_scripts/export_adversarial_benchmark_result.py)
-and AI-Infra-Guard Agent Scan agent-security-report@1 JSON. PyRIT attack
-outcomes remain inconclusive until a claim binds their meaning to a scorer;
-AI-Infra-Guard MCP Scan reports use the existing SARIF 2.1.0 importer. This
-integration is **Based on Tencent Zhuque Lab AI-Infra-Guard** ([upstream](https://github.com/Tencent/AI-Infra-Guard)).
-
-## Evidence collection capabilities
-
-CatchClaw is a **single-binary assessment toolkit** for self-hosted AI infrastructure: chat UIs, agent platforms, inference servers, vector databases, and MLOps consoles.
-
-On an authorized target it can:
-
-1. **Find** the service (port scan + keyword fingerprint across 26 profiles).
-2. **Probe** known-bad paths, default credentials, unauthenticated APIs, and CVE-shaped HTTP checks.
-3. **Chain** multi-stage attacks that pass stolen tokens and IDs between steps.
-4. **Report** JSON / HTML / Markdown plus an optional Mermaid attack graph.
-5. **Hand off** the same engine to Nuclei templates, Shodan/FOFA/Hunter, or an MCP-connected assistant.
-
-Findings are **confidence-tiered**: `confirmed` findings carry reproducible evidence (differential responses, verified canaries, OOB callbacks), while `signal` findings are heuristic hits that still need manual reproduction. Risk scoring counts confirmed findings at full value and signals at 60%, capped at 100. Supply-chain inspection of local skill/plugin packages is available offline through `skillscan`.
-
----
+The [acceptance walkthrough](examples/acceptance/README.md) uses the full CLI. The standalone workbench ZIP contains only the workbench. To check a signed bundle without a running service, use [offline review](docs/enterprise/profile-review.md). A [limited disclosure copy](docs/enterprise/review-copy.md) identifies which checks a recipient can repeat.
 
 ## Architecture
 
-The acceptance core compiles policies into claims, verifies evidence envelopes and emits signed profiles. The existing module registry and protocol probes sit underneath as evidence collectors, leaving release decisions deterministic and independent of scanner implementation details.
-
-<p align="center">
-  <img src="docs/figures/fig1-architecture.svg" alt="Figure 1. CatchClaw system architecture" width="100%">
-</p>
-<p align="center"><sub><b>Figure 1.</b> Existing assessment collector architecture used by the v7.4 acceptance workflow.</sub></p>
-
-<p align="center">
-  <img src="docs/figures/fig2-methodology.svg" alt="Figure 2. Assessment methodology" width="100%">
-</p>
-<p align="center"><sub><b>Figure 2.</b> Authorized assessment pipeline. Stage 0 is written authorization.</sub></p>
-
-<p align="center">
-  <img src="docs/figures/fig3-dag.svg" alt="Figure 3. DAG execution model" width="100%">
-</p>
-<p align="center"><sub><b>Figure 3.</b> ATT&amp;CK-shaped DAG. 82 explicit edges; remaining modules run unconstrained.</sub></p>
-
----
-
-## Features
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### Assessment engine
-
-- **408 registered modules** — 101 handwritten exploits, 264 HTTP checks, 43 chains (`catchclaw list`)
-- **ATT&CK-style phases** — Recon → Initial Access → Credential Access → Execution → Persistence → PrivEsc → Lateral → Exfil
-- **DAG orchestration** — Kahn topological levels, goroutine workers, concurrency semaphore
-- **63 wired dependency edges** across 82 defined nodes — remaining modules run as independent nodes
-- **Dry-run** — print the plan without firing the full probe set
-- **Profiles** — `quick` / `stealth` / `full` from YAML/TOML/JSON config
-- **Confidence-aware scoring** — `confirmed` vs `signal`, module-level dedup, 100-point cap
-- **Baseline diff** — save snapshots, report new / resolved / unchanged / escalated findings
-- **CI gate** — `--fail-on` exits with code 2 on severity, confirmed, new, escalated, or any finding
-- **Runtime plugins** — declarative YAML/JSON checks and chains via `--plugins` / `CATCHCLAW_PLUGINS`
-
-</td>
-<td width="50%" valign="top">
-
-### Coverage
-
-- **26 platform profiles** — endpoints, capabilities, fingerprint markers
-- **Chat / agents** — Open-WebUI, Dify, FastGPT, LobeChat, LibreChat, NextChat, AnythingLLM, Flowise, RagFlow, Langflow
-- **Inference** — Ollama, vLLM, LocalAI, Xinference, LiteLLM
-- **MLOps / UI** — Ray, MLflow, Gradio, ComfyUI, DB-GPT, Jupyter
-- **Vector DBs** — ChromaDB, Qdrant, Weaviate, Milvus
-- **CVE-shaped checks** — 2023–2026 IDs in probes, HTTP checks, and chains
-- **2026 protocol probes** — MCP, OpenClaw WebSocket/approval chains, SSE, Langflow/LiteLLM/Dify real verification
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Protocol and payloads
-
-- HTTP client with **redirects disabled** (cuts OAuth 302 false positives)
-- WebSocket JSON-RPC helpers; Nuclei raw HTTP and WebSocket templates
-- Challenge-page / SPA / LLM-refusal filters
-- External YAML libraries: SSRF, injection, prompt, auth bypass, XSS, CVE-specific
-- Optional payload mutation
-- `--tls` for HTTPS/WSS; `--tls-verify` enforces certificate verification
-- **Local OOB verifier** — loopback listener, 128-bit tokens, redacted evidence (no query values or bodies stored)
-- **Skill supply-chain scanner** — hidden Unicode, prompt poisoning, credential paths, install hooks, persistence, typosquatting
-
-</td>
-<td width="50%" valign="top">
-
-### Operator surface
-
-- **`scan`** — full DAG against one host, CIDR, range, or file
-- **`exploit` / `chain`** — single node or all 43 state-passing chains
-- **`discover`** — TCP connect scan + platform fingerprint
-- **`nuclei`** — bundled templates (45 IDs) without a Nuclei binary; raw HTTP + WebSocket
-- **`skillscan`** — offline local skill/plugin supply-chain scan
-- **`oob`** — loopback out-of-band callback listener for SSRF/RCE confirmation
-- **`runs`** — inspect or export locally stored scan artifacts (`list` / `show`)
-- **`osint`** — Shodan / FOFA / Hunter dorks (keys from env only)
-- **`mcp`** — stdio MCP server, private-range default allowlist, audit redaction, OOB tools
-- **Go SDK** — embed the scanner with an explicit registry, custom modules, and run-store access
-- Reports: JSON, dark HTML, Markdown, **SARIF 2.1.0**, Mermaid, confidence + risk score + baseline diff
-
-</td>
-</tr>
-</table>
-
----
-
-## Commands
-
-| Command | What it does |
-|---------|----------------|
-| <code>accept</code> | Compile claims, evaluate evidence, sign profiles, compare drift, gate releases |
-| `scan` | Build the DAG, run modules level-by-level, score findings |
-| `exploit` | Run the DAG or a single `--chain-id` node |
-| `chain` | Only the 43 multi-stage chains; a chain is “complete” when every stage hits |
-| `discover` | Port scan (default AI-common ports) then fingerprint |
-| `nuclei` | Execute YAML templates from `nuclei-templates/` (raw HTTP + WebSocket) |
-| `skillscan` | Offline static supply-chain scan of a local skill/plugin package |
-| `oob` | Start a loopback-only out-of-band callback listener |
-| `osint` | Query cyberspace engines; never pass API keys on the CLI |
-| `mcp` | Expose scan/chain/discover/nuclei/skillscan/oob/osint to an AI assistant |
-| `list` | Print the 408-module catalog |
-| `runs` | List, inspect, or export saved local scan runs |
-| `config` | Show merged configuration |
-| <code>version</code> | Print 7.4.0 |
-
-**Only against systems you own or are written-authorized to test.** CIDR expansion, target files, OSINT hosts, and MCP `--allow` must stay inside that writing.
-
-```bash
-# Catalog
-catchclaw list
-
-# Preview which nodes would run
-catchclaw scan -t 192.168.1.10:8080 --dry-run
-
-# Auto-fingerprint and scan
-catchclaw scan -t 192.168.1.10:8080
-
-# Force a profile
-catchclaw scan -t 192.168.1.10:8080 --platform dify --profile stealth
-
-# Reports
-catchclaw scan -t 192.168.1.10:8080 -o report.json
-catchclaw scan -t 192.168.1.10:8080 -o report.html --format html
-catchclaw scan -t 192.168.1.10:8080 -o report.md --format markdown --severity-filter critical,high
-catchclaw scan -t 192.168.1.10:8080 -o report.sarif --format sarif
-
-# Baseline tracking and CI gate (exit code 2 when gate matches)
-catchclaw scan -t 192.168.1.10:8080 --save-baseline baseline.json
-catchclaw scan -t 192.168.1.10:8080 --baseline baseline.json --fail-on new,confirmed,high
-
-# Opt-in local run history (atomic, owner-only storage; tokens are not persisted)
-catchclaw scan -t 192.168.1.10:8080 --store ~/.catchclaw/runs
-catchclaw runs list --store ~/.catchclaw/runs
-catchclaw runs show --store ~/.catchclaw/runs --format sarif -o run.sarif <RUN_ID>
-
-# OOB verification for SSRF/RCE (single target only)
-catchclaw scan -t 192.168.1.10:8080 --oob --oob-wait 10
-catchclaw oob --listen 127.0.0.1:0 --timeout 60
-
-# Offline skill/plugin supply-chain scan
-catchclaw skillscan ./some-skill --min-severity medium
-
-# Load declarative plugin checks/chains (file or directory, repeatable)
-catchclaw scan -t 192.168.1.10:8080 --plugins catchclaw.plugin.example.yaml
-catchclaw list --plugins ./plugins/
-
-# Batch (authorization required for every expanded address)
-catchclaw scan --targets "192.168.1.0/24:8080" -o results.json
-catchclaw scan -f targets.txt -o results.json
-
-# Chains
-catchclaw chain -t 192.168.1.10:8080
-catchclaw exploit -t 192.168.1.10:8080 --chain-id 30
-
-# Discovery / Nuclei / OSINT / MCP
-catchclaw discover -t 192.168.1.10 --ports 3000,8080,11434
-catchclaw nuclei --list
-catchclaw nuclei -t http://192.168.1.10:8080
-catchclaw osint --list-dorks
-catchclaw osint --engine shodan --platform ollama
-catchclaw mcp --allow 10.0.0.0/8
-```
-
-### `scan` flags
-
-| Flag | Purpose |
-|------|---------|
-| `-t, --target` | `host:port` |
-| `--targets` | Comma list, CIDR, or IP range |
-| `-f, --targets-file` | One `host:port` per line |
-| `--token` / `CATCHCLAW_TOKEN` | Gateway bearer token |
-| `--timeout` | Seconds (default 10) |
-| `-o, --output` | Report path |
-| `--format` | `json` (default) · `html` · `markdown` · `sarif` |
-| `--concurrency` | Max parallel modules (default 10) |
-| `--tls` | HTTPS / WSS |
-| `--tls-verify` | Verify TLS certificates (default: skip, for lab certs) |
-| `--callback` | Out-of-band SSRF callback URL |
-| `--oob` | Start a local OOB listener and embed its unique callback URL (single target) |
-| `--oob-listen` | OOB bind address (default `127.0.0.1:0`) |
-| `--oob-public` | Public callback base URL; `{port}` expands to the bound port |
-| `--oob-wait` | Seconds to wait for a callback after the scan (default 3) |
-| `--profile` | `quick` · `stealth` · `full` |
-| `--severity-filter` | `critical,high,medium,low,info` |
-| `--baseline` | Compare the scan against a saved baseline snapshot |
-| `--save-baseline` | Write/update a baseline snapshot after the scan (merges `first_seen`) |
-| `--store` | Save this run to a local artifact store (opt-in; default store for `runs` is `CATCHCLAW_STORE` or the user config dir) |
-| `--fail-on` | Exit 2 when matched: severity threshold, `confirmed`, `new`, `escalated`, `any` |
-| `--plugins` | Declarative plugin YAML/JSON file or directory (repeatable) |
-| `--dry-run` | Plan only |
-| `--config` | YAML / TOML / JSON |
-| `--platform` | `auto` or a profile name |
-
-OSINT keys (environment only): `SHODAN_API_KEY`, `FOFA_EMAIL` + `FOFA_KEY`, `HUNTER_API_KEY`.
-
-### Config file
-
-`--config` loads YAML, TOML, or JSON. Flags override the file. `--profile` overlays `profile.<name>` onto `scanner` / `proxy` / `graph` / `payload`.
-
-Example: [`go/catchclaw.example.yaml`](go/catchclaw.example.yaml). Copy it, then:
-
-```bash
-catchclaw scan -t 192.168.1.10:8080 --config catchclaw.yaml --profile stealth
-```
-
-| Key | Meaning |
-|-----|---------|
-| `target.host` / `port` / `tls` / `token` | Default target (CLI `-t` still required today) |
-| `scanner.timeout` | Seconds (default 10) |
-| `scanner.concurrency` | Max parallel modules (default 10) |
-| `scanner.log_level` | `info` `debug` `trace` `warn` `error` `quiet` |
-| `scanner.aggressive` | Noisier / obfuscated payloads |
-| `scanner.tls_skip_verify` | Default `true`. Set `false` or pass `--tls-verify` |
-| `scanner.callback_url` | Out-of-band SSRF callback (CLI `--oob` is mutually exclusive with `--callback`) |
-| `proxy.http` / `https` | HTTP(S) forward proxy. `socks5` is accepted as a URL but the client is `net/http` (HTTP proxy only) |
-| `payload.file` | Extra YAML payload library |
-| `payload.enable_mutation` | Mutate payloads |
-| `graph.export_json` / `export_mermaid` / `output_dir` | Attack-graph export |
-| `profile.quick` / `stealth` / `full` | Named overlays |
-
-Not in the file (CLI only): `--targets`, `--targets-file`, `--format`, `--severity-filter`, `--dry-run`, `--platform`, MCP `--allow`, OSINT engines.
-
----
-
-## Platforms
-
-Each profile carries default ports, fingerprint markers, and an endpoint map. CrewAI and LangChain exist as identifiers / CVE modules without a dedicated profile.
-
-| Group | Platforms | Typical probes |
-|-------|-----------|----------------|
-| Chat / agents | Open-WebUI, OpenClaw, Dify, FastGPT, LobeChat, LibreChat, NextChat, AnythingLLM, Flowise, RagFlow, Langflow | Auth, SSRF, tenant isolation, default creds, workflow RCE |
-| Gateways | LiteLLM | Default master key, spend logs, callback SSRF |
-| Inference | Ollama, vLLM, LocalAI, Xinference | Unauth generate/tags, path disclosure, gallery RCE |
-| MLOps / notebooks | Ray Dashboard, MLflow, Gradio, ComfyUI, DB-GPT, Jupyter | Job RCE, artifact traversal, kernel exec |
-| Vector DB | ChromaDB, Qdrant, Weaviate, Milvus | Unauth collections, snapshot theft, default creds |
-
-Fingerprint is keyword-based. Treat `discover` output as a hint and pass `--platform` when you already know the stack.
-
----
-
-## Modules and DAG
-
-The catchclaw list command loads **408** entries (counted from source in v7.4.0):
-
-| Kind | Count | Role |
-|------|------:|------|
-| Handwritten exploits | 101 | Custom logic (SSRF, RCE, WS, OAuth, skill poison, CVE probes, …) |
-| HTTP checks | 264 | Data-driven `path` + status + keyword (`checks.go`) |
-| State-passing chains | 43 | Stage N output (`{token}`, `{role}`, …) feeds stage N+1 |
-| **Registered total** | **408** | |
-
-| Related | Count |
-|---------|------:|
-| Platform profiles | 26 |
-| Platform identifiers | 29 |
-| DAG nodes with `DependsOn` | 63 |
-| Nuclei template IDs | 45 |
-
-Handwritten catalog and chain table: **[go/README.md](go/README.md)**.
-
-How `scan` builds the graph:
-
-- 82 handwritten modules are declared in `chainDefs`; 63 of them carry explicit ATT&CK-stage edges in `go/internal/scan/scan.go`.
-- HTTP checks and chains are appended as **independent** nodes (parallel with other unconstrained work).
-- Execution is level-parallel under a semaphore.
-- `FallbackFor` / `Condition` exist on `Node` and are not filled by the current builder.
-- The attack graph records executed / skipped and can export Mermaid.
-
-A **chain** is different: it is one module with several HTTP stages and in-memory state. It reports full compromise only when every stage succeeds.
-
----
-
-## Reports, MCP, OSINT
-
-**Reports** — JSON for pipelines; HTML (dark, chain cards) for humans; Markdown with optional Mermaid; SARIF 2.1.0 for GitHub code scanning / CI; severity filter applied before write. Summary includes `confirmed` / `signals` counts, confidence-aware risk score, and an optional baseline diff (`new` / `resolved` / `unchanged` / `escalated`).
-
-**Local run artifacts** — `scan --store DIR` writes a versioned run record atomically with owner-only permissions where supported. `runs list` prints summaries; `runs show [flags] RUN_ID` emits JSON or exports HTML/Markdown/SARIF with `-o`. The store omits target tokens, enforces strict run IDs, and caps records at 64 MiB. Evidence can still contain sensitive response data, so protect the directory as confidential.
-
-**Baseline and gate** — `--save-baseline FILE` stores a deduplicated snapshot keyed by a stable fingerprint (target + module + title, evidence/timestamps excluded) and preserves `first_seen`. `--baseline FILE` compares the fresh scan and prints `[NEW]`, `[ESC]`, `[FIX]` lines plus per-target deltas embedded in reports. `--fail-on` accepts comma-separated tokens: severity thresholds (`low`…`critical`, meaning at-or-above), `confirmed`, `new`, `escalated`, or `any`; a triggered gate exits with code **2** after the report is written.
-
-**Plugins** — `--plugins PATH` (repeatable; also `CATCHCLAW_PLUGINS` with `os.PathListSeparator`) loads declarative YAML/JSON bundles containing `checks` (HTTP requests with `status` / `all` / `any` / `not` / `confirm` matchers, custom remediation, optional headers/body) and `chains` (state-passing stages with `extract` / `json_extract`, `{var}` substitution, retries, delays, WebSocket stages). Bundles are validated as a whole before registration (duplicate IDs, bad regexes, invalid methods/statuses/severity/category/phase are rejected), so a broken file never leaves partial state. See [`go/catchclaw.plugin.example.yaml`](go/catchclaw.plugin.example.yaml).
-
-**MCP** — `catchclaw mcp` speaks JSON-RPC on stdio. Tools: `catchclaw_scan`, `catchclaw_chain`, `catchclaw_discover`, `catchclaw_nuclei`, `catchclaw_skillscan`, `catchclaw_oob_start`, `catchclaw_oob_poll`, `catchclaw_oob_stop`, `catchclaw_list_modules`, `catchclaw_list_chains`, `catchclaw_osint`. Default allowlist is private address space; public targets need `--allow` / `--allow-file`. Every resolved IP is pinned and must stay in the allowlist (anti-rebinding). Scan mutex + 2s cooldown. Audit logs redact secrets. Keys never accepted as tool arguments. OOB sessions are loopback-only and capped at 30s poll waits.
-
-**OSINT** — 20 built-in platform dorks. Output is host/port intelligence, not a scan. You still need authorization before you point `scan` at anything it returns.
-
-**Nuclei** — 45 template IDs under `nuclei-templates/` (OpenClaw + `v3/` + `v4/`). The built-in runner understands HTTP word/status matchers, raw HTTP requests, WebSocket interactions, and multi-document YAML. The Nuclei CLI can use the same directory.
-
----
-
-## Embedding (Go SDK)
-
-The public package at [`go/pkg/catchclaw`](go/pkg/catchclaw) wraps the same engine used by the CLI and MCP server without exposing `internal` packages. `DefaultRegistry()` snapshots the 408 built-ins; `NewRegistry()` plus `WithRegistry` lets an embedder supply only its own modules.
-
-```go
-package main
-
-import (
-    "fmt"
-
-    "github.com/Coff0xc/catchclaw/go/pkg/catchclaw"
-)
-
-func main() {
-    cfg := catchclaw.DefaultConfig()
-    cfg.Quiet = true
-    engine := catchclaw.New(cfg)
-    result, err := engine.Scan(catchclaw.Target{Host: "127.0.0.1", Port: 8080})
-    if err != nil {
-        panic(err)
-    }
-    fmt.Println(len(result.Findings), result.RiskScore())
-}
-```
-
-The SDK also exposes `ParseTarget`, `LoadConfig`, `ScanMany`, `RunStore` (`Save` / `List` / `Load`), confidence/risk helpers, and custom `Module` registration. See the [Go README](go/README.md#go-sdk) for a custom-module example.
-
----
-
-## Install
-
-Go **1.26+**. One static binary.
-
-```bash
-git clone https://github.com/Coff0xc/catchclaw.git
-cd catchclaw/go
-go build -o catchclaw .
-```
-
-```bash
-# Linux
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o catchclaw-linux .
-
-# Windows
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o catchclaw.exe .
-```
-
-Root `make build` / `make ci` delegate to `go/`. Release tags `vX.Y.Z` publish archives that include LICENSE, LEGAL.md, an SPDX SBOM, SHA-256 sums, and build provenance.
-
----
-
-## Layout
-
-```
-catchclaw/
-├── go/                      # v7.4.0 (supported)
-│   ├── main.go
-│   ├── catchclaw.example.yaml
-│   ├── catchclaw.plugin.example.yaml
-│   ├── pkg/catchclaw/       # Public embeddable Go SDK
-│   └── internal/
-│       ├── cli/             # scan exploit chain discover nuclei skillscan oob osint mcp list
-│       ├── baseline/        # Snapshot fingerprints, diff, first_seen tracking
-│       ├── artifacts/       # Atomic local run store (list/show/export)
-│       ├── core/            # Target, Finding, DAG
-│       ├── buildinfo/       # Shared version constant
-│       ├── exploit/         # registry + modules + chains
-│       ├── platform/        # 26 profiles
-│       ├── scan/            # DAG build, CIDR, discovery
-│       ├── payload/         # YAML + mutation
-│       ├── nuclei/          # template runner
-│       ├── oob/             # Loopback out-of-band callback verifier
-│       ├── skillscan/       # Offline skill/plugin supply-chain scanner
-│       ├── osint/           # Shodan / FOFA / Hunter
-│       ├── mcpserver/       # allowlist + audit redaction + OOB tools
-│       ├── report/          # JSON / HTML / Markdown / Mermaid
-│       └── utils/           # HTTP (no redirect), WebSocket, target-origin URL resolver
-├── docs/2026-platform-direction.md  # ADR: local-first platform direction
-├── payloads/                # SSRF, injection, prompt, auth, XSS, CVE
-├── nuclei-templates/
-├── .github/workflows/       # CI, CodeQL, release
-├── LEGAL.md
-├── LICENSE
-└── SECURITY.md
-```
-
----
+The browser talks to a loopback Go service. It uses the same domain packages as offline workflows. A local journal retains originals and receipt history when a state directory is configured. Temporary analyses expire at restart. The [architecture guide](docs/enterprise/architecture.en.md) describes the boundaries and recovery model.
+
+| For your team | Start here |
+|---|---|
+| Operations | [Checks and ownership](docs/enterprise/dispatch.md) · [Directory synchronization](docs/enterprise/directory-sync.md) · [Scoped backups](docs/enterprise/residency.md) |
+| Customer evaluation | [Enterprise requirements](docs/enterprise/global-requirements.md) · [Read-only pilot](examples/enterprise/pilot/field/README.md) · [Measured performance](docs/enterprise/refund-dynamic-preparation.md) |
+| Engineering | [Go entry points](go/README.md) · [Compatibility and recovery](docs/enterprise/tenant-recovery.md) · [Browser tests](docs/enterprise/browser-acceptance.md) |
+
+<a id="go-sdk"></a>
 
 ## Development and CI
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). PRs must keep **CI** green.
+The [Go acceptance packages](go/pkg/catchclaw/acceptance) and [verification packages](go/pkg/catchclaw/verifier) expose the evidence and decision contracts. The [independent sample workspace](go/internal/enterprise/workbench/sample) can be read from the repository root without starting the browser.
 
-| Workflow | When | Checks |
-|----------|------|--------|
-| [CI](.github/workflows/ci.yml) | push / PR | `gofmt`, `go mod verify`/`tidy`, `vet`, golangci-lint, `-race` tests, coverage with a 60% verifier-package floor, host build + `list` smoke (408), cross-compile, govulncheck, Gitleaks, YAML parse, actionlint |
-| [CodeQL](.github/workflows/codeql.yml) | Go changes + weekly | CodeQL on `go/` |
-| [Release](.github/workflows/release.yml) | tag `vX.Y.Z` | Cross-build, LICENSE+LEGAL.md, SPDX SBOM, SHA-256, provenance attestation |
-
-```bash
-cd go && make ci
+```sh
+go -C go run ./cmd/catchclaw-workbench --reports internal/enterprise/workbench/sample --check
+go -C go test ./internal/enterprise/... ./pkg/catchclaw/acceptance ./pkg/catchclaw/verifier
+node scripts/verify-capability-audit.mjs
 ```
 
----
+The [CI workflow](.github/workflows/ci.yml), [offline review](.github/workflows/offline-review.yml), [package builds](.github/workflows/workbench-packages.yml) and [CodeQL](.github/workflows/codeql.yml) verify different properties. Packaging a binary does not demonstrate customer enrollment, legal compliance or availability.
 
-## Legal
+## Legal and security
 
-CatchClaw sends exploit payloads, guesses credentials, and can expand one flag into many hosts. That exposure is **worldwide**. The copyright license’s choice of forum does not pick your criminal law.
-
-Before every run, in **every** jurisdiction that may apply:
-
-1. Hold written authorization covering hosts, time, and methods.
-2. Keep CIDR / files / OSINT / MCP `--allow` inside that writing.
-3. Treat reports as confidential engagement data.
-4. Independently verify findings.
-5. Confirm the act is lawful where you are, where the target is, and anywhere in between.
-
-Commercial use and derivative works are allowed under MIT. MIT does not legalize unauthorized access.
-
-THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND. Authors and copyright holders are not liable for claims, damages, fines, or criminal consequences arising from use in any country.
-
-This README is not legal advice. Full text: **[LEGAL.md](LEGAL.md)**. License: **[MIT](LICENSE)**.
+Use only approved inputs and environments. Keep real customer material out of the examples. Use the [security reporting process](SECURITY.md) to report sensitive issues. Review [LEGAL.md](LEGAL.md) and the [MIT license](LICENSE) before distribution.
 
 ## Author
 
-**Coff0xc** — [https://github.com/Coff0xc](https://github.com/Coff0xc)
+[Coff0xc](https://github.com/Coff0xc)

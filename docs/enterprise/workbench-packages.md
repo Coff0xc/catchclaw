@@ -17,7 +17,7 @@
 
 1. 将整个 ZIP 解压到可信目录。保留启动器与程序的相对位置。用户无需安装 Go、Bash 或编辑清单。
 2. 打开上表中的启动器，保持终端窗口运行。它只向相邻的独立程序传入 `--open`。程序先绑定本机回环地址，再请求系统浏览器打开首页。若浏览器未打开，复制终端显示的 `http://127.0.0.1` 地址及端口。
-3. 在网页中加载合成样例。默认会话保存在进程内存中，重启后重新开始。请只使用合成材料。
+3. 在空白工作区依次选择 **值班演练 → 开始演练 → 发起检查**，跟着[七步手册](guided-shift.md#zh)核对入口和公告。关闭标签页后，用同一终端打印的地址返回，打开 **值班演练** 继续。默认会话保存在进程内存中，重新启动会新开会话。**加载合成样例** 会直接进入含 14 案的完整历史，适合另开会话查看。打开 `T-17` 并选择[核对退款轨迹](refund-timeline.md#zh)会临时写入两份合成事件库，正常结束后清理。请只使用合成材料。
 4. 结束时在终端按 `Ctrl+C`。关闭浏览器标签页不会停止工作台。
 
 部分桌面会把脚本作为文本打开，部分解压工具会丢失可执行位。请使用组织认可且保留文件权限的解压方式。若允许直接运行程序，可在解压目录使用 Windows PowerShell 的 `.\catchclaw-workbench.exe --open`，或 macOS 与 Linux 的 `./catchclaw-workbench --open`。如果设备管理或签名策略阻止运行，请联系管理员取得批准的构建。
@@ -57,10 +57,10 @@ go run -mod=readonly ./cmd/package-workbench --out ../dist/workbench --check-rep
 
 工作流还在 Windows 与 macOS 的原生运行器执行同一主机构建测试，在 Linux 上从 ZIP 解压并执行[浏览器验收](browser-acceptance.md)。浏览器摘要单独保存，默认不上传截图、工作区、浏览器配置和登录材料。桌面点击、签名和各架构的真实运行需独立验收。
 
-2026-12-26 本地验证使用 Windows amd64、Go 1.27.5，六个目标各重复构建两遍并逐字节比较，Windows amd64 包的本机启动和只读检查通过。其他五个目标在这台机器上只验证编译、归档、入口、架构和包内材料。
+2026-12-26 本地验证使用 Windows amd64、Go 1.27.5，六个目标各重复构建两遍并逐字节比较，Windows amd64 包的本机启动和只读检查通过。其他五个目标在这台机器上只验证编译、归档、入口、架构和包内材料。 [本机整合候选的六档校验清单](benchmarks/workbench-integrated-package-sha256.txt)保留实测文件摘要，其他工具链或 CI 批次应配套使用同轮校验清单。
 
 ## English quick start
 
-Download one trusted artifact from a successful **Workbench packages** run using the table above. Extract the whole ZIP and open the matching `Start-CatchClaw` launcher. Keep the terminal open. If your default browser does not start, copy the printed local URL including its port. Load the synthetic examples in the browser. Press `Ctrl+C` in the terminal to stop. The default session is in memory.
+Download one trusted artifact from a successful **Workbench packages** run using the table above. Extract the whole ZIP and open the matching `Start-CatchClaw` launcher. Keep the terminal open. If your default browser does not start, copy the printed local URL including its port. Start with **Guided shift → Start exercise → Run check** and [follow the seven steps](guided-shift.md#en). To return after closing a tab, reopen the address printed by the same running process and select **Guided shift**. Press `Ctrl+C` in the terminal to stop. Restarting opens a new in-memory session. **Load sample** opens the complete 14-case history in one action. Try it in a separate session. The optional [T-17 timeline](refund-timeline.md#en) creates two temporary stores for synthetic events and removes them on return.
 
 No Go installation, Bash or configuration file is required for end users. If desktop policy or signing requirements prevent launch, request an approved build from your administrator. The ZIP includes a bilingual quick start and checksums. The separate workflow manifest covers the ZIP itself. Verify provenance separately before use.

@@ -1,0 +1,32 @@
+{
+  "node": "v24.19.0",
+  "browser": "Chrome/159.0.8154.113",
+  "cases": {
+    "scaleList": "paged",
+    "scale": []
+  },
+  "layouts": [],
+  "renderChecks": 0,
+  "workload": {
+    "uiConcurrency": 1,
+    "foregroundTabs": 1,
+    "source": "synthetic",
+    "host": "loopback"
+  },
+  "errors": [
+    "#272 scale-10x1 en 1440 — Timed out waiting for loopback server"
+  ],
+  "milliseconds": {
+    "browserLaunch": {
+      "n": 1,
+      "p50": 1179.34,
+      "p95": 1179.34,
+      "p99": 1179.34,
+      "max": 1179.34,
+      "samples": [
+        1179.34
+      ]
+    }
+  },
+  "status": "failed"
+}
