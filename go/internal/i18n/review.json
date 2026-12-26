@@ -1,0 +1,267 @@
+{
+  "schema": "catchclaw.translation-review/v1",
+  "entries": [
+    {
+      "language": "en",
+      "message_key": "decision.outcome",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Release decision: {outcome}"
+    },
+    {
+      "language": "en",
+      "message_key": "decision.blocker",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Blocking rule {rule} (claim: {claim_id}, severity: {severity})"
+    },
+    {
+      "language": "en",
+      "message_key": "verification.missing_effective_state",
+      "form": "one",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Deployment {deployment_id} is missing {count} effective-state observation."
+    },
+    {
+      "language": "en",
+      "message_key": "verification.missing_effective_state",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Deployment {deployment_id} is missing {count} effective-state observations."
+    },
+    {
+      "language": "en",
+      "message_key": "risk.ledger.open",
+      "form": "one",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "{count} open risk case"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.ledger.open",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "{count} open risk cases"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.affected",
+      "form": "one",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} affects {count} deployment"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.affected",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} affects {count} deployments"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.protected",
+      "form": "one",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} has {count} protected dependency"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.protected",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} has {count} protected dependencies"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.review",
+      "form": "one",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} needs evidence for {count} deployment"
+    },
+    {
+      "language": "en",
+      "message_key": "risk.case.review",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Case {case_id} needs evidence for {count} deployments"
+    },
+    {
+      "language": "en",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "accept",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Accepted"
+    },
+    {
+      "language": "en",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "hold",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "On hold"
+    },
+    {
+      "language": "en",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "reject",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Rejected"
+    },
+    {
+      "language": "en",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "insufficient_evidence",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "text": "Insufficient evidence"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.outcome",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "other": "Release decision: {outcome}"
+      },
+      "text": "发布结论：{outcome}"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.blocker",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "other": "Blocking rule {rule} (claim: {claim_id}, severity: {severity})"
+      },
+      "text": "阻断规则 {rule}（声明：{claim_id}，严重程度：{severity}）"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "verification.missing_effective_state",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "one": "Deployment {deployment_id} is missing {count} effective-state observation.",
+        "other": "Deployment {deployment_id} is missing {count} effective-state observations."
+      },
+      "text": "部署 {deployment_id} 缺少 {count} 条实际生效状态的观测。"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "risk.ledger.open",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "one": "{count} open risk case",
+        "other": "{count} open risk cases"
+      },
+      "text": "{count} 张未关闭的风险单"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "risk.case.affected",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "one": "Case {case_id} affects {count} deployment",
+        "other": "Case {case_id} affects {count} deployments"
+      },
+      "text": "风险单 {case_id} 涉及 {count} 个部署"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "risk.case.protected",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "one": "Case {case_id} has {count} protected dependency",
+        "other": "Case {case_id} has {count} protected dependencies"
+      },
+      "text": "风险单 {case_id} 有 {count} 个应保护的依赖"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "risk.case.review",
+      "form": "other",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "one": "Case {case_id} needs evidence for {count} deployment",
+        "other": "Case {case_id} needs evidence for {count} deployments"
+      },
+      "text": "风险单 {case_id} 需要补齐 {count} 个部署的证据"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "accept",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "label": "Accepted"
+      },
+      "text": "接受"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "hold",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "label": "On hold"
+      },
+      "text": "暂缓"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "reject",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "label": "Rejected"
+      },
+      "text": "拒绝"
+    },
+    {
+      "language": "zh-Hans",
+      "message_key": "decision.outcome",
+      "form": "label",
+      "outcome": "insufficient_evidence",
+      "catalog_version": "s1-1",
+      "status": "technical_baseline",
+      "source": {
+        "label": "Insufficient evidence"
+      },
+      "text": "证据不足"
+    }
+  ]
+}

@@ -12,14 +12,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/feature/plural"
 	"golang.org/x/text/language"
-	"golang.org/x/text/message"
 )
 
 const CatalogVersion = "s1-1"
 
-//go:embed locales/*/messages.json
+//go:embed locales/*/messages.json review.json
 var resources embed.FS
 
 var placeholder = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
@@ -85,7 +83,9 @@ type localeCatalog struct {
 }
 
 type Catalog struct {
-	locales map[string]localeCatalog
+	locales            map[string]localeCatalog
+	reviews            map[reviewID]reviewEntry
+	translationFailure string
 }
 
 // Rendered describes the display language for a single message.
@@ -97,27 +97,7 @@ type Rendered struct {
 }
 
 func Load() (*Catalog, error) {
-	catalog := &Catalog{locales: make(map[string]localeCatalog)}
-	for _, locale := range []string{"en", "zh-Hans"} {
-		data, err := resources.ReadFile("locales/" + locale + "/messages.json")
-		if err != nil {
-			return nil, err
-		}
-		var entries localeCatalog
-		if err := json.Unmarshal(data, &entries); err != nil {
-			return nil, fmt.Errorf("decode catalog %s: %w", locale, err)
-		}
-		if err := validateCatalog(locale, entries.Messages); err != nil {
-			return nil, fmt.Errorf("validate catalog %s: %w", locale, err)
-		}
-		for _, outcome := range []string{"accept", "hold", "reject", "insufficient_evidence"} {
-			if entries.Outcomes[outcome] == "" {
-				return nil, fmt.Errorf("validate catalog %s: missing label for outcome %q", locale, outcome)
-			}
-		}
-		catalog.locales[locale] = entries
-	}
-	return catalog, nil
+	return loadCatalog(resources)
 }
 
 func validateCatalog(locale string, entries catalogEntries) error {
@@ -164,6 +144,9 @@ func validateTemplate(template string, spec contract) error {
 		name := match[1]
 		if _, ok := allowed[name]; !ok {
 			return fmt.Errorf("unexpected placeholder %q", name)
+		}
+		if allowed[name] {
+			return fmt.Errorf("duplicate placeholder %q", name)
 		}
 		allowed[name] = true
 	}
@@ -232,48 +215,11 @@ func selectLocale(requested string) (string, string) {
 	return "en", "unsupported_language"
 }
 
-// Render keeps parameter values intact in the fact, and formats a separate
-// display string. The fallback reason is set only when a translation was
-// unavailable or the language tag was invalid.
+// Render retains the original display contract. RenderReviewed also returns
+// the exact technical baseline and selected form for callers that need it.
 func (c *Catalog) Render(requested string, m Message) (Rendered, error) {
-	spec, ok := contracts[m.MessageKey]
-	if !ok {
-		return Rendered{}, fmt.Errorf("%w %q", ErrUnknownMessage, m.MessageKey)
-	}
-	values, count, err := spec.parseParams(m)
-	if err != nil {
-		return Rendered{}, err
-	}
-	locale, fallback := selectLocale(requested)
-	result := Rendered{Language: locale, Direction: "ltr", Fallback: fallback}
-	catalogLocale := locale
-	if locale == "en-XA" || locale == "ar-XB" {
-		catalogLocale = "en"
-	}
-	forms, ok := c.locales[catalogLocale].Messages[m.MessageKey]
-	if !ok {
-		catalogLocale = "en"
-		result.Language, result.Fallback = "en", "missing_translation"
-		forms = c.locales[catalogLocale].Messages[m.MessageKey]
-	}
-	template := forms["other"]
-	if spec.plural != "" {
-		tag := language.Make(catalogLocale)
-		if singular := forms["one"]; singular != "" && plural.Cardinal.MatchPlural(tag, count, 0, 0, 0, 0) == plural.One {
-			template = singular
-		}
-		values[spec.plural] = message.NewPrinter(tag).Sprintf("%d", count)
-	}
-	if m.MessageKey == "decision.outcome" {
-		if label := c.locales[catalogLocale].Outcomes[values["outcome"]]; label != "" {
-			values["outcome"] = label
-		}
-	}
-	result.Text = renderTemplate(template, values, locale)
-	if locale == "ar-XB" {
-		result.Direction = "rtl"
-	}
-	return result, nil
+	display, _, err := c.RenderReviewed(requested, m)
+	return display, err
 }
 
 func renderTemplate(template string, values map[string]string, locale string) string {
@@ -288,11 +234,14 @@ func renderTemplate(template string, values map[string]string, locale string) st
 	for _, match := range placeholder.FindAllStringSubmatchIndex(template, -1) {
 		writeLiteral(&output, template[start:match[0]], locale)
 		value := values[template[match[2]:match[3]]]
-		if locale == "ar-XB" {
-			output.WriteRune('\u2068') // first strong isolate for unmodified parameters
+		isolate := locale == "ar-XB" || strings.ContainsFunc(value, func(r rune) bool {
+			return unicode.In(r, unicode.Arabic, unicode.Hebrew, unicode.Syriac, unicode.Thaana, unicode.Nko, unicode.Adlam)
+		})
+		if isolate {
+			output.WriteRune('\u2068')
 		}
 		output.WriteString(strings.Map(safeDisplayRune, value))
-		if locale == "ar-XB" {
+		if isolate {
 			output.WriteRune('\u2069')
 		}
 		start = match[1]
@@ -311,7 +260,7 @@ func renderTemplate(template string, values map[string]string, locale string) st
 }
 
 func safeDisplayRune(r rune) rune {
-	if unicode.IsControl(r) || (r >= '\u202a' && r <= '\u202e') || (r >= '\u2066' && r <= '\u2069') {
+	if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == '\u2028' || r == '\u2029' || r == '\ufeff' {
 		return '\ufffd'
 	}
 	return r
