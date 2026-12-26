@@ -64,6 +64,7 @@ func measureCheckpointBuild(t *testing.T, variable string, repack bool) {
 
 type checkpointSamples struct {
 	Mode           string                     `json:"mode"`
+	Visibility     string                     `json:"visibility,omitempty"`
 	Seed           uint64                     `json:"seed"`
 	Workers        int                        `json:"workers"`
 	Go             string                     `json:"go"`
@@ -149,10 +150,15 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	ctx := t.Context()
 	dynamic := mode == "reference" || mode == "block-reference" || mode == "loaded-reference"
 	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
+	data.Visibility = os.Getenv("CATCHCLAW_REFUND_VISIBILITY")
+	if data.Visibility != "" && (mode != "block-reference" || reuse ||
+		(data.Visibility != "fixed" && data.Visibility != "moving")) {
+		t.Fatal("visibility requires fixed or moving cutoffs on the ordinary block reader")
+	}
 	if dynamic {
 		data.Path = make([]string, count)
 		data.Evaluation = make([]time.Duration, count)
-		if reuse {
+		if reuse || data.Visibility != "" {
 			data.Details = make([]stream.QueryTiming, count)
 		}
 	}
@@ -193,6 +199,12 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	read := func(slot int) error {
 		id := ids[slot]
 		task := scaleTask(id)
+		knownAt := at
+		if data.Visibility == "moving" {
+			// All 64 cutoffs are beyond the last observation in the scale fixture.
+			// Use the request slot, never a wall clock or the scheduling order.
+			knownAt = at.Add(time.Duration(slot%64) * time.Millisecond)
+		}
 		var timing stream.QueryTiming
 		begin := time.Now()
 		var page stream.Page
@@ -203,7 +215,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 				page, err = store.PageWithReuse(ctx, task, at, at, options)
 			} else {
 				var snap stream.Snapshot
-				snap, err = store.QueryWithOptions(ctx, task, at, at, options)
+				snap, err = store.QueryWithOptions(ctx, task, at, knownAt, options)
 				if err == nil {
 					page, err = snap.FirstPage()
 				}
@@ -243,7 +255,8 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if page.Generation != mixedBase+mixedWrites || page.Decision != "violated" || page.RootTaskID != task ||
+		if !page.At.Equal(at) || !page.KnownAt.Equal(knownAt) ||
+			page.Generation != mixedBase+mixedWrites || page.Decision != "violated" || page.RootTaskID != task ||
 			page.TransactionCount != 32 || page.GrossMinor == nil || *page.GrossMinor != 3200 || len(page.Evidence) != 50 || !page.MoreEvidence ||
 			slices.Contains(page.ReasonCodes, "authorization_revoked_at_attempt") != (id%mixedStride == 0) {
 			return fmt.Errorf("unexpected checkpoint page for %s", task)
@@ -256,7 +269,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		if dynamic {
 			data.Path[slot] = timing.Path
 			data.Evaluation[slot] = timing.Evaluation
-			if reuse {
+			if data.Details != nil {
 				data.Details[slot] = timing
 			}
 		}

@@ -173,6 +173,19 @@ func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt t
 		if len(gaps) != 0 && decision == "satisfied" {
 			decision = "unknown"
 		}
+		// The evaluator points coverage times at source headers. A caller may
+		// edit its own report, so never expose pointers into a shared directory.
+		for i := range report.Coverage {
+			c := &report.Coverage[i]
+			if c.WindowStart != nil {
+				start := *c.WindowStart
+				c.WindowStart = &start
+			}
+			if c.LastComplete != nil {
+				end := *c.LastComplete
+				c.LastComplete = &end
+			}
+		}
 		result = Snapshot{generation, decision, gaps, report, count, compare}
 		return nil
 	})
@@ -186,6 +199,7 @@ type runSnapshot struct {
 	transaction int
 	generation  uint64
 	cutoff      [12]byte
+	nextClock   [12]byte // first excluded time; zero means the clock cursor ended
 	batches     []ingest.Batch
 	positions   map[runKey]int
 	tailMu      sync.Mutex
@@ -193,7 +207,8 @@ type runSnapshot struct {
 }
 
 // Maintenance can commit a different transaction without adding evidence.
-// Only reuse a directory from this transaction, generation and cutoff.
+// Only an exact cutoff may reuse a tail. The directory can cover a wider
+// interval within the same transaction and evidence generation.
 func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time, timing *QueryTiming) (*runSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -216,11 +231,19 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if cached := s.visible.Load(); current(cached) {
+	cached := s.visible.Load()
+	if current(cached) {
 		return cached, nil
 	}
+	if cached != nil && cached.transaction == tx.ID() && cached.generation == generation && cached.coversClock(cutoff) {
+		// Don't copy a mutex or carry a tail across knowledge cutoffs.
+		visible := &runSnapshot{transaction: tx.ID(), generation: generation, cutoff: cutoff,
+			nextClock: cached.nextClock, batches: cached.batches, positions: cached.positions}
+		s.visible.Store(visible)
+		return visible, nil
+	}
 	start := time.Now()
-	visible, err := s.readVisibleRuns(ctx, tx, generation, cutoff)
+	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff)
 	if timing != nil {
 		timing.SourceRead = time.Since(start)
 	}
@@ -240,12 +263,7 @@ func (s *Store) readVisibleRuns(ctx context.Context, tx *bolt.Tx, generation uin
 	if runs == nil || times == nil {
 		return nil, fmt.Errorf("missing refund sources or clock")
 	}
-	formats := make(map[string]string)
-	for _, src := range s.policy.Sources {
-		if src.Scope == s.scope && supported(src.Schema) {
-			formats[src.ID] = src.Schema
-		}
-	}
+	formats := s.runFormats()
 	clock := times.Cursor()
 	for key, _ := clock.First(); key != nil; key, _ = clock.Next() {
 		if err := ctx.Err(); err != nil {
@@ -255,27 +273,44 @@ func (s *Store) readVisibleRuns(ctx context.Context, tx *bolt.Tx, generation uin
 			return nil, fmt.Errorf("malformed stream clock entry")
 		}
 		if bytes.Compare(key[:len(cutoff)], cutoff[:]) > 0 {
+			copy(visible.nextClock[:], key[:len(cutoff)])
 			break
 		}
-		var id runKey
-		copy(id[:], key[len(cutoff):])
-		var run ingest.SourceRun
-		if err := json.Unmarshal(runs.Get(id[:]), &run); err != nil {
+		if err := s.appendHeader(visible, formats, key, runs.Get(key[len(cutoff):])); err != nil {
 			return nil, err
 		}
-		if run.Schema != ingest.SourceRunSchema || run.Scope != s.scope || run.TenantID != s.policy.TenantID ||
-			run.Region != s.policy.Region || run.Purpose != s.policy.Purpose || run.DataClass != s.policy.DataClass ||
-			run.Format == "" || formats[run.SourceID] != run.Format {
-			return nil, fmt.Errorf("refund source outside authorized contract")
-		}
-		when := sortableTime(availableAt(run))
-		if run.RunID != evidence.HashPrefix+hex.EncodeToString(id[:]) || !bytes.Equal(key[:len(cutoff)], when[:]) {
-			return nil, fmt.Errorf("invalid refund source clock or identity")
-		}
-		visible.positions[id] = len(visible.batches)
-		visible.batches = append(visible.batches, ingest.Batch{Run: run})
 	}
 	return visible, nil
+}
+
+func (s *Store) runFormats() map[string]string {
+	formats := make(map[string]string)
+	for _, src := range s.policy.Sources {
+		if src.Scope == s.scope && supported(src.Schema) {
+			formats[src.ID] = src.Schema
+		}
+	}
+	return formats
+}
+
+func (s *Store) appendHeader(visible *runSnapshot, formats map[string]string, key, raw []byte) error {
+	id := runKey(key[len(visible.cutoff):])
+	var run ingest.SourceRun
+	if err := json.Unmarshal(raw, &run); err != nil {
+		return err
+	}
+	if run.Schema != ingest.SourceRunSchema || run.Scope != s.scope || run.TenantID != s.policy.TenantID ||
+		run.Region != s.policy.Region || run.Purpose != s.policy.Purpose || run.DataClass != s.policy.DataClass ||
+		run.Format == "" || formats[run.SourceID] != run.Format {
+		return fmt.Errorf("refund source outside authorized contract")
+	}
+	when := sortableTime(availableAt(run))
+	if run.RunID != evidence.HashPrefix+hex.EncodeToString(id[:]) || !bytes.Equal(key[:len(visible.cutoff)], when[:]) {
+		return fmt.Errorf("invalid refund source clock or identity")
+	}
+	visible.positions[id] = len(visible.batches)
+	visible.batches = append(visible.batches, ingest.Batch{Run: run})
+	return nil
 }
 
 func loadReplay(ctx context.Context, tx *bolt.Tx, batches []ingest.Batch, positions map[runKey]int, all bool) error {
