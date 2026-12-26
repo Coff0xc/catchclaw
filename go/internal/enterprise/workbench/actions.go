@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -47,6 +48,10 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
+	if a := w.assignments[c.ID]; a.OwnerChanged && len(view.Handoffs) > 0 {
+		view.Handoffs = slices.Clone(view.Handoffs)
+		view.Handoffs[0] = a
+	}
 	if s.interactive {
 		if actor(req).can(manage) {
 			view.Delivery = auth.row(w, c, actor(req))

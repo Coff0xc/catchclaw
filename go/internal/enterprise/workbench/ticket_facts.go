@@ -19,7 +19,7 @@ func (w snapshot) reconcileTicket(raw []byte, who principal) (ticket.Report, err
 			return ticket.Fact{}, nil
 		}
 		if who.Role == "operator" {
-			if a := w.assignments[c.ID]; a.Assignee != "" && a.Assignee != who.Name {
+			if a := w.assignments[c.ID]; a.OwnerChanged || a.Assignee != "" && a.Assignee != who.Name {
 				return ticket.Fact{}, ticket.ErrScope
 			}
 		}

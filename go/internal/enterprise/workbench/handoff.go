@@ -10,17 +10,21 @@ import (
 )
 
 type assignment struct {
-	Version   uint64    `json:"version"`
-	Assignee  string    `json:"assignee"`
-	Due       time.Time `json:"due_at"`
-	Updated   time.Time `json:"updated_at"`
-	Actor     string    `json:"actor"`
-	Status    string    `json:"status"`
-	Reference string    `json:"reference"`
-	Round     uint64    `json:"round"`
+	Version      uint64    `json:"version"`
+	Assignee     string    `json:"assignee"`
+	Due          time.Time `json:"due_at"`
+	Updated      time.Time `json:"updated_at"`
+	Actor        string    `json:"actor"`
+	Status       string    `json:"status"`
+	Reference    string    `json:"reference"`
+	Round        uint64    `json:"round"`
+	OwnerRef     string    `json:"owner_ref,omitempty"`
+	OwnerPending bool      `json:"owner_pending,omitempty"`
+	OwnerChanged bool      `json:"owner_changed,omitempty"` // View only. Never part of a new journal entry.
 }
 
 type assignmentCommand struct {
+	ExpectedOwner *string   `json:"expected_owner,omitempty"`
 	ExpectedRound *uint64   `json:"expected_round,omitempty"`
 	Version       uint64    `json:"version"`
 	Action        string    `json:"action"`
@@ -67,6 +71,10 @@ func (s *session) handoff(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	item := next.assignments[id]
+	if cmd.ExpectedOwner != nil && *cmd.ExpectedOwner != c.Owner || item.OwnerChanged && cmd.ExpectedOwner == nil {
+		http.Error(res, "case owner changed, refresh the case", http.StatusConflict)
+		return
+	}
 	if cmd.Version != item.Version {
 		http.Error(res, "assignment changed, refresh the case", http.StatusConflict)
 		return
@@ -90,8 +98,11 @@ func (s *session) handoff(res http.ResponseWriter, req *http.Request) {
 			return
 		}
 		item.Assignee, item.Due, item.Status = cmd.Assignee, cmd.Due.UTC(), "assigned"
+		if c.Kind == "ingress" || c.Kind == "supply" {
+			item.OwnerRef, item.OwnerPending, item.OwnerChanged = c.Owner, c.Owner == "", false
+		}
 	case "acknowledge":
-		if item.Status != "assigned" || (s.access.path != "" && p.Name != item.Assignee) ||
+		if item.OwnerChanged || item.Status != "assigned" || (s.access.path != "" && p.Name != item.Assignee) ||
 			(c.Lifecycle != nil && item.Round != c.Lifecycle.Round) {
 			http.Error(res, "only the current assignee can acknowledge this round", http.StatusConflict)
 			return

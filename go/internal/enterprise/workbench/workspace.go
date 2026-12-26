@@ -80,20 +80,21 @@ type Case struct {
 }
 
 type Event struct {
-	At       time.Time   `json:"at"`
-	KnownAt  time.Time   `json:"known_at"`
-	Owner    string      `json:"owner,omitempty"`
-	Decision string      `json:"decision"`
-	Reasons  []string    `json:"reasons"`
-	Facts    []Fact      `json:"facts"`
-	Evidence []Reference `json:"evidence"`
-	Coverage []Coverage  `json:"coverage"`
-	Artifact string      `json:"artifact"`
-	Filename string      `json:"filename"`
-	Review   *Review     `json:"review,omitempty"`
-	refund   *refundAmounts
-	signal   risk.Signal
-	prior    []risk.Signal
+	At          time.Time   `json:"at"`
+	KnownAt     time.Time   `json:"known_at"`
+	Owner       string      `json:"owner,omitempty"`
+	Decision    string      `json:"decision"`
+	Reasons     []string    `json:"reasons"`
+	Facts       []Fact      `json:"facts"`
+	Evidence    []Reference `json:"evidence"`
+	Coverage    []Coverage  `json:"coverage"`
+	Artifact    string      `json:"artifact"`
+	Filename    string      `json:"filename"`
+	Review      *Review     `json:"review,omitempty"`
+	refund      *refundAmounts
+	legacyOwner string // Reconstruct earlier journal entries, never grant current authority.
+	signal      risk.Signal
+	prior       []risk.Signal
 }
 
 type Fact struct {
@@ -236,7 +237,10 @@ func readRegular(root *os.Root, name string) ([]byte, error) {
 
 func (w *Workspace) add(index map[caseKey]int, row entry) error {
 	k, event := row.key, row.event
-	event.Owner = row.owner
+	if event.Review == nil {
+		event.legacyOwner = row.owner
+	}
+	event.Owner = event.citedOwner(k.Kind, row.owner)
 	if k.Scope.TenantID == "" || k.Scope.Region == "" || k.Scope.Environment == "" || k.Scope.Connector == "" ||
 		k.Subject == "" || event.At.IsZero() || event.KnownAt.Before(event.At) || event.Decision == "" {
 		return fmt.Errorf("case is missing scope, identity, cutoff or decision")
@@ -271,15 +275,9 @@ func (w *Workspace) finish() {
 			}
 			return cmp.Compare(w.Artifacts[a.Artifact].digest, w.Artifacts[b.Artifact].digest)
 		})
-		latest := c.Events[0]
-		c.At, c.Owner = latest.At, latest.Owner
-		signals := make([]risk.Signal, 0, len(c.Events))
-		for _, e := range c.Events {
-			c.Reviewed = c.Reviewed || e.Review != nil
-			signals = append(signals, e.prior...)
-			signals = append(signals, e.signal)
-		}
-		projection, decision := risk.Project(signals)
+		owner, projection, decision := projectEvents(c.Kind, c.Events)
+		c.At, c.Owner = c.Events[0].At, owner
+		c.Reviewed = slices.ContainsFunc(c.Events, func(e Event) bool { return e.Review != nil })
 		c.Lifecycle, c.Decision = &projection, decision
 		c.AdvisoryHold = nil
 	}

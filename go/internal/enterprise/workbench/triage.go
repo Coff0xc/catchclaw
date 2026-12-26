@@ -179,7 +179,7 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		if h := c.AdvisoryHold; h != nil {
 			row.Label = &h.Label
 		}
-		if a, ok := w.assignments[c.ID]; ok && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
+		if a, ok := w.assignments[c.ID]; ok && !a.OwnerChanged && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
 			row.Assignee = a.Assignee
 		}
 		collect(row)

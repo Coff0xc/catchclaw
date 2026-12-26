@@ -2,6 +2,7 @@
 // Node 24+, no npm modules. Each run owns its workspaces, browser and ports.
 import assert from "node:assert/strict";
 import { handoffJourney } from "./workbench-handoffs.mjs";
+import { ownerChangeJourney } from "./workbench-owner-change.mjs";
 import { shiftJourney } from "./workbench-shift.mjs";
 import { inspectionJourney } from "./workbench-inspection.mjs";
 import { ownerJourney } from "./workbench-owner.mjs";
@@ -1937,7 +1938,11 @@ try {
   await openBrowser();
   const queue=()=>queueJourney({executable:options["ticket-bin"],runtime,root,browser,stage,serve,leave,js,until,
     navigate,wait,click,exists,rows,api,measure,report});
-  const handoffs=()=>handoffJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
+  const handoffs=async()=>{
+    const h={runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,upload};
+    await handoffJourney(h);
+    await ownerChangeJourney(h);
+  };
   const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,expectRevoke:()=>{ browser.expectRevoke=true; }});
   const inspection=()=>inspectionJourney({runtime,samples,browser,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,until,
     exists,measure,textOf,ready,api,viewport,report});
