@@ -57,27 +57,27 @@ func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 		return Commit{}, err
 	}
 	var commit Commit
-	err = s.db.Update(func(tx *bolt.Tx) error {
+	err = s.updateFeed(func(tx *bolt.Tx, _ *taskDelta) (bool, error) {
 		markers, meta := tx.Bucket(gapBucket), tx.Bucket(metaBucket)
-		delta := pendingDelta(tx)
 		if raw := markers.Get([]byte(digest)); raw != nil {
 			if _, err := s.readSignal([]byte(digest), raw); err != nil {
-				return err
+				return false, err
 			}
 			commit.Generation, commit.Replayed = meta.Sequence(), true
-			return delta.publish(tx)
+			return false, nil
 		}
 		if err := putJSON(markers, []byte(digest), signal); err != nil {
-			return err
+			return false, err
 		}
 		// Coverage is always read from this generation, outside task blocks.
-		commit.Generation, err = meta.NextSequence()
-		if err != nil {
-			return err
-		}
-		return delta.publish(tx)
+		generation, err := meta.NextSequence()
+		commit.Generation = generation
+		return true, err
 	})
-	return commit, err
+	if err != nil {
+		return Commit{}, err
+	}
+	return commit, nil
 }
 
 func (s *Store) activeGaps(ctx context.Context, tx *bolt.Tx, at, knownAt time.Time) ([]SourceSignal, error) {

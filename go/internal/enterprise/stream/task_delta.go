@@ -54,8 +54,8 @@ func (d *taskDelta) publish(tx *bolt.Tx) error {
 		return nil
 	}
 	if d.through == meta.Sequence() {
-		// A redelivery does not change evidence, but bbolt still commits
-		// a new transaction ID. Preserve an already verified run summary.
+		// A checkpoint build commits a new transaction at the same
+		// generation. Preserve an already verified run summary.
 		if d.base != d.through && d.runs != nil {
 			return d.publishTail(tx, d.digest)
 		}

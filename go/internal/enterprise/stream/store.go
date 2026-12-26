@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -92,18 +93,6 @@ func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initi
 	if err != nil {
 		return nil, err
 	}
-	check := func(tx *bolt.Tx) error {
-		meta := tx.Bucket(metaBucket)
-		if meta == nil || !bytes.Equal(meta.Get(policyKey), []byte(identity)) {
-			return fmt.Errorf("stream scope or current policy changed; replay the source exports into a new store")
-		}
-		for _, name := range [][]byte{runsBucket, timeBucket, factBucket, joinBucket, gapBucket} {
-			if tx.Bucket(name) == nil {
-				return fmt.Errorf("incomplete stream state: %s", name)
-			}
-		}
-		return nil
-	}
 	// Opening an existing writer must not commit an empty transaction.
 	// A summary for the latest observed transaction remains valid on restart.
 	create := false
@@ -112,7 +101,7 @@ func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initi
 		if create {
 			return nil
 		}
-		return check(tx)
+		return checkStream(tx, identity)
 	})
 	if err == nil && create {
 		err = db.Update(func(tx *bolt.Tx) error {
@@ -129,6 +118,19 @@ func open(path string, policy ingest.Policy, scope ingest.Scope, readOnly, initi
 		return nil, err
 	}
 	return &Store{db: db, policy: policy, scope: scope, identity: identity}, nil
+}
+
+func checkStream(tx *bolt.Tx, identity string) error {
+	meta := tx.Bucket(metaBucket)
+	if meta == nil || !bytes.Equal(meta.Get(policyKey), []byte(identity)) {
+		return fmt.Errorf("stream scope or current policy changed; replay the source exports into a new store")
+	}
+	for _, name := range [][]byte{runsBucket, timeBucket, factBucket, joinBucket, gapBucket} {
+		if tx.Bucket(name) == nil {
+			return fmt.Errorf("incomplete stream state: %s", name)
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -155,6 +157,32 @@ type Export struct {
 	Data   []byte
 }
 
+// A managed bbolt update commits even if the callback made no changes.
+// Roll back a verified all-replay under the same writer lock, so no new
+// transaction ID invalidates a current checkpoint or source directory.
+var errRedelivery = errors.New("all refund evidence already present")
+
+func (s *Store) updateFeed(apply func(*bolt.Tx, *taskDelta) (bool, error)) error {
+	err := s.db.Update(func(tx *bolt.Tx) error {
+		if err := checkStream(tx, s.identity); err != nil {
+			return err
+		}
+		delta := pendingDelta(tx)
+		added, err := apply(tx, delta)
+		if err != nil {
+			return err
+		}
+		if !added {
+			return errRedelivery
+		}
+		return delta.publish(tx)
+	})
+	if errors.Is(err, errRedelivery) {
+		return nil
+	}
+	return err
+}
+
 // AppendBatch amortizes the durable commit over several exports. It preserves
 // their individual source identities and publishes no progress on a failed batch.
 func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, error) {
@@ -174,16 +202,17 @@ func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, e
 		batches = append(batches, batch)
 	}
 	results := make([]Commit, 0, len(batches))
-	err := s.db.Update(func(tx *bolt.Tx) error {
-		delta := pendingDelta(tx)
+	err := s.updateFeed(func(tx *bolt.Tx, delta *taskDelta) (bool, error) {
+		added := false
 		for _, batch := range batches {
 			result, err := persistRun(tx, batch, delta)
 			if err != nil {
-				return err
+				return false, err
 			}
+			added = added || !result.Replayed
 			results = append(results, result)
 		}
-		return delta.publish(tx)
+		return added, nil
 	})
 	if err != nil {
 		return nil, err
@@ -199,21 +228,25 @@ func persistRun(tx *bolt.Tx, batch ingest.Batch, delta *taskDelta) (Commit, erro
 	result := Commit{SourceRunRef: batch.Run.RunID}
 	meta, runs := tx.Bucket(metaBucket), tx.Bucket(runsBucket)
 	if old := runs.Get(key[:]); old != nil {
-		var run ingest.SourceRun
-		if err := json.Unmarshal(old, &run); err != nil {
+		if err := verifyRedelivery(tx, key, old, batch); err != nil {
 			return Commit{}, err
-		}
-		if run.InputDigest != batch.Run.InputDigest {
-			return Commit{}, fmt.Errorf("same stream batch and page carry different evidence")
 		}
 		result.Generation, result.Replayed = meta.Sequence(), true
 		return result, nil
 	}
+	// A missing header must not turn a partial original into a fresh run.
+	when := sortableTime(availableAt(batch.Run))
+	clock := append(when[:], key[:]...)
+	clocks := tx.Bucket(timeBucket)
+	previous, _ := clocks.Cursor().Seek(clock)
+	existingFact, _ := tx.Bucket(factBucket).Cursor().Seek(key[:])
+	if bytes.Equal(previous, clock) || bytes.HasPrefix(existingFact, key[:]) {
+		return Commit{}, fmt.Errorf("orphaned refund evidence without a source header")
+	}
 	if err := putJSON(runs, key[:], batch.Run); err != nil {
 		return Commit{}, err
 	}
-	when := sortableTime(availableAt(batch.Run))
-	if err := tx.Bucket(timeBucket).Put(append(when[:], key[:]...), nil); err != nil {
+	if err := clocks.Put(clock, nil); err != nil {
 		return Commit{}, err
 	}
 	facts, joins := tx.Bucket(factBucket), tx.Bucket(joinBucket)

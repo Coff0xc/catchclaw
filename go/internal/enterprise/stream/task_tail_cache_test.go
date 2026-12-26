@@ -80,7 +80,9 @@ func TestTaskTailSharesOnlyTheOriginalReadSnapshot(t *testing.T) {
 		if c, err := s.Mark(signal); err != nil || c.Replayed != (i == 1) {
 			t.Fatalf("signal %+v: %v", c, err)
 		}
-		check(3, 6, 3, "load")
+		if i == 0 {
+			check(3, 6, 3, "load")
+		}
 		check(3, 6, 3, "reuse")
 	}
 	if err := s.db.View(func(tx *bolt.Tx) error {
