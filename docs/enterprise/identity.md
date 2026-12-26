@@ -122,9 +122,9 @@ A client bounds pending or exchanging flows to 32 and sessions to 256. A flow la
 
 A person must be active in exactly one mapped direct group with a role identical to the current local role. Two mapped groups deny access even when both roles match. The workbench can check the caller and eligible handoff recipients against one directory read. A background process can check eligibility without a browser. Eligibility alone cannot sign anyone in.
 
-网页只在当前标签的临时存储中放置一次性证明和界面语言。返回后先移除再换码。登录凭据只保留在页面内存。页面退出时会尝试通知本机服务销毁会话，浏览器崩溃或网络中断时仍以服务端超时和授权检查为准。回调页不反射参数，不加载第三方资源。不要把回调链接、网络记录或身份材料复制到工单。身份提供方需要独立保留登录审计，工作区案件日志没有保存授权码、人员目录或登录尝试。
+网页只在当前标签的临时存储中放置一次性证明、界面语言和对照时区。返回后先移除再换码。登录凭据只保留在页面内存。页面退出时会尝试通知本机服务销毁会话，浏览器崩溃或网络中断时仍以服务端超时和授权检查为准。回调页不反射参数，不加载第三方资源。不要把回调链接、网络记录或身份材料复制到工单。身份提供方需要独立保留登录审计，工作区案件日志没有保存授权码、人员目录或登录尝试。
 
-The initiating tab stores only a one-use proof and language in session storage. It removes them before completing sign-in. Local credentials live in page memory. Page exit requests local revocation on a best-effort basis. Crashes and lost requests still rely on server expiry and authorization checks. The callback does not reflect query data or load third-party assets. Keep callback URLs and network logs out of support tickets. Retain provider sign-in audits independently. The case journal records neither login attempts nor codes or directory rows.
+The initiating tab stores only a one-use proof, language and comparison time zone in session storage. It removes them before completing sign-in. Local credentials live in page memory. Page exit requests local revocation on a best-effort basis. Crashes and lost requests still rely on server expiry and authorization checks. The callback does not reflect query data or load third-party assets. Keep callback URLs and network logs out of support tickets. Retain provider sign-in audits independently. The case journal records neither login attempts nor codes or directory rows.
 
 ## 撤销、故障与剩余风险 · Revocation and limits
 

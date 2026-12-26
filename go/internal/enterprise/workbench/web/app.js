@@ -100,8 +100,7 @@ const pendingStates = new Set(["needs_evidence", "unknown", "conflicting_reports
 const goodStates = new Set(["ready_to_close", "expected", "fixed", "unaffected", "satisfied", "passed"]);
 const byId = id => document.getElementById(id);
 const main = byId("content");
-const params = new URLSearchParams(location.search);
-let lang = (params.get("lang") || navigator.language).startsWith("zh") ? "zh" : "en";
+let lang = display.language;
 let workspace;
 let request = 0;
 let feedback;
@@ -131,7 +130,7 @@ function reason(value) {
 }
 
 function time(value) {
-  return value && !value.startsWith("0001-") ? value.replace("T", " ").replace(/Z$/, " UTC") : strings[lang].notRecorded;
+  return displayTime(value);
 }
 
 function scope(value) {
@@ -576,6 +575,8 @@ async function render() {
   const seq = ++request;
   const t = strings[lang];
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
+  document.documentElement.dir = "ltr";
+  displayControls();
   document.title = `CatchClaw · ${t.workbench}`;
   byId("language").textContent = lang === "zh" ? "English" : "中文";
   byId("language").lang = lang === "zh" ? "en" : "zh-Hans";
@@ -656,7 +657,12 @@ async function render() {
   }
 }
 
-byId("language").addEventListener("click", () => { lang = lang === "zh" ? "en" : "zh"; render(); });
+byId("language").addEventListener("click", () => {
+  lang = lang === "zh" ? "en" : "zh";
+  display.languageFallback = false;
+  saveDisplay();
+  render();
+});
 byId("skip").addEventListener("click", e => { e.preventDefault(); main.focus(); });
 addEventListener("hashchange", () => {
   render().then(() => {
