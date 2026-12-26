@@ -40,6 +40,10 @@ func (c Command) validate() error {
 		return errors.New("request and reason must be opaque identifiers")
 	}
 	switch c.Action {
+	case ArchiveReceipt:
+		if c.ArchiveRound == 0 || c.Receipt == nil || c.Reason != "" {
+			return errors.New("a historical receipt requires its original round and request")
+		}
 	case "manual", "change", "repair", "follow", "resume", "pause", "revoke", "claim", "exclude", "observe", "receipt", "reassign":
 	case "enable":
 		if c.IntervalSeconds < 0 || c.IntervalSeconds > 86400 {
@@ -50,7 +54,8 @@ func (c Command) validate() error {
 	}
 	if (c.Action != "enable" && c.IntervalSeconds != 0) || (c.Action != "claim" && c.Claim != nil) ||
 		(c.Action != "claim" && c.Action != "exclude" && c.LeadID != "") || (c.Action != "reassign" && c.TaskID != "") ||
-		(c.Action != "receipt" && c.Receipt != nil) || (c.Action != "observe" && c.Action != "change" && c.Observation != nil) {
+		(c.Action != ArchiveReceipt && c.ArchiveRound != 0) || (c.Action != "receipt" && c.Action != ArchiveReceipt && c.Receipt != nil) ||
+		(c.Action != "observe" && c.Action != "change" && c.Observation != nil) {
 		return errors.New("parameters do not belong to the requested action")
 	}
 	return nil
@@ -111,6 +116,11 @@ func (s *state) currentGrant(c Command) bool {
 
 // Both dispatch modes compute the same candidate on an isolated state.
 func (e *Engine) advance(s *state, c Command, now time.Time) error {
+	// Reconciliation is a historical write only. It cannot sweep current
+	// deadlines, transfer an owner, create an observation or run a check.
+	if c.Action == ArchiveReceipt {
+		return e.driver.archive(s, c, now)
+	}
 	if s.Authorized && c.Action != "revoke" {
 		s.sweep(now)
 	}
@@ -221,6 +231,7 @@ type evaluator interface {
 }
 
 func (s *state) run(driver evaluator, trigger string, window, now time.Time) error {
+	s.retainPastChecks(now)
 	if s.Phase == phaseReady {
 		s.Phase = phaseDiscovery
 	}
@@ -243,11 +254,7 @@ func (s *state) run(driver evaluator, trigger string, window, now time.Time) err
 			return errors.New("each check requires a unique scoped case and an assignee")
 		}
 		seen[t.CaseID] = true
-		t.ID, err = evidence.HashValue(struct {
-			Scope                         Scope
-			Case, Check, Revision, Window string
-			Grant, Round                  uint64
-		}{s.Scope, t.CaseID, t.Check, t.Revision, s.Window, s.Grant, s.Round})
+		t.ID, err = t.requestID(s.Scope, s.Window, s.Grant, s.Round)
 		if err != nil {
 			return err
 		}

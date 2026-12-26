@@ -23,7 +23,10 @@ function requireCurrentAccess(generation) {
 }
 
 async function localRequest(path, init = {}) {
-  if (!/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
+  const archiveRoute = init.method === "POST"
+    ? /^\/api\/checks\?archive_task=sha256%3A[0-9a-f]{64}&archive_round=[1-9][0-9]{0,19}$/.test(path)
+    : (!init.method || init.method === "GET") && /^\/api\/checks\/example\?archive_task=sha256%3A[0-9a-f]{64}$/.test(path);
+  if (!archiveRoute && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
   const headers = new Headers(init.headers);
   const generation = accessGeneration;
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);

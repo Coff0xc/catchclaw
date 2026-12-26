@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -49,6 +50,7 @@ type checkView struct {
 	Links         map[string]string `json:"links"`
 	ScheduleError bool              `json:"schedule_error"`
 	Navigation    *feedNavigation   `json:"source_navigation,omitempty"`
+	ArchiveStatus map[string]string `json:"archive_status,omitempty"`
 }
 
 func (s *session) viewChecks() checkView {
@@ -59,6 +61,13 @@ func (s *session) viewChecks() checkView {
 
 func (s *session) checkViewLocked() checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
+	if len(result.PastChecks) > 0 {
+		now := time.Now().UTC()
+		result.ArchiveStatus = make(map[string]string, len(result.PastChecks))
+		for _, p := range result.PastChecks {
+			result.ArchiveStatus[p.Task.ID] = p.ArchiveStatus(result.Snapshot, now)
+		}
+	}
 	scope := result.Scope
 	for _, t := range result.Tasks {
 		key := caseKey{Scope: scoped(scope.TenantID, scope.Region, scope.Scope), Kind: "ingress", Subject: t.Subject, Binding: t.BindingID, Route: t.RouteRef}
@@ -79,7 +88,14 @@ func (s *session) getChecks(res http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
-	cmd, ok := dispatch.ExampleReceipt(s.viewChecks().Snapshot)
+	view := s.viewChecks().Snapshot
+	var cmd dispatch.Command
+	var ok bool
+	if req.URL.RawQuery == "" {
+		cmd, ok = dispatch.ExampleReceipt(view)
+	} else if q, err := url.ParseQuery(req.URL.RawQuery); err == nil && len(q) == 1 && len(q["archive_task"]) == 1 {
+		cmd, ok = dispatch.ExampleArchive(view, q.Get("archive_task"), time.Now().UTC())
+	}
 	if !ok {
 		http.NotFound(res, req)
 		return
@@ -87,11 +103,35 @@ func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
 	writeJSON(res, cmd)
 }
 
+// Match an original receipt file to the exact row selected by the operator.
+// Keep the bytes on the ordinary strict decoder path. A file cannot select
+// an action, round or task on behalf of the uploader.
+func selectArchive(req *http.Request, cmd *dispatch.Command) bool {
+	if req.Pattern != "POST /api/checks" || cmd.Action != "receipt" || cmd.Receipt == nil || cmd.ArchiveRound != 0 {
+		return false
+	}
+	q, err := url.ParseQuery(req.URL.RawQuery)
+	if err != nil || len(q) != 2 || len(q["archive_task"]) != 1 || len(q["archive_round"]) != 1 ||
+		q.Get("archive_task") == "" || q.Get("archive_task") != cmd.Receipt.TaskID {
+		return false
+	}
+	round, err := strconv.ParseUint(q.Get("archive_round"), 10, 64)
+	if err != nil || round == 0 {
+		return false
+	}
+	cmd.Action, cmd.ArchiveRound = dispatch.ArchiveReceipt, round
+	return true
+}
+
 func (s *session) applyChecks(res http.ResponseWriter, req *http.Request) {
 	raw, err := ingest.ReadBounded(http.MaxBytesReader(res, req.Body, ingest.MaxInputBytes))
 	var cmd dispatch.Command
 	if err != nil || ingest.DecodeDocument(raw, &cmd) != nil || cmd.Action == "" || len(req.Header.Values("X-CatchClaw-Grant")) > 1 {
 		http.Error(res, "expected a single check command", http.StatusBadRequest)
+		return
+	}
+	if req.URL.RawQuery != "" && !selectArchive(req, &cmd) {
+		http.Error(res, "select the original check and upload its receipt", http.StatusBadRequest)
 		return
 	}
 	isSourceReply := cmd.Action == "receipt" && cmd.Receipt != nil ||
@@ -158,7 +198,9 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 		return err
 	}
 	s.checkState = trimCheckReports(state)
-	s.checkError = false
+	if action != dispatch.ArchiveReceipt {
+		s.checkError = false
+	}
 	s.current = next
 	return nil
 }
