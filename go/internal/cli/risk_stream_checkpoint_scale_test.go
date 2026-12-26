@@ -63,29 +63,31 @@ func measureCheckpointBuild(t *testing.T, variable string, repack bool) {
 }
 
 type checkpointSamples struct {
-	Mode           string               `json:"mode"`
-	Seed           uint64               `json:"seed"`
-	Workers        int                  `json:"workers"`
-	Go             string               `json:"go"`
-	Procs          int                  `json:"gomaxprocs"`
-	Size           int64                `json:"database_bytes"`
-	Open           time.Duration        `json:"open_ns"`
-	Ready          time.Duration        `json:"ready_ns,omitempty"`
-	Preloaded      int64                `json:"preloaded_bytes,omitempty"`
-	Wall           time.Duration        `json:"wall_ns"`
-	BytesPerQuery  uint64               `json:"mean_alloc_bytes"`
-	ResponseDigest string               `json:"pages_sha256"`
-	Tasks          []int                `json:"task_numbers"`
-	Total          []time.Duration      `json:"total_ns"`
-	Proof          []time.Duration      `json:"proof_ns"`
-	Lookup         []time.Duration      `json:"lookup_ns"`
-	Encoding       []time.Duration      `json:"encode_ns"`
-	Remaining      []time.Duration      `json:"remaining_ns"`
-	Path           []string             `json:"paths,omitempty"`
-	Directory      []time.Duration      `json:"segment_directory_ns,omitempty"`
-	Payload        []time.Duration      `json:"segment_payload_ns,omitempty"`
-	Evaluation     []time.Duration      `json:"evaluation_ns,omitempty"`
-	Details        []stream.QueryTiming `json:"query_details,omitempty"`
+	Mode           string                     `json:"mode"`
+	Seed           uint64                     `json:"seed"`
+	Workers        int                        `json:"workers"`
+	Go             string                     `json:"go"`
+	Procs          int                        `json:"gomaxprocs"`
+	Size           int64                      `json:"database_bytes"`
+	Open           time.Duration              `json:"open_ns"`
+	Ready          time.Duration              `json:"ready_ns,omitempty"`
+	Preloaded      int64                      `json:"preloaded_bytes,omitempty"`
+	PrepareDynamic time.Duration              `json:"prepare_dynamic_ns,omitempty"`
+	Preparation    *stream.DynamicPreparation `json:"dynamic_preparation,omitempty"`
+	Wall           time.Duration              `json:"wall_ns"`
+	BytesPerQuery  uint64                     `json:"mean_alloc_bytes"`
+	ResponseDigest string                     `json:"pages_sha256"`
+	Tasks          []int                      `json:"task_numbers"`
+	Total          []time.Duration            `json:"total_ns"`
+	Proof          []time.Duration            `json:"proof_ns"`
+	Lookup         []time.Duration            `json:"lookup_ns"`
+	Encoding       []time.Duration            `json:"encode_ns"`
+	Remaining      []time.Duration            `json:"remaining_ns"`
+	Path           []string                   `json:"paths,omitempty"`
+	Directory      []time.Duration            `json:"segment_directory_ns,omitempty"`
+	Payload        []time.Duration            `json:"segment_payload_ns,omitempty"`
+	Evaluation     []time.Duration            `json:"evaluation_ns,omitempty"`
+	Details        []stream.QueryTiming       `json:"query_details,omitempty"`
 }
 
 // Generate the request order only in a reader process after the checkpoint
@@ -174,6 +176,19 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 			t.Fatalf("source preparation failed (ready=%v): %v", ready, err)
 		}
 	}
+	if os.Getenv("CATCHCLAW_REFUND_PREPARE_DYNAMIC") == "1" {
+		if !dynamic || !reuse {
+			t.Fatal("dynamic preparation requires an explicit dynamic reuse benchmark")
+		}
+		start := time.Now()
+		prep, err := store.PrepareDynamic(ctx, at, at)
+		data.PrepareDynamic = time.Since(start)
+		if err != nil || !prep.Ready || prep.Generation != mixedBase+mixedWrites || prep.TailState != "load" || prep.ActiveGaps != 0 || prep.TailRows != 100 {
+			t.Fatalf("dynamic preparation failed: %+v %v", prep, err)
+		}
+		data.Preparation = &prep
+		t.Logf("dynamic_prepare_ns=%d directory_ns=%d coverage_ns=%d configuration_ns=%d tail_ns=%d runs=%d globals=%d tail_rows=%d", data.PrepareDynamic, prep.Directory, prep.Coverage, prep.Configuration, prep.Tail, prep.Runs, prep.ConfigurationFacts, prep.TailRows)
+	}
 	hashes := make([][sha256.Size]byte, count)
 	read := func(slot int) error {
 		id := ids[slot]
@@ -208,6 +223,9 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 			}
 			if timing.Path != want {
 				return fmt.Errorf("expected %s for %s, got %s", want, task, timing.Path)
+			}
+			if data.Preparation != nil && (timing.SourceRead != 0 || timing.TailRead != 0 || want == "tail" && timing.TailState != "reuse") {
+				return fmt.Errorf("prepared inputs reloaded at slot %d", slot)
 			}
 		} else {
 			p, err := store.CheckpointPage(ctx, task, at, at, stream.QueryOptions{Timing: &timing})
