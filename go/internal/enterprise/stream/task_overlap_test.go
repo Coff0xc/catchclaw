@@ -19,23 +19,15 @@ import (
 // multisets even when the higher-level evaluator would deduplicate events.
 func overlapStore(t *testing.T) *Store {
 	t.Helper()
-	db, err := bolt.Open(filepath.Join(t.TempDir(), "overlap.db"), 0o600, nil)
+	scope := ingest.Scope{Environment: "unit", Connector: "refund"}
+	policy := ingest.Policy{Schema: ingest.PolicySchema, TenantID: "trusted", Region: "eu-demo",
+		DataClass: "synthetic", Purpose: "risk_assessment", Sources: []ingest.Source{{ID: "ledger", Schema: ingest.BehaviorLedgerSchema, Scope: scope}}}
+	s, err := Open(filepath.Join(t.TempDir(), "overlap.db"), policy, scope, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	err = db.Update(func(tx *bolt.Tx) error {
-		for _, name := range [][]byte{metaBucket, runsBucket, timeBucket, factBucket, joinBucket, gapBucket} {
-			if _, err := tx.CreateBucket(name); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &Store{db: db}
+	t.Cleanup(func() { _ = s.Close() })
+	return s
 }
 
 func overlapFact(id string, second int64, fields string) ingest.Observation {
@@ -47,7 +39,9 @@ func appendOverlap(t *testing.T, s *Store, second int64, rows ...ingest.Observat
 	t.Helper()
 	runID := fmt.Sprintf("%s%064x", evidence.HashPrefix, second)
 	known := time.Unix(second, 0).UTC()
-	batch := ingest.Batch{Run: ingest.SourceRun{RunID: runID, EndedAt: &known, Format: ingest.BehaviorLedgerSchema}, Observations: rows}
+	run := ingest.SourceRun{Schema: ingest.SourceRunSchema, TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope,
+		RunID: runID, EndedAt: &known, SourceID: "ledger", Format: ingest.BehaviorLedgerSchema, Purpose: s.policy.Purpose, DataClass: s.policy.DataClass}
+	batch := ingest.Batch{Run: run, Observations: rows}
 	for i := range rows {
 		rows[i].SourceRunID = runID
 	}

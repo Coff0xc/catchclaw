@@ -20,9 +20,19 @@ import (
 
 // Only use an explicitly selected, closed copy of the synthetic scale fixture.
 func TestBuildRefundCheckpoint(t *testing.T) {
-	path := os.Getenv("CATCHCLAW_REFUND_CHECKPOINT_BUILD_COPY")
+	measureCheckpointBuild(t, "CATCHCLAW_REFUND_CHECKPOINT_BUILD_COPY", false)
+}
+
+// No stats walk, previous lookup or sample sequence before the timed call.
+func TestRepackRefundCheckpoint(t *testing.T) {
+	measureCheckpointBuild(t, "CATCHCLAW_REFUND_CHECKPOINT_REPACK_COPY", true)
+}
+
+func measureCheckpointBuild(t *testing.T, variable string, repack bool) {
+	t.Helper()
+	path := os.Getenv(variable)
 	if path == "" {
-		t.Skip("set CATCHCLAW_REFUND_CHECKPOINT_BUILD_COPY to a dedicated copy")
+		t.Skipf("set %s to a dedicated copy", variable)
 	}
 	_, policy := readRefundPolicy(t)
 	start := time.Now()
@@ -36,13 +46,17 @@ func TestBuildRefundCheckpoint(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	start = time.Now()
 	at := historyTime("10:10:00")
-	report, err := store.BuildCheckpoint(t.Context(), at, at)
+	action := store.BuildCheckpoint
+	if repack {
+		action = store.RepackCheckpoint
+	}
+	report, err := action(t.Context(), at, at)
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("open_ms=%.3f build_ms=%.3f total_alloc_bytes=%d checkpoint %+v", ms(open), ms(elapsed), after.TotalAlloc-before.TotalAlloc, report)
+	t.Logf("repack=%t open_ms=%.3f build_ms=%.3f total_alloc_bytes=%d checkpoint %+v", repack, ms(open), ms(elapsed), after.TotalAlloc-before.TotalAlloc, report)
 	if report.Tasks != 20000 || report.Segments < 1 {
 		t.Fatal("incomplete scale checkpoint")
 	}
@@ -56,6 +70,8 @@ type checkpointSamples struct {
 	Procs          int             `json:"gomaxprocs"`
 	Size           int64           `json:"database_bytes"`
 	Open           time.Duration   `json:"open_ns"`
+	Ready          time.Duration   `json:"ready_ns,omitempty"`
+	Preloaded      int64           `json:"preloaded_bytes,omitempty"`
 	Wall           time.Duration   `json:"wall_ns"`
 	BytesPerQuery  uint64          `json:"mean_alloc_bytes"`
 	ResponseDigest string          `json:"pages_sha256"`
@@ -65,6 +81,10 @@ type checkpointSamples struct {
 	Lookup         []time.Duration `json:"lookup_ns"`
 	Encoding       []time.Duration `json:"encode_ns"`
 	Remaining      []time.Duration `json:"remaining_ns"`
+	Path           []string        `json:"paths,omitempty"`
+	Directory      []time.Duration `json:"segment_directory_ns,omitempty"`
+	Payload        []time.Duration `json:"segment_payload_ns,omitempty"`
+	Evaluation     []time.Duration `json:"evaluation_ns,omitempty"`
 }
 
 // Generate the request order only in a reader process after the checkpoint
@@ -95,11 +115,11 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	}
 	count, workers := 500, 20
 	switch mode {
-	case "first":
+	case "first", "ready-first":
 		count, workers = 1, 1
-	case "burst", "repeat", "reference":
+	case "burst", "ready-burst", "repeat", "reference", "block-reference", "loaded-reference":
 	default:
-		t.Fatal("choose first, burst, repeat, reference, verify or replay")
+		t.Fatal("choose first, ready-first, burst, ready-burst, repeat, reference, block-reference, loaded-reference, verify or replay")
 	}
 	ids := make([]int, 10000)
 	for i := range ids {
@@ -124,6 +144,31 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	data.Open = time.Since(start)
 	at := historyTime("10:10:00")
 	ctx := t.Context()
+	dynamic := mode == "reference" || mode == "block-reference" || mode == "loaded-reference"
+	if dynamic {
+		data.Path = make([]string, count)
+		data.Evaluation = make([]time.Duration, count)
+	}
+	if mode == "reference" {
+		data.Directory = make([]time.Duration, count)
+		data.Payload = make([]time.Duration, count)
+	}
+	if mode == "loaded-reference" {
+		start := time.Now()
+		data.Preloaded, err = store.PreloadTaskIndex(ctx, 80<<20)
+		data.Ready = time.Since(start)
+		if err != nil || data.Preloaded == 0 {
+			t.Fatalf("task preload failed (%d bytes): %v", data.Preloaded, err)
+		}
+	}
+	if mode == "ready-first" || mode == "ready-burst" {
+		start := time.Now()
+		ready, err := store.PrepareCheckpoint(ctx, at, at)
+		data.Ready = time.Since(start)
+		if err != nil || !ready {
+			t.Fatalf("source preparation failed (ready=%v): %v", ready, err)
+		}
+	}
 	hashes := make([][sha256.Size]byte, count)
 	read := func(slot int) error {
 		id := ids[slot]
@@ -131,8 +176,8 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		var timing stream.QueryTiming
 		begin := time.Now()
 		var page stream.Page
-		if mode == "reference" {
-			snap, err := store.QueryWithOptions(ctx, task, at, at, stream.QueryOptions{Timing: &timing, ReadSegments: true})
+		if dynamic {
+			snap, err := store.QueryWithOptions(ctx, task, at, at, stream.QueryOptions{Timing: &timing, ReadSegments: mode == "reference"})
 			if err != nil {
 				return err
 			}
@@ -140,8 +185,18 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if timing.Path == "checkpoint" {
-				return fmt.Errorf("reference query used a checkpoint")
+			want := "segment"
+			switch mode {
+			case "loaded-reference":
+				want = "preloaded"
+			case "block-reference":
+				want = "block"
+			}
+			if id%mixedStride == 0 {
+				want = "tail"
+			}
+			if timing.Path != want {
+				return fmt.Errorf("expected %s for %s, got %s", want, task, timing.Path)
 			}
 		} else {
 			p, err := store.CheckpointPage(ctx, task, at, at, stream.QueryOptions{Timing: &timing})
@@ -169,6 +224,14 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		data.Lookup[slot] = timing.Relationships
 		data.Encoding[slot] = end.Sub(encode)
 		data.Remaining[slot] = data.Total[slot] - data.Proof[slot] - data.Lookup[slot] - data.Encoding[slot]
+		if dynamic {
+			data.Path[slot] = timing.Path
+			data.Evaluation[slot] = timing.Evaluation
+		}
+		if mode == "reference" {
+			data.Directory[slot] = timing.SegmentDirectory
+			data.Payload[slot] = timing.SegmentPayload
+		}
 		hashes[slot] = sha256.Sum256(raw)
 		return nil
 	}
@@ -220,8 +283,8 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	}
 	first := data.Total[0]
 	slices.Sort(data.Total)
-	t.Logf("mode=%s seed=%d open_ms=%.3f slot0_ms=%.3f p95_ms=%.3f max_ms=%.3f wall_ms=%.3f pages_sha256=%s",
-		mode, seed, ms(data.Open), ms(first), ms(data.Total[(95*count+99)/100-1]), ms(data.Total[count-1]), ms(data.Wall), data.ResponseDigest)
+	t.Logf("mode=%s seed=%d open_ms=%.3f ready_ms=%.3f preloaded_bytes=%d slot0_ms=%.3f p95_ms=%.3f max_ms=%.3f wall_ms=%.3f pages_sha256=%s",
+		mode, seed, ms(data.Open), ms(data.Ready), data.Preloaded, ms(first), ms(data.Total[(95*count+99)/100-1]), ms(data.Total[count-1]), ms(data.Wall), data.ResponseDigest)
 }
 
 // The forced event traversal also evaluates all visible observations and
@@ -359,7 +422,12 @@ func TestInvalidateRefundCheckpointCopy(t *testing.T) {
 	}
 	_, policy := readRefundPolicy(t)
 	at := historyTime("10:10:00")
-	inspect := func(store *stream.Store, id int, after bool) stream.Page {
+	type reading struct {
+		report string
+		path   string
+		page   [sha256.Size]byte
+	}
+	inspect := func(store *stream.Store, id int, after bool) reading {
 		t.Helper()
 		task := scaleTask(id)
 		var timing stream.QueryTiming
@@ -395,15 +463,16 @@ func TestInvalidateRefundCheckpointCopy(t *testing.T) {
 		if err != nil || !bytes.Equal(a, b) {
 			t.Fatalf("event path disagrees for %s: %v", task, err)
 		}
-		t.Logf("task=%s generation=%d path=%s read_ms=%.3f event_ms=%.3f page_sha256=%x", task, page.Generation, timing.Path, ms(elapsed), ms(event), sha256.Sum256(b))
-		return page
+		result := reading{page.FullReportDigest, timing.Path, sha256.Sum256(b)}
+		t.Logf("task=%s generation=%d path=%s read_ms=%.3f event_ms=%.3f page_sha256=%x", task, page.Generation, result.path, ms(elapsed), ms(event), result.page)
+		return result
 	}
 	store, err := stream.OpenForTaskIndex(path, policy, refundScope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	before := [2]stream.Page{inspect(store, 1, false), inspect(store, 2, false)}
+	before := [2]reading{inspect(store, 1, false), inspect(store, 2, false)}
 	task := scaleTask(1)
 	revoke := refundExport(t, policy, "business-approvals", "checkpoint-late", at, []any{map[string]any{
 		"event_id": task + "/revoked", "task_id": task, "authorization_id": task + "/approval",
@@ -415,8 +484,10 @@ func TestInvalidateRefundCheckpointCopy(t *testing.T) {
 		t.Fatalf("late revocation: %+v %v", commit, err)
 	}
 	t.Logf("generation=%d append_ms=%.3f", commit.Generation, ms(time.Since(start)))
+	var after [2]reading
 	for i, prior := range before {
-		if got := inspect(store, i+1, true); got.FullReportDigest == prior.FullReportDigest {
+		after[i] = inspect(store, i+1, true)
+		if after[i].report == prior.report {
 			t.Fatal("stale coverage after append")
 		}
 	}
@@ -428,7 +499,9 @@ func TestInvalidateRefundCheckpointCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	for id := 1; id <= 2; id++ {
-		inspect(reader, id, true)
+	for i, expected := range after {
+		if got := inspect(reader, i+1, true); got != expected {
+			t.Fatalf("path or response changed after restart for task %d", i+1)
+		}
 	}
 }

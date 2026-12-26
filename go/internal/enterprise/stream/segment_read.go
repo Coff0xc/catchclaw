@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"sync"
+	"time"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -43,16 +44,18 @@ func (s *segmentReads) references(ctx context.Context, directory *bolt.Bucket) m
 	return catalog.byTask
 }
 
-func (s *segmentReads) read(ctx context.Context, directory, blocks *bolt.Bucket, key relationKey) []byte {
+func (s *segmentReads) read(ctx context.Context, directory, blocks *bolt.Bucket, key relationKey) ([]byte, time.Duration, time.Duration) {
+	start := time.Now()
 	catalog := s.references(ctx, directory)
 	if ctx.Err() != nil {
-		return nil
+		return nil, time.Since(start), 0
 	}
 	ref := catalog[key]
 	if catalog == nil {
 		ref = directory.Get(key[:])
 	}
-	return blockAt(ref, func(id []byte) []byte {
+	payload := time.Now()
+	raw := blockAt(ref, func(id []byte) []byte {
 		slot := &s.slots[id[0]]
 		slot.mu.Lock()
 		defer slot.mu.Unlock()
@@ -81,4 +84,5 @@ func (s *segmentReads) read(ctx context.Context, directory, blocks *bolt.Bucket,
 		slot.digest = digest
 		return raw
 	})
+	return raw, payload.Sub(start), time.Since(payload)
 }

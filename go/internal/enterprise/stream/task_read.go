@@ -83,9 +83,11 @@ func (s *Store) PreloadTaskIndex(ctx context.Context, budget int64) (int64, erro
 }
 
 type taskCandidate struct {
-	raw    []byte
-	method string
-	delta  *taskDelta
+	raw       []byte
+	method    string
+	delta     *taskDelta
+	directory time.Duration
+	payload   time.Duration
 }
 
 func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, readSegments bool) taskCandidate {
@@ -94,13 +96,15 @@ func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, rea
 		return taskCandidate{}
 	}
 	if cached := s.preloaded.Load(); cached != nil && cached.generation == delta.base {
-		return taskCandidate{cached.byTask[key], "preloaded", delta}
+		return taskCandidate{raw: cached.byTask[key], method: "preloaded", delta: delta}
 	}
 	directory, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
 	if readSegments {
-		return taskCandidate{s.segments.read(ctx, directory, blocks, key), "segment", delta}
+		candidate := taskCandidate{method: "segment", delta: delta}
+		candidate.raw, candidate.directory, candidate.payload = s.segments.read(ctx, directory, blocks, key)
+		return candidate
 	}
-	return taskCandidate{blockAt(directory.Get(key[:]), blocks.Get), "block", delta}
+	return taskCandidate{raw: blockAt(directory.Get(key[:]), blocks.Get), method: "block", delta: delta}
 }
 
 type candidateRow struct {

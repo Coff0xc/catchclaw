@@ -2,6 +2,7 @@ package stream
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -23,16 +24,35 @@ type SourceSignal struct {
 	EvidenceRef string    `json:"evidence_ref"`
 }
 
-func (s *Store) Mark(signal SourceSignal) (Commit, error) {
+func (s *Store) signalKey(signal SourceSignal) (string, error) {
 	registered := slices.ContainsFunc(s.policy.Sources, func(source ingest.Source) bool {
 		return source.Scope == s.scope && source.ID == signal.SourceID && supported(source.Schema)
 	})
 	if !registered || signal.At.IsZero() || signal.KnownAt.Before(signal.At) || strings.TrimSpace(signal.EvidenceRef) == "" ||
 		(signal.State != "gap" && signal.State != "reconciled") {
-		return Commit{}, fmt.Errorf("source marker requires a scoped source, ordered times and a witnessed gap or reconciliation")
+		return "", fmt.Errorf("source marker requires a scoped source, ordered times and a witnessed gap or reconciliation")
 	}
+	return evidence.HashValue(signal)
+}
+
+func (s *Store) readSignal(key, raw []byte) (SourceSignal, error) {
+	var signal SourceSignal
+	if err := json.Unmarshal(raw, &signal); err != nil {
+		return SourceSignal{}, err
+	}
+	digest, err := s.signalKey(signal)
+	if err != nil {
+		return SourceSignal{}, err
+	}
+	if digest != string(key) {
+		return SourceSignal{}, fmt.Errorf("refund coverage signal differs from its stored identity")
+	}
+	return signal, nil
+}
+
+func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 	signal.At, signal.KnownAt = signal.At.UTC(), signal.KnownAt.UTC()
-	digest, err := evidence.HashValue(signal)
+	digest, err := s.signalKey(signal)
 	if err != nil {
 		return Commit{}, err
 	}
@@ -40,7 +60,10 @@ func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 	err = s.db.Update(func(tx *bolt.Tx) error {
 		markers, meta := tx.Bucket(gapBucket), tx.Bucket(metaBucket)
 		delta := pendingDelta(tx)
-		if markers.Get([]byte(digest)) != nil {
+		if raw := markers.Get([]byte(digest)); raw != nil {
+			if _, err := s.readSignal([]byte(digest), raw); err != nil {
+				return err
+			}
 			commit.Generation, commit.Replayed = meta.Sequence(), true
 			return delta.publish(tx)
 		}
@@ -57,11 +80,20 @@ func (s *Store) Mark(signal SourceSignal) (Commit, error) {
 	return commit, err
 }
 
-func activeGaps(tx *bolt.Tx, at, knownAt time.Time) ([]SourceSignal, error) {
+func (s *Store) activeGaps(ctx context.Context, tx *bolt.Tx, at, knownAt time.Time) ([]SourceSignal, error) {
 	newest := map[string]SourceSignal{}
-	err := tx.Bucket(gapBucket).ForEach(func(_, raw []byte) error {
-		var signal SourceSignal
-		if err := json.Unmarshal(raw, &signal); err != nil {
+	markers := tx.Bucket(gapBucket)
+	if markers == nil {
+		return nil, fmt.Errorf("missing refund source coverage")
+	}
+	err := markers.ForEach(func(key, raw []byte) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Check the original identity before filtering. A changed state or
+		// timestamp must never make a missing source appear reconciled.
+		signal, err := s.readSignal(key, raw)
+		if err != nil {
 			return err
 		}
 		if signal.At.After(at) || signal.KnownAt.After(knownAt) {
