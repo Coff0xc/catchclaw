@@ -45,9 +45,9 @@ Both arms call the ordinary [query](../../go/internal/enterprise/stream/query.go
 | `json_ns` = `encode_ns` | 调用方最终编码首屏，独立于构造首屏。The caller encodes the finished page separately. |
 | `wall_ns` | 并发读者放行至所有请求结束，含逐项断言和结果指纹。Worker release through completion, including assertions and response fingerprints. |
 
-`query_details[]` 与旧数组按同一槽位对齐。箭头行已计入上一主项。旧 `remaining_ns` 仍为总时间减去来源、关系和 JSON，已包含规则与首屏，不能重复相加。主项合计允许小于总时间，例如事务进出、报告归属复制和测试断言。计时包括调度和等待。可选时间为零时省略，计时精度可能让实际执行的阶段显示为零。先逐请求核对区间，再各自取分位数。
+`query_details[]` 与旧数组按同一槽位对齐。箭头行已计入上一主项。旧 `remaining_ns` 仍为总时间减去来源、关系和 JSON，已包含规则与首屏，不能重复相加。主项合计允许小于总时间，例如事务进出、报告归属复制和路径检查。计时在每个读者开始调用时启动，到首屏编码完成时结束。放行到调用之前的等待、编码后的业务断言和逐页摘要只计入并发窗口。计时包括调度和等待。可选时间为零时省略，计时精度可能让实际执行的阶段显示为零。先逐请求核对区间，再各自取分位数。
 
-`query_details[]` aligns by slot with the existing arrays. Indented intervals belong to the parent immediately above them. The existing `remaining_ns` includes evaluation and first-page construction. Do not add these twice. Transaction entry and exit, result copying and measurement code can leave residual time. Timers include scheduling and waits. Optional zero durations may be omitted. A missing duration alone cannot prove a phase was skipped. Check intervals per request before computing quantiles.
+`query_details[]` aligns by slot with the existing arrays. Indented intervals belong to the parent immediately above them. The existing `remaining_ns` includes evaluation and first-page construction. Do not add these twice. Transaction entry and exit, result copying and measurement code can leave residual time. Timers include scheduling and waits within the measured interval. Each request ends at JSON encoding. Delays before invocation, post-encoding assertions and per-page hashing affect only the concurrent window. Optional zero durations may be omitted. A missing duration alone cannot prove a phase was skipped. Check intervals per request before computing quantiles.
 
 ## 小型验收 · Small-fixture acceptance
 
@@ -127,6 +127,8 @@ The [replay witness](../../go/internal/cli/risk_stream_query_phases_test.go) rea
 **新副本的 100 ms 目标未通过，#80 保持开放。** 同一可执行文件只切换完整报告摘要。三对新副本的 P95 中位数从 665.81 ms 降至 486.52 ms，仍有 872/1,500 项超过目标。第一对 B 比 A 慢。相同副本再开进程时，改变知悉时刻和固定知悉时刻的 P95 分别降至 33.73 和 32.51 ms。两组均无请求超过 100 ms。保留普通路径作为默认值。
 
 **Fresh copies missed the 100 ms target.** Median P95 fell by 26.9% across three pairs, with one slower pair. With a reopened copy, the moving and fixed cutoff reductions were 30.6% and 36.3%. All six primary fresh runs exceeded 100 ms at P95. A warm result cannot certify first access or a one-off process.
+
+[首批之后的请求 / Requests after each worker’s first call](refund-query-residual.md) · 三轮 B 各保留 480 项，仍有 812/1,440 项超过 100 ms。Excluding the first call of each worker leaves 812 of 1,440 requests over 100 ms across the three fresh B runs.
 
 Windows amd64 · Intel i7-11800H · D: HDD · Go 1.27.5 · `GOMAXPROCS=16` · 3,221,225,472 bytes · 1,000,109 observations · generation 428 · 20 workers × 25 reads
 

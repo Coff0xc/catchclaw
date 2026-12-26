@@ -2,19 +2,25 @@
 
 [规模目标 #80](https://github.com/Coff0xc/catchclaw/issues/80) · [原始检查点](refund-checkpoint.md) · [动态增量查询](refund-stream-incremental.md) · [本轮日志](benchmarks/refund-layout-runs.txt)
 
+> **版本范围**　下列百万事件计时和旧程序互读只验证当时的内部目录 v1。当前整理要求 v2，`--repack-checkpoint` 不能升级目录。旧版程序能读原始库，也可能沿用旧的引用与金额计算。见[兼容性与重建](refund-citations.md)。
+>
+> **Version scope**　The archived timings and older-reader checks cover the v1 catalog. Repacking requires a current v2 catalog. An older binary can still apply the earlier citation and amount rules when it reads the original store.
+
 **#80 继续开放。** 机械盘新副本整理后的三组 20 并发查询 P95 为 156.049、11.059、32.205 ms。只有两组低于 100 ms，首批请求三组都超过一秒。归档的首屏一致性、迟到撤权和旧版回退检查均通过。整理保留为显式选项。
 
 ## 什么时候需要整理
 
 固定调查时点、经常重启且机械硬盘寻道慢的合成环境，可以在已生成的检查点上整理来源索引。实际收益取决于文件布局和缓存状态。默认读取、完整报告和写入命令都不触发整理。频繁写入或调查截止不断变化时，直接使用动态路径。
 
-下面的 Bash 命令从仓库根目录执行。`$cli` 是已构建的 Go 程序，`$work` 包含关闭后的合成库独立副本，已有与两个截止匹配的 [v1 检查点](refund-checkpoint.md#使用场景)。整理需要写权限。若没有有效检查点，先评估 `--build-checkpoint` 的构建成本。
+下面的 Bash 命令从仓库根目录执行。`$cli` 是当前 Go 程序，`$work` 包含关闭后的合成库独立副本。整理需要写权限和与两个截止匹配的[有效 v2 检查点](refund-checkpoint.md#使用场景)。若只有 v1 或没有有效目录，先核实原始观测和授权，再按注释构建并单独记录成本。
 
 ```bash
 common=(--policy examples/enterprise/behavior/demo/import-policy.json
         --db "$work/refund.db" --region eu-demo --environment prod-sim
         --connector refund-shared)
 when=(--at 2026-12-20T10:10:00Z --known-at 2026-12-20T10:10:00Z)
+# 仅在需要重建时执行 / Only when rebuilding from original observations
+# "$cli" risk stream "${common[@]}" "${when[@]}" --build-checkpoint
 "$cli" risk stream "${common[@]}" "${when[@]}" --repack-checkpoint
 "$cli" risk stream "${common[@]}" "${when[@]}" --checkpoint --task scale-task-00001
 "$cli" risk stream "${common[@]}" "${when[@]}" --event-index --task scale-task-00001
@@ -22,13 +28,13 @@ when=(--at 2026-12-20T10:10:00Z --known-at 2026-12-20T10:10:00Z)
 
 ### 发布、授权与撤回
 
-- [整理](../../go/internal/enterprise/stream/checkpoint_layout.go)先读现有目录，逐段验证 SHA-256，逐项检查偏移、字节范围、任务顺序、身份和原始首屏摘要。保留所有编码正文和来源序号，按 v1 的 8 MiB 上限重新成段，输入不含请求次序。任何旧代、旧事务、截止不符或不完整的检查点均拒绝整理。
+- [整理](../../go/internal/enterprise/stream/checkpoint_layout.go)先读现有目录，逐段验证 SHA-256，逐项检查偏移、字节范围、任务顺序、身份和原始首屏摘要。保留所有编码正文和来源序号，按每段 8 MiB 的上限重新成段，输入不含请求次序。任何旧代、旧事务、截止不符或不完整的检查点均拒绝整理。
 - 对原有 `runs` 和 `known-time` 两棵树按键顺序重写，目标叶页填充率 95%。逐项比对原键、值、条目数和序号。每棵树最多 100,000 项且键值合计最多 8 MiB。只改布局，库文件中实际物理连续性由 bbolt、文件系统和可用页决定。业务观测、关系和断流记录均保持原样。
 - 新目录、分段和两棵来源树在同一事务发布。只重新绑定原本有效的增量批次摘要。维护期间出现其他提交会放弃本次发布。重复整理保持证据代数和有序首屏摘要。跨进程写入遵循原数据库文件锁。
 - [读取](../../go/internal/enterprise/stream/checkpoint_read.go)逐次核对当前策略摘要、授权登记、租户、区域、环境、连接器、规则版本、格式、代数、数据库事务和两个截止。[来源核对](../../go/internal/enterprise/stream/checkpoint.go)直接读取该事务中的原始时钟、可见批次头和有效断流信号，逐项检查来源登记、范围、格式、数据类别、用途、批次标识和时钟。只在相同事务和同一检查点复用覆盖核验结果。损坏的派生项或过期目录回退到动态查询。未获授权或原始证据异常可能直接报错。
 - 长驻 Go 读取进程可显式调用 `Store.PrepareCheckpoint(ctx, at, knownAt)`，完成来源和覆盖检查后再接受查询。该同步调用可以由服务在后台运行，调用者负责等待或取消。返回 `true` 只表明当前事务的来源核验成功。它不接受任务号，不会主动读取首屏分段，不能预先保证任何任务命中。收到请求后仍核对授权、目录、事务、目标段和具体页面。CLI 单次读取保持按需核对。
 - 这里只处理 `synthetic`、`risk_assessment` 授权。进程打开数据库时复制操作员策略。策略文件变更后须用新策略重开，程序没有外部撤权通知或在线身份管理。摘要依赖可信本地数据库和策略，无法证明写库者身份。
-- 取消 `--checkpoint` 即可使用动态增量查询，`--event-index` 可绕过任务块。旧二进制仍可读原格式。要一并撤回物理重排，应保留整理前的关闭副本，先核对整理后是否有追加，再决定从哪个副本继续。直接覆盖已有新提交的库会丢失证据。
+- 取消 `--checkpoint` 即可使用动态增量查询，`--event-index` 可绕过任务块。撤回读取选项时保留当前程序的证据与金额修正。要一并撤回物理重排，应保留整理前的关闭副本，先核对整理后是否有追加，再决定从哪个副本继续。直接覆盖已有新提交的库会丢失证据。
 
 ## 试验设计
 
@@ -127,7 +133,7 @@ go test -count=1 -v ./internal/cli -run '^TestRefundCheckpointLayoutEvidence$'
 
 ## 如何复测
 
-先按[原检查点步骤](refund-checkpoint.md#复跑)生成并关闭第 428 代库。每次复测使用专用临时目录。下文从 `go` 目录运行，`$control` 和 `$prepared` 是两份不同的关闭副本，禁止把唯一原始输入作为写入目标。
+先按[原检查点步骤](refund-checkpoint.md#复跑)生成第 428 代库，用当前程序构建 v2 检查点后关闭。每次复测使用专用临时目录。下文从 `go` 目录运行，`$control` 和 `$prepared` 是两份不同的关闭副本，禁止把唯一原始输入作为写入目标。
 
 ```bash
 export GOMAXPROCS=16

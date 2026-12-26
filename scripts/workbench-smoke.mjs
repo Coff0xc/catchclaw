@@ -11,6 +11,7 @@ import { queueJourney } from "./workbench-queue.mjs";
 import { continuityJourney, deadlineJourney } from "./workbench-continuity.mjs";
 import { scaleJourney } from "./workbench-scale.mjs";
 import { startupJourney, startupMode } from "./workbench-startup.mjs";
+import { refundTimeline } from "./workbench-refund-timeline.mjs";
 import { importJourney } from "./workbench-import.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
@@ -1337,6 +1338,8 @@ async function refunds() {
   await verifyDelivery(before.id,args);
   report.cases.refund={comparisons:history.length,caseUnchanged:true,restored:true,duplicateCountedOnce:true,lateRevocation:"violated"};
   await leave();
+  await refundTimeline({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,
+    textOf,ready,api,lookup,report,chooseCase,upload,holdResponse,releaseResponse});
 }
 
 async function exceptions() {

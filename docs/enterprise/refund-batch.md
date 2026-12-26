@@ -2,6 +2,8 @@
 
 [#264](https://github.com/Coff0xc/catchclaw/issues/264) · [合成事件流 / Synthetic stream](../../examples/enterprise/behavior/stream.md) · [分段测量 / Query phases](refund-query-phases.md)
 
+[500 个不同任务实测 / Complete command timing](refund-batch-wait.md) · [单任务延迟 / Per-task latency](refund-query-residual.md)
+
 ## 本地操作
 
 先结束写入进程。用同一份合成授权策略、区域、环境、连接器以及两个时点读取一个已关闭写入的本机库。`--tasks` 指向一个 UTF-8 JSON 数组文件。例如，下面的文件要求按原顺序返回两份相同首屏。

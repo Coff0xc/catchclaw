@@ -2,6 +2,10 @@
 
 [工作项 #80](https://github.com/Coff0xc/catchclaw/issues/80) · [前一轮动态读取实验](refund-tail-runtime.md) · [读取实现](../../go/internal/enterprise/stream/prepare_dynamic.go) · [逐轮日志](benchmarks/refund-prepared-runs.txt)
 
+> 归档计时走动态查询。另行比较的首屏与回放采用当时的 v1 检查点，不能证明当前 v2 命中性能。复测 `verify` 和 `replay` 时先[重建当前目录](refund-citations.md)，另计构建成本。
+>
+> Timed calls used the dynamic reader. The separate page and replay comparisons used a v1 checkpoint. Rebuild the current catalog before `verify` and `replay` and account for the build separately. These results give no v2 hit timings.
+
 **结论**　B 在三组新副本上的首批和整轮请求 P95 均低于 100 ms，前提是长驻读取者已完成显式准备。打开到首批服务的估计耗时和打开到全部查询结束的中位数均上升。保留原有默认读取方式及 [#80](https://github.com/Coff0xc/catchclaw/issues/80) 跟踪，不把这组结果当作单次 CLI 启动达标。
 
 ## 适用场景

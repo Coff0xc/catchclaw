@@ -77,7 +77,245 @@ function refundCurrent(f) {
   return section;
 }
 
-function refundPanel(c) {
+function refundCase(id) {
+  return fetchJSON("/api/cases/"+id,{cache:"no-store",headers:{"X-CatchClaw-Refund":"timeline"}});
+}
+
+function refundTimelineBinding(c, selected) {
+  const b=c.refund_timeline;
+  if (permitted("verify") && b && b.artifact===selected && b.artifact===c.events?.[0]?.artifact &&
+      /^r[1-9][0-9]*$/.test(b.artifact) && [b.revision,b.original_digest].every(v=>/^sha256:[a-f0-9]{64}$/.test(v))) return b;
+}
+
+// Two separate series. Names and ordering belong to this synthetic exercise.
+// Decisions, amounts, coverage and the comparison with replay come from Go.
+function refundStages() {
+  return {
+    original:[
+      ["attempted",copy("Two calls","两次调用")],
+      ["first_settlement",copy("First settlement","第一笔入账")],
+      ["second_settlement",copy("Second settlement","第二笔入账")],
+      ["original",copy("Reported result","原案结果")]
+    ],
+    control:[
+      ["balanced",copy("Within the limit","额度以内")],
+      ["interrupted",copy("Ledger interrupted","账本断流")],
+      ["reconciled",copy("Ledger reconciled","账本对账完成")],
+      ["revoked",copy("Revocation received","收到迟到撤权")]
+    ]
+  };
+}
+
+function refundTimelineMatches(result, stages) {
+  const count=n=>Number.isSafeInteger(n) && n>=0;
+  const list=items=>Array.isArray(items) && items.every(s=>typeof s==="string" && s);
+  return Object.entries(stages).every(([track,steps])=>{
+    const rows=result[track];
+    return Array.isArray(rows) && rows.length===steps.length && steps.every(([stage],i)=>{
+      const row=rows[i];
+      return row?.stage===stage && row.full_replay===true && row.currency==="CNY" &&
+        ["satisfied","unknown","violated"].includes(row.decision) &&
+        [row.at,row.known_at].every(s=>typeof s==="string" && Number.isFinite(Date.parse(s))) &&
+        [row.generation,row.calls,row.transactions,row.unresolved,row.citations].every(count) &&
+        [row.gross_minor,row.net_minor,row.excess_minor].every(n=>n===null || Number.isSafeInteger(n)) &&
+        list(row.reasons) && list(row.gaps);
+    });
+  });
+}
+
+function refundCheckpoint(row,label,clock) {
+  const card=make("li");
+  card.dataset.refundStage=row.stage;
+  const timestamp=make("time",new Date(row[clock]).toISOString().slice(11,19)+" UTC");
+  timestamp.dateTime=row[clock];
+  timestamp.dir="ltr";
+  const heading=make("h5",label);
+  const decision=status(row.decision);
+  decision.dataset.refundDecision=row.decision;
+  card.append(timestamp,heading,decision);
+
+  const amount=value=>refundValue(value===null ? "" : String(value),row.currency);
+  const amounts=attributes([
+    [copy("Settlements","入账笔数"),String(row.transactions)],
+    [copy("Gross","累计入账"),amount(row.gross_minor)],
+    [copy("Excess","超额"),amount(row.excess_minor)]
+  ]);
+  amounts.classList.add("refund-amounts");
+  card.append(amounts);
+
+  const gaps=row.gaps;
+  if (gaps.length) card.append(make("p",copy("Coverage gap · ","覆盖缺口 · ")+gaps.join(", "),"notice"));
+  if (row.reasons.includes("business_effect_missing")) {
+    card.append(make("p",row.transactions ? copy(
+      "One receipt is still missing. The task total is unknown.",
+      "另一笔仍缺账本回执，任务总额未知。") : copy(
+      "A successful call does not prove settlement.",
+      "调用成功不能证明资金已经到账。")));
+  } else if (row.reasons.includes("authorization_revoked_at_attempt")) {
+    card.append(make("p",copy("Approval had already been revoked at call time. The evidence arrived later.",
+      "调用时审批已撤销，撤权证据较晚才送达。")));
+  } else if (row.reasons.length) {
+    card.append(make("p",row.reasons.map(refundReason).join(" ")));
+  }
+
+  const detail=make("details");
+  detail.append(make("summary",copy("Evidence","证据")+" · "+row.citations),
+    attributes([
+      [copy("Effective through","业务截止"),time(row.at)],
+      [copy("Known by","获知截止"),time(row.known_at)],
+      [copy("Observed calls","实际调用"),String(row.calls)],
+      [copy("Net","净额"),amount(row.net_minor)],
+      [copy("Unmatched receipts","归属不明的回执"),String(row.unresolved)],
+      [copy("Source gaps","断流来源"),gaps.join(", ") || copy("None","无")],
+      [copy("Generation","事件库代数"),String(row.generation)],
+      [copy("Full replay","全量回放"),copy("Matched","一致")]
+    ]));
+  card.append(detail);
+  return card;
+}
+
+function refundTimelineResults(result, stages) {
+  const heading=make("h4",copy("All eight checkpoints match full replay","八个时点均与全量回放一致"));
+  heading.dataset.refundResult="matched";
+  const sections=[heading,make("p",copy(
+    "These are two separate synthetic examples. Never add their amounts. A match checks the calculation with the evidence available at that time.",
+    "两组合成材料彼此独立，金额不能相加。一致只说明两种算法对当时可见证据的判断相同。"),"muted")];
+  for (const [track,steps] of Object.entries(stages)) {
+    const original=track==="original";
+    const rows=result[track];
+    const group=make("section");
+    group.dataset.refundTrack=track;
+    group.append(make("h4",original ? copy("Reported case · 60 + 60 CNY","原案 · 60 + 60 元") :
+      copy("Independent comparison · 50 + 50 CNY","独立对照 · 50 + 50 元")));
+    const note=original ? copy("Evidence known by ","固定获知截止时间为 ")+time(rows[0].known_at)+copy(
+      ". Follow the business clock to see when settlements exceeded the 100 CNY limit.",
+      "。按业务时间查看累计入账何时超过 100 元审批额度。") :
+      copy("Business activity through ","固定业务截止时间为 ")+time(rows[0].at)+copy(
+      ". Follow the evidence as it arrives. An interruption weakens coverage. It cannot erase a proven violation.",
+      "。按获知时间查看新证据。断流只影响来源覆盖，已确认的违规仍然保留。");
+    group.append(make("p",note,"muted"));
+    const list=make("ol");
+    list.setAttribute("role","list");
+    list.setAttribute("aria-label",original ? copy("Effective times","业务时间") : copy("Evidence arrival times","获知时间"));
+    rows.forEach((row,i)=>list.append(refundCheckpoint(row,steps[i][1],original?"at":"known_at")));
+    group.append(list);
+    sections.push(group);
+  }
+  const evidence=make("details",undefined,"refs");
+  evidence.append(make("summary",copy("Original report digest","原案报告摘要")),make("code",result.original_digest));
+  sections.push(evidence);
+  return sections;
+}
+
+function refundTimeline(c, binding) {
+  const panel=make("section",undefined,"refund-timeline");
+  panel.dataset.refundTimeline="ready";
+  const title=make("h3",copy("When did the refund exceed approval?","退款何时超出审批额度？"));
+  const instruction=make("p",copy(
+    "Compare settlement and evidence times in a temporary local event store. The store is removed after the check. No comparison is saved.",
+    "用本机临时事件库对照入账和获知时间。核对结束即清理事件库，不新增对照历史。"),"muted");
+  const notice=make("p","","muted");
+  notice.setAttribute("role","status");
+  notice.hidden=true;
+  const content=make("div",undefined,"refund-series");
+  content.id="refund-checkpoints";
+  content.hidden=true;
+  const show=copy("Compare refund timelines","核对退款轨迹");
+  const open=button(show,read);
+  open.dataset.refundAction="compare";
+  open.setAttribute("aria-expanded","false");
+  open.setAttribute("aria-controls",content.id);
+  const reload=button(copy("Reload current case","重新打开当前案件"),()=>{
+    const route="#case/"+c.id;
+    if (location.hash===route) render("route");
+    else location.hash=route;
+  });
+  reload.dataset.refundAction="reload";
+  reload.hidden=true;
+  const heading=make("div",undefined,"panel-title");
+  heading.append(title,open);
+  panel.append(heading,instruction,notice,content,reload);
+
+  function unavailable(code) {
+    const stale=code===409, retry=code===429 || code===503;
+    panel.dataset.refundTimeline=stale?"stale":retry?"retry":"unavailable";
+    content.replaceChildren();
+    content.hidden=true;
+    open.hidden=!retry;
+    reload.hidden=retry;
+    if (retry) open.textContent=copy("Retry timeline check","重新核对轨迹");
+    notice.className="notice";
+    notice.setAttribute("role","alert");
+    if (code===429) notice.textContent=copy(
+      "Another timeline check is running. Wait for it to finish, then retry.",
+      "另一项轨迹核对正在进行。请等它完成后再试。");
+    else if (code===503) notice.textContent=copy(
+      "The local workbench could not complete the check. Try again later.",
+      "本机工作台暂时无法完成核对。请稍后重试。");
+    else if (stale) notice.textContent=copy(
+      "This case changed. Reload it and check the latest report before trying again.",
+      "案件已变化。请重新打开当前案件，核对最新报告后再试。");
+    else notice.textContent=copy(
+      "Could not verify all checkpoints. Reload the case and check your access and the original report.",
+      "未能核对全部时点。请重新打开案件，确认当前权限和原始报告。");
+    focusOutcome(notice);
+  }
+
+  async function read() {
+    if (open.hidden || open.disabled || !panel.isConnected || !permitted("verify")) return;
+    if (!content.hidden) {
+      content.hidden=true;
+      content.replaceChildren();
+      open.textContent=show;
+      open.setAttribute("aria-expanded","false");
+      panel.dataset.refundTimeline="ready";
+      open.focus();
+      return;
+    }
+    const generation=accessGeneration, seq=request, origin=location.hash;
+    const active=()=>panel.isConnected && generation===accessGeneration && seq===request &&
+      location.hash===origin && permitted("verify");
+    const matches=token=>token?.artifact===binding.artifact && token.revision===binding.revision &&
+      token.original_digest===binding.original_digest;
+    panel.dataset.refundTimeline="checking";
+    open.disabled=true;
+    notice.className="muted";
+    notice.removeAttribute("aria-label");
+    notice.setAttribute("role","status");
+    notice.hidden=false;
+    notice.textContent=copy("Checking both examples against full replay…","正在逐时点核对两组材料与全量回放…");
+    try {
+      const response=await localRequest("/api/cases/"+c.id+"/refund-timeline",{
+        method:"POST",headers:{"X-CatchClaw-Session":"synthetic"},body:JSON.stringify(binding)
+      });
+      if (!active()) return;
+      if (!response.ok) return unavailable(response.status);
+      const result=await response.json();
+      if (!active()) return;
+      if (result?.case_id!==c.id || !matches(result)) return unavailable(409);
+      const stages=refundStages();
+      if (!refundTimelineMatches(result,stages)) return unavailable();
+      // Another tab can publish a new report after calculation but before
+      // this response arrives. Never show a superseded result on the old page.
+      const current=await refundCase(c.id);
+      if (!active()) return;
+      if (current.id!==c.id || !matches(refundTimelineBinding(current,binding.artifact))) return unavailable(409);
+      const parts=refundTimelineResults(result,stages);
+      content.replaceChildren(...parts);
+      notice.hidden=true;
+      content.hidden=false;
+      open.textContent=copy("Hide timelines","收起轨迹");
+      open.setAttribute("aria-expanded","true");
+      panel.dataset.refundTimeline="matched";
+      focusOutcome(parts[0]);
+    } catch {
+      if (active()) unavailable();
+    } finally { if (active()) open.disabled=false; }
+  }
+  return panel;
+}
+
+function refundPanel(c, selected) {
   const path = "/api/cases/" + c.id + "/refund/";
   const section = make("section", undefined, "panel panel-inner verify refund-comparison");
   section.append(make("h2",copy("Recalculate refund evidence","退款证据复算")),
@@ -100,16 +338,18 @@ function refundPanel(c) {
     run.dataset.source="refund";
     const upload = button(copy("Import source bundle","导入源材料"),()=>file.click());
     async function execute(source,input) {
+      const generation=accessGeneration, seq=request, origin=location.hash;
+      const active=()=>section.isConnected && generation===accessGeneration && seq===request && origin===location.hash;
       run.disabled = upload.disabled = true;
       note.hidden = false;
       note.textContent = copy("Checking policy and ledger…","正在核对授权和账本…");
       try {
         if (input?.size > 1024 ** 2) throw new Error(copy("Limit is 1 MiB.","文件上限为 1 MiB。"));
         const row = await submit(path + source,input);
-        if (!section.isConnected) return;
-        const current = await fetchJSON("/api/cases/"+c.id);
-        if (!section.isConnected) return;
-        const refreshed = refundPanel(current);
+        if (!active()) return;
+        const current = await refundCase(c.id);
+        if (!active()) return;
+        const refreshed = refundPanel(current,selected);
         const scenario = refreshed.querySelector("select");
         if (scenario && source !== "upload") scenario.value = source;
         section.replaceWith(refreshed);
@@ -119,6 +359,7 @@ function refundPanel(c) {
           chosen.querySelector("summary").focus();
         }
       } catch(e) {
+        if (!active()) return;
         note.className = "notice";
         note.textContent = copy("Check the selected task, scope and source bundle. ","请核对任务、范围和源文件。")+e.message;
       } finally {
@@ -130,6 +371,8 @@ function refundPanel(c) {
     if (c.refund_sample) bar.append(pick.wrap,run,link(copy("Input template","输入模板"),path+"sample","action"));
     bar.append(file,upload);
     section.append(bar,note);
+    const binding=refundTimelineBinding(c,selected);
+    if (binding) section.append(refundTimeline(c,binding));
   }
   if (!rows.length) return section;
   section.append(make("h3",copy("Comparison history","对照历史")+" · "+rows.length));

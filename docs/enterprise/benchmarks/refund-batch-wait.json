@@ -1,0 +1,470 @@
+{
+  "schema": "catchclaw.refund-batch-wait/v1",
+  "host": "Windows amd64 Intel Core i7-11800H HDD",
+  "go": "go1.27.5",
+  "gomaxprocs": 16,
+  "workers": 20,
+  "queries": 500,
+  "generation": 428,
+  "observations": 1000109,
+  "known_at": "2026-12-20T10:10:00Z",
+  "at": "2026-12-20T10:10:00Z",
+  "cli_sha256": "a08b502522e15cb58032911cbc17e9804a0d471fca704c0a3973faca545dff12",
+  "timer_sha256": "db054162e6527fe256a46b16b794b6d1167f6c2ecfeb155d57ba4850c75b4926",
+  "unmeasured": [
+    {
+      "started_at": "2026-12-26T10:26:59.9353666Z",
+      "copy_ns": 59039299700,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "reason": "PowerShell split the test flags. No reader launched. Repeated with quoted flags."
+    }
+  ],
+  "copies": [
+    {
+      "started_at": "2026-12-26T10:28:24.4783679Z",
+      "copy_ns": 58707446100,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "checked",
+          "restart": false,
+          "first_ns": 6485094100,
+          "complete_ns": 6492489100,
+          "exit_ns": 6521380300,
+          "verified_ns": 6567610200,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        },
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "checked",
+          "restart": true,
+          "first_ns": 484505600,
+          "complete_ns": 487759600,
+          "exit_ns": 495349900,
+          "verified_ns": 545385700,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:29:45.4226813Z",
+      "copy_ns": 58397429500,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "reuse",
+          "restart": false,
+          "first_ns": 6466270000,
+          "complete_ns": 6473040000,
+          "exit_ns": 6494228800,
+          "verified_ns": 6541768500,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        },
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "reuse",
+          "restart": true,
+          "first_ns": 479305200,
+          "complete_ns": 482045400,
+          "exit_ns": 493293800,
+          "verified_ns": 539127500,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:30:54.8274263Z",
+      "copy_ns": 58331842100,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "loaded",
+          "restart": false,
+          "first_ns": 3582268700,
+          "complete_ns": 3589672500,
+          "exit_ns": 3620495800,
+          "verified_ns": 3672446400,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        },
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "loaded",
+          "restart": true,
+          "first_ns": 566145100,
+          "complete_ns": 570361400,
+          "exit_ns": 615794900,
+          "verified_ns": 676271900,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:32:02.5437714Z",
+      "copy_ns": 59249549600,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "prepared",
+          "restart": false,
+          "first_ns": 3876531300,
+          "complete_ns": 3883632200,
+          "exit_ns": 3949779300,
+          "verified_ns": 4003568900,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        },
+        {
+          "round": 1,
+          "seed": 1582236524,
+          "mode": "prepared",
+          "restart": true,
+          "first_ns": 587462600,
+          "complete_ns": 592460000,
+          "exit_ns": 622875800,
+          "verified_ns": 668976100,
+          "bytes": 5826212,
+          "changed": 6,
+          "pages_sha256": "b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8",
+          "output_sha256": "633c866392a9abe70d36a22f51dc66b030b4a65a12ed9af94388a90e3f7a9c2c"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:34:28.3824950Z",
+      "copy_ns": 58363515300,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "prepared",
+          "restart": false,
+          "first_ns": 3126648700,
+          "complete_ns": 3133124700,
+          "exit_ns": 3162142100,
+          "verified_ns": 3214982500,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        },
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "prepared",
+          "restart": true,
+          "first_ns": 561321500,
+          "complete_ns": 564566400,
+          "exit_ns": 602343800,
+          "verified_ns": 644690700,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:35:36.4846801Z",
+      "copy_ns": 58674561000,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "loaded",
+          "restart": false,
+          "first_ns": 3803858800,
+          "complete_ns": 3811081300,
+          "exit_ns": 3852236700,
+          "verified_ns": 3906039900,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        },
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "loaded",
+          "restart": true,
+          "first_ns": 586252300,
+          "complete_ns": 593985700,
+          "exit_ns": 625411400,
+          "verified_ns": 670723100,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:36:47.2162907Z",
+      "copy_ns": 58238744000,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "reuse",
+          "restart": false,
+          "first_ns": 6933684800,
+          "complete_ns": 6940858600,
+          "exit_ns": 6952450800,
+          "verified_ns": 6999349200,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        },
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "reuse",
+          "restart": true,
+          "first_ns": 503521600,
+          "complete_ns": 510403700,
+          "exit_ns": 521606600,
+          "verified_ns": 571698900,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:37:57.7803588Z",
+      "copy_ns": 58943153200,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "checked",
+          "restart": false,
+          "first_ns": 7325751000,
+          "complete_ns": 7332049300,
+          "exit_ns": 7341197200,
+          "verified_ns": 7393040800,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        },
+        {
+          "round": 2,
+          "seed": 857089304,
+          "mode": "checked",
+          "restart": true,
+          "first_ns": 472077200,
+          "complete_ns": 475304400,
+          "exit_ns": 482336200,
+          "verified_ns": 526308500,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1",
+          "output_sha256": "76a43afbb1d9aaec721aa702113e0dddd2cc8598305acac72ea3b6cbf8a61781"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:39:21.0777499Z",
+      "copy_ns": 60879214200,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "reuse",
+          "restart": false,
+          "first_ns": 6647780000,
+          "complete_ns": 6657054800,
+          "exit_ns": 6671354300,
+          "verified_ns": 6719939900,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        },
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "reuse",
+          "restart": true,
+          "first_ns": 485326000,
+          "complete_ns": 488047600,
+          "exit_ns": 495975600,
+          "verified_ns": 541847100,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:40:36.8026614Z",
+      "copy_ns": 59581112000,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "prepared",
+          "restart": false,
+          "first_ns": 3827466200,
+          "complete_ns": 3838351800,
+          "exit_ns": 3878252500,
+          "verified_ns": 3928268600,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        },
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "prepared",
+          "restart": true,
+          "first_ns": 554574300,
+          "complete_ns": 557820100,
+          "exit_ns": 587879000,
+          "verified_ns": 631253800,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:41:46.7575160Z",
+      "copy_ns": 59036121600,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "checked",
+          "restart": false,
+          "first_ns": 6929707500,
+          "complete_ns": 6935829400,
+          "exit_ns": 6944947800,
+          "verified_ns": 6995532500,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        },
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "checked",
+          "restart": true,
+          "first_ns": 479502900,
+          "complete_ns": 484442100,
+          "exit_ns": 493715200,
+          "verified_ns": 531715300,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        }
+      ]
+    },
+    {
+      "started_at": "2026-12-26T10:42:57.7542277Z",
+      "copy_ns": 59121858500,
+      "bytes": 3221225472,
+      "cleaned": true,
+      "source_last_write": "2026-12-24T21:37:14.7529093Z",
+      "commands": [
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "loaded",
+          "restart": false,
+          "first_ns": 3747592800,
+          "complete_ns": 3757276400,
+          "exit_ns": 3801989000,
+          "verified_ns": 3867647300,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        },
+        {
+          "round": 3,
+          "seed": 1064129939,
+          "mode": "loaded",
+          "restart": true,
+          "first_ns": 633514300,
+          "complete_ns": 639030900,
+          "exit_ns": 678304400,
+          "verified_ns": 725019400,
+          "bytes": 5826142,
+          "changed": 4,
+          "pages_sha256": "55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd",
+          "output_sha256": "a9cf8cf7156fe8d0503a3cfdefe1eed86c1d540491be48aa645b9869261ac6b4"
+        }
+      ]
+    }
+  ]
+}

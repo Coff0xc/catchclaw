@@ -23,6 +23,7 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
+	RefundTimeline *timelineRef    `json:"refund_timeline,omitempty"`
 	Delivery       *deliveryRow    `json:"delivery,omitempty"`
 	BusinessImpact *caseImpactView `json:"business_impact,omitempty"`
 	Actions        []string        `json:"actions,omitempty"`
@@ -78,6 +79,9 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 	if s.interactive && c.Kind == "behavior" {
 		view.RefundFacts = w.refundFacts(c, actor(req))
 		view.RefundSample = actor(req).can(verify) && hasRefundSample(c)
+		if values := req.Header.Values("X-CatchClaw-Refund"); len(values) == 1 && values[0] == "timeline" && view.RefundSample && s.access.scope.allows(c.Scope) {
+			view.RefundTimeline = w.refundTimelineRef(c)
+		}
 		for _, row := range w.refunds[c.ID] {
 			view.Comparisons = append(view.Comparisons, row.summary)
 		}

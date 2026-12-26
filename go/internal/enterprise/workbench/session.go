@@ -25,15 +25,16 @@ var samples embed.FS
 // Readers keep an immutable snapshot, including the original report bytes.
 // Only writers serialize. A failed batch never publishes any of its entries.
 type session struct {
-	interactive bool
-	mu          sync.RWMutex
-	current     snapshot
-	db          *bolt.DB
-	access      accessControl
-	checks      *dispatch.Engine
-	checkState  dispatch.Snapshot
-	checkError  bool
-	ticketQueue *ticket.WorkspaceQueue
+	interactive    bool
+	timelineActive bool
+	mu             sync.RWMutex
+	current        snapshot
+	db             *bolt.DB
+	access         accessControl
+	checks         *dispatch.Engine
+	checkState     dispatch.Snapshot
+	checkError     bool
+	ticketQueue    *ticket.WorkspaceQueue
 }
 
 type snapshot struct {
