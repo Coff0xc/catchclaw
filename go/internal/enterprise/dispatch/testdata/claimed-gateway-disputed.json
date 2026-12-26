@@ -1,0 +1,32 @@
+{
+  "schema": "catchclaw.ingress-gateway-export/v1",
+  "tenant_id": "example-enterprise",
+  "region": "eu-demo",
+  "source_id": "gateway",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "public-ingress"
+  },
+  "data_class": "synthetic",
+  "batch_id": "candidate-platform-disputed",
+  "source_revision": "candidate-gateway-v1",
+  "mode": "full",
+  "started_at": "2026-12-20T12:00:00Z",
+  "ended_at": "2026-12-20T12:00:00Z",
+  "page": {
+    "number": 1,
+    "total": 1
+  },
+  "records": [
+    {
+      "event_id": "candidate-platform-disputed",
+      "observed_at": "2026-12-20T12:00:00Z",
+      "endpoint_id": "candidate-mcp",
+      "binding_id": "candidate-mcp-binding-v1",
+      "route_ref": "candidate-mcp.entry.example",
+      "effective_revision": "candidate-gateway-v1",
+      "visibility": "public",
+      "authentication": "optional"
+    }
+  ]
+}

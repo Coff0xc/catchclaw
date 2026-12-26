@@ -51,6 +51,7 @@ type checkView struct {
 	ScheduleError bool              `json:"schedule_error"`
 	Navigation    *feedNavigation   `json:"source_navigation,omitempty"`
 	ArchiveStatus map[string]string `json:"archive_status,omitempty"`
+	GatewayTask   string            `json:"gateway_task,omitempty"`
 }
 
 func (s *session) viewChecks() checkView {
@@ -61,8 +62,9 @@ func (s *session) viewChecks() checkView {
 
 func (s *session) checkViewLocked() checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
+	now := time.Now().UTC()
+	result.GatewayTask = result.Snapshot.GatewayTask(now)
 	if len(result.PastChecks) > 0 {
-		now := time.Now().UTC()
 		result.ArchiveStatus = make(map[string]string, len(result.PastChecks))
 		for _, p := range result.PastChecks {
 			result.ArchiveStatus[p.Task.ID] = p.ArchiveStatus(result.Snapshot, now)
@@ -95,6 +97,8 @@ func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
 		cmd, ok = dispatch.ExampleReceipt(view)
 	} else if q, err := url.ParseQuery(req.URL.RawQuery); err == nil && len(q) == 1 && len(q["archive_task"]) == 1 {
 		cmd, ok = dispatch.ExampleArchive(view, q.Get("archive_task"), time.Now().UTC())
+	} else if err == nil && len(q) == 2 && len(q["gateway_task"]) == 1 && len(q["sample"]) == 1 {
+		cmd, ok = dispatch.ExampleGateway(view, q.Get("gateway_task"), q.Get("sample"), time.Now().UTC())
 	}
 	if !ok {
 		http.NotFound(res, req)
@@ -198,7 +202,7 @@ func (s *session) advance(cmd *dispatch.Command, now time.Time, p principal, gra
 		return err
 	}
 	s.checkState = trimCheckReports(state)
-	if action != dispatch.ArchiveReceipt {
+	if action != dispatch.ArchiveReceipt && action != dispatch.ClaimedGateway {
 		s.checkError = false
 	}
 	s.current = next
