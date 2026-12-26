@@ -123,7 +123,7 @@ func (s *session) applyAuditRequest(req *http.Request, cmd auditRequest) (auditR
 	expected := s.read()
 	var action, target string
 	err := s.db.View(func(tx *bolt.Tx) error {
-		if err := l.restore(req.Context(), tx, s.access.scope, expected); err != nil {
+		if err := l.restore(req.Context(), tx, s.access, expected); err != nil {
 			return err
 		}
 		if cmd.operation != "status" && l.status(expected.head).Revision != cmd.revision {

@@ -192,10 +192,11 @@ func (l *auditLedger) transition(events *bolt.Bucket, action, seed string) (stri
 // Validate the full chain against the live workspace head. A separate
 // bounded cursor visits each exported range once during this walk. No
 // unbounded collection or raw record bytes escape the transaction.
-func (l *auditLedger) restore(ctx context.Context, tx *bolt.Tx, scope boundary, expected snapshot) error {
+func (l *auditLedger) restore(ctx context.Context, tx *bolt.Tx, access accessControl, expected snapshot) error {
 	meta, events := tx.Bucket(metadata), tx.Bucket(journal)
 	var h workspaceHeader
-	if meta == nil || events == nil || !recoveryRecord(meta.Get([]byte("format")), &h) || h.Schema != storeSchema ||
+	scope := access.scope
+	if meta == nil || events == nil || !recoveryRecord(meta.Get([]byte("format")), &h) || !h.matchesIdentity(access) ||
 		h.Scope != scope || h.Head != expected.head || h.Sequence != expected.sequence || h.Sequence > maxAuditOrdinal {
 		return errInvalidState
 	}
