@@ -11,6 +11,7 @@ import { queueJourney } from "./workbench-queue.mjs";
 import { continuityJourney, deadlineJourney } from "./workbench-continuity.mjs";
 import { scaleJourney } from "./workbench-scale.mjs";
 import { startupJourney, startupMode } from "./workbench-startup.mjs";
+import { importJourney } from "./workbench-import.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
@@ -26,10 +27,10 @@ const { values: options } = parseArgs({ options: {
   startup: {type:"string"},
   bin: {type: "string"}, scale: {type:"string"}, "scale-full-list": {type:"boolean"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
-  "handoff-only": {type:"boolean"}, "inspection-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "handoff-only": {type:"boolean"}, "inspection-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "import-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--startup en-local] [--scale generated-report-directory [--scale-full-list]] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --inspection-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--startup en-local] [--scale generated-report-directory [--scale-full-list]] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --import-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --inspection-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
 const startup=options.startup===undefined?null:startupMode(options.startup);
@@ -478,7 +479,7 @@ async function upload(file,selector="main input[type=file]") {
   const {root} = await browser.call("DOM.getDocument");
   const {nodeId} = await browser.call("DOM.querySelector",{nodeId:root.nodeId,selector});
   assert(nodeId,"No report picker");
-  await browser.call("DOM.setFileInputFiles",{nodeId,files:[file]});
+  await browser.call("DOM.setFileInputFiles",{nodeId,files:Array.isArray(file)?file:[file]});
 }
 
 // Wait for the language redraw and two layout passes before measuring.
@@ -1975,6 +1976,8 @@ try {
   const owners=()=>ownerJourney({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,report});
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
     matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});
+  const imports=()=>importJourney({runtime,samples,serve,leave,stage,navigate,wait,ready,exists,js,click,textOf,
+    measure,api,upload,issueLocalTokens,signIn,withAdvisoryPeer:browser.withAdvisoryPeer,report});
   const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
   if(startup) await startupJourney({mode:startup,browser,stage,serve,leave,navigate,js,wait,exists,
     samples,viewport,issueLocalTokens,runtime,signIn,report,
@@ -1982,6 +1985,7 @@ try {
   else if(options.scale) await scaleJourney({directory:resolve(options.scale),fullList:!!options["scale-full-list"],
     browser,stage,serve,leave,viewport,navigate,api,js,ready,wait,exists,measure,visibleContent,report});
   else if(options["identity-test"]) await identityBrowser();
+  else if(options["import-only"]) await imports();
   else if(options["keyboard-only"]) await keyboard();
   else if(options["refund-only"]) {await refunds(); await protectedDelivery();}
   else if(options["queue-only"]) await queue();
@@ -2017,6 +2021,7 @@ try {
       await exceptions();
       await personal();
       await readOnly();
+      await imports();
     }
     await lifecycle();
     await accessControl();

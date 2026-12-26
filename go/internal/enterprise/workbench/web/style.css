@@ -95,6 +95,10 @@ td small { display: block; margin-top: 3px; overflow-wrap: anywhere; }
 .choice { display: grid; grid-template-rows: auto 1fr auto; gap: 16px; padding: clamp(18px, 3vw, 32px); justify-items: start; }
 .choice:first-child { background: #e8f4ec; border-color: #c6dfcd; }
 .choice h2 { font-size: 1.26rem; }
+.import-compare { color: var(--muted); font-size: .88rem; }
+.import-compare .actions { margin-top: 8px; }
+.import-result.notice, .import-result.receipt { display: grid; gap: 6px; justify-items: start; overflow-wrap: anywhere; }
+.import-result .actions { margin-top: 4px; }
 .receipt { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 14px; color: var(--ok); background: var(--ok-bg); border-radius: 7px; }
 .verify { display: grid; gap: 8px; overflow-wrap: anywhere; }
 .verify .muted, .material, .runs { font-size: .88rem; }

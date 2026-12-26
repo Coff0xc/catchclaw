@@ -98,6 +98,9 @@ func (s *session) publishLocked(files []Artifact, p principal, action string) (r
 	if err != nil {
 		return receipt{}, err
 	}
+	if !s.inScope(next) {
+		return receipt{}, outsideImportScope()
+	}
 	added := len(next.Artifacts) - len(s.current.Artifacts)
 	if err := s.commit(next, logChange(p, action, "", "")); err != nil {
 		return receipt{}, err
@@ -106,6 +109,11 @@ func (s *session) publishLocked(files []Artifact, p principal, action string) (r
 }
 
 func (old snapshot) merge(files []Artifact) (snapshot, error) {
+	return old.mergeSelection(files, nil)
+}
+
+func (old snapshot) mergeSelection(files []Artifact, selected map[string]bool) (snapshot, error) {
+	positions := make(map[string]int, len(files))
 	w := Workspace{Mode: "synthetic", Artifacts: make(map[string]Artifact)}
 	rows := append([]entry(nil), old.rows...)
 	seen := map[string]bool{}
@@ -115,28 +123,32 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 		seen[a.digest] = true
 		total += len(a.Raw)
 	}
-	for _, a := range files {
+	for i, a := range files {
 		if !utf8.Valid(a.Raw) || !json.Valid(a.Raw) {
-			return old, fmt.Errorf("%s: expected a single UTF-8 JSON report", a.Filename)
+			return old, &importProblem{"json", i + 1, fmt.Errorf("%s: expected a single UTF-8 JSON report", a.Filename)}
 		}
 		digest, err := evidence.HashJSON(a.Raw)
 		if err != nil {
-			return old, fmt.Errorf("%s: ambiguous JSON", a.Filename)
+			return old, &importProblem{"json", i + 1, fmt.Errorf("%s: ambiguous JSON", a.Filename)}
+		}
+		if selected != nil {
+			selected[digest] = true
 		}
 		if seen[digest] {
 			continue
 		}
 		total += len(a.Raw)
 		if len(w.Artifacts) >= maxReports || total > maxTotal || len(a.Raw) > ingest.MaxInputBytes {
-			return old, fmt.Errorf("session limit is 32 reports, 8 MiB each and 32 MiB total")
+			return old, &importProblem{"capacity", i + 1, fmt.Errorf("session limit is 32 reports, 8 MiB each and 32 MiB total")}
 		}
 		a.ID, a.digest = "r"+strconv.Itoa(len(w.Artifacts)+1), digest
+		positions[a.ID] = i + 1
 		entries, err := decodeArtifact(a)
 		if err != nil {
-			return old, fmt.Errorf("%s: %.200s", a.Filename, err.Error())
+			return old, &importProblem{"report", i + 1, fmt.Errorf("%s: %.200s", a.Filename, err.Error())}
 		}
 		if err := validateEntries(entries); err != nil {
-			return old, fmt.Errorf("%s: %w", a.Filename, err)
+			return old, &importProblem{"conflict", i + 1, fmt.Errorf("%s: %w", a.Filename, err)}
 		}
 		seen[digest], w.Artifacts[a.ID] = true, a
 		rows = append(rows, entries...)
@@ -144,7 +156,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	index := map[caseKey]int{}
 	for _, row := range rows {
 		if err := w.add(index, row); err != nil {
-			return old, fmt.Errorf("%s: %w", row.event.Filename, err)
+			return old, &importProblem{"conflict", positions[row.event.Artifact], fmt.Errorf("%s: %w", row.event.Filename, err)}
 		}
 	}
 	w.finish()
@@ -188,7 +200,7 @@ func uploadedReports(res http.ResponseWriter, req *http.Request) ([]Artifact, er
 	req.Body = http.MaxBytesReader(res, req.Body, maxTotal+(1<<20))
 	reader, err := req.MultipartReader()
 	if err != nil {
-		return nil, fmt.Errorf("expected a multipart report upload")
+		return nil, &importProblem{"format", 0, fmt.Errorf("expected a multipart report upload")}
 	}
 	var files []Artifact
 	for {
@@ -197,41 +209,17 @@ func uploadedReports(res http.ResponseWriter, req *http.Request) ([]Artifact, er
 			return files, nil
 		}
 		if err != nil || len(files) >= maxReports {
-			return nil, fmt.Errorf("expected 1 to 32 JSON reports, up to 32 MiB total")
+			return nil, &importProblem{"capacity", 0, fmt.Errorf("expected 1 to 32 JSON reports, up to 32 MiB total")}
 		}
 		name := part.FileName()
 		if part.FormName() != "reports" || len(name) > 255 || strings.ContainsAny(name, ":/\\") ||
 			!strings.HasSuffix(strings.ToLower(name), ".json") || !utf8.ValidString(name) {
-			return nil, fmt.Errorf("select .json report files")
+			return nil, &importProblem{"format", len(files) + 1, fmt.Errorf("select .json report files")}
 		}
 		raw, err := ingest.ReadBounded(part)
 		if err != nil {
-			return nil, fmt.Errorf("%s: cannot read report, limit 8 MiB", name)
+			return nil, &importProblem{"size", len(files) + 1, fmt.Errorf("%s: cannot read report, limit 8 MiB", name)}
 		}
 		files = append(files, Artifact{Filename: name, Raw: raw})
 	}
-}
-
-func (s *session) importReports(res http.ResponseWriter, req *http.Request) {
-	var files []Artifact
-	var err error
-	action := "import"
-	if req.Pattern == "POST /api/sample" {
-		action = "sample"
-		files, err = sampleReports()
-		if err == nil {
-			files, err = s.access.scope.filterSamples(files)
-		}
-	} else {
-		files, err = uploadedReports(res, req)
-	}
-	if err == nil {
-		var result receipt
-		result, err = s.publish(files, actor(req), action)
-		if err == nil {
-			writeJSON(res, result)
-			return
-		}
-	}
-	http.Error(res, err.Error(), http.StatusBadRequest)
 }
