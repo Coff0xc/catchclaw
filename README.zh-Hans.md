@@ -8,7 +8,7 @@
 
 [English](README.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-[下载与启动](docs/enterprise/workbench-packages.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
+[下载与启动](docs/enterprise/workbench-packages.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [实时证据服务](docs/enterprise/runtime-service.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
 
 ![本机合成工作台中的责任人、复发案件和待补证部署](examples/enterprise/workbench/overview-zh.png)
 
@@ -43,6 +43,8 @@ go -C go run ./cmd/catchclaw-workbench --open
 | 网关变更后，哪些 AI 入口意外公开了 | 将登记清单、实际生效策略和独立外部观测放在一起看。进入[检查任务](docs/enterprise/dispatch.md)，跟踪断流、未认领线索和回退复发。 |
 | 同一份公告影响几个团队 | [逐部署核对公告](docs/enterprise/advisory-operations.md)，区分仍受影响、已验证修复和缺少版本。再看[本机工单交接](docs/enterprise/ticket-workspace.md)是否与各个部署一致。 |
 | 退款获批 100 元，为什么退了 120 元 | [重放两笔 60 元到账](docs/enterprise/refund-review.md)，区分调用重试和重复入账，检查[委托关系](docs/enterprise/delegation.md)、迟到撤权及冲正。 |
+| Agent 的下一步操作是否符合授权 | [执行前核对](docs/enterprise/preflight.md)当前权限、有效审批、额度，以及独立确认的已有业务结果。 |
+| 两个 Agent 平台上究竟做了什么 | 通过[登记的跨平台映射](docs/enterprise/cross-platform-behavior.md)核对任务、调用、委托和独立业务结果。 |
 | 权限收回后，还有谁读取了数据 | 核对[知识库与长期记忆的读取、转发和交付回执](docs/enterprise/knowledge.md)。另一个 [MCP 案例](docs/enterprise/case-impact.md)演示如何区分配置通路和实际传输。 |
 | 一次工具或模型升级要复查哪些任务 | 查[工具字段变化](docs/enterprise/toolchange.md)、[模型来源](docs/enterprise/provenance.md)和[逐条评测结果](docs/enterprise/promptfoo-assertions.md)。高总分也可能掩盖一项关键失败。 |
 | 谁确认收到了这一轮的依据 | 查看[分派与回执](docs/enterprise/evidence-delivery.md)和[处置要求变化](docs/enterprise/advisory-delivery.md)。分别核对个人已读、接受分派和指定账号对本轮证据的确认。 |
@@ -54,6 +56,16 @@ go -C go run ./cmd/catchclaw-workbench --open
 这是本机运行的中英文工作台。Go 内核负责判断和复算，后台在浏览器关闭后仍能按计划核对已配置的合成来源。样例仅使用合成材料，缺证会挂起，关闭工单不能代替回读。工作台不会修改客户部署或自行获得现场采集权限。
 
 真实试点需要具名授权和独立记录。[客户试点 #43](https://github.com/Coff0xc/catchclaw/issues/43)与[百万事件查询 #80](https://github.com/Coff0xc/catchclaw/issues/80)单独验收。[能力核验](docs/enterprise/capability-audit.md)列出限定场景、部分支持和缺口。
+
+### 接入实时来源
+
+独立[实时证据服务](docs/enterprise/runtime-service.md)通过本机 HTTP 接收登记的来源导出，为推送保存持久回执，核对拟执行操作和跨平台任务。在仓库根目录运行十来源合成演练，其中包括重启复验。
+
+```sh
+go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
+```
+
+服务手册列出当前接入范围和现场部署条件。实际执行和原子额度预留由客户的业务控制点负责。
 
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 

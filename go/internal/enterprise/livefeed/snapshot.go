@@ -26,6 +26,57 @@ type head struct {
 // order. It always includes all registered source states. Complete concerns
 // extraction only: an inactive or interrupted source remains a coverage gap.
 func (s *Store) Snapshot(ctx context.Context, limit int) (runtimeview.Snapshot, error) {
+	return s.capture(ctx, limit, nil)
+}
+
+// SnapshotScoped applies the batch, byte and observation budgets after
+// selecting the registered scopes. An empty selection never means all.
+func (s *Store) SnapshotScoped(ctx context.Context, limit int, scopes []ingest.Scope) (runtimeview.Snapshot, error) {
+	return s.capture(ctx, limit, &selection{scopes: scopes})
+}
+
+// SourceStates is a publication-time metadata check. It does not read
+// receipts or evidence and always returns Complete=false.
+func (s *Store) SourceStates(ctx context.Context, scopes []ingest.Scope) (runtimeview.Snapshot, error) {
+	return s.capture(ctx, 0, &selection{scopes: scopes, statesOnly: true})
+}
+
+type selection struct {
+	scopes     []ingest.Scope
+	statesOnly bool
+}
+
+const errScope reason = "invalid_scope"
+
+func (q selection) policy(p ingest.Policy) (ingest.Policy, error) {
+	if len(q.scopes) == 0 || len(q.scopes) > len(p.Sources) {
+		return ingest.Policy{}, errScope
+	}
+	matched := make(map[ingest.Scope]bool, len(q.scopes))
+	for _, scope := range q.scopes {
+		if _, duplicate := matched[scope]; duplicate || scope.Environment == "" || scope.Connector == "" {
+			return ingest.Policy{}, errScope
+		}
+		matched[scope] = false
+	}
+	// Keep registration order, including multiple producers of one scope.
+	// The receiver validation policy needs no case owner or reviewer lists.
+	selected := ingest.Policy{Schema: p.Schema, TenantID: p.TenantID, Region: p.Region, Purpose: p.Purpose, DataClass: p.DataClass}
+	for _, src := range p.Sources {
+		if _, wanted := matched[src.Scope]; wanted {
+			selected.Sources = append(selected.Sources, src)
+			matched[src.Scope] = true
+		}
+	}
+	for _, found := range matched {
+		if !found {
+			return ingest.Policy{}, errScope
+		}
+	}
+	return selected, nil
+}
+
+func (s *Store) capture(ctx context.Context, limit int, q *selection) (runtimeview.Snapshot, error) {
 	if limit < 0 {
 		return runtimeview.Snapshot{}, errLimit
 	}
@@ -42,7 +93,14 @@ func (s *Store) Snapshot(ctx context.Context, limit int) (runtimeview.Snapshot, 
 		return runtimeview.Snapshot{}, err
 	}
 	policy := s.reg.policy
-	out := runtimeview.Snapshot{TenantID: policy.TenantID, Region: policy.Region, CapturedAt: at, Complete: true,
+	if q != nil {
+		policy, err = q.policy(policy)
+		if err != nil {
+			return runtimeview.Snapshot{}, err
+		}
+	}
+	readBatches := q == nil || !q.statesOnly
+	out := runtimeview.Snapshot{TenantID: policy.TenantID, Region: policy.Region, CapturedAt: at, Complete: readBatches,
 		Batches: []runtimeview.ReceivedBatch{}}
 	err = s.db.View(func(tx *bolt.Tx) error {
 		m, err := load(tx, s.reg, at)
@@ -58,12 +116,14 @@ func (s *Store) Snapshot(ctx context.Context, limit int) (runtimeview.Snapshot, 
 				SourceID: source.ID, Scope: source.Scope, Active: active, LastSequence: p.Sequence,
 				LastReceivedAt: p.ReceivedAt, Gap: p.GapThrough > p.Sequence,
 			})
-			if active && p.Sequence != 0 {
+			if readBatches && active && p.Sequence != 0 {
 				heads = append(heads, head{source.ID, p.Sequence, p.LastReceipt, p.ReceivedAt})
 			}
 		}
-		if err := extract(ctx, tx, heads, limit, &out); err != nil {
-			return err
+		if readBatches {
+			if err := extract(ctx, tx, heads, limit, &out); err != nil {
+				return err
+			}
 		}
 		if err := out.Validate(policy); err != nil {
 			return errCorrupt
@@ -72,8 +132,15 @@ func (s *Store) Snapshot(ctx context.Context, limit int) (runtimeview.Snapshot, 
 		if err != nil {
 			return err
 		}
-		if m.visible(end) != out.Generation {
+		// Generation is global at capture. An unrelated grant crossing a
+		// time boundary during this read cannot change the selected inputs.
+		if q == nil && m.visible(end) != out.Generation {
 			return reason("snapshot_changed")
+		}
+		for _, state := range out.Sources {
+			if m.Sources[state.SourceID].active(end) != state.Active {
+				return reason("snapshot_changed")
+			}
 		}
 		return ctx.Err()
 	})

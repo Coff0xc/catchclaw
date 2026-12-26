@@ -15,6 +15,8 @@ The first command reads the ten local reports and prints the fourteen reconstruc
 
 The [T-17 timeline](../docs/enterprise/refund-timeline.md#en) uses two private temporary stores of embedded synthetic events. It checks the event index against full replay at each cutoff before returning and cleans up the stores. Run the engine and browser handler tests with `go test -run 'Timeline' ./internal/enterprise/refundreview ./internal/enterprise/workbench`.
 
+The [runtime service](../docs/enterprise/runtime-service.md) hosts real loopback HTTP intake, preflight review and cross-platform correlation using the existing native export contracts. Run the synthetic integration and restart exercise from this `go/` directory with `go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise`.
+
 ## Choose an entry point
 
 | Question | Package or command | Contract |
@@ -22,6 +24,7 @@ The [T-17 timeline](../docs/enterprise/refund-timeline.md#en) uses two private t
 | How do I present a report? | [Standalone main](cmd/catchclaw-workbench) and [workbench](internal/enterprise/workbench) | The standalone import graph excludes the general CLI registry. The browser presents the domain output and sends bounded local requests. |
 | How do I reconstruct a change? | [Ingestion](internal/enterprise/ingest), [risk](internal/enterprise/risk), [verification](internal/enterprise/verification) | Retain scoped originals, the effective time and when the system learned the facts. A later independent verification can change a recommendation. |
 | Can the service resume? | [Dispatch](internal/enterprise/dispatch), [refund stream](internal/enterprise/stream) and [recovery](../docs/enterprise/tenant-recovery.md) | A paused schedule, a restored cursor and a repair conclusion have independent state. Compare against replay before using derived results. |
+| How do I check live sources and proposed actions? | [Runtime command](cmd/catchclaw-runtime), [intake](internal/enterprise/livefeed), [preflight](internal/enterprise/preflight) and [correlation](internal/enterprise/crossplatform) | Authenticated source receipts, scoped views, deterministic decision and correlation, separate consumer authority and review history. |
 | Which integration should I use? | [Gateway pages](cmd/ingress-sync), [directory pages](cmd/directory-sync), [ticket queue](cmd/ticket-queue) | These are explicit local workflows. Test against synthetic material and review the scope and trust assumptions first. |
 | Can another reviewer reproduce the result? | [Offline verification](cmd/profile-review), [limited copy](cmd/review-copy), [recheck](cmd/recheck) and [review summary](cmd/review-summary) | Pin trust separately. Different inputs or a changed grant force a new check or a hold. |
 

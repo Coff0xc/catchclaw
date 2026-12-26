@@ -1,6 +1,6 @@
 # CatchClaw 全球企业 AI Agent 风险管理与修复验证
 
-[English overview](README.en.md) · [下载运行](workbench-packages.md) · [值班演练](guided-shift.md#zh) · [四项专项演练](guided-exercise.md) · [产品研究](product-direction.md) · [逐项验收](platform-acceptance.md) · [实施路线 #28](https://github.com/Coff0xc/catchclaw/issues/28)
+[English overview](README.en.md) · [下载运行](workbench-packages.md) · [值班演练](guided-shift.md#zh) · [实时证据服务](runtime-service.md) · [四项专项演练](guided-exercise.md) · [产品研究](product-direction.md) · [逐项验收](platform-acceptance.md) · [实施路线 #28](https://github.com/Coff0xc/catchclaw/issues/28)
 
 **一条入口策略变了，谁能从外部使用这个服务？它被哪个 Agent 调用过？有没有真实业务后果？** CatchClaw 用不同证据回答这三个问题，给每个部署找出后续动作和复核条件。修复后保留原始风险和业务影响，后续回退可重开原案。用户日常从[本地工作台](../../examples/enterprise/workbench/README.zh-Hans.md)进入。CLI 适用于离线重放与自动化核对。
 
@@ -9,6 +9,8 @@
 ## 已经可以验证的范围
 
 当前交付覆盖本机合成场景，支持独立工作台、兼容 CLI 和接收方离线复核。真实运行依赖企业对来源、用途、部署、区域与身份的授权。无明确许可时使用演练材料。不要放入客户资料或真实凭据。
+
+新增[实时证据服务](runtime-service.md)将受权来源推送、执行前授权核对和跨平台行为关联接入同一回环 HTTP 服务。来源序号、证据接收时钟、消费者授权以及复核回执均持久化。十来源合成演练包含重启、退款累计额度判定和两平台独立结果。真实客户适配、持续增量状态及执行控制点仍需按 P1–P3 验收。
 
 <a id="dispatch"></a>
 

@@ -6,6 +6,8 @@ Une équipe a corrigé les droits d’accès à un service MCP. Dix minutes plus
 
 L’interface est disponible en anglais et en chinois simplifié. **Utilisez uniquement des données synthétiques.** L’exercice se déroule sur votre poste sans accès à un environnement client. Il ne modifie aucun déploiement, ne clôture aucun ticket externe et ne démontre pas la couverture d’un système en production.
 
+Le [service d’exécution indépendant](docs/enterprise/runtime-service.md#english) reçoit les événements autorisés, vérifie les actions envisagées et rapproche les appels observés sur plusieurs plateformes. Son guide propose un exercice synthétique local.
+
 ## Ouvrir l’espace de travail
 
 Le nom du ZIP commence par `catchclaw-workbench-`, suivi de `windows`, `darwin` (macOS) ou `linux`. Choisissez `amd64` pour un processeur Intel ou AMD 64 bits et `arm64` pour un appareil ARM64, notamment un Mac avec puce Apple.

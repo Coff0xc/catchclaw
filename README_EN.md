@@ -6,6 +6,8 @@ A team fixed access to an MCP service. Ten minutes later the gateway reverted to
 
 The workbench runs locally in English and Simplified Chinese. **Use synthetic data only.** The exercise needs no customer access. It cannot change deployments, close external tickets or demonstrate coverage of a live environment.
 
+The separate [runtime service](docs/enterprise/runtime-service.md#english) accepts authorized event exports, reviews proposed actions and links observed calls across registered platforms. Its guide includes a local synthetic exercise.
+
 ## Start the workbench
 
 Look for `catchclaw-workbench-` followed by `windows`, `darwin` (macOS) or `linux`. Choose `amd64` for 64-bit Intel or AMD processors and `arm64` for ARM64 devices, including Apple silicon.

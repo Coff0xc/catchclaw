@@ -1,12 +1,14 @@
 # CatchClaw for enterprise AI risk and remediation
 
-[中文主计划](README.md) · [Run the workbench](workbench-packages.md) · [Guided shift](guided-shift.md#en) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Acceptance record](platform-acceptance.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+[中文主计划](README.md) · [Run the workbench](workbench-packages.md) · [Guided shift](guided-shift.md#en) · [Runtime service](runtime-service.md) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Acceptance record](platform-acceptance.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
 
 ## What a team can check today
 
 Start with a gateway change or a supplier advisory. Find the deployment owner, check whether a tool was actually called and follow the evidence to the affected business action. An upgrade, a closed ticket and an independently verified recovery answer different questions.
 
 This is a **local synthetic implementation**. The standalone workbench, offline CLI and independent receiver use registered inputs. Keep customer records, credentials and production connections out of the exercises. The [operator guide](../../examples/enterprise/workbench/README.md) covers import, state retention and repair history. **Load sample** opens 10 reports and 14 cases by default. The example access policy limits it to 9 reports and 13 cases, excluding another tenant’s refund.
+
+The separate [runtime service](runtime-service.md) accepts authenticated source pushes, evaluates proposed actions and correlates registered tasks across platforms. The ten-source loopback exercise checks current authorization, cumulative refund limits, two platforms and restart recovery. Field adapters, scoped long-running incremental state and the customer enforcement point still require P1–P3 validation.
 
 | Task | Reproducible result | Limit |
 | --- | --- | --- |
