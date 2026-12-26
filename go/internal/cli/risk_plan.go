@@ -23,11 +23,20 @@ func runRiskPlan(args []string, output, diagnostics io.Writer) error {
 	flags := addRiskQueryFlags(set)
 	caseID := set.String("case", "", "Open risk case ID from the local ledger")
 	templatePath := set.String("template", "", "Operator-supplied synthetic binding template")
+	checkPlan := set.String("check-plan", "", "Recompute an archived plan and compare current direct bindings")
+	change := set.String("change", "", "Synthetic change receipt for --check-plan")
+	bindings := set.String("bindings", "", "Independent direct-binding snapshot for --check-plan")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
 		}
 		return err
+	}
+	if *checkPlan != "" || *change != "" || *bindings != "" {
+		if set.NArg() != 0 || *caseID != "" || *templatePath != "" || *checkPlan == "" || *change == "" || *bindings == "" {
+			return errors.New("risk plan --check-plan requires --change and --bindings without --case or --template")
+		}
+		return runRiskPlanCheck(flags, *checkPlan, *change, *bindings, output)
 	}
 	if set.NArg() != 0 || *caseID == "" || *templatePath == "" {
 		return errors.New("risk plan requires --case and --template")
