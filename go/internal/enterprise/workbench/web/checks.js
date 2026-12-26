@@ -7,7 +7,17 @@ function checkLabels() {
     assigned: copy("Assigned","已分派"), escalated: copy("On call","已转值班"),
     complete: copy("Complete","已完成"), pending: copy("Unclaimed","待认领"),
     claimed: copy("Claimed","已认领"), excluded: copy("Excluded","已排除"),
-    missing: copy("Missing","缺失"), reported: copy("Received","已收到"),
+    missing:copy("Missing receipt for this endpoint","缺少此入口的回执"),
+    revision_mismatch:copy("Received for a different revision","已收到，修订不符"),
+    incomplete:copy("Received, more evidence needed","已收到，仍需补证"),
+    not_observed:copy("No observation received","尚未收到观测"),
+    stale_snapshot:copy("Snapshot out of date","快照已过期"),
+    incomplete_snapshot:copy("Incomplete snapshot","快照不完整"),
+    snapshot_after_cutoff:copy("Snapshot after cutoff","快照超出截止时间"),
+    ambiguous_snapshot:copy("Conflicting snapshots","快照冲突"),
+    not_registered:copy("Source not registered","来源未登记"),
+    ambiguous_source:copy("Multiple matching sources","存在多个匹配来源"),
+    authority_unregistered:copy("Provider not registered","提供方未登记"),
     manual: copy("Manual","人工"), change: copy("Gateway change","网关变更"),
     periodic: copy("Scheduled","定时"), claim: copy("Claim","认领"),
     resume: copy("Grant renewed","续授权"), timeout: copy("Deadline passed","已逾期"),
@@ -282,6 +292,54 @@ function ownerDeliveryPanel(d) {
   return p;
 }
 
+function currentReceiptControls(v, task, owner, actions, canEdit, apply, notice) {
+  const current = v.current_receipt;
+  const state = current?.task_id===task.id ? current.status : "unavailable";
+  const box = make("div",undefined,"refs");
+  box.dataset.currentReceipt = state;
+  function deadline(key, label, stamp) {
+    const line = make("small",label+" · "+time(stamp?.replace(/\.\d+Z$/, "Z")));
+    line.dataset.check=key;
+    line.title=stamp||"";
+    owner.append(line);
+  }
+  if (state!=="received") deadline("handoff-due",copy("On-call deadline","转值班时限"),task.due_at);
+  deadline("receipt-cutoff",copy("Receipt cutoff","回执截止"),task.expires_at);
+  const messages = {
+    waiting:copy("The on-call handoff is due after 5 minutes. This request accepts receipts for 15 minutes from issue.",
+      "5 分钟转值班。当前任务从派发起 15 分钟内可补证。"),
+    expired:canEdit ? copy("Receipt window closed. Start a new check for a fresh request. The original stays in earlier checks.",
+      "回执已过期。发起新一轮检查可取得新任务，原任务保留在往轮回执中。") :
+      copy("Receipt window closed. Ask an operator to start a new check.","回执已过期。请处置人员发起新一轮检查。"),
+    received:copy("External evidence is on file.","已有外部观测依据。"),
+    unavailable:copy("Check the current task, grant and service clock.","请核对当前任务、授权与服务时钟。")
+  };
+  box.append(make("small",translated(messages,state)));
+  if (canEdit && state==="waiting") {
+    const example=button(copy("Add sample receipt","补入样例回执"),async()=>{
+      try {
+        const cmd = await fetchJSON("/api/checks/example?current_task="+encodeURIComponent(task.id));
+        if (cmd.action!=="receipt" || cmd.receipt?.task_id!==task.id || cmd.receipt.grant!==v.grant || cmd.receipt.revision!==task.revision) {
+          throw new Error("receipt");
+        }
+        await apply(cmd);
+      } catch {
+        notice.textContent=copy("This request is unavailable. Refresh Checks to see the current round and cutoff.",
+          "该任务已不可补证。请刷新检查任务，核对当前轮次和回执截止时间。");
+        notice.hidden=false;
+        notice.scrollIntoView({block:"nearest"});
+      }
+    });
+    example.dataset.check="current-example";
+    box.append(example);
+  } else if (canEdit && state==="expired") {
+    const retry=button(copy("Start a new check","发起新一轮检查"),()=>apply({action:"manual"}));
+    retry.dataset.check="current-retry";
+    box.append(retry);
+  }
+  actions.append(box);
+}
+
 function checkPage(v) {
   if (location.hash.startsWith("#checks/source/")) return sourceCheckPage(v, location.hash.slice("#checks/source/".length));
   const t = strings[lang], labels = checkLabels();
@@ -311,9 +369,12 @@ function checkPage(v) {
       if (!response.ok) throw new Error((await response.text()).trim());
       await render();
     } catch (error) {
-      notice.textContent = (upload || cmd?.action === "archive_receipt" ?
-        copy("Receipt not archived. Check the original request, source, grant and cutoff. ","未归档。请核对原任务、来源、授权和截止时间。") :
-        copy("Check not applied. ","本次检查未生效。")) + error.message;
+      notice.textContent = cmd?.action==="receipt" ?
+        copy("Receipt not applied. Refresh Checks and verify the current task, grant and cutoff.",
+          "回执未生效。请刷新检查任务，核对当前任务、授权与截止时间。") :
+        (upload || cmd?.action === "archive_receipt" ?
+          copy("Receipt not archived. Check the original request, source, grant and cutoff. ","未归档。请核对原任务、来源、授权和截止时间。") :
+          copy("Check not applied. ","本次检查未生效。")) + error.message;
       notice.hidden = false;
       notice.scrollIntoView({block:"nearest"});
     } finally { pending = false; buttons.forEach(b => { b.disabled = false; }); }
@@ -396,13 +457,16 @@ function checkPage(v) {
   if (v.tasks?.length) {
     const p=panel(copy("Current assignments","本轮派发"));
     p.append(make("p",copy("A task reflects this check window. Its linked case also includes later imports and earlier rounds.","任务只体现本次检查窗口。关联案件还包括其他轮次与后续导入。"),"muted"));
-    p.append(resultTable([copy("Ingress","入口"),t.result,copy("Receipts","回执"),copy("Assignee / deadline","接手人 / 到期时间"),copy("Action","操作")],v.tasks,task=>{
+    p.append(resultTable([copy("Ingress","入口"),t.result,copy("Reported receipts","已报告回执"),copy("Assignee / deadline","接手人 / 到期时间"),copy("Action","操作")],v.tasks,task=>{
       const id=v.links[task.id];
       const proof=make("details",undefined,"refs");
       const complete=task.requests.filter(r=>r.status==="reported").length;
       proof.append(make("summary",complete+" / "+task.requests.length));
       for(const r of task.requests) {
-        proof.append(make("p",[t.roles[r.role]||r.role,translated(labels,r.status),r.assignee].join(" · ")));
+        const detail=make("p",[t.roles[r.role]||r.role,translated(labels,r.status),r.assignee].join(" · "));
+        detail.dataset.receiptStatus=r.status;
+        detail.dataset.receiptRole=r.role;
+        proof.append(detail);
         if(r.observed_at)proof.append(make("small",time(r.observed_at)));
         if(r.missing_since)proof.append(make("small",copy("Missing since ","开始缺证 ")+time(r.missing_since)));
         if(r.last_valid_at)proof.append(make("small",copy("Last valid ","上次有效 ")+time(r.last_valid_at)));
@@ -422,24 +486,20 @@ function checkPage(v) {
         if (canEdit && receipt.can_decline) redirect(copy("Decline and redirect","拒收并转派"),"declined");
         if (canEdit && receipt.can_redirect) redirect(copy("Recipient absent","离岗转派"),"absent");
       } else if (canEdit && ["assigned","needs_evidence"].includes(task.status)) operations.append(action(copy("Send to on-call","转交值班"),"reassign",{task_id:task.id,reason:"manual-handoff"}));
-      if (canEdit && task.subject==="unobserved-mcp" && v.phase==="discovery" && task.decision==="needs_evidence") {
-        operations.append(button(copy("Add sample receipt","补入样例回执"),async()=>{
-          try{await apply(await fetchJSON("/api/checks/example"));}
-          catch(error){notice.hidden=false;notice.textContent=error.message;}
-        }));
-      }
+      const sample = task.subject==="unobserved-mcp" && v.phase==="discovery";
+      const owner=richCell(task.assignee,sample ? "" : time(task.due_at.replace(/\.\d+Z$/, "Z")));
+      if (sample) currentReceiptControls(v,task,owner,operations,canEdit,apply,notice);
       if(!operations.childNodes.length)operations.append(translated(labels,task.status));
       const target=richCell(id?link(task.subject,"#case/"+id,"case-link"):task.subject,[task.revision,translated(labels,task.trigger)].join(" · "));
       const info=make("details",undefined,"refs");
       info.append(make("summary",copy("Task reference","任务引用")),make("code",task.id),make("code",task.binding_id),make("code",task.route_ref),
         make("small",copy("Evidence ","观测 ")+time(task.at)),make("small",copy("Known ","获知 ")+time(task.known_at)),make("small",copy("Grant ","授权 ")+task.grant));
       target.append(info);
-      const owner=richCell(task.assignee,time(task.due_at.replace(/\.\d+Z$/, "Z")));
       if (receipt) {
         const label=receipt.state==="unmapped"?copy("Recipient not mapped","未映射签收人"):deliveryStatus(receipt.state);
         owner.append(make("small",copy("Owner receipt","责任人签收")+" · "+label));
         if (receipt.received_at) owner.append(make("small",time(receipt.received_at)+(receipt.late?copy(" · Late"," · 逾期签收"):"")));
-      } else if (v.owner_delivery && task.decision==="needs_evidence") {
+      } else if (!sample && v.owner_delivery && task.decision==="needs_evidence") {
         owner.append(make("small",copy("Evidence request","补证时限")));
       }
       if(task.overdue)owner.append(make("span",labels.overdue,"badge pending"));

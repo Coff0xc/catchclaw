@@ -48,12 +48,13 @@ func trimCheckReports(view dispatch.Snapshot) dispatch.Snapshot {
 
 type checkView struct {
 	dispatch.Snapshot
-	OwnerDelivery *ownerSummary     `json:"owner_delivery,omitempty"`
-	Links         map[string]string `json:"links"`
-	ScheduleError bool              `json:"schedule_error"`
-	Navigation    *feedNavigation   `json:"source_navigation,omitempty"`
-	ArchiveStatus map[string]string `json:"archive_status,omitempty"`
-	GatewayTask   string            `json:"gateway_task,omitempty"`
+	OwnerDelivery  *ownerSummary           `json:"owner_delivery,omitempty"`
+	Links          map[string]string       `json:"links"`
+	ScheduleError  bool                    `json:"schedule_error"`
+	Navigation     *feedNavigation         `json:"source_navigation,omitempty"`
+	ArchiveStatus  map[string]string       `json:"archive_status,omitempty"`
+	GatewayTask    string                  `json:"gateway_task,omitempty"`
+	CurrentReceipt *dispatch.ReceiptWindow `json:"current_receipt,omitempty"`
 }
 
 func (s *session) viewChecks() checkView {
@@ -70,6 +71,7 @@ func (s *session) checkViewForLocked(p principal) checkView {
 	result := checkView{Snapshot: s.checkState, Links: map[string]string{}, ScheduleError: s.checkError}
 	now := time.Now().UTC()
 	result.GatewayTask = result.Snapshot.GatewayTask(now)
+	result.CurrentReceipt = result.Snapshot.CurrentReceipt(now)
 	if len(result.PastChecks) > 0 {
 		result.ArchiveStatus = make(map[string]string, len(result.PastChecks))
 		for _, p := range result.PastChecks {
@@ -103,12 +105,15 @@ func (s *session) getChecks(res http.ResponseWriter, req *http.Request) {
 }
 
 func (s *session) exampleReceipt(res http.ResponseWriter, req *http.Request) {
-	view := s.viewChecks().Snapshot
+	checks := s.viewChecks()
+	view := checks.Snapshot
 	var cmd dispatch.Command
 	var ok bool
-	if req.URL.RawQuery == "" {
-		cmd, ok = dispatch.ExampleReceipt(view)
-	} else if q, err := url.ParseQuery(req.URL.RawQuery); err == nil && len(q) == 1 && len(q["archive_task"]) == 1 {
+	if req.URL.RawQuery == "" && checks.CurrentReceipt != nil {
+		cmd, ok = dispatch.CurrentExample(view, checks.CurrentReceipt.TaskID, time.Now().UTC())
+	} else if q, err := url.ParseQuery(req.URL.RawQuery); err == nil && len(q) == 1 && len(q["current_task"]) == 1 {
+		cmd, ok = dispatch.CurrentExample(view, q.Get("current_task"), time.Now().UTC())
+	} else if err == nil && len(q) == 1 && len(q["archive_task"]) == 1 {
 		cmd, ok = dispatch.ExampleArchive(view, q.Get("archive_task"), time.Now().UTC())
 	} else if err == nil && len(q) == 2 && len(q["gateway_task"]) == 1 && len(q["sample"]) == 1 {
 		cmd, ok = dispatch.ExampleGateway(view, q.Get("gateway_task"), q.Get("sample"), time.Now().UTC())

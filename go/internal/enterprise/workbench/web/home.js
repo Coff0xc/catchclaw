@@ -236,13 +236,17 @@ function checkCoverage(v) {
     copy("Source access was revoked. Review the scope before renewing.","来源授权已撤销。请先复核范围再续授权。"),"notice"));
   if (v.authorized && v.round) {
     const group=new Map();
+    const labels=checkLabels();
     for (const task of v.tasks) for (const r of task.requests || []) {
       const key=r.role;
-      if (!group.has(key)) group.set(key,{ok:0,total:0,missing:[]});
+      if (!group.has(key)) group.set(key,{ok:0,total:0,gaps:new Map()});
       const row=group.get(key);
       row.total++;
       if (r.status==="reported") row.ok++;
-      else row.missing.push(task.subject);
+      else {
+        if (!row.gaps.has(r.status)) row.gaps.set(r.status,[]);
+        row.gaps.get(r.status).push(task.subject);
+      }
     }
     const c=v.coverage;
     box.append(make("strong",c.verified+" / "+c.total+" "+copy("verified","已核实"),"coverage-total"));
@@ -251,12 +255,17 @@ function checkCoverage(v) {
     meter.max=c.total || 1;
     meter.value=c.verified;
     meter.setAttribute("aria-label",copy("Verified endpoints","已核实入口"));
-    box.append(meter);
+    box.append(meter,make("small",copy("Only receipts marked as reported count below.","下方只计入状态为已报告的回执。")));
     for (const [role,r] of group) {
       const row=make("div",undefined,"source-count");
-      row.append(make("span",strings[lang].roles[role] || checkLabels()[role] || role),make("strong",r.ok+" / "+r.total));
+      row.append(make("span",strings[lang].roles[role] || labels[role] || role),make("strong",r.ok+" / "+r.total));
       box.append(row);
-      if (r.missing.length) box.append(make("small",copy("Missing · ","缺回执 · ")+r.missing.join(", "),"late"));
+      for (const [state,names] of r.gaps) {
+        const detail=make("small",translated(labels,state)+" · "+names.join(", "),"late");
+        detail.dataset.receiptStatus=state;
+        detail.dataset.receiptRole=role;
+        box.append(detail);
+      }
     }
     if (c.overdue) box.append(make("p",copy("Overdue checks · ","超时检查 · ")+c.overdue,"late"));
     const leads=(v.leads || []).filter(l=>l.status==="pending").sort((a,b)=>Date.parse(a.first_seen)-Date.parse(b.first_seen));

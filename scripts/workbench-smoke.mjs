@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { shiftJourney } from "./workbench-shift.mjs";
 import { ownerJourney } from "./workbench-owner.mjs";
 import { queueJourney } from "./workbench-queue.mjs";
-import { continuityJourney } from "./workbench-continuity.mjs";
+import { continuityJourney, deadlineJourney } from "./workbench-continuity.mjs";
 import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
@@ -19,10 +19,10 @@ import { parseArgs } from "node:util";
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
-  "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --shift-only | --owner-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --shift-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -1892,6 +1892,7 @@ try {
   else if(options["queue-only"]) await queue();
   else if(options["shift-only"]) await shift();
   else if(options["owner-only"]) await owners();
+  else if(options["deadline-only"]) await deadlineJourney({browser,runtime,stage,serve,leave,navigate,api,js,click,wait,until,exists,textOf,measure,ready,report,delay});
   else if(options["continuity-only"]) await continuity();
   else if(options["draft-only"]) await draftReview();
   else {
