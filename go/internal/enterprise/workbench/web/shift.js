@@ -12,8 +12,8 @@ function shiftSteps() {
       copy("Compare the approved access rules with the gateway and the independent observation. Check who should take each finding.",
         "用网关配置和独立观测核对已批准的访问规则，找出应当接手每项问题的团队。")],
     [copy("Repair","修复复核"),copy("Verify the repair","复核修复"),
-      copy("Open support-mcp to inspect the finding. Then compare the effective revision with fresh evidence and both business tests.",
-        "打开 support-mcp 查看初始风险。再核对实际生效的修订、新回读和业务正反用例。")],
+      copy("Inspect the authentication change on support-mcp. Return here to verify the effective revision, independent readback and both business tests.",
+        "打开 support-mcp 查看鉴权变化。返回演练核对实际生效的修订、独立回读和业务正反用例。")],
     [copy("Follow-up","随访"),copy("Check for recurrence","检查是否复发"),
       copy("Check the next gateway revision. Look for the original case ID and the earlier successful review.",
         "核对下一次网关变更。查看是否沿用原案件，并保留上次通过的记录。")],
@@ -152,7 +152,7 @@ function shiftIngressPanel(v) {
       const row=make("article",undefined,"shift-item");
       row.dataset.shiftTask=task.subject;
       const who=make("div");
-      who.append(id?link(task.subject,"#case/"+id,"case-link"):make("strong",task.subject),
+      who.append(id?link(task.subject,"#shift/case/"+id,"case-link"):make("strong",task.subject),
         make("small",[task.assignee,task.revision].filter(Boolean).join(" · "),"muted"));
       const why=make("div");
       why.append(status(task.decision),make("small",labels[task.reason]||reason(task.reason)));
@@ -164,7 +164,8 @@ function shiftIngressPanel(v) {
       const s=v.gateway;
       const line=make("div",undefined,"actions shift-summary");
       line.append(make("strong",copy("Current case","最新案件")+" · "+s.subject),status(s.decision),
-        link(t.reviewHistory,"#review/"+s.id,"action"));
+        link(t.details,"#shift/case/"+s.id,"action"));
+      if(s.reviewed) line.append(link(t.reviewHistory,"#shift/review/"+s.id,"action"));
       if(permitted("original")) line.append(briefButton(s.id));
       p.append(line);
     }
@@ -185,15 +186,77 @@ function shiftAdvisoryPanel(g) {
     const box=make("article");
     box.dataset.shiftDeployment=d.deployment_id;
     const links=make("div",undefined,"actions");
-    if(d.verified_at) links.append(link(t.reviewHistory,"#review/"+d.case_id,"action"));
+    if(d.verified_at && workspace.cases.some(c=>c.id===d.case_id && c.reviewed)) {
+      links.append(link(t.reviewHistory,"#shift/review/"+d.case_id,"action"));
+    }
     if(permitted("original")) links.append(briefButton(d.case_id));
-    box.append(link(d.deployment_id,"#case/"+d.case_id,"case-link"),status(d.decision),
+    box.append(link(d.deployment_id,"#shift/case/"+d.case_id,"case-link"),status(d.decision),
       make("strong",d.owner),make("small",(d.version||copy("Version unknown","版本不明"))+" · "+time(d.observed_at),"muted"),
       make("p",copy(d.action_en,d.action_zh)),links);
     grid.append(box);
   }
   p.append(grid,link(copy("View advisory evidence","查看公告依据"),"#advisories/"+g.id,"case-link"));
   return p;
+}
+
+function shiftReturn() {
+  const back=workspace.checks ? link(copy("Back to guided shift","返回值班演练"),"#shift","action primary")
+    : link(strings[lang].cases,"#cases","action primary");
+  back.dataset.shiftReturn="true";
+  return back;
+}
+
+function shiftUnavailable() {
+  const {wrap}=page(copy("This evidence link is no longer available","当前演练无法打开这份证据"));
+  wrap.dataset.shiftInspection="unavailable";
+  wrap.append(make("p",copy("Open the current results and choose an available case or review.",
+    "请回到当前结果，重新选择已有案件或复核记录。"),"notice"),shiftReturn());
+  return wrap;
+}
+
+// Only the current exercise's registered tasks and featured deployments are
+// inspection targets. A case present elsewhere in the workspace is not enough.
+function shiftIncludes(v,c) {
+  if (!v?.checks || !["active","complete"].includes(v.state) || !c) return false;
+  if (c.kind==="ingress") return v.checks.tasks?.some(task =>
+    v.checks.links?.[task.id]===c.id && task.subject===c.subject && task.decision===c.decision);
+  return c.kind==="supply" && v.bulletin?.deployments.some(d =>
+    d.case_id===c.id && d.deployment_id===c.subject && d.decision===c.decision);
+}
+
+async function shiftInspection(v,path,seq) {
+  const [,mode,id,artifact]=path;
+  const reviewing=mode==="review";
+  if ((mode!=="case" && !reviewing) || !/^[a-f0-9]{64}$/.test(id || "") ||
+      path.length>4 || (path.length===4 && !artifact)) return shiftUnavailable();
+  const summary=workspace.cases.find(c=>c.id===id);
+  if (!shiftIncludes(v,summary) || (reviewing && !summary.reviewed)) return shiftUnavailable();
+  const c=await fetchJSON("/api/cases/"+id);
+  if (seq!==request) return;
+  if (c.id!==id || c.at!==summary.at || c.reviewed!==summary.reviewed || !shiftIncludes(v,c)) return shiftUnavailable();
+  const events=reviewing ? c.events.filter(e=>e.review) : c.events;
+  const event=artifact ? events.find(e=>e.artifact===artifact) : events[0];
+  if (!event) return shiftUnavailable();
+
+  const t=strings[lang];
+  const {wrap,head}=page(c.subject);
+  wrap.dataset.shiftInspection=mode;
+  const next=v.next ? copy("Next in guided shift · ","演练下一步 · ")+shiftSteps()[v.done][1] :
+    copy("Guided shift complete · Prepare the handoff","演练已完成 · 准备交接");
+  head.prepend(make("small",next,"muted"));
+  head.append(status(c.decision),make("p",[t[c.kind],c.context,scope(c.scope)].filter(Boolean).join(" · ")));
+  if(c.owner) head.append(make("p",t.owner+" · "+c.owner));
+  const nav=make("div",undefined,"actions");
+  nav.append(shiftReturn());
+  if (reviewing) nav.append(link(t.details,"#shift/case/"+id,"action"));
+  else if (c.reviewed) nav.append(link(t.reviewHistory,"#shift/review/"+id,"action"));
+  head.append(nav,make("small",copy("Read-only evidence. Return to the guided shift to continue.",
+    "此页仅供查阅证据，请返回值班演练继续。"),"muted"));
+  if (c.lifecycle) wrap.append(lifecyclePanel(c.lifecycle,c.advisory_hold));
+  if (event!==c.events[0]) wrap.append(make("p",t.historical,"notice"));
+  const {split}=reportPanels(c,events,event,reviewing,"#shift/"+mode+"/"+id);
+  wrap.append(split);
+  return wrap;
 }
 
 function shiftPage(v) {
