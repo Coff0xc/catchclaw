@@ -161,6 +161,7 @@ async function addReports(files) {
   if (busy) return;
   busy = true;
   const generation = accessGeneration;
+  const from = location.hash;
   feedback = { loading: true };
   render();
   try {
@@ -178,7 +179,7 @@ async function addReports(files) {
   } finally {
     if (generation === accessGeneration) {
       busy = false;
-      render();
+      render(location.hash === from ? "import" : "");
     }
   }
 }
@@ -194,6 +195,7 @@ function importPanel(wrap) {
   file.hidden = file.multiple = true;
   file.addEventListener("change", () => { if (file.files.length) addReports([...file.files]); });
   const load = button(t.sample, () => addReports(), empty);
+  load.dataset.action = "load-reports";
   const upload = button(t.import, () => file.click(), !empty);
   wrap.append(file);
   if (empty) {
@@ -214,9 +216,15 @@ function importPanel(wrap) {
     bar.append(details, actions);
     wrap.append(bar);
   }
-  if (feedback) {
+  importReceipt(wrap);
+}
+
+function importReceipt(wrap) {
+  const t = strings[lang];
+  if (feedback && !feedback.guided) {
     const box = make("div", undefined, feedback.error ? "notice" : "receipt");
     box.setAttribute("role", feedback.error ? "alert" : "status");
+    box.dataset.outcome = "import";
     if (feedback.loading) box.textContent = t.adding;
     if (feedback.error) box.textContent = [t.invalid, feedback.error, t.retry].join(" ");
     if (feedback.result) {
@@ -232,7 +240,9 @@ function importPanel(wrap) {
 function page(title, description) {
   const wrap = make("div", undefined, "page");
   const head = make("div", undefined, "page-head");
-  head.append(make("h1", title));
+  const heading = make("h1", title);
+  heading.id = "page-heading";
+  head.append(heading);
   if (description) head.append(make("p", description));
   wrap.append(head);
   return { wrap, head };
@@ -454,13 +464,16 @@ async function runReview(c, source, file) {
     requireCurrentAccess(generation);
     verification = { id: c.id, result };
     const target = `#review/${c.id}/${result.artifact}`;
-    if (location.hash === from && target !== from) location.hash = target;
+    if (location.hash === from && target !== from) {
+      verification.destination = target;
+      location.hash = target;
+    }
   } catch (error) {
     if (generation === accessGeneration) verification = { id: c.id, error: error.message };
   } finally {
     if (generation === accessGeneration) {
       busy = false;
-      render();
+      if (!verification?.destination) render(location.hash === from ? "verify" : "");
     }
   }
 }
@@ -490,6 +503,7 @@ function verificationPanel(c, event) {
     const v = verification;
     const message = make("div", undefined, v.error ? "notice" : "receipt");
     message.setAttribute("role", v.error ? "alert" : "status");
+    message.dataset.outcome = "verify";
     if (v.loading) message.textContent = t.running;
     if (v.error) message.textContent = t.runError + " " + v.error;
     if (v.result?.artifact === event.artifact) {
@@ -571,7 +585,32 @@ function detailPage(c, reviewing, selectedId) {
   return wrap;
 }
 
-async function render() {
+// Use the already validated, visible result. Do not leave report content in
+// a document-level announcement after a session or role change.
+function focusOutcome(node) {
+  if (!node?.isConnected || node.hidden) return;
+  node.tabIndex = -1;
+  const name = Array.from(node.childNodes, item => item.textContent.trim()).filter(Boolean).join(" ");
+  node.setAttribute("aria-label", name);
+  node.focus();
+}
+
+function finishView(intent) {
+  if (!["import","analysis","verify","route"].includes(intent)) return;
+  const outcome = main.querySelector('[data-outcome="'+intent+'"]') || main.querySelector('[data-outcome="error"]');
+  if (outcome) {
+    if (outcome.dataset.outcome === "analysis" && outcome.hidden) {
+      outcome.textContent = copy("Analysis updated. Review the findings below.", "核对结果已更新，请查看下方明细。");
+      outcome.hidden = false;
+    }
+    focusOutcome(outcome);
+  } else if (intent === "route" || intent === "verify") {
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+async function render(intent = "") {
   const seq = ++request;
   const t = strings[lang];
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
@@ -585,6 +624,8 @@ async function render() {
   }
   const [route, id, artifact] = location.hash.slice(1).split("/");
   const reviewing = route === "review" || route === "reviews";
+  main.setAttribute("aria-label", t.workbench);
+  main.setAttribute("aria-labelledby", "page-heading");
   main.setAttribute("aria-busy", "true");
   try {
     const home = !route || route === "home";
@@ -649,11 +690,16 @@ async function render() {
   } catch {
     if (seq === request) {
       const message = make("div", undefined, "panel message");
+      message.setAttribute("role", "alert");
+      message.dataset.outcome = "error";
       message.append(make("h1", t.error), link(t.tryList, "#cases"));
       main.replaceChildren(message);
     }
   } finally {
-    if (seq === request) main.setAttribute("aria-busy", "false");
+    if (seq === request) {
+      main.setAttribute("aria-busy", "false");
+      finishView(intent);
+    }
   }
 }
 
@@ -665,9 +711,8 @@ byId("language").addEventListener("click", () => {
 });
 byId("skip").addEventListener("click", e => { e.preventDefault(); main.focus(); });
 addEventListener("hashchange", () => {
-  render().then(() => {
-    main.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  });
+  const verified = verification?.destination === location.hash;
+  if (verification) delete verification.destination;
+  render(verified ? "verify" : "route");
 });
 startIdentity();

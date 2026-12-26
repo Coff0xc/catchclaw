@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Node 24+, no npm modules. Each run owns its workspaces, browser and ports.
 import assert from "node:assert/strict";
+import { keyboardJourney } from "./workbench-keyboard.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
 import { get } from "node:http";
@@ -13,10 +14,10 @@ import { parseArgs } from "node:util";
 
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
-  "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--core-only | --keyboard-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -1553,10 +1554,13 @@ try {
     sink.listen(0,"127.0.0.1",resolve);
   });
   await openBrowser();
+  const keyboard=()=>keyboardJourney({browser,js,wait,serve,leave,navigate,exists,viewport,measure,lookup,api,stage,report});
   if(options["identity-test"]) await identityBrowser();
+  else if(options["keyboard-only"]) await keyboard();
   else {
     if(!options["core-only"]) {
       await browserPreferences();
+      await keyboard();
       await operationsMatrix();
       await businessPriorities();
       await changesAndTickets();
