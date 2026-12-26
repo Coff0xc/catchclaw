@@ -20,26 +20,32 @@ function sameHandoffBrief(a, b) {
     .every(key => a[key] === b[key]);
 }
 
-function briefButton(id) {
+function briefButton(id, context) {
   const trigger = button(copy("Handoff summary", "交接摘要"), async () => {
+    if (trigger.disabled || !trigger.isConnected || main.getAttribute("aria-busy") === "true") return;
+    const generation = accessGeneration, seq = request, origin = location.hash;
+    const current = () => trigger.isConnected && generation === accessGeneration && seq === request && origin === location.hash;
+    context?.lock(trigger);
     trigger.disabled = true;
-    const generation = accessGeneration;
     try {
       const data = await readHandoffBrief(id, "open");
-      if (!trigger.isConnected || generation !== accessGeneration) return;
+      if (!current()) return;
       const refresh = data.confirmation && permitted("operate");
-      const dialog = briefDialog(id, data, generation, refresh);
+      const {dialog, settle} = briefDialog(id, data, generation, refresh);
       dialog.onclose = async () => {
-        const current = trigger.isConnected && generation === accessGeneration;
         dialog.remove();
-        if (current && dialog.returnValue === "current") {
-          const route = "#case/" + id;
+        if (context || refresh) await settle();
+        if (!current()) return;
+        if (dialog.returnValue === "current") {
+          const route = context?.route || "#case/" + id;
           if (location.hash === route) await render("route");
           else location.hash = route;
           return;
         }
-        if (refresh && current) {
+        if (context) await context.resume();
+        else if (refresh) {
           await render();
+          if (generation !== accessGeneration || seq + 1 !== request || origin !== location.hash) return;
           const detail = main.querySelector(".delivery-detail");
           if (detail) focusOutcome(detail);
         }
@@ -47,8 +53,10 @@ function briefButton(id) {
       main.append(dialog);
       dialog.showModal();
     } catch (error) {
-      if (trigger.isConnected) trigger.insertAdjacentElement("afterend",make("small",error.message,"notice"));
-    } finally { trigger.disabled = false; }
+      if (!current()) return;
+      if (context) await context.resume(error);
+      else trigger.insertAdjacentElement("afterend",make("small",error.message,"notice"));
+    } finally { if (!context) trigger.disabled = false; }
   });
   trigger.dataset.handoffSummary = id;
   return trigger;
@@ -76,6 +84,14 @@ function briefDialog(id, data, generation, mayConfirm) {
   let receipt = data.confirmed && {...data.confirmed, owner: !!data.confirmation?.owner};
 
   let attempt = 0, state = "ready", writing = false;
+  // A user can dismiss the dialog before a comparison or receipt reaches
+  // the journal. Wait for those requests, never for clipboard permission.
+  const pending = new Set();
+  async function audited(operation) {
+    pending.add(operation);
+    try { return await operation; }
+    finally { pending.delete(operation); }
+  }
   let manual;
   const active = () => generation === accessGeneration && dialog.open && dialog.isConnected;
   const blocked = () => state === "stale" || state === "unavailable";
@@ -99,8 +115,9 @@ function briefDialog(id, data, generation, mayConfirm) {
       confirm.disabled = true;
       try {
         requireCurrentAccess(generation);
-        const stamp = await submit("/api/cases/" + id + "/receipt", JSON.stringify({revision:data.confirmation.revision}));
+        const stamp = await audited(submit("/api/cases/" + id + "/receipt", JSON.stringify({revision:data.confirmation.revision})));
         requireCurrentAccess(generation);
+        if (!active()) return;
         receipt = {...data.confirmation, at:stamp.at};
         confirm.dataset.confirmed = "true";
         confirm.hidden = true;
@@ -139,7 +156,7 @@ function briefDialog(id, data, generation, mayConfirm) {
     async function recheck() {
       let latest;
       try {
-        latest = await readHandoffBrief(id, "compare");
+        latest = await audited(readHandoffBrief(id, "compare"));
       } catch {
         // Never select the old text as a fallback after a failed read.
       }
@@ -246,7 +263,7 @@ function briefDialog(id, data, generation, mayConfirm) {
   }
   present();
   dialog.append(title, instruction, saved, text, actions);
-  return dialog;
+  return {dialog, settle: () => Promise.allSettled(pending)};
 }
 
 function advisoryCoverage(wrap,picker,data) {

@@ -136,6 +136,31 @@ function shiftGuide(v) {
   return block;
 }
 
+// Every summary read is audited, including those without a receipt. Invalidate
+// the controls immediately and rebuild them only from the current saved step.
+function shiftBriefButton(id) {
+  return briefButton(id,{
+    route:"#shift/case/"+id,
+    lock(trigger) {
+      for (const control of trigger.closest(".shift").querySelectorAll("button")) control.disabled=true;
+    },
+    async resume(error) {
+      const generation=accessGeneration, seq=request+1;
+      await render();
+      if (generation!==accessGeneration || seq!==request || location.hash!=="#shift") return;
+      const trigger=main.querySelector('[data-handoff-summary="'+id+'"]');
+      if (error && trigger) {
+        const note=make("p",copy("Could not open this summary. Check the current assignment and access.",
+          "无法打开本次摘要。请核对当前分派与访问权限。"),"notice");
+        note.setAttribute("role","alert");
+        trigger.after(note);
+        focusOutcome(note);
+      } else if (trigger) trigger.focus();
+      else focusOutcome(main.querySelector("[data-outcome=error],h1"));
+    }
+  });
+}
+
 function shiftIngressPanel(v) {
   const c=v.checks, counts=c.coverage;
   const t=strings[lang], labels=checkLabels();
@@ -180,7 +205,7 @@ function shiftIngressPanel(v) {
       line.append(make("strong",copy("Current case","最新案件")+" · "+s.subject),status(s.decision),
         link(t.details,"#shift/case/"+s.id,"action"));
       if(s.reviewed) line.append(link(t.reviewHistory,"#shift/review/"+s.id,"action"));
-      if(permitted("original")) line.append(briefButton(s.id));
+      if(permitted("original")) line.append(shiftBriefButton(s.id));
       p.append(line);
     }
   }
@@ -203,7 +228,7 @@ function shiftAdvisoryPanel(g) {
     if(d.verified_at && workspace.cases.some(c=>c.id===d.case_id && c.reviewed)) {
       links.append(link(t.reviewHistory,"#shift/review/"+d.case_id,"action"));
     }
-    if(permitted("original")) links.append(briefButton(d.case_id));
+    if(permitted("original")) links.append(shiftBriefButton(d.case_id));
     box.append(link(d.deployment_id,"#shift/case/"+d.case_id,"case-link"),status(d.decision),
       make("strong",d.owner),make("small",(d.version||copy("Version unknown","版本不明"))+" · "+time(d.observed_at),"muted"),
       make("p",copy(d.action_en,d.action_zh)),links);
