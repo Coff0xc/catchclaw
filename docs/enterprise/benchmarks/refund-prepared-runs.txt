@@ -1,0 +1,101 @@
+trial=refund-prepared-candidate-loaded-reference1 copy_ms=58237.561 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=1430144100 directory_ns=345928500 coverage_ns=0 configuration_ns=131929600 tail_ns=952286000 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=1582236524 open_ms=46.216 ready_ms=1756.665 preloaded_bytes=71513865 slot0_ms=12.874 p95_ms=45.823 max_ms=67.547 wall_ms=456.230 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (3.79s)
+PASS
+peak_working_set_sample=469270528 peak_private_sample=381169664
+sample=refund-prepared-candidate-loaded-reference1 open_setup_wall_ms=3689.255 first_group_p95_ms=26.1714 p95_ms=45.8226 p99_ms=55.83 slow=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=3510300 directory_ns=2509200 coverage_ns=0 configuration_ns=0 tail_ns=1001100 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=1582236524 open_ms=0.543 ready_ms=201.344 preloaded_bytes=71513865 slot0_ms=17.573 p95_ms=34.718 max_ms=66.194 wall_ms=379.782 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.67s)
+PASS
+peak_working_set_sample=373493760 peak_private_sample=350195712
+sample=refund-prepared-candidate-loaded-reference1-repeat open_setup_wall_ms=585.18 first_group_p95_ms=36.1669 p95_ms=34.7177 p99_ms=48.7499 slow=0
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
+trial=refund-prepared-control-loaded-reference1 copy_ms=59032.043 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=1582236524 open_ms=84.066 ready_ms=1732.715 preloaded_bytes=71513865 slot0_ms=523.627 p95_ms=151.657 max_ms=1168.167 wall_ms=1800.394 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (3.67s)
+PASS
+peak_working_set_sample=540188672 peak_private_sample=452935680
+sample=refund-prepared-control-loaded-reference1 open_setup_wall_ms=3617.176 first_group_p95_ms=536.6569 p95_ms=151.657 p99_ms=579.8635 slow=27
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=1582236524 open_ms=0.522 ready_ms=205.194 preloaded_bytes=71513865 slot0_ms=20.540 p95_ms=34.756 max_ms=87.859 wall_ms=404.986 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.68s)
+PASS
+peak_working_set_sample=429555712 peak_private_sample=396734464
+sample=refund-prepared-control-loaded-reference1-repeat open_setup_wall_ms=610.701 first_group_p95_ms=34.0261 p95_ms=34.7564 p99_ms=54.9122 slow=0
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
+trial=refund-prepared-control-loaded-reference2 copy_ms=62469.854 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=857089304 open_ms=50.084 ready_ms=1957.850 preloaded_bytes=71513865 slot0_ms=545.381 p95_ms=75.599 max_ms=1261.950 wall_ms=1954.047 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (4.01s)
+PASS
+peak_working_set_sample=413515776 peak_private_sample=379572224
+sample=refund-prepared-control-loaded-reference2 open_setup_wall_ms=3961.981 first_group_p95_ms=545.3812 p95_ms=75.5994 p99_ms=545.3812 slow=24
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=857089304 open_ms=0.000 ready_ms=206.761 preloaded_bytes=71513865 slot0_ms=15.411 p95_ms=29.954 max_ms=77.873 wall_ms=346.544 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.64s)
+PASS
+peak_working_set_sample=407171072 peak_private_sample=373297152
+sample=refund-prepared-control-loaded-reference2-repeat open_setup_wall_ms=553.305 first_group_p95_ms=39.3796 p95_ms=29.9545 p99_ms=45.1481 slow=0
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
+trial=refund-prepared-candidate-loaded-reference2 copy_ms=58291.026 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=1672694300 directory_ns=424408900 coverage_ns=0 configuration_ns=139400800 tail_ns=1108884600 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=857089304 open_ms=46.988 ready_ms=1752.552 preloaded_bytes=71513865 slot0_ms=15.091 p95_ms=34.791 max_ms=66.836 wall_ms=394.570 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (4.00s)
+PASS
+peak_working_set_sample=369815552 peak_private_sample=335376384
+sample=refund-prepared-candidate-loaded-reference2 open_setup_wall_ms=3866.804 first_group_p95_ms=31.1147 p95_ms=34.7909 p99_ms=50.7623 slow=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=4534300 directory_ns=2513700 coverage_ns=0 configuration_ns=1008400 tail_ns=1012200 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=857089304 open_ms=0.000 ready_ms=204.238 preloaded_bytes=71513865 slot0_ms=14.431 p95_ms=36.151 max_ms=71.373 wall_ms=381.256 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (0.67s)
+PASS
+peak_working_set_sample=355647488 peak_private_sample=325472256
+sample=refund-prepared-candidate-loaded-reference2-repeat open_setup_wall_ms=590.029 first_group_p95_ms=42.3904 p95_ms=36.1514 p99_ms=48.8883 slow=0
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
+trial=refund-prepared-control-loaded-reference3 copy_ms=58350.824 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=1064129939 open_ms=50.559 ready_ms=1800.405 preloaded_bytes=71513865 slot0_ms=531.176 p95_ms=100.386 max_ms=1162.348 wall_ms=1830.310 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (3.73s)
+PASS
+peak_working_set_sample=404013056 peak_private_sample=369180672
+sample=refund-prepared-control-loaded-reference3 open_setup_wall_ms=3681.275 first_group_p95_ms=546.4229 p95_ms=100.3859 p99_ms=546.4229 slow=26
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:300: mode=loaded-reference seed=1064129939 open_ms=0.534 ready_ms=204.770 preloaded_bytes=71513865 slot0_ms=21.699 p95_ms=35.360 max_ms=85.026 wall_ms=402.816 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (0.66s)
+PASS
+peak_working_set_sample=375590912 peak_private_sample=355692544
+sample=refund-prepared-control-loaded-reference3-repeat open_setup_wall_ms=608.12 first_group_p95_ms=37.5353 p95_ms=35.3596 p99_ms=53.9908 slow=0
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
+trial=refund-prepared-candidate-loaded-reference3 copy_ms=58286.99 file_bytes=3221225472
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=1591433100 directory_ns=394198800 coverage_ns=0 configuration_ns=151857100 tail_ns=1045377200 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=1064129939 open_ms=36.577 ready_ms=1790.854 preloaded_bytes=71513865 slot0_ms=11.882 p95_ms=64.508 max_ms=173.852 wall_ms=503.628 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (4.04s)
+PASS
+peak_working_set_sample=369639424 peak_private_sample=336224256
+sample=refund-prepared-candidate-loaded-reference3 open_setup_wall_ms=3922.492 first_group_p95_ms=18.3269 p95_ms=64.508 p99_ms=112.6414 slow=12
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:190: dynamic_prepare_ns=3059500 directory_ns=1550600 coverage_ns=0 configuration_ns=0 tail_ns=1508900 runs=428 globals=9 tail_rows=100
+    risk_stream_checkpoint_scale_test.go:318: mode=loaded-reference seed=1064129939 open_ms=0.000 ready_ms=203.513 preloaded_bytes=71513865 slot0_ms=20.720 p95_ms=31.838 max_ms=46.811 wall_ms=353.458 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (0.65s)
+PASS
+peak_working_set_sample=385572864 peak_private_sample=353005568
+sample=refund-prepared-candidate-loaded-reference3-repeat open_setup_wall_ms=560.031 first_group_p95_ms=28.9173 p95_ms=31.8383 p99_ms=40.2767 slow=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:103: independent_pages=20000 elapsed_ms=32217.251 ordered_page_digest=sha256:63e24ec2c69eadcfe7cd6fda720445725d1156e1727226468657b73b8e64bd3b
+    risk_stream_checkpoint_scale_test.go:374: checkpoint_page_bytes=50958336 checkpoint_used_bytes=50945877
+--- PASS: TestMeasureRefundCheckpoint (32.38s)
+PASS
+witness=verify peak_working_set_sample=196636672 peak_private_sample=111513600
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:108: task=scale-task-00000 generation=428 event_and_full_replay_ms=155704.400 witness_sha256=0bf46332ca598ebe21457a505ce20ae9943d3058dcf4601347cf89285a1df413 checkpoint_sha256=dc869101f0f0557003941661d483db9024b3a4cf68810f308d22b2d77802fbcf report_digest=sha256:3c4af3ebe58c7b254d22531614bbbee86f3493bbff0d7765a6d2143007a07c52
+--- PASS: TestMeasureRefundCheckpoint (156.20s)
+PASS
+witness=replay peak_working_set_sample=4060942336 peak_private_sample=1989455872
+temporary_copy_removed=true source_unchanged=true free_gib=891.1
