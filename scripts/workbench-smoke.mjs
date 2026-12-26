@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { handoffJourney } from "./workbench-handoffs.mjs";
 import { shiftJourney } from "./workbench-shift.mjs";
+import { inspectionJourney } from "./workbench-inspection.mjs";
 import { ownerJourney } from "./workbench-owner.mjs";
 import { queueJourney } from "./workbench-queue.mjs";
 import { continuityJourney, deadlineJourney } from "./workbench-continuity.mjs";
@@ -20,10 +21,10 @@ import { parseArgs } from "node:util";
 const { values: options } = parseArgs({ options: {
   bin: {type: "string"}, chrome: {type: "string"}, "full-cli": {type:"boolean"},
   "ticket-bin": {type:"string"}, "queue-only": {type:"boolean"},
-  "handoff-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
+  "handoff-only": {type:"boolean"}, "inspection-only": {type:"boolean"}, "shift-only": {type:"boolean"}, "owner-only": {type:"boolean"}, "deadline-only": {type:"boolean"}, "continuity-only": {type:"boolean"}, "draft-only": {type:"boolean"}, "refund-only": {type:"boolean"}, "keyboard-only": {type:"boolean"}, "identity-test": {type:"boolean"}, screenshots: {type:"boolean"}, "core-only": {type:"boolean"}, help: {type:"boolean"}
 }});
 if (options.help) {
-  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
+  console.log("node scripts/workbench-smoke.mjs --bin path/to/catchclaw-workbench [--chrome path/to/chrome] [--full-cli] [--screenshots] [--ticket-bin path/to/ticket-queue] [--core-only | --keyboard-only | --refund-only | --draft-only | --handoff-only | --shift-only | --inspection-only | --owner-only | --deadline-only | --continuity-only | --queue-only]");
   process.exit(0);
 }
 assert(Number(process.versions.node.split(".")[0]) >= 24 && typeof WebSocket !== "undefined", "Use Node 24 or newer");
@@ -315,7 +316,7 @@ async function openBrowser() {
       if (!allowed) report.errors.push(step+" attempted a non-workspace request");
       const action = allowed ? "Fetch.continueRequest" : "Fetch.failRequest";
       send(action,allowed ? {requestId:v.requestId} : {requestId:v.requestId,errorReason:"BlockedByClient"},m.sessionId)
-        .catch(()=>{if (!job.done) report.errors.push(step+" could not process a page request");});
+        .catch(()=>{if (!job.done) report.errors.push(step+" could not process a page request ("+action+" · "+v.resourceType+")");});
     }
     if (m.method==="Runtime.exceptionThrown") {
       const detail=v.exceptionDetails;
@@ -543,7 +544,10 @@ async function accessControl() {
   await wait("review",exists("[data-source=repair]"));
   assert(!await js(exists(".handoff-controls")));
   await click("[data-source=repair]");
-  await wait("review recorded",exists(".runs"));
+  // A case can display the new run before the review route and its focused
+  // receipt finish rendering. Sign out only from that completed revision.
+  await wait("review recorded",ready+" && "+exists("[data-outcome=verify]:focus")+
+    " && Array.from(document.querySelectorAll('.runs a')).some(a=>a.hash===location.hash)");
   await click("#logout");
   await login("viewer");
   await wait("read-only result",exists(".runs"));
@@ -1919,6 +1923,8 @@ try {
     navigate,wait,click,exists,rows,api,measure,report});
   const handoffs=()=>handoffJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report});
   const shift=()=>shiftJourney({runtime,samples,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,api,lookup,report,expectRevoke:()=>{ browser.expectRevoke=true; }});
+  const inspection=()=>inspectionJourney({runtime,samples,browser,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,until,
+    exists,measure,textOf,ready,api,viewport,report});
   const owners=()=>ownerJourney({runtime,stage,issueLocalTokens,serve,leave,navigate,signIn,js,click,wait,exists,measure,textOf,ready,report});
   const continuity=()=>continuityJourney({runtime,samples,stage,serve,leave,navigate,api,lookup,wait,exists,rows,click,chooseCase,
     matrix,measure,textOf,js,upload,sampleModule,compareScenario,ready,report});
@@ -1929,6 +1935,7 @@ try {
   else if(options["queue-only"]) await queue();
   else if(options["handoff-only"]) await handoffs();
   else if(options["shift-only"]) await shift();
+  else if(options["inspection-only"]) await inspection();
   else if(options["owner-only"]) await owners();
   else if(options["deadline-only"]) await deadlineJourney({browser,runtime,stage,serve,leave,navigate,api,js,click,wait,until,exists,textOf,measure,ready,report,delay});
   else if(options["continuity-only"]) await continuity();
@@ -1947,6 +1954,7 @@ try {
       await continuity();
       await owners();
       await shift();
+      await inspection();
       await handoffs();
       await portable();
       await usage();
