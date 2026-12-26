@@ -161,16 +161,24 @@ func writeJSON(res http.ResponseWriter, value any) {
 }
 
 type workspaceView struct {
-	Mode        string                `json:"mode"`
-	Interactive bool                  `json:"interactive"`
-	Persistent  bool                  `json:"persistent"`
-	Checks      bool                  `json:"checks"`
-	Protected   bool                  `json:"protected"`
-	Scope       *boundary             `json:"scope,omitempty"`
-	Actor       principal             `json:"actor"`
-	Permissions []string              `json:"permissions"`
-	Reports     int                   `json:"reports"`
-	Cases       []Summary             `json:"cases"`
+	workspaceIdentity
+	Cases []Summary `json:"cases"`
+	workspaceActivity
+}
+
+type workspaceIdentity struct {
+	Mode        string    `json:"mode"`
+	Interactive bool      `json:"interactive"`
+	Persistent  bool      `json:"persistent"`
+	Checks      bool      `json:"checks"`
+	Protected   bool      `json:"protected"`
+	Scope       *boundary `json:"scope,omitempty"`
+	Actor       principal `json:"actor"`
+	Permissions []string  `json:"permissions"`
+	Reports     int       `json:"reports"`
+}
+
+type workspaceActivity struct {
 	Assignments map[string]assignment `json:"assignments,omitempty"`
 	Overview    *overview             `json:"overview,omitempty"`
 	Assignees   []string              `json:"assignees,omitempty"`
@@ -179,7 +187,12 @@ type workspaceView struct {
 func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
 	p := actor(req)
 	w, home := s.overviewSnapshot(req.URL.Path == "/api/home" && s.interactive, p)
-	view := workspaceView{Overview: home, Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil, Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts), Cases: w.summaries, Assignments: w.assignments}
+	view := workspaceView{
+		workspaceIdentity: workspaceIdentity{Mode: w.Mode, Interactive: s.interactive, Persistent: s.db != nil,
+			Protected: s.access.path != "", Actor: p, Permissions: p.permissions(), Reports: len(w.Artifacts)},
+		Cases:             w.summaries,
+		workspaceActivity: workspaceActivity{Overview: home, Assignments: w.assignments},
+	}
 	view.Checks = s.checks != nil
 	if view.Protected {
 		view.Scope = &s.access.scope
@@ -187,7 +200,7 @@ func (s *session) listCases(res http.ResponseWriter, req *http.Request) {
 			view.Assignees = s.access.assignees()
 		}
 	}
-	writeJSON(res, view)
+	w.summaryJSON.write(res, view)
 }
 
 func (s *session) original(res http.ResponseWriter, req *http.Request) {

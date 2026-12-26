@@ -41,6 +41,7 @@ type snapshot struct {
 	runs           map[string][]reviewRun
 	byID           map[string]*Case
 	summaries      []Summary
+	summaryJSON    *summaryEncoding
 	rows           []entry
 	assignments    map[string]assignment
 	history        map[string][]assignment
@@ -64,6 +65,11 @@ func indexWorkspace(w Workspace, rows []entry) snapshot {
 		c := &w.Cases[i]
 		s.byID[c.ID] = c
 		s.summaries = append(s.summaries, c.Summary)
+	}
+	// The interactive importer owns these immutable rows. A static workspace
+	// supplied by a caller can still have externally held pointers.
+	if rows != nil && len(s.summaries) >= 64 && len(s.summaries) <= 2048 {
+		s.summaryJSON = &summaryEncoding{}
 	}
 	return s
 }
