@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, access } from "node:fs/promises";
 import { get } from "node:http";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -41,8 +42,11 @@ const chrome = await findChrome();
 await mkdir(base, {recursive:true});
 assert.equal(await realpath(base), join(await realpath(root),"dist/platform-100/smoke-check"), "Smoke directory must be inside the checkout");
 const run = await mkdtemp(join(await realpath(base), "run-"));
-const runtime = join(run, "runtime");
-await mkdir(runtime, {mode:0o700});
+// Chrome creates process singleton Unix sockets below TMPDIR. A deep checkout
+// plus the profile and generated socket names can exceed the system limit.
+// Keep the disposable directory private and keep only evidence under dist.
+const scratchParent = process.platform === "linux" ? await realpath(tmpdir()) : run;
+const runtime = await mkdtemp(join(scratchParent, "cc-"));
 const durations = new Map();
 const sensitive = new Set();
 function observe(key, duration) {
@@ -233,7 +237,17 @@ async function openBrowser() {
   ]);
   browser = {job};
   const address = await until("isolated Chrome profile",async()=>{
-    assert(!job.done,"Isolated Chrome exited during startup");
+    if (job.done) {
+      // Never print raw browser output, URLs, profile names or token material.
+      const category = [
+        [/socket.*too long|path too long|sockaddr/i, "socket path length"],
+        [/sandbox|namespace|apparmor/i, "browser isolation"],
+        [/library|shared object/i, "shared library"],
+        [/permission denied/i, "file permission"],
+        [/profile|singleton/i, "profile initialization"]
+      ].find(([pattern]) => pattern.test(job.output))?.[1] || "unknown";
+      throw new Error("Isolated Chrome exited during startup ("+category+", "+(job.child.exitCode ?? job.child.signalCode ?? "spawn")+")");
+    }
     const ready = await readFile(join(profile,"DevToolsActivePort"),"utf8").catch(()=>"");
     const [port,endpoint] = ready.trim().split(/\r?\n/);
     if (/^\d+$/.test(port) && /^\/devtools\/browser\/[a-zA-Z0-9-]+$/.test(endpoint)) {
@@ -1431,7 +1445,8 @@ try {
   sink.close();
   try {
     // Delete only our verified, direct child. Preserve summary and optional captures.
-    assert.equal(relative(run,await realpath(runtime)),"runtime");
+    assert.equal(await realpath(runtime),runtime);
+    assert.match(relative(scratchParent,runtime),/^cc-[A-Za-z0-9]{6}$/);
     await rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:250});
   } catch { report.errors.push("Unable to clean private test directory"); }
   report.errors=report.errors.map(redact);
