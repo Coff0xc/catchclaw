@@ -1,0 +1,4 @@
+# The manifest pins the original publisher bytes, including line endings.
+archive/*.json -text
+operator/*.json text eol=lf
+operator/*.pem text eol=lf
