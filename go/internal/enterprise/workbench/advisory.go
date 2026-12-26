@@ -270,7 +270,6 @@ func (p advisoryEvidence) deployment(c Case, e Event) advisoryDeployment {
 		d.Decision, d.Reason = "needs_evidence", "inventory_binding_missing"
 		return d
 	}
-	d.Owner = p.finding.Dependency.OwnerRef
 	if len(e.Reasons) > 0 && c.Lifecycle.Reason != "verification_required" && c.Lifecycle.Reason != "stale_review" {
 		d.Reason = e.Reasons[0]
 	}

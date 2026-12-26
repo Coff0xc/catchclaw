@@ -26,6 +26,10 @@ type exceptionRecord struct {
 // Rebuild the case as it was at this journal entry. Reports added later
 // can invalidate a standing exception without invalidating its history.
 func (w snapshot) exceptionSubject(id string, count int) (exceptions.Subject, error) {
+	return w.exceptionSubjectAt(id, count, false)
+}
+
+func (w snapshot) exceptionSubjectAt(id string, count int, legacy bool) (exceptions.Subject, error) {
 	c := w.byID[id]
 	if c == nil || count < 1 || count > len(w.Artifacts) {
 		return exceptions.Subject{}, errInvalidState
@@ -66,14 +70,22 @@ func (w snapshot) exceptionSubject(id string, count int) (exceptions.Subject, er
 	if err != nil {
 		return exceptions.Subject{}, errInvalidState
 	}
+	owner := c.Owner
+	if legacy {
+		owner = c.Events[0].legacyOwner
+	}
 	s := exceptions.Subject{
 		CaseID: c.ID, Round: c.Lifecycle.Round, EvidenceRef: ref,
 		Scope:    risk.Scope{TenantID: c.Scope.TenantID, Region: c.Scope.Region, Environment: c.Scope.Environment, Connector: c.Scope.Connector},
-		OwnerRef: c.Owner, AssigneeRef: c.Owner,
+		OwnerRef: owner, AssigneeRef: owner,
 		Confirmed: c.Lifecycle.Risk == risk.Confirmed && !c.Lifecycle.Conflict && !c.Lifecycle.CloseRecommended,
 	}
 	if a, ok := w.assignments[id]; ok {
 		s.AssignmentVersion = a.Version
+		if a.OwnerChanged {
+			s.AssigneeRef = ""
+			return s, nil
+		}
 		s.AssigneeRef = a.Assignee
 		s.Acknowledged = a.Round == s.Round && a.Status == "acknowledged"
 	}
@@ -97,6 +109,12 @@ func (w *snapshot) restoreException(record change) error {
 	}
 	id := record.CaseID
 	subject, err := w.exceptionSubject(id, entry.ReportCount)
+	// Old journals can contain a fully verified exception for the former
+	// baseline owner. Reconstruct that exact historical subject for replay
+	// only. The live evaluation always uses currentExceptionSubject.
+	if err == nil && subject.OwnerRef != entry.Record.Input.Subject.OwnerRef {
+		subject, err = w.exceptionSubjectAt(id, entry.ReportCount, true)
+	}
 	// A historical revision belongs to its recorded approval. The live
 	// projection below uses the current policy and never imports this value.
 	subject.AssigneeRevision = entry.Record.Input.Subject.AssigneeRevision
@@ -182,7 +200,7 @@ func (s *session) exampleException(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	if w.assignments[id].Status == "acknowledged" && w.assignments[id].Round == subject.Round && !subject.Acknowledged {
+	if a := w.assignments[id]; a.OwnerChanged || a.Status == "acknowledged" && a.Round == subject.Round && !subject.Acknowledged {
 		http.Error(res, "confirm a current assignee before updating the exception", http.StatusConflict)
 		return
 	}
@@ -209,7 +227,7 @@ func (s *session) applyException(res http.ResponseWriter, req *http.Request) {
 		http.NotFound(res, req)
 		return
 	}
-	if next.assignments[id].Status == "acknowledged" && next.assignments[id].Round == subject.Round && !subject.Acknowledged {
+	if a := next.assignments[id]; a.OwnerChanged || a.Status == "acknowledged" && a.Round == subject.Round && !subject.Acknowledged {
 		http.Error(res, "confirm a current assignee before updating the exception", http.StatusConflict)
 		return
 	}

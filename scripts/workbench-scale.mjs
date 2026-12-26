@@ -1,5 +1,6 @@
 // Run via workbench-smoke.mjs --scale. Only the generated #271 corpus is in scope.
 import assert from "node:assert/strict";
+import { findDeployment } from "./workbench-deployment.mjs";
 import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -200,6 +201,11 @@ export async function scaleJourney({directory,fullList,browser,stage,serve,leave
         "location.hash==="+q(oldest)+" && document.querySelector("+q(current)+")?.hash==="+q(oldest));
       await measure(key+"-detail",lang,width);
       const pages=await verifyAll(cases,target,width);
+      // Leave the archived subject-search timer unchanged. Exercise the
+      // separate deployment lookup after all measured interactions.
+      if (!fullList && n===500 && reports===3) {
+        await findDeployment({navigate,js,wait,exists,ready,api,measure},target,lang,width);
+      }
       results.push({deployments:n,reports,bytes,cases:n,events:n*reports,lang,width,pages,ms});
       await leave();
     }

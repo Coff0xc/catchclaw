@@ -2,6 +2,8 @@ package sourceview
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +38,28 @@ type Checkpoints struct {
 	FollowAt, FollowKnownAt time.Time
 }
 
+// Ordered checks both clocks even when missing evidence will prevent a
+// follow-up from running. An omitted knowledge time means the effective time.
+func (c Checkpoints) Ordered(applied, readback, known time.Time) bool {
+	if c.BeforeKnownAt.IsZero() {
+		c.BeforeKnownAt = c.BeforeAt
+	}
+	if known.IsZero() {
+		known = readback
+	}
+	if c.BeforeAt.IsZero() || !c.BeforeAt.Before(applied) || !applied.Before(readback) ||
+		c.BeforeKnownAt.Before(c.BeforeAt) || c.BeforeKnownAt.After(applied) || known.Before(readback) {
+		return false
+	}
+	if c.FollowAt.IsZero() {
+		return c.FollowKnownAt.IsZero()
+	}
+	if c.FollowKnownAt.IsZero() {
+		c.FollowKnownAt = c.FollowAt
+	}
+	return readback.Before(c.FollowAt) && !c.FollowKnownAt.Before(c.FollowAt) && !c.FollowKnownAt.Before(known)
+}
+
 type sourceFact interface{ Valid() bool }
 
 type Row[T sourceFact] struct {
@@ -50,6 +74,9 @@ type Snapshot[T sourceFact] struct {
 
 func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, role, schema, kind string) (Snapshot[T], error) {
 	view := Snapshot[T]{Coverage: Coverage{Role: role, State: "not_registered"}}
+	if q.TenantID == "" || q.TenantID != policy.TenantID || q.Region == "" || q.Region != policy.Region {
+		return view, fmt.Errorf("snapshot scope does not match policy")
+	}
 	for _, source := range policy.Sources {
 		if source.Schema != schema || source.Scope != q.Scope {
 			continue
@@ -69,19 +96,25 @@ func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, r
 		}
 		return view, nil
 	}
+	matches := func(r *ingest.SourceRun) bool {
+		return r.TenantID == q.TenantID && r.Region == q.Region && r.Scope == q.Scope &&
+			r.SourceID == view.Coverage.SourceID && r.Format == schema
+	}
+	visible := func(r *ingest.SourceRun) bool {
+		return !r.StartedAt.After(q.At) && !r.EndedAt.After(q.KnownAt)
+	}
 	var best *ingest.Batch
 	tied := false
-	for i, batch := range batches {
-		run := batch.Run
-		if run.TenantID != q.TenantID || run.Region != q.Region || run.Scope != q.Scope ||
-			run.SourceID != view.Coverage.SourceID || run.Format != schema {
+	for i := range batches {
+		run := &batches[i].Run
+		if !matches(run) {
 			continue
 		}
 		if run.Schema != ingest.SourceRunSchema || run.Purpose != policy.Purpose || run.DataClass != policy.DataClass ||
 			run.StartedAt == nil || run.EndedAt == nil || run.StartedAt.After(*run.EndedAt) {
 			return view, fmt.Errorf("invalid %s snapshot run", role)
 		}
-		if run.StartedAt.After(q.At) || run.EndedAt.After(q.KnownAt) {
+		if !visible(run) {
 			continue
 		}
 		switch {
@@ -93,6 +126,19 @@ func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, r
 	}
 	if best == nil {
 		return view, nil
+	}
+	// The run ID identifies a batch and page, not their contents. Check
+	// all visible uses of the winning ID, including a retry that moved
+	// its own start time. A distinct newer snapshot supersedes old ties.
+	if !tied {
+		for i := range batches {
+			other := &batches[i]
+			if other != best && other.Run.RunID == best.Run.RunID && matches(&other.Run) && visible(&other.Run) &&
+				!sameReceipt(best, other) {
+				tied = true
+				break
+			}
+		}
 	}
 	if tied {
 		view.Coverage.State = "ambiguous_snapshot"
@@ -125,6 +171,16 @@ func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, r
 		view.Rows = append(view.Rows, Row[T]{fact, Citation{role, best.Run.RunID, row.ID, row.Revision, *row.ObservedAt}})
 	}
 	return view, nil
+}
+
+// Normalize sorts observations by ID. The local ingestion clock can differ
+// on a retry. Compare the normalized rows as well as the export digest so a
+// missing or altered row is never selected by arrival order.
+func sameReceipt(a, b *ingest.Batch) bool {
+	return reflect.DeepEqual(a.Run, b.Run) && slices.EqualFunc(a.Observations, b.Observations, func(x, y ingest.Observation) bool {
+		x.IngestedAt, y.IngestedAt = time.Time{}, time.Time{}
+		return reflect.DeepEqual(x, y)
+	})
 }
 
 func Independent(views []Coverage) bool {

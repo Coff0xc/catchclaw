@@ -151,6 +151,7 @@ func (old snapshot) merge(files []Artifact) (snapshot, error) {
 	next := indexWorkspace(w, rows)
 	next.runs = old.runs
 	next.assignments, next.history = old.assignments, old.history
+	next.retireOwnerAssignments(old.byID)
 	next.audit, next.sequence, next.head = old.audit, old.sequence, old.head
 	next.analyses = old.analyses
 	next.refunds, next.refundBytes = old.refunds, old.refundBytes

@@ -258,6 +258,7 @@ func (s *session) restore(tx *bolt.Tx) error {
 			next.setAssignment(c.ID, *record.Assignment)
 		}
 	}
+	next.retireOwnerAssignments(nil)
 	if err := restoreAnalyses(tx, &next, s.access.scope, latest); err != nil {
 		return err
 	}

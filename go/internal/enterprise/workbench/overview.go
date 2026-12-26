@@ -14,6 +14,7 @@ type analysisWindow struct {
 }
 
 type overview struct {
+	Inspection       *inspectionQueue          `json:"inspection_queue,omitempty"`
 	Coverage         *caseCoverage             `json:"case_coverage,omitempty"`
 	Delivery         *deliverySummary          `json:"delivery,omitempty"`
 	MissingTemporary []string                  `json:"missing_temporary,omitempty"`
@@ -40,12 +41,17 @@ func (s *session) overviewSnapshot(include bool, p principal) (snapshot, *overvi
 		auth = s.deliveryAuthorityLocked(time.Now().UTC())
 	}
 	var checks *checkView
+	queue := s.inspectionQueueLocked(p)
 	if s.checks != nil {
 		v := s.checkViewLocked()
+		// The queue carries only routing fields. Leave detailed evidence and
+		// payment amounts on the authorized Checks page.
+		v.Inspection = nil
 		checks = &v
 	}
 	s.mu.RUnlock()
 	o := &overview{ExceptionCount: len(w.exceptions), Notices: w.noticesFor(p, auth), Checks: checks, Analyses: map[string]analysisWindow{}}
+	o.Inspection = queue
 	// Use the bounded recent journal only for reminders. Expired results
 	// cannot be recovered from it or treated as active analyses.
 	missing := map[string]bool{}

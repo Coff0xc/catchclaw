@@ -28,7 +28,9 @@ async function localRequest(path, init = {}) {
     : (!init.method || init.method === "GET") && /^\/api\/checks\/example\?(?:archive|current)_task=sha256%3A[0-9a-f]{64}$/.test(path);
   const gatewaySample = (!init.method || init.method === "GET") &&
     /^\/api\/checks\/example\?gateway_task=sha256%3A[0-9a-f]{64}&sample=(aligned|disputed)$/.test(path);
-  if (!archiveRoute && !gatewaySample && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
+  const inspectionRead = (!init.method || init.method === "GET") &&
+    /^\/api\/checks\?inspection=sha256%3A[0-9a-f]{64}&version=sha256%3A[0-9a-f]{64}$/.test(path);
+  if (!archiveRoute && !gatewaySample && !inspectionRead && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
   const headers = new Headers(init.headers);
   const generation = accessGeneration;
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
@@ -146,7 +148,7 @@ function inputField(label, value, type = "text") {
 }
 
 function currentAssignment(c, item) {
-  return item && c?.lifecycle && item.round === c.lifecycle.round && ["assigned", "acknowledged"].includes(item.status) ? item : null;
+  return item && !item.owner_changed && c?.lifecycle && item.round === c.lifecycle.round && ["assigned", "acknowledged"].includes(item.status) ? item : null;
 }
 
 function assignmentInfo(c, item) {
@@ -209,6 +211,11 @@ function handoffPanel(c) {
   // The latest version guards every write, even when it belongs to an earlier round.
   const latest = c.handoffs?.[0];
   const current = currentAssignment(c, latest);
+  if (latest?.owner_changed) {
+    const change = make("p", copy("Deployment ownership changed or needs evidence. Check the current owner and assign again.", "部署归属已变更或待补证。请核对当前负责人并重新分派。"));
+    change.dataset.handoff = "owner-changed";
+    p.append(change);
+  }
   const owner = c.delivery?.owner;
   p.dataset.assignment = current?.status || "unassigned";
   if (current) {
@@ -250,6 +257,7 @@ function handoffPanel(c) {
       if (busy || !ref.field.reportValidity()) return;
       if (action === "assign" && (!assignee.field.reportValidity() || !due.field.reportValidity())) return;
       const cmd = {action, reference: ref.field.value.trim(), version: latest?.version || 0, expected_round:c.lifecycle?.round};
+      if (c.kind === "ingress" || c.kind === "supply") cmd.expected_owner = c.owner || "";
       if (action === "assign") {
         cmd.assignee = assignee.field.value.trim();
         cmd.due_at = owner?.repair_due_at || new Date(Date.now() + Number(due.field.value) * 3600000).toISOString();
@@ -264,6 +272,8 @@ function handoffPanel(c) {
       } catch (error) {
         response.textContent = error.message==="case round changed, refresh the case"
           ? copy("This case reopened. Refresh and check the current round before assigning it.","案件已重开。请刷新并核对本轮依据后再分派。")
+          : error.message==="case owner changed, refresh the case"
+          ? copy("Deployment ownership changed. Refresh and check the current owner before assigning it.", "部署归属已变更。请刷新并核对当前负责人后再分派。")
           : error.message;
       } finally { if (generation === accessGeneration) busy = false; }
     }
@@ -286,6 +296,8 @@ function handoffPanel(c) {
       const previous = h.round !== c.lifecycle?.round;
       const round = h.round ? copy("Round ", "轮次 ") + h.round : copy("Earlier assignment", "历史分派");
       const entry = make("p", [round, time(h.updated_at), h.actor, h.status === "assigned" ? copy("assigned", "分派") : copy("acknowledged", "确认接手"), h.assignee, h.reference].join(" · "));
+      if (h.owner_ref) entry.append(" · ", copy("Owner then ", "当时负责人 ") + h.owner_ref);
+      if (h.owner_pending) entry.append(" · ", copy("Owner then unknown", "当时负责人待补证"));
       const label = previous ? copy("Previous round due", "上轮到期") : copy("Due", "到期");
       const deadline = make("small", label + " · " + time(h.due_at), "muted");
       if (previous) deadline.dataset.handoff = "previous-due";

@@ -33,9 +33,12 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 		r, follow = *v.FollowUp, v.FollowUp.Findings[0].Decision
 	}
 	row := ingressEntry(a, r, r.Findings[0])
-	row.owner = ""
-	if asset := v.Baseline.Findings[0].Asset; asset != nil && asset.IngressBinding == c.IngressBinding {
-		row.owner = asset.OwnerRef
+	// The change identifies the case, not who owns it now. A failed
+	// comparison can contain an unrelated replacement's inventory.
+	asset, before := r.Findings[0].Asset, v.Baseline.Findings[0].Asset
+	if asset == nil || asset.IngressBinding != c.IngressBinding || before == nil || before.IngressBinding != c.IngressBinding ||
+		asset.DeploymentID != before.DeploymentID || asset.AssetRef != before.AssetRef || asset.Protocol != before.Protocol {
+		row.owner = ""
 	}
 	row.key.Binding, row.key.Route = c.BindingID, c.RouteRef
 	row.event.Decision = v.Decision
@@ -81,9 +84,8 @@ func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 		r, follow = *v.FollowUp, v.FollowUp.Findings[0].Decision
 	}
 	row := supplyEntry(a, r, r.Findings[0])
-	row.owner = ""
-	if dep := v.Baseline.Findings[0].Dependency; dep != nil && dep.SupplyBinding == c.SupplyBinding && dep.SupplyComponent == c.SupplyComponent {
-		row.owner = dep.OwnerRef
+	if dep := r.Findings[0].Dependency; dep == nil || dep.SupplyBinding != c.SupplyBinding || dep.SupplyComponent != c.SupplyComponent {
+		row.owner = ""
 	}
 	row.key.Binding, row.key.Origin = c.BindingID, c.SupplyComponent
 	row.event.Decision = v.Decision
@@ -112,6 +114,7 @@ func (row *entry) attachReview(before, readback entry) {
 	r := e.Review
 	e.signal.Verification, e.signal.ChangeRef, e.signal.AppliedAt = e.Decision, r.ChangeRef, r.AppliedAt
 	if before.key == row.key {
+		e.legacyOwner = before.owner
 		e.prior = append(e.prior, before.event.signal)
 	}
 	if r.FollowUp != "" && readback.key == row.key {

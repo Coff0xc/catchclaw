@@ -51,11 +51,13 @@ function homePage() {
     wrap.append(box);
     feedback=undefined;
   }
+  const inspections=o.inspection_queue && homeInspection(o.inspection_queue);
   if (workspace.cases.length) {
     const rows = noticeRows(o);
-    const list = inboxPanel(rows);
+    const list = inboxPanel(rows,inspections);
     if (o.case_coverage?.recheck && permitted("operate")) wrap.append(restoreCaseLinks(o.case_coverage));
     wrap.append(list.indicators);
+    if (inspections) wrap.append(inspections.panel);
     importReceipt(wrap);
     const columns=make("div",undefined,"overview-columns");
     const side=make("div",undefined,"overview-side");
@@ -72,6 +74,7 @@ function homePage() {
     columns.append(list.panel,side);
     wrap.append(columns);
   } else {
+    if (inspections) wrap.append(inspections.panel);
     if (o.checks) wrap.append(checkCoverage(o.checks));
     wrap.append(homeSources(o));
     if (permitted("operate")) importPanel(wrap);
@@ -111,7 +114,60 @@ function noticeRows(o) {
   });
 }
 
-function inboxPanel(rows) {
+// Only the urgency controls are shared. A case notice, its unread state,
+// and a named owner receipt each keep their own independent denominator.
+function homeInspection(queue) {
+  const panel=make("section",undefined,"panel panel-inner inspection");
+  const summary=inspectionSummary(queue);
+  panel.dataset.inspectionQueue=summary.dataset.inspectionQueue;
+  delete summary.dataset.inspectionQueue;
+  panel.append(summary);
+  if (queue.unavailable) return {panel};
+  const rows=queue.rows||[];
+  const groups={critical:"business",confirmed:"risk",incomplete:"incomplete",review:"review"};
+  const selected=f=>groups[f] ? rows.filter(r=>r.group===groups[f]) : rows;
+  const header=make("div",undefined,"panel-title");
+  const label=make("label",copy("Find a handoff","查找巡检待办"),"filter search");
+  const term=make("input");
+  term.type="search";
+  term.autocomplete="off";
+  term.maxLength=160;
+  term.placeholder=copy("Object, team or scope","对象、团队或范围");
+  term.dataset.inspectionSearch="true";
+  label.append(term);
+  const count=make("span");
+  count.setAttribute("role","status");
+  header.append(label,count);
+  const items=make("div",undefined,"analysis-windows");
+  panel.append(header,items,make("small",copy(
+    "These local handoffs are separate from case updates, tickets and signed receipts.",
+    "巡检待办单列，与案件变化、工单和签收分别统计。")));
+  let filter="all";
+  function display(id) {
+    filter=id;
+    const search=term.value.trim().toLowerCase();
+    const visible=selected(id).filter(r=>[r.subject,r.owner,r.assignee,r.scope.tenant_id,r.scope.region,r.scope.environment,
+      r.handoff.kind,r.decision,r.reason].some(x=>x?.toLowerCase().includes(search)));
+    count.dataset.inspectionMatched=visible.length;
+    count.textContent=copy("Matching handoffs · ","符合条件的巡检待办 · ")+visible.length;
+    items.replaceChildren();
+    for (const r of visible) {
+      const a=triageLink(r);
+      const badge=make("span",inspectionFinding(r),
+        "badge "+(r.group==="incomplete"?"pending":"risk"));
+      const head=make("div",undefined,"panel-title");
+      head.append(make("strong",r.subject),badge);
+      a.replaceChildren(head,make("small",inspectionLabel(r.handoff.kind)+" · "+r.assignee),
+        make("small",[r.scope.tenant_id,r.scope.region,r.scope.environment].join(" / ")),make("small",inspectionAge(r)));
+      items.append(a);
+    }
+  }
+  term.oninput=()=>display(filter);
+  display(filter);
+  return {panel,display,count:id=>selected(id).length};
+}
+
+function inboxPanel(rows,inspections) {
   const t = strings[lang];
   const names = {
     recurrence:copy("Investigate the recurrence","核查修复后复发的原因"),business:copy("Check the business impact","核实违规造成的业务影响"),
@@ -144,6 +200,7 @@ function inboxPanel(rows) {
   let filter="latest", start=0;
   const size=7;
   function refresh() {
+    inspections?.display?.(filter);
     const visible=rows.filter(matches[filter]);
     if (start>=visible.length) start=Math.max(0,start-size);
     for (const f of [indicators,choices]) {
@@ -172,6 +229,12 @@ function inboxPanel(rows) {
     b.dataset.filter=id;
     if (["critical","confirmed","incomplete","review"].includes(id)) {
       b.append(make("strong",rows.filter(matches[id]).length),make("span",labels[id]));
+      if (inspections?.count) {
+        const n=inspections.count(id);
+        const extra=make("small",copy("Inspection handoffs · ","巡检待办 · ")+n);
+        extra.dataset.inspectionCount=n;
+        b.append(extra);
+      }
       indicators.append(b);
     } else choices.append(b);
   }

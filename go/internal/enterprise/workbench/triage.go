@@ -35,7 +35,7 @@ func (q triageFilter) valid() bool {
 		q.Revision != "" && len(q.Revision) != len(evidence.HashPrefix)+64 || utf8.RuneCountInString(q.Search) > 160 {
 		return false
 	}
-	if q.Domain != "" && q.Domain != "cases" {
+	if q.Domain != "" && q.Domain != "cases" && q.Domain != "inspection" {
 		if _, ok := modules[q.Domain]; !ok {
 			return false
 		}
@@ -47,21 +47,23 @@ func (q triageFilter) valid() bool {
 }
 
 type triageRow struct {
-	Priority *priority.Decision `json:"priority,omitempty"`
-	Domain   string             `json:"domain"`
-	Group    string             `json:"group"`
-	Scope    boundary           `json:"scope"`
-	At       time.Time          `json:"at"`
-	KnownAt  time.Time          `json:"known_at"`
-	Subject  string             `json:"subject"`
-	Context  string             `json:"context,omitempty"`
-	Owner    string             `json:"owner,omitempty"`
-	Assignee string             `json:"assignee,omitempty"`
-	Decision string             `json:"decision"`
-	Reason   string             `json:"reason,omitempty"`
-	Label    *catalog.Text      `json:"label,omitempty"`
-	CaseID   string             `json:"case_id,omitempty"`
-	TargetID string             `json:"target_id,omitempty"`
+	Handoff    *inspectionRef     `json:"handoff,omitempty"`
+	Deployment string             `json:"deployment,omitempty"`
+	Priority   *priority.Decision `json:"priority,omitempty"`
+	Domain     string             `json:"domain"`
+	Group      string             `json:"group"`
+	Scope      boundary           `json:"scope"`
+	At         time.Time          `json:"at"`
+	KnownAt    time.Time          `json:"known_at"`
+	Subject    string             `json:"subject"`
+	Context    string             `json:"context,omitempty"`
+	Owner      string             `json:"owner,omitempty"`
+	Assignee   string             `json:"assignee,omitempty"`
+	Decision   string             `json:"decision"`
+	Reason     string             `json:"reason,omitempty"`
+	Label      *catalog.Text      `json:"label,omitempty"`
+	CaseID     string             `json:"case_id,omitempty"`
+	TargetID   string             `json:"target_id,omitempty"`
 }
 
 type triageWindow struct {
@@ -72,18 +74,19 @@ type triageWindow struct {
 }
 
 type triagePage struct {
-	Prioritized int            `json:"prioritized,omitempty"`
-	Revision    string         `json:"revision"`
-	Page        int            `json:"page"`
-	Size        int            `json:"size"`
-	Cases       int            `json:"cases"`
-	Signals     int            `json:"signals"`
-	Unowned     int            `json:"unowned"`
-	Gaps        int            `json:"gaps"`
-	Matched     int            `json:"matched"`
-	Windows     []triageWindow `json:"windows"`
-	Scopes      []boundary     `json:"scopes"`
-	Rows        []triageRow    `json:"rows"`
+	Inspection  *inspectionSummary `json:"inspection_queue,omitempty"`
+	Prioritized int                `json:"prioritized,omitempty"`
+	Revision    string             `json:"revision"`
+	Page        int                `json:"page"`
+	Size        int                `json:"size"`
+	Cases       int                `json:"cases"`
+	Signals     int                `json:"signals"`
+	Unowned     int                `json:"unowned"`
+	Gaps        int                `json:"gaps"`
+	Matched     int                `json:"matched"`
+	Windows     []triageWindow     `json:"windows"`
+	Scopes      []boundary         `json:"scopes"`
+	Rows        []triageRow        `json:"rows"`
 }
 
 // A journal head alone survives restart, while redacted, transient
@@ -104,7 +107,10 @@ func (q triageFilter) matches(r triageRow) bool {
 	if q.Search == "" {
 		return true
 	}
-	fields := []string{r.Subject, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	fields := []string{r.Subject, r.Deployment, r.Context, r.Owner, r.Assignee, r.Decision, r.Reason, r.CaseID, r.TargetID, r.Scope.TenantID, r.Scope.Region, r.Scope.Environment}
+	if r.Handoff != nil {
+		fields = append(fields, r.Handoff.Kind)
+	}
 	if d := r.Priority; d != nil {
 		fields = append(fields, d.Lane, d.Control, d.Sensitivity, d.Criticality)
 		fields = append(fields, d.Reasons...)
@@ -141,8 +147,12 @@ func (r triageRow) band() int {
 }
 
 func (w snapshot) triage(q triageFilter) triagePage {
+	return w.triageWithChecks(q, nil, w.triageRevision())
+}
+
+func (w snapshot) triageWithChecks(q triageFilter, queue *inspectionQueue, revision string) triagePage {
 	q.Search = strings.ToLower(strings.TrimSpace(q.Search))
-	out := triagePage{Revision: w.triageRevision(), Page: q.Page, Size: triageSize, Cases: len(w.Cases), Scopes: []boundary{}, Rows: []triageRow{}}
+	out := triagePage{Revision: revision, Page: q.Page, Size: triageSize, Cases: len(w.Cases), Scopes: []boundary{}, Rows: []triageRow{}}
 	seen := map[boundary]bool{}
 	addScope := func(b boundary) {
 		if !seen[b] {
@@ -170,16 +180,23 @@ func (w snapshot) triage(q triageFilter) triagePage {
 			out.Matched++
 		}
 	}
+	var deployments map[string]string
+	if q.Search != "" && (q.Domain == "" || q.Domain == "cases") {
+		deployments = w.endpointDeployments()
+	}
 	for _, c := range w.Cases {
 		scope := boundary{c.Scope.TenantID, c.Scope.Region, c.Scope.Environment}
 		addScope(scope)
 		_, group := rank(c.Summary)
 		row := triageRow{Domain: "cases", Group: group, Priority: w.priorityFor(c), Subject: c.Subject, Context: c.Context, Owner: c.Owner, CaseID: c.ID,
 			Scope: scope, At: c.At, KnownAt: c.Events[0].KnownAt, Decision: c.Decision, Reason: c.Kind}
+		if id := deployments[c.ID]; id != "" && strings.Contains(strings.ToLower(id), q.Search) {
+			row.Deployment = id
+		}
 		if h := c.AdvisoryHold; h != nil {
 			row.Label = &h.Label
 		}
-		if a, ok := w.assignments[c.ID]; ok && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
+		if a, ok := w.assignments[c.ID]; ok && !a.OwnerChanged && (a.Round == 0 || a.Round == c.Lifecycle.Round) {
 			row.Assignee = a.Assignee
 		}
 		collect(row)
@@ -197,6 +214,15 @@ func (w snapshot) triage(q triageFilter) triagePage {
 		}
 		out.Signals += window.Signals
 		out.Windows = append(out.Windows, window)
+	}
+	if queue != nil {
+		out.Inspection = &queue.inspectionSummary
+		for _, row := range queue.Rows {
+			addScope(row.Scope)
+			collect(row)
+		}
+	} else if q.Domain == "inspection" {
+		out.Inspection = &inspectionSummary{Unavailable: true}
 	}
 	skip := q.Page * triageSize
 	for _, groups := range bands {
@@ -228,10 +254,14 @@ func (s *session) searchTriage(res http.ResponseWriter, req *http.Request) {
 			return
 		}
 	}
-	w := s.read()
-	if q.Revision != "" && q.Revision != w.triageRevision() {
+	s.mu.RLock()
+	w := s.current
+	queue := s.inspectionQueueLocked(actor(req))
+	s.mu.RUnlock()
+	revision := queue.cursor(w.triageRevision())
+	if q.Revision != "" && q.Revision != revision {
 		http.Error(res, "workspace changed, refresh the list", http.StatusConflict)
 		return
 	}
-	writeJSON(res, w.triage(q))
+	writeJSON(res, w.triageWithChecks(q, queue, revision))
 }

@@ -57,9 +57,7 @@ type Verification struct {
 func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest.Policy, batches []ingest.Batch) (Verification, error) {
 	if change.Schema != IngressChangeSchema || change.TenantID != q.TenantID || change.Region != q.Region || change.Scope != q.Scope ||
 		q.Endpoint == "" || q.Endpoint != change.EndpointID || !change.Valid() || !ingest.EvidenceReference(change.ExpectedRevision) ||
-		!ingest.EvidenceReference(change.ChangeRef) || points.BeforeAt.IsZero() || !points.BeforeAt.Before(change.AppliedAt) ||
-		points.BeforeKnownAt.After(change.AppliedAt) || !change.AppliedAt.Before(q.At) ||
-		(!points.FollowAt.IsZero() && !q.At.Before(points.FollowAt)) || (points.FollowAt.IsZero() && !points.FollowKnownAt.IsZero()) {
+		!ingest.EvidenceReference(change.ChangeRef) || !points.Ordered(change.AppliedAt, q.At, q.KnownAt) {
 		return Verification{}, fmt.Errorf("verification requires the scoped change and ordered baseline, readback and optional follow-up cutoffs")
 	}
 	if q.KnownAt.IsZero() {
@@ -91,12 +89,6 @@ func Verify(q Query, points sourceview.Checkpoints, change Change, policy ingest
 	if out.Decision == "ready_to_close" && !points.FollowAt.IsZero() {
 		follow := q
 		follow.At, follow.KnownAt = points.FollowAt, points.FollowKnownAt
-		if follow.KnownAt.IsZero() {
-			follow.KnownAt = follow.At
-		}
-		if follow.KnownAt.Before(q.KnownAt) {
-			return Verification{}, fmt.Errorf("follow-up knowledge cutoff is before readback knowledge cutoff")
-		}
 		later, err := Discover(follow, policy, batches)
 		if err != nil {
 			return Verification{}, err

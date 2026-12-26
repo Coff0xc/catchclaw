@@ -120,8 +120,17 @@ func (s *session) checkViewForLocked(p principal) checkView {
 }
 
 func (s *session) getChecks(res http.ResponseWriter, req *http.Request) {
+	p := actor(req)
+	query, err := url.ParseQuery(req.URL.RawQuery)
 	s.mu.RLock()
-	view := s.checkViewForLocked(actor(req))
+	// A selected handoff and its evidence must come from one publication.
+	// Keep ordinary check reads independent of optional inspection state.
+	if err != nil || (query.Has("inspection") || query.Has("version")) && !s.inspectionQueueLocked(p).matches(query) {
+		s.mu.RUnlock()
+		http.Error(res, "inspection changed, refresh the list", http.StatusConflict)
+		return
+	}
+	view := s.checkViewForLocked(p)
 	view.Navigation = s.current.feedNavigation(view, time.Now().UTC())
 	s.mu.RUnlock()
 	writeJSON(res, view)

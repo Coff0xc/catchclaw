@@ -90,13 +90,13 @@ func (w snapshot) currentHandoff(c *Case) (assignment, bool) {
 		return assignment{}, false
 	}
 	a := w.assignments[c.ID]
-	return a, a.Round == c.Lifecycle.Round && (a.Status == "assigned" || a.Status == "acknowledged")
+	return a, !a.OwnerChanged && a.Round == c.Lifecycle.Round && (a.Status == "assigned" || a.Status == "acknowledged")
 }
 
 // Check the actual assignee before filtering identifiers for display.
 func (w snapshot) mayShare(c *Case, p principal) bool {
 	a, active := w.currentHandoff(c)
-	return p.can(evidenceAccess) && (!active || p.Role != "operator" || a.Assignee == p.Name)
+	return p.can(evidenceAccess) && (p.Role != "operator" || !a.OwnerChanged && (!active || a.Assignee == p.Name))
 }
 
 func (w snapshot) refundFacts(c *Case, p principal) *refundHandoff {

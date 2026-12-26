@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { inspectionQueueJourney } from "./workbench-inspection-queue.mjs";
 
 // Exercise the local application and the registered synthetic sources. All
 // transitions use the UI. The independent GETs below check what was committed.
@@ -383,5 +384,6 @@ export async function inspectionJourney(ctx) {
   await navigate("checks","en");
   assert(!await js(exists("#checks-link,[data-inspection],"+controls)));
   await leave();
+  await inspectionQueueJourney(ctx);
   report.cases.inspection={paths:summary,schedulePreserved:true,keyboard,notes,readOnly:["viewer","reviewer"],withdrawal:"cleared",renewal:"opt-in",reports:"unavailable"};
 }
