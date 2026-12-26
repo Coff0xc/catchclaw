@@ -184,6 +184,16 @@ func (w snapshot) brief(id string) (caseBrief, bool) {
 		"Owner "+briefValue(out.Owner)+" · Assignee "+assigneeEN+" · Due "+dueEN)
 	head.add("观测窗口 "+briefTime(b.start)+" 至 "+briefTime(e.At)+" · 取证截止 "+briefTime(e.KnownAt),
 		"Observation window "+briefTime(b.start)+" to "+briefTime(e.At)+" · Known through "+briefTime(e.KnownAt))
+	if h := c.AdvisoryHold; h != nil {
+		local := briefWord(h.LocalDecision)
+		head.add(h.Label.ZH+" 公告观测 "+briefTime(h.VendorAt)+" · 公告取证截止 "+briefTime(h.VendorKnownAt),
+			h.Label.EN+" Vendor observation "+briefTime(h.VendorAt)+" · Known through "+briefTime(h.VendorKnownAt))
+		head.add("仅依据部署记录得出的结论为「"+local[0]+"」。当前须补证，暂停关单。",
+			"Deployment-only assessment · "+local[1]+". Obtain evidence before considering closure.")
+	} else if !c.advisoryReissuedAt.IsZero() {
+		head.add("公告更正观测 "+briefTime(c.advisoryReissuedAt)+"。请重新核对交接依据。",
+			"Revised advisory observed "+briefTime(c.advisoryReissuedAt)+". Review the handoff again.")
+	}
 	if len(b.refs) > 0 {
 		b.add("本案证据引用", "Case evidence references")
 		for i, ref := range b.refs {
@@ -193,7 +203,7 @@ func (w snapshot) brief(id string) (caseBrief, bool) {
 	} else {
 		b.add("待补可核对的证据引用。", "Verifiable evidence references needed.")
 	}
-	out.supported = len(b.refs) > 0 && b.decision == c.Decision && !c.Lifecycle.Conflict
+	out.supported = len(b.refs) > 0 && b.decision == c.Decision && !c.Lifecycle.Conflict && c.AdvisoryHold == nil
 	out.ZH = strings.Join(append(head.zh, b.zh...), "\n")
 	out.EN = strings.Join(append(head.en, b.en...), "\n")
 	return out, true

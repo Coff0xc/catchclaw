@@ -23,18 +23,21 @@ type advisoryKey struct {
 
 type advisoryView struct {
 	advisoryKey
-	ID          string                 `json:"id"`
-	Status      string                 `json:"status"`
-	At          time.Time              `json:"at"`
-	KnownAt     time.Time              `json:"known_at"`
-	VendorAt    time.Time              `json:"vendor_at,omitzero"`
-	Releases    []ingest.SupplyRelease `json:"releases"`
-	Total       int                    `json:"total"`
-	Affected    int                    `json:"affected"`
-	Pending     int                    `json:"pending"`
-	Ready       int                    `json:"ready"`
-	Reopened    int                    `json:"reopened"`
-	Deployments []advisoryDeployment   `json:"deployments"`
+	ID            string                 `json:"id"`
+	Status        string                 `json:"status"`
+	At            time.Time              `json:"at"`
+	KnownAt       time.Time              `json:"known_at"`
+	VendorAt      time.Time              `json:"vendor_at,omitzero"`
+	VendorKnownAt time.Time              `json:"vendor_known_at,omitzero"`
+	Releases      []ingest.SupplyRelease `json:"releases"`
+	Total         int                    `json:"total"`
+	Affected      int                    `json:"affected"`
+	Pending       int                    `json:"pending"`
+	Ready         int                    `json:"ready"`
+	Reopened      int                    `json:"reopened"`
+	Deployments   []advisoryDeployment   `json:"deployments"`
+	statements    []vendorStatement
+	reissuedAt    time.Time
 }
 
 type advisoryDeployment struct {
@@ -62,6 +65,8 @@ type advisoryDeployment struct {
 	Artifact        string    `json:"artifact"`
 	Filename        string    `json:"filename"`
 	vendor          *ingest.SupplyAdvisory
+	verifiedFrom    time.Time
+	hold            bool
 }
 
 type advisoryEvidence struct {
@@ -72,6 +77,8 @@ type advisoryEvidence struct {
 	business        string
 	verifiedAt      time.Time
 	verifiedVersion string
+	verifiedFrom    time.Time
+	statements      []vendorStatement
 }
 
 func readAdvisoryEvidence(a Artifact) map[string]advisoryEvidence {
@@ -94,11 +101,17 @@ func readAdvisoryEvidence(a Artifact) map[string]advisoryEvidence {
 		// original case without importing the other component's version.
 		if dep := f.Dependency; dep != nil && dep.SupplyComponent == k.Origin && dep.SupplyBinding == item.binding && f.AdvisoryID == k.Context {
 			item.finding = f
+			item.captureStatement(f, r.KnownAt)
 		}
 		if v != nil {
+			item.captureStatement(v.Baseline.Findings[0], v.Baseline.KnownAt)
+			if v.FollowUp != nil {
+				item.captureStatement(v.Readback.Findings[0], v.Readback.KnownAt)
+			}
 			item.business = v.Change.BusinessCheck
 			if v.FollowUp != nil || v.CloseRecommended {
 				item.verifiedAt, item.verifiedVersion = v.Readback.At, v.Change.ExpectedVersion
+				item.verifiedFrom = verificationStart(v)
 			}
 		}
 		out[id] = item
@@ -170,11 +183,12 @@ func (w snapshot) advisories() []advisoryView {
 					group.At, group.KnownAt = latest.At, latest.KnownAt
 				}
 			}
-			if latest.At.Equal(event.At) && latest.KnownAt.Equal(event.KnownAt) {
-				group.observeVendor(proof.finding)
-			}
+			// A late report can contain the newest vendor observation while
+			// still being too old to replace this deployment's own readback.
+			group.statements = append(group.statements, proof.statements...)
 			if proof.verifiedAt.After(row.VerifiedAt) && !event.KnownAt.After(latest.KnownAt) {
 				row.VerifiedAt, row.VerifiedVersion = proof.verifiedAt, proof.verifiedVersion
+				row.verifiedFrom = proof.verifiedFrom
 				if row.BusinessCheck == "" {
 					row.BusinessCheck = proof.business
 				}
@@ -204,6 +218,11 @@ func (p advisoryEvidence) deployment(c Case, e Event) advisoryDeployment {
 		d.Decision, d.Reason, d.Owner = "conflicting_reports", "conflicting_reports", ""
 		return d
 	}
+	if c.AdvisoryHold != nil {
+		// Recreating the advisory page must start from the deployment-only
+		// decision, just as the original workspace reduction did.
+		d.Decision = c.AdvisoryHold.LocalDecision
+	}
 	if p.finding.Dependency == nil {
 		d.Decision, d.Reason = "needs_evidence", "inventory_binding_missing"
 		return d
@@ -232,43 +251,18 @@ func orderedReleases(in []ingest.SupplyRelease) []ingest.SupplyRelease {
 	return out
 }
 
-// A later query over the same old supplier export is not a new advisory.
-func (g *advisoryView) observeVendor(f supply.Finding) {
-	if f.Advisory == nil {
-		return
-	}
-	for _, proof := range f.Evidence {
-		if proof.Role != "vendor" || proof.ObservedAt.Before(g.VendorAt) {
-			continue
-		}
-		releases := orderedReleases(f.Advisory.Releases)
-		if proof.ObservedAt.After(g.VendorAt) {
-			g.VendorAt, g.Status, g.Releases = proof.ObservedAt, f.Advisory.Status, releases
-		} else if g.Status != f.Advisory.Status || !slices.Equal(g.Releases, releases) {
-			g.Status, g.Releases = "conflicting_reports", []ingest.SupplyRelease{}
-		}
-	}
-}
-
 func (g *advisoryView) finish() {
+	interrupted := g.resolveVendor()
 	g.Total = len(g.Deployments)
 	for i := range g.Deployments {
 		d := &g.Deployments[i]
-		if g.Status == "active" && d.vendor != nil && d.vendor.Status == "active" && slices.Equal(g.Releases, orderedReleases(d.vendor.Releases)) {
+		if reason := g.holdReason(d, interrupted); reason != "" {
+			d.Decision, d.Reason, d.hold = "needs_evidence", reason, true
+		} else if d.vendor != nil && g.Status == "active" {
 			for _, r := range g.Releases {
 				if r.State == "fixed" {
 					d.FixedVersions = append(d.FixedVersions, r.Version)
 				}
-			}
-		} else if d.Decision != "conflicting_reports" && d.Reason != "inventory_binding_missing" {
-			d.Decision = "needs_evidence"
-			switch g.Status {
-			case "withdrawn":
-				d.Reason = "vendor_advisory_withdrawn"
-			case "conflicting_reports":
-				d.Reason = "vendor_statements_conflict"
-			default:
-				d.Reason = "vendor_confirmation_required"
 			}
 		}
 		d.vendor = nil
@@ -322,7 +316,7 @@ func (d *advisoryDeployment) describe(older bool) {
 	case d.Reason == "inventory_binding_missing":
 		d.Missing = []string{"inventory_binding"}
 		d.Action, d.ActionZH, d.ActionEN = "confirm_binding", "向资产团队核对部署、依赖槽位和生效绑定。", "Ask inventory owners to confirm the deployment, dependency slot and effective binding."
-	case d.Reason == "verification_required" || d.Reason == "stale_review" || d.Reason == "business_result_not_confirmed" || d.Reason == "business_source_not_independent":
+	case d.Reason == "advisory_recheck_required" || d.Reason == "verification_required" || d.Reason == "stale_review" || d.Reason == "business_result_not_confirmed" || d.Reason == "business_source_not_independent":
 		d.Missing = []string{"independent_readback", "business_result"}
 		d.Action, d.ActionZH, d.ActionEN = "verify_change", "补交生效版本、运行修订和独立业务结果，再复核原案。", "Provide the effective version, runtime revision and independent business result for a fresh review."
 	case d.Reason == "business_regression":

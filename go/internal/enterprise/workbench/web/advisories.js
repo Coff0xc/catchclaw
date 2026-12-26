@@ -125,7 +125,9 @@ function advisoryPage(data, selected) {
   for(const item of active.releases||[]) versions.append(richCell(status(item.state),item.version));
   const states={active:copy("Active","有效"),withdrawn:copy("Withdrawn","已撤回"),unconfirmed:copy("Unconfirmed","未证实"),conflicting_reports:t.conflict};
   summary.append(attributes([[copy("Vendor statement","公告状态"),translated(states,active.status)],
-    [copy("Source observed","来源观测"),time(active.vendor_at)], [copy("Listed releases","公告列明版本"),versions.childNodes.length?versions:t.notRecorded]]));
+    [copy("Source observed","来源观测"),time(active.vendor_at)],
+    [copy("Vendor evidence cutoff","厂商声明取证截止时间"),time(active.vendor_known_at)],
+    [copy("Listed releases","公告列明版本"),versions.childNodes.length?versions:t.notRecorded]]));
   wrap.append(summary,statCards([[copy("Deployments","部署"),active.total],[copy("Affected incl. reopened","受影响（含重开）"),active.affected],
     [t.pending,active.pending],[t.status.ready_to_close,active.ready]]));
   const list=make("section",undefined,"panel panel-inner");
