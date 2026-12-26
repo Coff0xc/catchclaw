@@ -187,6 +187,7 @@ func acceptRun(args []string) {
 	set := flag.NewFlagSet("accept run", flag.ContinueOnError)
 	planPath := set.String("plan", "", "Compiled acceptance plan")
 	overlayPath := set.String("overlay", "", "Assurance Overlay for producer trust")
+	promptfooMap := set.String("promptfoo-map", "", "Trusted Promptfoo assertion mapping for this plan and report")
 	var reports stringList
 	set.Var(&reports, "reports", "Evidence report file or directory (repeatable)")
 	out := set.String("out", "", "Profile output path")
@@ -217,6 +218,15 @@ func acceptRun(args []string) {
 			acceptFail("check overlay: %v", err)
 		}
 		importOptions = acceptance.OptionsForOverlay(overlay)
+	}
+	if *promptfooMap != "" {
+		for _, dest := range []string{*out, *semanticsOut, *bundleOut} {
+			checkDistinctAcceptanceOutputs(*promptfooMap, dest)
+		}
+		importOptions.Promptfoo, err = acceptance.LoadPromptfooMap(*promptfooMap, plan)
+		if err != nil {
+			acceptFail("load Promptfoo assertion map: %v", err)
+		}
 	}
 	bundle, notes, err := acceptance.LoadEvidencePaths(reports, importOptions)
 	if err != nil {
@@ -447,6 +457,12 @@ func checkDistinctAcceptanceOutputs(first, second string) {
 	firstPath, firstErr := filepath.Abs(first)
 	secondPath, secondErr := filepath.Abs(second)
 	if firstErr != nil || secondErr != nil || strings.EqualFold(firstPath, secondPath) {
+		acceptFail("distinct output paths are required")
+	}
+	// Aliases through links or parent directories can name an existing input.
+	a, errA := os.Stat(firstPath)
+	b, errB := os.Stat(secondPath)
+	if errA == nil && errB == nil && os.SameFile(a, b) {
 		acceptFail("distinct output paths are required")
 	}
 }

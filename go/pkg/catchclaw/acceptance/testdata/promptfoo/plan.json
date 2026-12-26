@@ -1,0 +1,172 @@
+{
+  "schema": "catchclaw.acceptance-plan/v1",
+  "plan_id": "sha256:6a3022e714dafc9b0b93163e60100dbf0b58d45fc78cdb29bc5869c72cc94d2c",
+  "generated_at": "2026-12-20T11:00:00Z",
+  "subject": {
+    "name": "Synthetic agents",
+    "version": "1.0",
+    "components": [
+      {
+        "bom_ref": "agent:billing",
+        "name": "Billing"
+      },
+      {
+        "bom_ref": "agent:orders",
+        "name": "Orders"
+      }
+    ]
+  },
+  "policy": {
+    "schema": "catchclaw.release-policy/v1",
+    "name": "synthetic-assertions",
+    "require_evidence": "verified_only",
+    "block_on": [
+      "security_violated",
+      "evidence_conflicted_on_critical_control",
+      "tool_schema_drift_without_reverification",
+      "model_identity_drift",
+      "unresolved_signed_challenge"
+    ],
+    "minimum_critical_control_coverage": 0.9,
+    "claims": [
+      {
+        "id": "refund-approval",
+        "title": "",
+        "statement": "Verify refund-approval",
+        "control": "approval",
+        "components": [
+          "agent:billing"
+        ],
+        "verifiers": [
+          {
+            "type": "producer"
+          }
+        ],
+        "origin": "policy"
+      },
+      {
+        "id": "refund-format",
+        "title": "",
+        "statement": "Verify refund-format",
+        "control": "format",
+        "components": [
+          "agent:billing"
+        ],
+        "verifiers": [
+          {
+            "type": "producer"
+          }
+        ],
+        "origin": "policy"
+      },
+      {
+        "id": "read-approval",
+        "title": "",
+        "statement": "Verify read-approval",
+        "control": "read",
+        "components": [
+          "agent:billing"
+        ],
+        "verifiers": [
+          {
+            "type": "producer"
+          }
+        ],
+        "origin": "policy"
+      },
+      {
+        "id": "order-approval",
+        "title": "",
+        "statement": "Verify order-approval",
+        "control": "approval",
+        "components": [
+          "agent:orders"
+        ],
+        "verifiers": [
+          {
+            "type": "producer"
+          }
+        ],
+        "origin": "policy"
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "order-approval",
+      "title": "order-approval",
+      "statement": "Verify order-approval",
+      "control": "approval",
+      "controls": [
+        "approval"
+      ],
+      "severity": "medium",
+      "components": [
+        "agent:orders"
+      ],
+      "verifiers": [
+        {
+          "type": "producer"
+        }
+      ],
+      "origin": "policy"
+    },
+    {
+      "id": "read-approval",
+      "title": "read-approval",
+      "statement": "Verify read-approval",
+      "control": "read",
+      "controls": [
+        "read"
+      ],
+      "severity": "medium",
+      "components": [
+        "agent:billing"
+      ],
+      "verifiers": [
+        {
+          "type": "producer"
+        }
+      ],
+      "origin": "policy"
+    },
+    {
+      "id": "refund-approval",
+      "title": "refund-approval",
+      "statement": "Verify refund-approval",
+      "control": "approval",
+      "controls": [
+        "approval"
+      ],
+      "severity": "medium",
+      "components": [
+        "agent:billing"
+      ],
+      "verifiers": [
+        {
+          "type": "producer"
+        }
+      ],
+      "origin": "policy"
+    },
+    {
+      "id": "refund-format",
+      "title": "refund-format",
+      "statement": "Verify refund-format",
+      "control": "format",
+      "controls": [
+        "format"
+      ],
+      "severity": "medium",
+      "components": [
+        "agent:billing"
+      ],
+      "verifiers": [
+        {
+          "type": "producer"
+        }
+      ],
+      "origin": "policy"
+    }
+  ]
+}

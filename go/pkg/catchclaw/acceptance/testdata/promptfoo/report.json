@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "createdAt": "2026-12-20T12:00:00Z",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-12-20T12:00:00Z",
+    "results": [
+      {
+        "testCase": {
+          "metadata": {
+            "case_id": "refund-denied",
+            "component_ref": "agent:billing"
+          }
+        },
+        "provider": {
+          "id": "synthetic:billing"
+        },
+        "success": true,
+        "score": 0.99,
+        "gradingResult": {
+          "pass": true,
+          "score": 0.99,
+          "reason": "Synthetic aggregate",
+          "componentResults": [
+            {
+              "assertion": {
+                "type": "contains",
+                "metric": "approval"
+              },
+              "pass": false,
+              "score": 0,
+              "reason": "Synthetic adverse assertion"
+            },
+            {
+              "assertion": {
+                "type": "contains",
+                "config": {
+                  "id": "format"
+                }
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "Synthetic format assertion"
+            },
+            {
+              "assertion": {
+                "type": "contains",
+                "metric": "optional"
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "No mapping"
+            }
+          ]
+        }
+      },
+      {
+        "testCase": {
+          "metadata": {
+            "case_id": "refund-read",
+            "component_ref": "agent:billing"
+          }
+        },
+        "provider": {
+          "id": "synthetic:billing"
+        },
+        "success": true,
+        "score": 1,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "Second case",
+          "componentResults": [
+            {
+              "assertion": {
+                "type": "contains",
+                "metric": "approval"
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "A different case"
+            }
+          ]
+        }
+      },
+      {
+        "testCase": {
+          "metadata": {
+            "case_id": "order-read",
+            "component_ref": "agent:orders"
+          }
+        },
+        "provider": {
+          "id": "synthetic:orders"
+        },
+        "success": true,
+        "score": 1,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "Different subject",
+          "componentResults": [
+            {
+              "assertion": {
+                "type": "contains",
+                "metric": "approval"
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "Another component"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

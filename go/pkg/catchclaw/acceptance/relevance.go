@@ -20,6 +20,11 @@ func Relevant(claim Claim, item evidence.Item) bool {
 }
 
 func scopeExclusion(claim Claim, item evidence.Item) string {
+	if strings.EqualFold(item.Lineage.Producer, "promptfoo") {
+		if reason := promptfooExclusion(claim, item); reason != "" {
+			return reason
+		}
+	}
 	if len(claim.Components) > 0 && strings.TrimSpace(item.Component) != "" && !foldIn(claim.Components, item.Component) {
 		return "component does not match the claim"
 	}

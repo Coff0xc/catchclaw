@@ -1,0 +1,40 @@
+{
+  "schema": "catchclaw.promptfoo-map/v1",
+  "plan_id": "sha256:6a3022e714dafc9b0b93163e60100dbf0b58d45fc78cdb29bc5869c72cc94d2c",
+  "report_digest": "sha256:0afd98fc52a0fcdce4aaf258231ee110ba653660f9fdfbc7094e7c9482bf48ec",
+  "observations_digest": "sha256:e63e61ac80dcc9276385ad7c7056ea139bc2cb810edd336b1a5d9b3e57f7d067",
+  "bindings": [
+    {
+      "case_id": "refund-denied",
+      "provider_id": "synthetic:billing",
+      "component_ref": "agent:billing",
+      "metric": "approval",
+      "claim_id": "refund-approval",
+      "control": "approval"
+    },
+    {
+      "case_id": "refund-denied",
+      "provider_id": "synthetic:billing",
+      "component_ref": "agent:billing",
+      "assertion_id": "format",
+      "claim_id": "refund-format",
+      "control": "format"
+    },
+    {
+      "case_id": "refund-read",
+      "provider_id": "synthetic:billing",
+      "component_ref": "agent:billing",
+      "metric": "approval",
+      "claim_id": "read-approval",
+      "control": "read"
+    },
+    {
+      "case_id": "order-read",
+      "provider_id": "synthetic:orders",
+      "component_ref": "agent:orders",
+      "metric": "approval",
+      "claim_id": "order-approval",
+      "control": "approval"
+    }
+  ]
+}
