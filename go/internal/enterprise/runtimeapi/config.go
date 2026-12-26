@@ -35,6 +35,7 @@ const (
 	CapabilityPreflight = "preflight"
 	CapabilityCorrelate = "correlate"
 	CapabilityAudit     = "audit"
+	CapabilityAdmission = "admission"
 )
 
 // Config comes from an operator-controlled file. It is never supplied by an
@@ -200,7 +201,7 @@ func (c Config) Validate() error {
 		seenCapabilities := make(map[string]bool, len(grant.Capabilities))
 		for _, capability := range grant.Capabilities {
 			if seenCapabilities[capability] ||
-				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit}, capability) {
+				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAdmission}, capability) {
 				return errors.New("unrecognized or duplicate consumer capability")
 			}
 			seenCapabilities[capability] = true

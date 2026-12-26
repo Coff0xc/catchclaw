@@ -116,6 +116,9 @@ func NewDemo(now time.Time) (Demo, error) {
 	if err := d.addConsumer("crm-reader", []ingest.Scope{a}, []string{CapabilityStatus, CapabilityPreflight, CapabilityAudit}); err != nil {
 		return Demo{}, err
 	}
+	if err := d.addConsumer("control-demo", []ingest.Scope{a}, []string{CapabilityPreflight, CapabilityAdmission, CapabilityAudit}); err != nil {
+		return Demo{}, err
+	}
 	if err := d.Config.Validate(); err != nil {
 		return Demo{}, err
 	}
