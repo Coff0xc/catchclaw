@@ -63,28 +63,29 @@ func measureCheckpointBuild(t *testing.T, variable string, repack bool) {
 }
 
 type checkpointSamples struct {
-	Mode           string          `json:"mode"`
-	Seed           uint64          `json:"seed"`
-	Workers        int             `json:"workers"`
-	Go             string          `json:"go"`
-	Procs          int             `json:"gomaxprocs"`
-	Size           int64           `json:"database_bytes"`
-	Open           time.Duration   `json:"open_ns"`
-	Ready          time.Duration   `json:"ready_ns,omitempty"`
-	Preloaded      int64           `json:"preloaded_bytes,omitempty"`
-	Wall           time.Duration   `json:"wall_ns"`
-	BytesPerQuery  uint64          `json:"mean_alloc_bytes"`
-	ResponseDigest string          `json:"pages_sha256"`
-	Tasks          []int           `json:"task_numbers"`
-	Total          []time.Duration `json:"total_ns"`
-	Proof          []time.Duration `json:"proof_ns"`
-	Lookup         []time.Duration `json:"lookup_ns"`
-	Encoding       []time.Duration `json:"encode_ns"`
-	Remaining      []time.Duration `json:"remaining_ns"`
-	Path           []string        `json:"paths,omitempty"`
-	Directory      []time.Duration `json:"segment_directory_ns,omitempty"`
-	Payload        []time.Duration `json:"segment_payload_ns,omitempty"`
-	Evaluation     []time.Duration `json:"evaluation_ns,omitempty"`
+	Mode           string               `json:"mode"`
+	Seed           uint64               `json:"seed"`
+	Workers        int                  `json:"workers"`
+	Go             string               `json:"go"`
+	Procs          int                  `json:"gomaxprocs"`
+	Size           int64                `json:"database_bytes"`
+	Open           time.Duration        `json:"open_ns"`
+	Ready          time.Duration        `json:"ready_ns,omitempty"`
+	Preloaded      int64                `json:"preloaded_bytes,omitempty"`
+	Wall           time.Duration        `json:"wall_ns"`
+	BytesPerQuery  uint64               `json:"mean_alloc_bytes"`
+	ResponseDigest string               `json:"pages_sha256"`
+	Tasks          []int                `json:"task_numbers"`
+	Total          []time.Duration      `json:"total_ns"`
+	Proof          []time.Duration      `json:"proof_ns"`
+	Lookup         []time.Duration      `json:"lookup_ns"`
+	Encoding       []time.Duration      `json:"encode_ns"`
+	Remaining      []time.Duration      `json:"remaining_ns"`
+	Path           []string             `json:"paths,omitempty"`
+	Directory      []time.Duration      `json:"segment_directory_ns,omitempty"`
+	Payload        []time.Duration      `json:"segment_payload_ns,omitempty"`
+	Evaluation     []time.Duration      `json:"evaluation_ns,omitempty"`
+	Details        []stream.QueryTiming `json:"query_details,omitempty"`
 }
 
 // Generate the request order only in a reader process after the checkpoint
@@ -145,9 +146,13 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	at := historyTime("10:10:00")
 	ctx := t.Context()
 	dynamic := mode == "reference" || mode == "block-reference" || mode == "loaded-reference"
+	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
 	if dynamic {
 		data.Path = make([]string, count)
 		data.Evaluation = make([]time.Duration, count)
+		if reuse {
+			data.Details = make([]stream.QueryTiming, count)
+		}
 	}
 	if mode == "reference" {
 		data.Directory = make([]time.Duration, count)
@@ -177,11 +182,17 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		begin := time.Now()
 		var page stream.Page
 		if dynamic {
-			snap, err := store.QueryWithOptions(ctx, task, at, at, stream.QueryOptions{Timing: &timing, ReadSegments: mode == "reference"})
-			if err != nil {
-				return err
+			var err error
+			options := stream.QueryOptions{Timing: &timing, ReadSegments: mode == "reference"}
+			if reuse {
+				page, err = store.PageWithReuse(ctx, task, at, at, options)
+			} else {
+				var snap stream.Snapshot
+				snap, err = store.QueryWithOptions(ctx, task, at, at, options)
+				if err == nil {
+					page, err = snap.FirstPage()
+				}
 			}
-			page, err = snap.FirstPage()
 			if err != nil {
 				return err
 			}
@@ -227,6 +238,9 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		if dynamic {
 			data.Path[slot] = timing.Path
 			data.Evaluation[slot] = timing.Evaluation
+			if reuse {
+				data.Details[slot] = timing
+			}
 		}
 		if mode == "reference" {
 			data.Directory[slot] = timing.SegmentDirectory
@@ -355,6 +369,7 @@ func checkEveryRefundPage(t *testing.T, path string) {
 	}
 	defer store.Close()
 	at := historyTime("10:10:00")
+	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
 	type pair struct{ key, digest [sha256.Size]byte }
 	rows := make([]pair, 20000)
 	start := time.Now()
@@ -369,12 +384,18 @@ func checkEveryRefundPage(t *testing.T, path string) {
 				if i%2 != 0 {
 					task += "/child"
 				}
-				reference, err := store.QueryWithOptions(ctx, task, at, at, stream.QueryOptions{ReadSegments: true})
-				if err != nil {
-					errs[worker] = err
-					return
+				var full stream.Page
+				var err error
+				options := stream.QueryOptions{ReadSegments: true}
+				if reuse {
+					full, err = store.PageWithReuse(ctx, task, at, at, options)
+				} else {
+					var reference stream.Snapshot
+					reference, err = store.QueryWithOptions(ctx, task, at, at, options)
+					if err == nil {
+						full, err = reference.FirstPage()
+					}
 				}
-				full, err := reference.FirstPage()
 				if err != nil {
 					errs[worker] = err
 					return

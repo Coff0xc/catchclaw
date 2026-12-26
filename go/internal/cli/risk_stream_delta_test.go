@@ -49,6 +49,16 @@ func checkRefundDelta(t *testing.T, store *stream.Store, task, known, path strin
 	if actual != path || event != "event" || !got.ComparedFullReplay || !reflect.DeepEqual(got, want) {
 		t.Fatalf("%s wanted %s with %d observations, got %s with %d", task, path, want.SelectedFacts, actual, got.SelectedFacts)
 	}
+	page, err := got.FirstPage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reused stream.QueryTiming
+	other, err := store.PageWithReuse(t.Context(), task, historyTime("10:10:00"), historyTime(known),
+		stream.QueryOptions{CompareFull: true, Timing: &reused})
+	if err != nil || reused.Path != actual || !reflect.DeepEqual(page, other) {
+		t.Fatalf("opt-in page changed the result for %s at %s via %s: %v", task, known, reused.Path, err)
+	}
 	return got
 }
 
@@ -277,5 +287,37 @@ func TestRefundTaskDeltaConcurrentRevokeAndCoverage(t *testing.T) {
 		if err := read(i); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestRefundTaskPageReuseIsExplicit(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	store := seedRefundDelta(t, filepath.Join(t.TempDir(), "reuse.db"))
+	defer store.Close()
+	appendRefund(t, store, "business-approvals", mixedExports(t, policy)[0])
+	at := historyTime("10:10:00")
+	ordinary := func() stream.Page {
+		t.Helper()
+		var timing stream.QueryTiming
+		snapshot, err := store.QueryWithOptions(t.Context(), scaleTask(0), at, at, stream.QueryOptions{Timing: &timing})
+		if err != nil || timing.Path != "tail" || timing.TailState != "" {
+			t.Fatalf("unexpected shared state in ordinary query: %+v %v", timing, err)
+		}
+		page, err := snapshot.FirstPage()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	want := ordinary()
+	for _, state := range []string{"load", "reuse"} {
+		var timing stream.QueryTiming
+		page, err := store.PageWithReuse(t.Context(), scaleTask(0), at, at, stream.QueryOptions{Timing: &timing})
+		if err != nil || timing.TailState != state || !reflect.DeepEqual(want, page) || !reflect.DeepEqual(want, ordinary()) {
+			t.Fatalf("unexpected opt-in or rollback behavior: %+v %v", timing, err)
+		}
+	}
+	if _, err := store.PageWithReuse(t.Context(), scaleTask(0), at, at, stream.QueryOptions{EventOnly: true}); err == nil {
+		t.Fatal("combined event-only and opt-in reuse")
 	}
 }

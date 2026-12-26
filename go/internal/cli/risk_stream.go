@@ -39,6 +39,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	buildCheckpoint := set.Bool("build-checkpoint", false, "Materialize all task first pages at --at and --known-at in an existing refund database")
 	repackCheckpoint := set.Bool("repack-checkpoint", false, "Repack a valid checkpoint and its two source header indexes at the same cutoffs")
 	checkpoint := set.Bool("checkpoint", false, "Read a matching first-page checkpoint, falling back to the current query")
+	reuse := set.Bool("reuse-tail", false, "Opt in to verified incremental row reuse and ordered report encoding for a dynamic task page")
 	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
 	readSegments := set.Bool("read-segments", false, "Read the bounded task directory and verify whole segments on demand")
 	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
@@ -49,6 +50,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		return err
 	}
 	maintain := *buildCheckpoint || *repackCheckpoint
+	if *reuse && (*task == "" || *input != "" || *build || maintain || *eventOnly || *checkpoint || *full) {
+		return fmt.Errorf("--reuse-tail requires a read-only dynamic first-page query")
+	}
 	if maintain && (*buildCheckpoint && *repackCheckpoint || *atFlag == "" || *task != "" || *input != "" || *build || *checkpoint || *full || *compare || *eventOnly || *readSegments || *preload != 0) {
 		return fmt.Errorf("choose one of --build-checkpoint or --repack-checkpoint with --at and no other action")
 	}
@@ -130,6 +134,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		}
 		options := stream.QueryOptions{
 			CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments,
+		}
+		if *reuse {
+			return store.PageWithReuse(context.Background(), *task, when, known, options)
 		}
 		if *checkpoint && !*full {
 			return store.CheckpointPage(context.Background(), *task, when, known, options)

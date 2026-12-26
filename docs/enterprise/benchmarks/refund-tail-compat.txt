@@ -1,0 +1,14 @@
+=== RUN   TestSmallTailCrossWrite
+    tail_cross_test.go:23: writer=tiny-compat-control.exe reader=control affected=4 tasks=20 digest=97c472af91527b2f3eac1607bd211f168cecf96c3411a9861b0bb8a99db44461
+    tail_cross_test.go:23: writer=tiny-compat-control.exe reader=opt-in affected=4 tasks=20 digest=97c472af91527b2f3eac1607bd211f168cecf96c3411a9861b0bb8a99db44461
+    tail_cross_test.go:23: writer=tiny-compat-control.exe reader=control affected=20 tasks=20 digest=9964c653250d7bf6fcbbbb0675a38b9c69446f1caf5c484cc646c4e3a3cd2700
+    tail_cross_test.go:23: writer=tiny-compat-control.exe reader=opt-in affected=20 tasks=20 digest=9964c653250d7bf6fcbbbb0675a38b9c69446f1caf5c484cc646c4e3a3cd2700
+--- PASS: TestSmallTailCrossWrite (10.07s)
+PASS
+=== RUN   TestSmallTailCrossWrite
+    tail_cross_test.go:23: writer=tiny-compat-opt-in.exe reader=control affected=4 tasks=20 digest=97c472af91527b2f3eac1607bd211f168cecf96c3411a9861b0bb8a99db44461
+    tail_cross_test.go:23: writer=tiny-compat-opt-in.exe reader=opt-in affected=4 tasks=20 digest=97c472af91527b2f3eac1607bd211f168cecf96c3411a9861b0bb8a99db44461
+    tail_cross_test.go:23: writer=tiny-compat-opt-in.exe reader=control affected=20 tasks=20 digest=9964c653250d7bf6fcbbbb0675a38b9c69446f1caf5c484cc646c4e3a3cd2700
+    tail_cross_test.go:23: writer=tiny-compat-opt-in.exe reader=opt-in affected=20 tasks=20 digest=9964c653250d7bf6fcbbbb0675a38b9c69446f1caf5c484cc646c4e3a3cd2700
+--- PASS: TestSmallTailCrossWrite (9.66s)
+PASS

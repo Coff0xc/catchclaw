@@ -76,27 +76,70 @@ func (d *taskDelta) readRuns(tx *bolt.Tx, token int) []tailRun {
 	return runs
 }
 
-// The old visible component is represented as a single node. Add the new
-// visible facts and check whether any reachable edge can leave this union.
-// A connection to another old component requires an ordinary event walk.
-func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, positions map[runKey]int, at time.Time, old *components, root int, rows []candidateRow) ([]candidateRow, bool) {
+// A tail is owned by one visible directory (transaction, generation and
+// knowledge cutoff). Only immutable, decoded rows survive the read. Each
+// query still applies its own event cutoff and checks its own graph boundary.
+type tailSnapshot struct {
+	digest [sha256.Size]byte
+	known  map[runKey]bool
+	rows   []tailFact
+}
+
+type tailFact struct {
+	fact ingest.Observation
+	pos  int
+	refs []relationKey
+}
+
+func (v *runSnapshot) verifiedTail(ctx context.Context, tx *bolt.Tx, d *taskDelta, timing *QueryTiming) *tailSnapshot {
+	if ctx.Err() != nil || d == nil || v.transaction != tx.ID() || v.generation != d.through {
+		return nil
+	}
+	wait := time.Now()
+	v.tailMu.Lock()
+	defer v.tailMu.Unlock()
+	if timing != nil {
+		timing.TailWait = time.Since(wait)
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if v.tail != nil && v.tail.digest == d.digest {
+		if timing != nil {
+			timing.TailState = "reuse"
+		}
+		return v.tail
+	}
+	start := time.Now()
+	tail := &tailSnapshot{digest: d.digest}
+	tail.known = d.scanTail(ctx, tx, v.positions, nil, func(item tailFact) {
+		tail.rows = append(tail.rows, item)
+	})
+	if timing != nil {
+		timing.TailRead = time.Since(start)
+		timing.TailState = "load"
+	}
+	if tail.known == nil || ctx.Err() != nil {
+		return nil
+	}
+	v.tail = tail
+	return tail
+}
+
+// The ordinary reader applies the event cutoff as rows arrive, without a
+// shared lock or retained snapshot. Only opt-in reads keep all verified
+// rows at the knowledge cutoff and apply event-time filtering later.
+func (d *taskDelta) scanTail(ctx context.Context, tx *bolt.Tx, positions map[runKey]int, at *time.Time, add func(tailFact)) map[runKey]bool {
 	runs := d.readRuns(tx, tx.ID())
 	if len(runs) == 0 {
-		return nil, false
+		return nil
 	}
 	known := make(map[runKey]bool, len(runs))
-	graph := components{owners: make(map[relationKey]int, len(old.owners)), parent: []int{-1}}
-	for key, owner := range old.owners {
-		if old.root(owner) == root {
-			graph.owners[key] = 0
-		}
-	}
-	var added []candidateRow
 	cursor := tx.Bucket(factBucket).Cursor()
 	size, count := 0, 0
 	for _, run := range runs {
 		if known[run.key] {
-			return nil, false
+			return nil
 		}
 		known[run.key] = true
 		pos, visible := positions[run.key]
@@ -107,32 +150,77 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, positions map[run
 		expected := evidence.HashPrefix + hex.EncodeToString(run.key[:])
 		for key, raw := cursor.Seek(run.key[:]); bytes.HasPrefix(key, run.key[:]); key, raw = cursor.Next() {
 			if ctx.Err() != nil || len(key) != len(factKey{}) || count >= maxOverlapFacts || len(raw) > maxBlockBytes-size {
-				return nil, false
+				return nil
 			}
 			size += len(raw)
 			count++
 			_, _ = h.Write(raw)
 			var fact ingest.Observation
 			if json.Unmarshal(raw, &fact) != nil || fact.SourceRunID != expected {
-				return nil, false
+				return nil
 			}
-			if fact.ObservedAt != nil && fact.ObservedAt.After(at) {
+			if at != nil && fact.ObservedAt != nil && fact.ObservedAt.After(*at) {
 				continue
 			}
 			refs, err := relationships(fact)
 			if err != nil || len(refs) == 0 {
-				return nil, false
+				return nil
 			}
 			for _, ref := range refs {
 				if _, ok := d.keys[ref]; !ok {
-					return nil, false
+					return nil
 				}
 			}
-			graph.add(refs)
-			added = append(added, candidateRow{fact: fact, pos: pos})
+			add(tailFact{fact, pos, refs})
 		}
 		if !bytes.Equal(h.Sum(nil), run.hash[:]) {
+			return nil
+		}
+	}
+	return known
+}
+
+// The old visible component is represented as a single node. Add the new
+// visible facts and check whether any reachable edge can leave this union.
+// A connection to another old component requires an ordinary event walk.
+func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnapshot, at time.Time, old *components, root int, rows []candidateRow, timing *QueryTiming, reuse bool) ([]candidateRow, bool) {
+	var tail *tailSnapshot
+	if reuse {
+		tail = visible.verifiedTail(ctx, tx, d, timing)
+		if tail == nil {
 			return nil, false
+		}
+		if timing != nil {
+			start := time.Now()
+			defer func() { timing.TailCheck = time.Since(start) }()
+		}
+	}
+	graph := components{owners: make(map[relationKey]int, len(old.owners)), parent: []int{-1}}
+	for key, owner := range old.owners {
+		if old.root(owner) == root {
+			graph.owners[key] = 0
+		}
+	}
+	var added []candidateRow
+	add := func(item tailFact) {
+		graph.add(item.refs)
+		added = append(added, candidateRow{fact: item.fact, pos: item.pos})
+	}
+	var known map[runKey]bool
+	if tail == nil {
+		known = d.scanTail(ctx, tx, visible.positions, &at, add)
+		if known == nil {
+			return nil, false
+		}
+	} else {
+		known = tail.known
+		for _, item := range tail.rows {
+			if ctx.Err() != nil {
+				return nil, false
+			}
+			if item.fact.ObservedAt == nil || !item.fact.ObservedAt.After(at) {
+				add(item)
+			}
 		}
 	}
 	main := graph.root(0)
