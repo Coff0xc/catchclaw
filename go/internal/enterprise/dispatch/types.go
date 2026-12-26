@@ -25,6 +25,7 @@ const (
 // registered local evaluator over authorized source exports.
 type Command struct {
 	Action          string       `json:"action"`
+	Selection       string       `json:"selection,omitempty"`
 	RequestID       string       `json:"request_id,omitempty"`
 	IntervalSeconds int          `json:"interval_seconds,omitempty"`
 	TaskID          string       `json:"task_id,omitempty"`
@@ -179,5 +180,6 @@ type Snapshot struct {
 	PastChecks      []PastCheck       `json:"past_checks,omitempty"`
 	PastOmitted     uint64            `json:"past_omitted,omitempty"`
 	ClaimedGateway  *GatewayDelivery  `json:"claimed_gateway,omitempty"`
+	Inspection      *Inspection       `json:"inspection,omitempty"`
 	Reports         []json.RawMessage `json:"reports,omitempty"`
 }
