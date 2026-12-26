@@ -49,6 +49,7 @@ function triageWhy(row) {
     case "cases": return strings[lang][key] || key;
     case "catalog": return catalogReason(key);
     case "delegation": return key.split("/").map(delegationLabel).join(" · ");
+    case "feedsync": return feedLabel(key);
     case "crm": return crmLabel(key);
     case "usage": return translated(usageWords(),key);
     case "portable": return key.split("/").map(k=>translated({...mappingReasons(),...traceLabels()},k)).join(" · ");

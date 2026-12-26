@@ -1207,6 +1207,7 @@ async function operationsMatrix() {
   stage("Independent comparison across registered analyses");
   await serve();
   const checks=[
+    ["feedsync","feedsync",r=>{const s=r.summary; return [r.state,s.registered,s.confirmed,s.expected,s.needs_evidence,s.unclaimed,s.usable,s.stale,s.outstanding,s.duplicates,s.pending_pages];}],
     ["calibration","calibration",r=>[r.state,r.summary.samples,r.summary.families,r.summary.regressions,r.summary.recoveries,r.summary.unknown_strata]],
     ["knowledge","knowledge",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
     ["receiver","totals",r=>[r.summary.verified,r.summary.violations,r.summary.pending]],
@@ -1228,6 +1229,14 @@ async function operationsMatrix() {
     await matrix(name,expandedWidths,async()=>assert.equal(await tallyShown(),expected));
     const choices=await js("Array.from(document.querySelectorAll('.analysis-exercises select option'),v=>v.value)");
     assert(choices.length>1,name+" missing comparison cases");
+    if (name==="feedsync") {
+      assert.equal(choices.length,15);
+      assert.equal(expected,"complete/5/2/2/1/1/9/0/1/0/0");
+      assert(await js(rows(".feed-windows tbody tr",2)));
+      assert(await js(rows(".feed-routes tbody tr",5)));
+      assert((await textOf(".feed-leads")).includes("candidate-mcp"));
+      assert(!JSON.stringify(active.report).includes("external-c1"));
+    }
     if (name==="calibration") {
       assert.equal(choices.length,13);
       assert.equal(expected,"comparable/72/24/6/1/0");
@@ -1258,6 +1267,28 @@ async function operationsMatrix() {
       } else {
         await compareScenario(name,scenario,exists(selector));
         assert.equal(await tallyShown(),tally(ref.report).join("/"),name+" "+scenario);
+        if(name==="feedsync") {
+          const r=ref.report;
+          if (r.state!=="complete") {
+            assert.equal(r.summary.needs_evidence,5);
+            assert(await js(exists(".feed-gaps tbody tr")));
+            assert(!await js(exists(".feed-leads")));
+          }
+          if(scenario==="revoked") {
+            assert.equal(r.state,"blocked");
+            assert(!r.sources[1].cursor_ref);
+          }
+          if(scenario==="corrected") {
+            const [now,prior]=[r.sources[1],active.report.sources[1]];
+            assert.equal(now.cursor_ref,prior.cursor_ref);
+            assert.notEqual(now.facts_digest,prior.facts_digest);
+            assert.equal(r.summary.confirmed,1);
+          }
+          if(scenario==="resume") {
+            const full=await api("/api/analysis/feedsync/compare/complete");
+            assert.deepEqual(r,full.report);
+          }
+        }
         if(name==="calibration") {
           if(scenario==="revoked") {
             assert.equal(ref.report.state,"blocked");

@@ -105,6 +105,12 @@ func checkOfflineModule[T any](t *testing.T, name string, evaluate func([]byte) 
 		t.Fatal(err)
 	}
 	after := s.read().triage(triageFilter{Domain: name})
+	if mod.transient {
+		if triage.Revision == after.Revision || after.Matched != 0 || s.read().head != first.head || first.analyses[name].raw != nil {
+			t.Fatal("temporary report or source retained across restart")
+		}
+		return
+	}
 	if triage.Revision != after.Revision || triage.Matched != after.Matched {
 		t.Fatal("recovery changed analysis")
 	}
