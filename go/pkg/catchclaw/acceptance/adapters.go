@@ -64,6 +64,12 @@ func LoadEvidencePaths(paths []string, opts EvidenceOptions) (*evidence.Bundle, 
 		if err := checkPromptfooArchive(bundle.Items, opts.Promptfoo, nil); err != nil {
 			return nil, nil, err
 		}
+		// A validated map has one manifest and one item per binding, all
+		// with the same capture time. Use it for a pure mapped run so the
+		// bundle digest survives replay. Mixed imports retain import time.
+		if len(bundle.Items) == len(opts.Promptfoo.spec.Bindings)+1 {
+			bundle.CreatedAt = bundle.Items[0].CapturedAt
+		}
 	}
 	return bundle, notes, nil
 }
