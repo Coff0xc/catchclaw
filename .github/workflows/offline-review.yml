@@ -6,6 +6,11 @@ on:
     paths:
       - 'go/internal/enterprise/**'
       - 'go/internal/cli/risk*'
+      - 'go/internal/cli/accept*'
+      - 'go/pkg/catchclaw/**'
+      - 'go/cmd/profile-review/**'
+      - 'scripts/acceptance-compatibility/**'
+      - 'scripts/verify-acceptance-compatibility.mjs'
       - 'go/cmd/pilot-report/**'
       - 'examples/enterprise/**'
       - 'schemas/**'
@@ -15,6 +20,11 @@ on:
     paths:
       - 'go/internal/enterprise/**'
       - 'go/internal/cli/risk*'
+      - 'go/internal/cli/accept*'
+      - 'go/pkg/catchclaw/**'
+      - 'go/cmd/profile-review/**'
+      - 'scripts/acceptance-compatibility/**'
+      - 'scripts/verify-acceptance-compatibility.mjs'
       - 'go/cmd/pilot-report/**'
       - 'examples/enterprise/**'
       - 'schemas/**'

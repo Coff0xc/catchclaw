@@ -112,6 +112,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -121,6 +122,27 @@ jobs:
 
       - name: Build host binary
         run: go build -trimpath -ldflags="-s -w" -o catchclaw .
+
+      - name: Setup Node for the two-version contract checks
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check upgrade and rollback with the original workbench baseline
+        working-directory: .
+        run: |
+          set -euo pipefail
+          go -C go mod download
+          node scripts/verify-acceptance-compatibility.mjs "$(git rev-parse HEAD)"
+
+      - name: Retain the two-version summary
+        uses: actions/upload-artifact@v7
+        with:
+          name: acceptance-compatibility
+          path: dist/platform-100/compat/matrix-*/matrix.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Standalone enterprise workbench
         run: |
