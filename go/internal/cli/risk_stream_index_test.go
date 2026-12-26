@@ -188,7 +188,8 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 {
 		t.Fatalf("failed build: %s %v", data, err)
 	}
-	for _, flags := range [][]string{nil, {"--event-index"}, {"--read-segments"}, {"--preload-task-index-mib", "1"}} {
+	for _, flags := range [][]string{nil, {"--event-index"}, {"--read-segments"}, {"--preload-task-index-mib", "1"},
+		{"--reuse-tail"}, {"--reuse-tail", "--read-segments"}, {"--reuse-tail", "--preload-task-index-mib", "1"}} {
 		if !bytes.Equal(query(flags...), reference) {
 			t.Fatal("alternative task reader changed CLI output")
 		}
@@ -197,6 +198,12 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 		args := []string{"--at", "2026-12-20T10:10:00Z", "--task", "T-17", "--read-segments"}
 		if _, err := invoke(append(args, flags...)...); err == nil {
 			t.Fatal("combined incompatible task readers")
+		}
+	}
+	for _, flags := range [][]string{{"--event-index"}, {"--checkpoint"}, {"--input", "-"}, {"--full-report"}} {
+		args := []string{"--at", "2026-12-20T10:10:00Z", "--task", "T-17", "--reuse-tail"}
+		if _, err := invoke(append(args, flags...)...); err == nil {
+			t.Fatal("combined incompatible reuse flags")
 		}
 	}
 	// Only the disposable index in this temporary store is damaged.

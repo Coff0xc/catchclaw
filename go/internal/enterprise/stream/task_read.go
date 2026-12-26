@@ -83,6 +83,7 @@ func (s *Store) PreloadTaskIndex(ctx context.Context, budget int64) (int64, erro
 }
 
 type taskCandidate struct {
+	reuse     bool
 	raw       []byte
 	method    string
 	delta     *taskDelta
@@ -116,7 +117,8 @@ type candidateRow struct {
 
 // No selected rows are published until the block and all overlapping
 // evidence have been checked. Failure leaves the original event path intact.
-func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, key relationKey, at time.Time, positions map[runKey]int, batches []ingest.Batch) (int, bool) {
+func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, key relationKey, at time.Time, visible *runSnapshot, batches []ingest.Batch, timing *QueryTiming) (int, bool) {
+	positions := visible.positions
 	raw := candidate.raw
 	reader := flate.NewReader(bytes.NewReader(raw))
 	var decoded bytes.Buffer
@@ -172,7 +174,7 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 		}
 	}
 	if changed {
-		extended, ok := candidate.delta.readTail(ctx, tx, positions, at, &graph, root, rows)
+		extended, ok := candidate.delta.readTail(ctx, tx, visible, at, &graph, root, rows, timing, candidate.reuse)
 		candidate.method = "tail"
 		if !ok {
 			candidate.method = "delta"

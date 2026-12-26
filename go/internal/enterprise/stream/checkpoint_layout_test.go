@@ -80,7 +80,7 @@ func TestCheckpointPreparationAlwaysChecksOriginalSources(t *testing.T) {
 	// commit at the same evidence generation. Rewriting the transaction seal
 	// must not hide a foreign or inconsistent source behind that directory.
 	if err := s.db.View(func(tx *bolt.Tx) error {
-		_, err := s.visibleRuns(ctx, tx, 1, at)
+		_, err := s.visibleRuns(ctx, tx, 1, at, nil)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestCheckpointPreparationAlwaysChecksOriginalSources(t *testing.T) {
 		}
 		if mode != "gap" {
 			err := s.db.View(func(tx *bolt.Tx) error {
-				_, err := s.visibleRuns(ctx, tx, 1, at)
+				_, err := s.visibleRuns(ctx, tx, 1, at, nil)
 				return err
 			})
 			if err == nil {

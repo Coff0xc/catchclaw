@@ -86,7 +86,7 @@ func TestTaskOverlapTraversesAliasesWithoutDroppingDuplicates(t *testing.T) {
 	err := s.db.View(func(tx *bolt.Tx) error {
 		for _, cut := range []int64{10, 21, 22, 23} {
 			known := time.Unix(cut, 0).UTC()
-			visible, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), known)
+			visible, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), known, nil)
 			if err != nil {
 				return err
 			}
@@ -100,7 +100,7 @@ func TestTaskOverlapTraversesAliasesWithoutDroppingDuplicates(t *testing.T) {
 					if err != nil {
 						return err
 					}
-					count, ok := candidate.selectBlock(ctx, tx, key, at, visible.positions, got)
+					count, ok := candidate.selectBlock(ctx, tx, key, at, visible, got, nil)
 					if !ok || expected != count || (task == "isolated") != (candidate.method == "segment") {
 						t.Fatalf("task %s at %d/%d wanted %d got %d via %s", task, second, cut, expected, count, candidate.method)
 					}
@@ -163,14 +163,14 @@ func TestTaskOverlapRejectsIncompleteOrOversizedReads(t *testing.T) {
 			ctx := t.Context()
 			if err := s.db.View(func(tx *bolt.Tx) error {
 				at := time.Unix(30, 0).UTC()
-				visible, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), at)
+				visible, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), at, nil)
 				if err != nil {
 					return err
 				}
 				got := slices.Clone(visible.batches)
 				key := relation('t', "A")
 				candidate := s.taskBlock(ctx, tx, key, false)
-				if n, ok := candidate.selectBlock(ctx, tx, key, at, visible.positions, got); ok || n != 0 {
+				if n, ok := candidate.selectBlock(ctx, tx, key, at, visible, got, nil); ok || n != 0 {
 					t.Fatal("accepted an incomplete continuation")
 				}
 				for _, batch := range got {
@@ -206,14 +206,14 @@ func TestTaskRunSummaryIsOptionalAndTransactionBound(t *testing.T) {
 				t.Helper()
 				if err := s.db.View(func(tx *bolt.Tx) error {
 					at := time.Unix(200, 0).UTC()
-					visible, err := s.visibleRuns(t.Context(), tx, tx.Bucket(metaBucket).Sequence(), at)
+					visible, err := s.visibleRuns(t.Context(), tx, tx.Bucket(metaBucket).Sequence(), at, nil)
 					if err != nil {
 						return err
 					}
 					key := relation('t', "A")
 					candidate := s.taskBlock(t.Context(), tx, key, false)
 					batches := slices.Clone(visible.batches)
-					count, ok := candidate.selectBlock(t.Context(), tx, key, at, visible.positions, batches)
+					count, ok := candidate.selectBlock(t.Context(), tx, key, at, visible, batches, nil)
 					if !ok || count != want || candidate.method != method {
 						t.Fatalf("wanted %s with %d facts got %s with %d", method, want, candidate.method, count)
 					}

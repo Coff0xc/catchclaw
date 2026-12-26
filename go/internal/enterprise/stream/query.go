@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -50,21 +51,54 @@ type QueryTiming struct {
 	// include waiting behind concurrent readers of this same store.
 	SegmentDirectory time.Duration `json:"segment_directory_ns,omitempty"`
 	SegmentPayload   time.Duration `json:"segment_payload_ns,omitempty"`
+	// SourceWait and SourceRead are subsets of Sources. TailWait,
+	// TailRead and TailCheck are subsets of Relationships.
+	SourceWait time.Duration `json:"source_wait_ns,omitempty"`
+	SourceRead time.Duration `json:"source_read_ns,omitempty"`
+	TailState  string        `json:"tail_state,omitempty"`
+	TailWait   time.Duration `json:"tail_wait_ns,omitempty"`
+	TailRead   time.Duration `json:"tail_read_ns,omitempty"`
+	TailCheck  time.Duration `json:"tail_check_ns,omitempty"`
+	// Page construction runs after QueryWithOptions. ReportDigest is
+	// included in FirstPage and measures the full canonical report hash.
+	FirstPage    time.Duration `json:"first_page_ns,omitempty"`
+	ReportDigest time.Duration `json:"report_digest_ns,omitempty"`
 }
 
 // QueryWithOptions can explicitly bypass the packed task read model. The old
 // event index and full replay remain usable on every prepared database.
 func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt time.Time, options QueryOptions) (Snapshot, error) {
+	return s.queryWithOptions(ctx, task, at, knownAt, options, false)
+}
+
+// PageWithReuse opts into verified incremental row reuse and the fixed-schema
+// canonical report view. It never builds or consults a stored checkpoint.
+// Ordinary queries and Snapshot.FirstPage retain the original implementation.
+func (s *Store) PageWithReuse(ctx context.Context, task string, at, knownAt time.Time, options QueryOptions) (Page, error) {
+	if options.EventOnly {
+		return Page{}, fmt.Errorf("incremental reuse requires a packed query")
+	}
+	snapshot, err := s.queryWithOptions(ctx, task, at, knownAt, options, true)
+	if err != nil {
+		return Page{}, err
+	}
+	return snapshot.firstPage(options.Timing, true)
+}
+
+func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt time.Time, options QueryOptions, reuse bool) (Snapshot, error) {
 	compare := options.CompareFull
 	if knownAt.IsZero() {
 		knownAt = at
 	}
 	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
 	var result Snapshot
+	if options.Timing != nil {
+		*options.Timing = QueryTiming{}
+	}
 	err := s.db.View(func(tx *bolt.Tx) error {
 		start := time.Now()
 		generation := tx.Bucket(metaBucket).Sequence()
-		visible, err := s.visibleRuns(ctx, tx, generation, knownAt)
+		visible, err := s.visibleRuns(ctx, tx, generation, knownAt, options.Timing)
 		if err != nil {
 			return err
 		}
@@ -91,8 +125,9 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 		if !options.EventOnly {
 			key := relation('t', task)
 			candidate = s.taskBlock(ctx, tx, key, options.ReadSegments)
+			candidate.reuse = reuse
 			if len(candidate.raw) > 0 {
-				count, matched = candidate.selectBlock(ctx, tx, key, at, positions, selected)
+				count, matched = candidate.selectBlock(ctx, tx, key, at, visible, selected, options.Timing)
 				if matched {
 					path = candidate.method
 				}
@@ -112,10 +147,10 @@ func (s *Store) QueryWithOptions(ctx context.Context, task string, at, knownAt t
 		if err != nil {
 			return err
 		}
-		if options.Timing != nil {
-			*options.Timing = QueryTiming{Path: path, Sources: selectStart.Sub(start),
-				Relationships: ruleStart.Sub(selectStart), Evaluation: time.Since(ruleStart),
-				SegmentDirectory: candidate.directory, SegmentPayload: candidate.payload}
+		if timing := options.Timing; timing != nil {
+			timing.Path, timing.Sources = path, selectStart.Sub(start)
+			timing.Relationships, timing.Evaluation = ruleStart.Sub(selectStart), time.Since(ruleStart)
+			timing.SegmentDirectory, timing.SegmentPayload = candidate.directory, candidate.payload
 		}
 		if compare {
 			want, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, full)
@@ -153,11 +188,13 @@ type runSnapshot struct {
 	cutoff      [12]byte
 	batches     []ingest.Batch
 	positions   map[runKey]int
+	tailMu      sync.Mutex
+	tail        *tailSnapshot
 }
 
 // Maintenance can commit a different transaction without adding evidence.
 // Only reuse a directory from this transaction, generation and cutoff.
-func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time) (*runSnapshot, error) {
+func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time, timing *QueryTiming) (*runSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -170,15 +207,23 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	}
 	// Coalesce concurrent misses after a write. A reader with an older
 	// transaction cannot reuse a snapshot from another generation.
+	wait := time.Now()
 	s.visibleMu.Lock()
 	defer s.visibleMu.Unlock()
+	if timing != nil {
+		timing.SourceWait = time.Since(wait)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if cached := s.visible.Load(); current(cached) {
 		return cached, nil
 	}
+	start := time.Now()
 	visible, err := s.readVisibleRuns(ctx, tx, generation, cutoff)
+	if timing != nil {
+		timing.SourceRead = time.Since(start)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -357,6 +402,14 @@ type Page struct {
 // FirstPage returns at most fifty references in report order. The full report
 // remains available for independent replay and evidence inspection.
 func (s Snapshot) FirstPage() (Page, error) {
+	return s.firstPage(nil, false)
+}
+
+func (s Snapshot) firstPage(timing *QueryTiming, reuse bool) (Page, error) {
+	var start time.Time
+	if timing != nil {
+		start = time.Now()
+	}
 	r := s.Report
 	out := Page{Schema: firstPageSchema, Generation: s.Generation, RootTaskID: r.RootTaskID,
 		TenantID: r.TenantID, Region: r.Region, Scope: r.Scope,
@@ -380,7 +433,21 @@ func (s Snapshot) FirstPage() (Page, error) {
 			break
 		}
 	}
-	digest, err := evidence.HashValue(r)
+	var hashing time.Time
+	if timing != nil {
+		hashing = time.Now()
+	}
+	var digest string
+	var err error
+	if reuse {
+		digest, err = reportDigest(r)
+	} else {
+		digest, err = evidence.HashValue(r)
+	}
 	out.FullReportDigest = digest
+	if timing != nil {
+		timing.ReportDigest = time.Since(hashing)
+		timing.FirstPage = time.Since(start)
+	}
 	return out, err
 }
