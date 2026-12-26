@@ -28,6 +28,7 @@ type caseView struct {
 	Handoffs       []assignment    `json:"handoffs,omitempty"`
 	Assets         []assetLink     `json:"assets,omitempty"`
 	RefundSample   bool            `json:"refund_sample,omitempty"`
+	RefundFacts    *refundHandoff  `json:"refund_facts,omitempty"`
 	Comparisons    []refundSummary `json:"comparisons,omitempty"`
 }
 
@@ -60,6 +61,7 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		view.Actions = append(view.Actions, "upload")
 	}
 	if s.interactive && c.Kind == "behavior" {
+		view.RefundFacts = w.refundFacts(c, actor(req))
 		view.RefundSample = actor(req).can(verify) && hasRefundSample(c)
 		for _, row := range w.refunds[c.ID] {
 			view.Comparisons = append(view.Comparisons, row.summary)

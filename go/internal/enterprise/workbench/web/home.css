@@ -77,7 +77,8 @@
   display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 15px; align-items: center;
   padding: 14px 19px; border-top: 1px solid var(--line); overflow-wrap: anywhere;
 }
-.inbox-context { display: grid; gap: 4px; font-size: .91rem; }
+.inbox-context { display: grid; min-width: 0; gap: 4px; font-size: .91rem; overflow-wrap: anywhere; }
+.refund-notice bdi, .refund-current bdi { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inbox-context .case-link { font-size: 1rem; }
 .inbox-item .seen { color: var(--muted); display: flex; gap: 4px; font-size: .85rem; align-items: center; }
 .seen .action { font-size: .8rem; font-weight: 600; min-height: 35px; padding: 6px 10px; }

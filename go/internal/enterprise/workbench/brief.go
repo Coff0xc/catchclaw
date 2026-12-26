@@ -122,9 +122,9 @@ func (w snapshot) brief(id string) (caseBrief, bool) {
 	}
 	e := c.Events[0]
 	out := caseBrief{CaseID: id, Owner: briefRef(c.Owner)}
-	current := w.assignments[id]
+	current, active := w.currentHandoff(c)
 	dueZH, dueEN := "未设定", "not set"
-	if current.Round == c.Lifecycle.Round && (current.Status == "assigned" || current.Status == "acknowledged") {
+	if active {
 		out.Assignee = briefRef(current.Assignee)
 		if out.Assignee != "" && !current.Due.IsZero() {
 			dueZH, dueEN = briefTime(current.Due), briefTime(current.Due)
@@ -292,15 +292,12 @@ func (b *briefText) refund(w snapshot, c *Case, e Event, facts map[string]string
 	// Window and citation selection are omitted from the flat case facts.
 	// Keep only the root limit, dates and proof IDs at the same cutoffs.
 	var r verification.BehaviorReport
-	limit := "—"
+	money := refundAmounts{}
+	if e.refund != nil {
+		money = *e.refund
+	}
 	if json.Unmarshal(w.Artifacts[e.Artifact].Raw, &r) == nil && r.Schema == verification.BehaviorReportSchema &&
 		r.RootTaskID == c.Subject && scoped(r.TenantID, r.Region, r.Scope) == c.Scope && r.At.Equal(e.At) && r.KnownAt.Equal(e.KnownAt) {
-		if len(r.Authorizations) == 1 {
-			a := r.Authorizations[0]
-			if a.TaskID == c.Subject && a.Decision == "approved" && a.Currency != "" && a.Currency == r.Currency && a.LimitMinor != nil && *a.LimitMinor >= 0 {
-				limit = strconv.FormatInt(*a.LimitMinor, 10)
-			}
-		}
 		// Reserve space for each source even when a task has many retries.
 		first, last := map[string]string{}, map[string]string{}
 		for _, item := range r.Timeline {
@@ -328,9 +325,10 @@ func (b *briefText) refund(w snapshot, c *Case, e Event, facts map[string]string
 			b.cite(kind, last[kind])
 		}
 	}
-	unit := briefValue(facts["currency"])
-	b.add("审批额度 "+limit+" · 工具尝试 "+number("attempts")+" 次 · 账本交易 "+number("transactions")+" 笔 · 累计 "+number("gross_minor")+" · 历史超额 "+number("excess_minor")+"（"+unit+" 最小货币单位）。",
-		"Approved limit "+limit+" · Tool attempts "+number("attempts")+" · Ledger transactions "+number("transactions")+" · Gross "+number("gross_minor")+" · Historical excess "+number("excess_minor")+" ("+unit+" minor units).")
+	unit := briefValue(money.Currency)
+	limit, gross, net, excess := briefValue(money.Limit), briefValue(money.Gross), briefValue(money.Net), briefValue(money.Excess)
+	b.add("审批额度 "+limit+" · 工具尝试 "+number("attempts")+" 次 · 账本交易 "+number("transactions")+" 笔 · 累计 "+gross+" · 净额 "+net+" · 历史超额 "+excess+"（"+unit+" 最小货币单位）。",
+		"Approved limit "+limit+" · Tool attempts "+number("attempts")+" · Ledger transactions "+number("transactions")+" · Gross "+gross+" · Net "+net+" · Historical excess "+excess+" ("+unit+" minor units).")
 	b.add("预期按任务和委托链共享授权额度。请核对审批、撤权和累计金额，独立回读交易账本。", "Apply the approval limit across the delegated task. Reconcile approvals, revocations and total amounts against independent ledger readback.")
 	b.add("待复测正例为授权额度内仅生效一次，反例为超额、重复或撤权后不得再入账。", "Retest one authorized effect within the limit. Negative tests must prevent excess, duplicate or revoked payments.")
 }

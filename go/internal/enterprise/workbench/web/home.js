@@ -102,8 +102,8 @@ function noticeRows(o) {
   const cases = new Map(workspace.cases.map(c => [c.id,c]));
   return o.notices.map(n => {
     const c=cases.get(n.id), a=workspace.assignments?.[n.id];
-    const current=a && (!a.round || a.round===c.lifecycle?.round);
-    return {n,c,a,mine:current && a.assignee===workspace.actor.name,
+    const current=a && a.round===c.lifecycle?.round && ["assigned","acknowledged"].includes(a.status);
+    return {n,c,a:current?a:null,mine:current && a.assignee===workspace.actor.name,
       overdue:current && Date.parse(a.due_at)<=Date.now()};
   });
 }
@@ -185,7 +185,11 @@ function inboxRow({n,c,a,overdue},names,refresh) {
   const label=c.lifecycle.close_recommended ? copy("Confirm closure recommendation","确认关单建议") : names[n.reason];
   const owner=a ? [a.assignee,assignmentInfo(c,a)].join(" · ") : c.owner;
   info.append(title, make("span",[label,owner].filter(Boolean).join(" · "),overdue ? "late" : ""),
-    make("small",[strings[lang][c.kind],c.context,shortUTC(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+shortUTC(n.known_at) : null].filter(Boolean).join(" · ")));
+    make("small",[strings[lang][c.kind],c.context,time(c.at),n.known_at!==c.at ? copy("Known ","证据到达 ")+time(n.known_at) : null].filter(Boolean).join(" · ")));
+  if (n.refund_facts && permitted("original")) {
+    title.querySelector(".case-link").dir = "ltr";
+    info.append(refundNotice(n.refund_facts));
+  }
   const seen=make("div",undefined,"seen");
   row.append(info,seen);
   if (!n.unread) {

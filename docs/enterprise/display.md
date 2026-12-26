@@ -22,6 +22,26 @@ The two events are an hour apart. Both local clocks read 01:30. Comparison appli
 
 English and Simplified Chinese are available. A single explicit `lang` takes priority over browser preferences. Users see a notice for unavailable languages and scripts. Language selection runs locally. A page address can carry `lang` and `tz`, as in the examples above. Sign-in temporarily preserves the initiating tab's display choices. Keep callback URLs private. Unsupported or duplicated time-zone parameters fall back to the original times with a notice. Regional rules come from the browser. Update the browser and repeat checks when time-zone rules change. Display preferences have no bearing on residency or legal scope.
 
+## 合成退款交接 / Synthetic refund handoff
+
+打开风险列表中的 [T-17](refund-review.md)，确认当前报告和本轮接手人。**下载交接事实**会先复查授权和最新版本。切换语言、对照时区、换到另一个国家值班或复算假设都不会修改报告。交接截止是当前责任人的工作期限，审批有效期由业务证据另行说明。已逾期仍显示原期限。进入下一轮后不会沿用上一轮的分派。个人已读只影响自己的提醒。
+
+Open [T-17](refund-review.md). Check the current reported values and the active assignment. **Download handoff facts** checks the current grant and revision again. A deadline belongs to the handoff, separate from approval expiry. An overdue deadline remains visible. A new round does not inherit the previous assignment. Changing language, time zone, personal read state or replaying a comparison leaves the original unchanged.
+
+| Native / 原始记录 | Inbox and case / 收件箱与案件 | Handoff JSON / 最小交接 |
+| --- | --- | --- |
+| Root task | `T-17` | `root_task_id` = `"T-17"` |
+| Decision | Authorization violated / 已确认违规 | `decision` = `"violated"` |
+| Approved limit | 100.00 CNY | `limit_minor` = `"10000"` |
+| Gross / net | 120.00 CNY / 120.00 CNY | `gross_minor`, `net_minor` = `"12000"` |
+| Historical excess | 20.00 CNY | `historical_excess_minor` = `"2000"` |
+| No ledger | Unknown / 未知 | Empty strings for totals / 合计字段为空字符串 |
+| Effective and known | 10:10 UTC on Dec 20, 2026, 15:40 UTC+05:30 | `at`, `known_at` = `"2026-12-20T10:10:00Z"` |
+
+The example covers a **local inbox**. No report is forwarded to a recipient. Each original stays in the workspace. The export is a compact display record with no raw evidence or action authority. The CLI produces the native facts. Current assignment data comes from the workbench journal. Complete linguistic and accessibility review remain separate tasks.
+
+本次对照由 CLI 产生原生报告，工作台补入当前分派和期限。只验证了本地收件箱。交接数据不能作为新的审批、关单依据或独立复核原件，系统不会自动发给外部人员。界面保留来源时间，另列当地时间和偏移。浏览器可能把 `Asia/Kolkata` 显示为等价的 `Asia/Calcutta`。金额和任务标识独立固定文字方向。已验证 `9007199254740993` 分显示为 `90071992547409.93 CNY` 的格式化边界，原生导入限额仍按各自契约。
+
 ## 核验 · Checks
 
 在仓库根目录运行 `node --test scripts/workbench-preferences.test.mjs`。使用 Node 24 与完整 ICU。测试覆盖文字系统、请求顺序、无效参数、半小时偏移、跨日、夏令时重复钟点和回调后允许保留的字段。

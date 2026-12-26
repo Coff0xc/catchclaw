@@ -99,6 +99,7 @@ func behaviorRows(a Artifact, r verification.BehaviorReport) ([]entry, error) {
 		return nil, fmt.Errorf("unsupported behavior report mode %q", r.Mode)
 	}
 	e := eventFor(a, r.At, r.KnownAt, r.Decision)
+	e.refund = reportedAmounts(r)
 	e.Reasons = append(e.Reasons, r.ReasonCodes...)
 	e.fact("transactions", strconv.Itoa(r.TransactionCount))
 	e.fact("attempts", strconv.Itoa(r.AttemptCount))

@@ -60,3 +60,18 @@ go vet ./internal/enterprise/refundreview
 ### English quick reference
 
 The source bundle contains the original synthetic policy and seven in-memory exports for task T-17. The evaluator returns the #52 report unchanged. The table uses minor CNY units. A successful call cannot establish a settlement. Withholding the ledger leaves all monetary totals unknown. The paired revocation examples hold business time constant and advance only the knowledge cutoff. A reversal reduces net settlement while preserving historical excess. The examples perform no file publication, live collection or writeback.
+
+## 当前报告的交接 / Handoff of the current report
+
+在收件箱或当前案件查看同一组金额。打开「交接摘要」取得中英文文案，或选择「下载交接事实」保留最小机器字段。[逐字段对照](display.md)说明精度和缺证。只在当前报告无冲突且当前用户可读证据时提供该交接文件。普通查看者和已转派给他人的处置人无法导出。查看历史时不插入最新金额。改派或取证窗口更新后，请返回案件刷新再取文件。
+
+`GET /api/cases/{id}/refund/handoff/{revision}` returns `catchclaw.synthetic-refund-handoff/v1` for one current reported task. Read `revision` from `refund_facts` on the corresponding interactive case. It is an opaque version check. The route rechecks permissions, records a `brief` entry and returns 409 for a stale version. A viewer or an operator assigned elsewhere cannot use the link. Missing or conflicting prerequisites suppress the corresponding values or the whole handoff. A new comparison does not replace a reported finding.
+
+Run from the repository root with a local build and Node 24.
+
+```sh
+go -C go test -count=1 -run '^TestRefundHandoff' ./internal/enterprise/workbench
+node scripts/workbench-smoke.mjs --bin ./catchclaw-workbench --refund-only
+```
+
+Use the prior build to remove the view. The original manifest, native report, command output and durable audit action types are unchanged. Previously shared files cannot be recalled.

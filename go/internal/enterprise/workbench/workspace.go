@@ -89,6 +89,7 @@ type Event struct {
 	Artifact string      `json:"artifact"`
 	Filename string      `json:"filename"`
 	Review   *Review     `json:"review,omitempty"`
+	refund   *refundAmounts
 	signal   risk.Signal
 	prior    []risk.Signal
 }

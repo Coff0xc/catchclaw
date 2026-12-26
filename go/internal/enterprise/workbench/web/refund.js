@@ -26,6 +26,52 @@ function refundValue(n, currency) {
   return (n.startsWith("-") ? "−" : "") + digits.slice(0,-2) + "." + digits.slice(-2) + " CNY";
 }
 
+// Keep identifiers and decimal strings left-to-right even inside RTL content.
+// The handoff and the inbox both refer to this exact current report revision.
+function refundFact(key, value) {
+  const node = make("bdi", value);
+  node.dir = "ltr";
+  node.dataset.refund = key;
+  return node;
+}
+
+function refundFields(f) {
+  return [
+    ["limit_minor", copy("Approved limit", "审批额度")],
+    ["gross_minor", copy("Gross", "累计入账")],
+    ["net_minor", copy("Net", "净额")],
+    ["historical_excess_minor", copy("Historical excess", "历史超额")]
+  ].map(([key,label]) => [label,refundFact(key,refundValue(f[key],f.currency))]);
+}
+
+function refundNotice(f) {
+  const line = make("small",undefined,"refund-notice");
+  const fields = refundFields(f);
+  if (f.due_at) fields.push([copy("Due","截止"),refundFact("due_at",time(f.due_at))]);
+  fields.forEach(([label,amount],index) => {
+    if (index) line.append(" · ");
+    line.append(label+" ",amount);
+  });
+  return line;
+}
+
+function refundCurrent(f) {
+  const section = panel(copy("Reported refund", "报告中的退款"));
+  section.classList.add("refund-current");
+  const task = refundFact("root_task_id",f.root_task_id);
+  const pairs = [[copy("Root task","根任务"),task],...refundFields(f),
+    [strings[lang].at, refundFact("at",time(f.at))],
+    [strings[lang].known, refundFact("known_at",time(f.known_at))]];
+  if (f.due_at) pairs.push([copy("Due","截止"),refundFact("due_at",time(f.due_at))]);
+  const url = "/api/cases/"+f.case_id+"/refund/handoff/"+f.revision;
+  const save = link(copy("Download handoff facts","下载交接事实"),url,"action");
+  save.download = "refund-handoff.json";
+  section.append(attributes(pairs),make("p",copy(
+    "Only this task is included. Unknown amounts stay blank in the JSON. Check the recipient before sharing.",
+    "交接文件仅含本任务，金额未知时 JSON 留空。分享前请核对接收人。"),"muted"),save);
+  return section;
+}
+
 function refundPanel(c) {
   const path = "/api/cases/" + c.id + "/refund/";
   const section = make("section", undefined, "panel panel-inner verify refund-comparison");
