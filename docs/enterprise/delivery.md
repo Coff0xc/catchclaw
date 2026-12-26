@@ -1,10 +1,10 @@
-# 实施工作包与阶段门槛
+# W01–W30 原工作包与阶段门槛
 
 [计划首页](README.md) · [工程能力](capabilities.md) · [风险覆盖表](risks.md) · [全球企业要求](global-requirements.md) · [演示用例](crm-pilot.md)
 
-排期按具备 Go 内核、接入、平台与质量验证能力的并行小组估算，治理、隐私和业务负责人按阶段参与。W 是可独立追踪的工作包，不等同于一个 PR。一个包内部按契约与失败样例、最小实现、集成与运维分批提交。所有阶段以验收结果为准，不用日期替代门槛。
+**当前开工顺序见[风险工作台路线](README.md#roadmap)。** 原 W01–W13、W24 的业务核对和 W26 的历史查询已交付，W15 正在等待现场材料。暂缓项见[恢复条件](README.md#backlog)。下文保留原始时间估算、前置关系、能力和风险编号，供历史 Issue 与设计引用。
 
-**第一周可直接开工的 PR**
+**W01–W04 的原始拆分**
 
 1. `chore: restore the quality gate`。对照 [b6313cf 的 CI](https://github.com/Coff0xc/catchclaw/actions/runs/50974355456) 修复 7 条拼写、13 条 staticcheck、1 条 unused，保持行为不变。
 2. `test: distinguish imported and locally evaluated evidence`。在 [examples_test.go](../../go/pkg/catchclaw/acceptance/examples_test.go) 保留测试控制的直接加载路径，通过 CI 的 CLI 冒烟检查验证四例外部导入。CLI 预期与直接加载预期分开保存。见 [S0 断言](crm-pilot.md#s0)。
@@ -227,7 +227,9 @@ W11 与 W12 并行，随后 W13–W15。先交付本地草案和本地复测，�
 
 ### W15　独立复核与交付试点
 
-**主责**　质量　·　**前置**　[W13](#w13) [W14](#w14)　·　**落点**　verification/export、i18n、离线测试
+[#43](https://github.com/Coff0xc/catchclaw/issues/43) 已交付离线包与只读 CRM 工具。[现场验收](README.md#pilot)仍需获准来源、真实配对工时和 30 天随访。
+
+**原主责**　质量　·　**原前置**　[W13](#w13) [W14](#w14)　·　**落点**　verification/export、i18n、离线测试
 
 打包计划、最小披露证据、版本、时刻、必要收据与审阅说明。第二台机器独立重跑并对账，形成单租户安装手册。
 
@@ -363,7 +365,9 @@ W11 与 W12 并行，随后 W13–W15。先交付本地草案和本地复测，�
 
 ### W24　多 Agent、业务后果和可用性
 
-**主责**　核心　·　**前置**　[W19](#w19) [W20](#w20)　·　**落点**　inventory、exposure、verification
+[#52](https://github.com/Coff0xc/catchclaw/issues/52) 已交付操作、尝试和交易核对。见[行为分析](README.md#behavior)与[合成验收](roadmap-acceptance.md)。下列扩展按业务依赖和观测条件复评。
+
+**原主责**　核心　·　**原前置**　[W19](#w19) [W20](#w20)　·　**落点**　inventory、exposure、verification
 
 分别交付委托链身份与权限交集、业务幂等与审批预览、费用与步数预算、隔离故障演练。每一项独立开关与失败样例。
 
@@ -399,7 +403,9 @@ W26–W29 分别评估投入产出，W30 最后决定是否启用模型辅助。
 
 ### W26　策略归因与增量复核
 
-**主责**　核心　·　**前置**　[W17](#w17) [W23](#w23) [W25](#w25)　·　**落点**　acceptance、inventory/impact、verification/cache
+[#54](https://github.com/Coff0xc/catchclaw/issues/54) 已交付历史查询和全量对照。[#80](https://github.com/Coff0xc/catchclaw/issues/80) 继续跟踪退款流在新副本和不同存储上的尾延迟。见[查询与增量计算](README.md#index)。
+
+**原主责**　核心　·　**原前置**　[W17](#w17) [W23](#w23) [W25](#w25)　·　**落点**　acceptance、inventory/impact、verification/cache
 
 同一证据分别应用新旧策略。先输出差异，再以全量作为基准比对受影响集，最后小范围启用结果复用。
 
