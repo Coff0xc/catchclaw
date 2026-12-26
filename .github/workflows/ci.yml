@@ -158,6 +158,9 @@ jobs:
       - name: Exercise the local read-only review protocol
         run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeReviewMCP$' ./cmd/review-mcp
 
+      - name: Reconcile the local OCI review subject and evidence
+        run: go test -mod=readonly -count=1 -v -tags reviewintegration -run '^TestNativeOCIReview$' ./cmd/profile-review
+
       - name: Standalone enterprise workbench
         run: |
           set -euo pipefail
@@ -507,5 +510,10 @@ jobs:
       - name: actionlint
         run: |
           set -euo pipefail
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash)
-          ./actionlint -color
+          tool="$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXXXX")"
+          archive="$tool/actionlint.tar.gz"
+          curl -fsSL --connect-timeout 12 --max-time 60 --retry 3 --retry-max-time 90 \
+            -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          printf '%s  %s\n' '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757' "$archive" | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$tool" actionlint
+          "$tool/actionlint" -color

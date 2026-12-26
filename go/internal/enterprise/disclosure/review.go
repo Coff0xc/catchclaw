@@ -42,7 +42,7 @@ func permission(req Request, dir, operation string) (Grant, string) {
 	return g, g.Scope.validate(req.Now, dst)
 }
 
-func verified(ctx context.Context, req Request, s Scope, ref string) (files, string, string) {
+func verified(ctx context.Context, req Request, s Scope, ref string, supplied files) (files, string, string) {
 	var origin Origin
 	if !control(req.Origin, req.Dir, &origin) || origin.Schema != OriginSchema || origin.Tenant != s.Tenant ||
 		origin.Region != s.Region || origin.Purpose != s.Purpose || origin.Manifest != s.Manifest || origin.Policy != s.Policy {
@@ -63,7 +63,7 @@ func verified(ctx context.Context, req Request, s Scope, ref string) (files, str
 		!p.RevokedAt.IsZero() && s.ValidUntil.After(p.RevokedAt) {
 		return nil, "", "source_mismatch"
 	}
-	replay := profilereview.Check(ctx, profilereview.Request{Dir: req.Dir, Policy: policy, Plan: filepath.Join(operator, "plan.json"),
+	replay := supplied.replay(ctx, profilereview.Request{Dir: req.Dir, Policy: policy, Plan: filepath.Join(operator, "plan.json"),
 		Trust: filepath.Join(operator, "trust.pem"), Now: req.Now})
 	if ctx.Err() != nil {
 		return nil, "", "interrupted"
@@ -73,7 +73,7 @@ func verified(ctx context.Context, req Request, s Scope, ref string) (files, str
 	}
 	var output files
 	if s.Level == Original {
-		output, err = original(req.Dir, s)
+		output, err = supplied.original(req.Dir, s)
 	} else {
 		output, err = project(ref, replay)
 	}
@@ -89,6 +89,10 @@ func verified(ctx context.Context, req Request, s Scope, ref string) (files, str
 }
 
 func review(ctx context.Context, req Request, operation string) Result {
+	return reviewFrom(ctx, req, operation, nil)
+}
+
+func reviewFrom(ctx context.Context, req Request, operation string, load Loader) Result {
 	started := time.Now()
 	if (operation == "create") != (req.Out != "") {
 		return denied("usage")
@@ -110,19 +114,26 @@ func review(ctx context.Context, req Request, operation string) Result {
 	if err != nil {
 		return denied("invalid_scope")
 	}
+	var supplied files
+	if load != nil {
+		supplied, err = authorizedFiles(ctx, dir, grant, ref, load)
+		if err != nil {
+			return denied("copy_mismatch")
+		}
+	}
 	var payload files
 	var state string
 	if operation == "check" && scope.Level == Summary {
 		if req.Operator != "" || req.Origin != "" {
 			return denied("usage")
 		}
-		payload, err = readFiles(dir, []string{"summary.json"})
+		payload, err = supplied.read(dir, []string{"summary.json"})
 		if err != nil || !validSummary(ref, payload["summary.json"]) {
 			return denied("copy_mismatch")
 		}
 		state = "delivery_only"
 	} else {
-		payload, state, why = verified(ctx, req, scope, ref)
+		payload, state, why = verified(ctx, req, scope, ref, supplied)
 		if why != "" {
 			return denied(why)
 		}
