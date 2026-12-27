@@ -19,10 +19,11 @@ const runtimeProgram = "catchclaw-runtime"
 const connectorProgram = "catchclaw-runtime-connector"
 const qualityProgram = "catchclaw-quality"
 const supplyReviewProgram = "catchclaw-supply-review"
+const perimeterReviewProgram = "catchclaw-perimeter-review"
 
 // This fixed registry is deliberately separate from the general CLI. It
 // includes the supported local defensive tools, and never scans cmd/.
-var suitePrograms = []string{program, runtimeProgram, connectorProgram, qualityProgram, supplyReviewProgram}
+var suitePrograms = []string{program, runtimeProgram, connectorProgram, qualityProgram, supplyReviewProgram, perimeterReviewProgram}
 
 type suiteBinary struct {
 	Command string `json:"command"`
@@ -129,6 +130,7 @@ func suiteExamples(files bundle) error {
 		{"internal/enterprise/runtimeconnector/testdata/asset-catalog", "examples/asset-catalog", []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json", "ollama-policy.json", "ollama.json", "ollama-registration.json", "mcp-policy.json", "vscode-mcp.json", "vscode-mcp-registration.json", "copilot-mcp.json", "copilot-mcp-registration.json"}},
 		{"internal/enterprise/detectionquality/testdata", "examples/quality", []string{"corpus.json", "labels.json", "review-corpus.json", "review-labels.json"}},
 		{"internal/enterprise/supply/testdata/patch-review", "examples/supply-review", []string{"registration.json", "evidence.json"}},
+		{"internal/enterprise/perimeter/testdata/posture-review", "examples/perimeter-review", []string{"registration.json", "evidence.json"}},
 	} {
 		for _, name := range sample.names {
 			data, err := os.ReadFile(filepath.Join(sample.source, name))
@@ -238,7 +240,10 @@ func smokeSuite(t target, root string, checked bundle) error {
 	if err := smokeQuality(command); err != nil {
 		return err
 	}
-	return smokeSupplyReview(root, command)
+	if err := smokeSupplyReview(root, command); err != nil {
+		return err
+	}
+	return smokePerimeterReview(root, command)
 }
 
 func smokeQuality(command func(string, ...string) ([]byte, error)) error {

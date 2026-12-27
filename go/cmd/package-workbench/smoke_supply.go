@@ -59,22 +59,26 @@ func smokeSupplyReview(root string, command func(string, ...string) ([]byte, err
 			return fmt.Errorf("packaged supply review missing checkpoint evidence")
 		}
 	}
-	explicit, err := command(supplyReviewProgram, "--registration", registrationPath, "--evidence", evidencePath)
-	var embeddedReport, explicitReport map[string]json.RawMessage
-	if err != nil || json.Unmarshal(demo, &embeddedReport) != nil || json.Unmarshal(explicit, &explicitReport) != nil {
-		return fmt.Errorf("packaged explicit supply review failed")
-	}
-	// Each actual review binds its own authorization check instant.
-	delete(embeddedReport, "authorization_checked_at")
-	delete(explicitReport, "authorization_checked_at")
-	if !reflect.DeepEqual(embeddedReport, explicitReport) {
-		return fmt.Errorf("packaged independent supply review fixtures disagree")
-	}
 	page, err := command(supplyReviewProgram, "--demo", "--format", "html")
 	if err != nil || !bytes.Contains(page, []byte("Supply patch review")) || !bytes.Contains(page, []byte("synthetic-patch-1-2-4")) ||
 		!bytes.Contains(page, []byte("Affected version recurred")) || !bytes.Contains(page, []byte("Content-Security-Policy")) ||
 		bytes.Contains(page, []byte("<script")) || bytes.Contains(page, []byte("<form")) {
 		return fmt.Errorf("packaged supply HTML review did not render expected evidence")
+	}
+	return smokeReviewInputs(root, command, supplyReviewProgram, registrationPath, evidencePath, demo)
+}
+
+func smokeReviewInputs(root string, command func(string, ...string) ([]byte, error), program, registrationPath, evidencePath string, demo []byte) error {
+	explicit, err := command(program, "--registration", registrationPath, "--evidence", evidencePath)
+	var embeddedReport, explicitReport map[string]json.RawMessage
+	if err != nil || json.Unmarshal(demo, &embeddedReport) != nil || json.Unmarshal(explicit, &explicitReport) != nil {
+		return fmt.Errorf("packaged explicit %s review failed", program)
+	}
+	// Each actual review binds its own authorization check instant.
+	delete(embeddedReport, "authorization_checked_at")
+	delete(explicitReport, "authorization_checked_at")
+	if !reflect.DeepEqual(embeddedReport, explicitReport) {
+		return fmt.Errorf("packaged independent %s review fixtures disagree", program)
 	}
 	registration, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(registrationPath)))
 	var denied map[string]json.RawMessage
@@ -83,13 +87,14 @@ func smokeSupplyReview(root string, command func(string, ...string) ([]byte, err
 	}
 	denied["revoked"] = json.RawMessage("true")
 	data, err := json.Marshal(denied)
-	if err != nil || os.WriteFile(filepath.Join(root, "revoked-supply-registration.json"), data, 0o600) != nil {
+	revokedPath := "revoked-" + program + "-registration.json"
+	if err != nil || os.WriteFile(filepath.Join(root, revokedPath), data, 0o600) != nil {
 		return fmt.Errorf("could not prepare package authorization-negative fixture")
 	}
-	output, err := command(supplyReviewProgram, "--registration", "revoked-supply-registration.json", "--evidence", evidencePath)
+	output, err := command(program, "--registration", revokedPath, "--evidence", evidencePath)
 	exit, ok := err.(*exec.ExitError)
 	if !ok || exit.ExitCode() != 1 || len(output) != 0 {
-		return fmt.Errorf("packaged supply review accepted revoked registration")
+		return fmt.Errorf("packaged %s review accepted revoked registration", program)
 	}
 	return nil
 }

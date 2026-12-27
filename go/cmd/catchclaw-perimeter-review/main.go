@@ -28,12 +28,16 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	demo := flags.Bool("demo", false, "run the embedded synthetic posture review")
 	registrationPath := flags.String("registration", "", "local approved perimeter review registration JSON")
 	evidencePath := flags.String("evidence", "", "local asset, gateway and independent observation evidence JSON")
+	format := flags.String("format", "json", "report format: json or html")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *demo && (*registrationPath != "" || *evidencePath != "") ||
 		!*demo && (*registrationPath == "" || *evidencePath == "") {
 		return errors.New("choose --demo or --registration FILE --evidence FILE")
+	}
+	if *format != "json" && *format != "html" {
+		return errors.New("choose --format json or --format html")
 	}
 	registration, evidence := perimeter.PostureReviewSample()
 	now := clock().UTC()
@@ -54,6 +58,9 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	report, err := perimeter.EvaluatePostureReview(registration, evidence, now)
 	if err != nil {
 		return err
+	}
+	if *format == "html" {
+		return renderHTML(output, report)
 	}
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")

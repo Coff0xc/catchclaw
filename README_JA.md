@@ -10,6 +10,10 @@ MCP サービスのアクセス権を修正した 10 分後、ゲートウェイ
 
 [セキュリティスイートの導入](docs/enterprise/suite-release.md) · [認可されたローカル作業環境](docs/enterprise/field-workspace.md) · [継続的な OTLP 取り込み](docs/enterprise/runtime-spool.md) · [製品の受入基準](docs/enterprise/production-readiness.md)
 
+[ランタイム作業画面](docs/enterprise/runtime-workbench.md)で、認可された AI 資産の一覧、根拠情報、複数プラットフォームにわたる動作を確認できます。承認済みの[インフラ](docs/enterprise/local-asset-catalogs.md)、[モデル](docs/enterprise/local-model-catalog.md)、[MCP 構成](docs/enterprise/local-mcp-catalog.md)のエクスポートを取り込めます。[ローカルのパッチ確認](docs/enterprise/supply-patch-review.md)は独立して取得した稼働バージョンと提供元の情報を照合します。[検証記録](docs/enterprise/ai-security-platform-iteration-acceptance.md)に確認済みの範囲を記載しています。
+
+[AI API と MCP の外部公開状態の確認](docs/enterprise/perimeter-posture-review.md)では、承認済みの資産情報、ゲートウェイ構成、既存の独立した外部観測を照合し、公開範囲、認証、復旧の観測結果を確認します。
+
 ## 起動する
 
 ZIP 名は `catchclaw-workbench-` で始まり、OS 名が `windows`、`darwin`（macOS）、`linux` のいずれかで続きます。64 ビットの Intel または AMD 製 CPU なら `amd64`、Apple シリコン搭載 Mac などの ARM64 端末なら `arm64` を選びます。

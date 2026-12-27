@@ -17,7 +17,7 @@ RUN go run -mod=readonly ./cmd/package-workbench suite --target "${TARGETOS}-${T
     && mv catchclaw-suite-*/ /suite \
     && cd /suite \
     && sha256sum -c SHA256SUMS \
-    && chmod 755 catchclaw-runtime catchclaw-runtime-connector catchclaw-workbench catchclaw-quality catchclaw-supply-review
+    && chmod 755 catchclaw-runtime catchclaw-runtime-connector catchclaw-workbench catchclaw-quality catchclaw-supply-review catchclaw-perimeter-review
 
 FROM scratch
 LABEL org.opencontainers.image.source="https://github.com/Coff0xc/catchclaw"

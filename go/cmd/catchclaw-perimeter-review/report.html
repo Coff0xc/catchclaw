@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>CatchClaw | Local perimeter posture review / 本机入口姿态复核</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #17252e; background: #f3f6f6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1380px; margin: auto; padding: 28px; }
+    h1 { font-size: clamp(24px, 4vw, 38px); line-height: 1.15; margin: 0 0 12px; color: #143b3c; }
+    h2 { font-size: 22px; margin: 0 0 14px; }
+    h3 { font-size: 17px; margin: 17px 0 8px; }
+    .card { background: #fff; border: 1px solid #cfdddd; border-radius: 12px; padding: 20px; margin: 0 0 20px; }
+    p { line-height: 1.55; margin: 8px 0; }
+    .muted { color: #415862; }
+    .scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+    .scope div, .counts li { border: 1px solid #dbe6e5; border-radius: 8px; padding: 10px 12px; background: #f6fafa; }
+    dt { font-size: 12px; font-weight: 650; color: #415862; margin: 0 0 4px; }
+    dd { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+    .counts { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .counts li { min-width: 112px; font-size: 13px; }
+    .counts strong { display: block; font-size: 23px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.45; }
+    th, td { text-align: left; border-bottom: 1px solid #dbe6e5; vertical-align: top; padding: 10px; overflow-wrap: anywhere; }
+    th { background: #e9f2f1; font-weight: 650; color: #1c403e; }
+    .findings { min-width: 860px; }
+    .findings td:nth-child(1) { min-width: 190px; }
+    .findings td:nth-child(2), .findings td:nth-child(3) { min-width: 130px; }
+    .findings td:nth-child(4) { min-width: 210px; }
+    .findings td:nth-child(5) { min-width: 220px; }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .status { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 650; background: #e4e9eb; color: #23363d; margin-bottom: 4px; }
+    .confirmed_risk { background: #ffe2df; color: #7f2019; }
+    .expected { background: #d9efdf; color: #245a32; }
+    .needs_evidence { background: #fff0cf; color: #6e4a0f; }
+    .tag { display: inline-block; font-weight: 650; margin: 3px 0; color: #143b3c; }
+    details { margin-top: 5px; }
+    summary { color: #174e50; cursor: pointer; font-weight: 650; }
+    ul.proofs, ul.reasons { margin: 8px 0; padding-left: 16px; }
+    .proofs li, .reasons li { margin-bottom: 9px; }
+    @media (max-width: 660px) { main { padding: 12px; } .card { padding: 14px; } }
+    @media print { :root { background: #fff; } main { padding: 0; } .card { break-inside: avoid; } .findings { min-width: 0; font-size: 10px; } th, td { padding: 5px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header class="card">
+    <h1>Local perimeter posture review <span lang="zh-Hans">/ 本机入口姿态复核</span></h1>
+    <p class="muted">Previously supplied, authorized evidence / 已提供的受权证据</p>
+    <dl class="scope">
+      <div><dt>Tenant / 租户</dt><dd>{{.TenantID}}</dd></div>
+      <div><dt>Region / 地域</dt><dd>{{.Region}}</dd></div>
+      <div><dt>Environment / 环境</dt><dd>{{.Scope.Environment}}</dd></div>
+      <div><dt>Connector / 接入范围</dt><dd>{{.Scope.Connector}}</dd></div>
+      <div><dt>Data class / 数据类别</dt><dd>{{.DataClass}}</dd></div>
+      <div><dt>Authorization checked / 授权核对时间</dt><dd>{{stamp .ReviewedAt}}</dd></div>
+      <div><dt>Authorization ref / 授权引用</dt><dd>{{.AuthorizationRef}}</dd></div>
+      <div><dt>Snapshot age limit (seconds) / 快照最大年龄（秒）</dt><dd>{{.MaxAgeSeconds}}</dd></div>
+    </dl>
+    <details>
+      <summary>Report identity / 报告身份</summary>
+      <dl>
+        <dt>Schema / 格式</dt><dd><code>{{.Schema}}</code></dd>
+        <dt>Registration digest / 登记摘要</dt><dd><code>{{.RegistrationDigest}}</code></dd>
+        <dt>Evidence digest / 证据摘要</dt><dd><code>{{.EvidenceDigest}}</code></dd>
+      </dl>
+    </details>
+  </header>
+  {{if .RejectedCaptures}}
+  <section class="card">
+    <h2>Rejected captures / 被拒捕获</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Source / 来源</th><th>Receipt time / 接收时点</th><th>Reason / 拒绝理由</th></tr></thead>
+        <tbody>{{range .RejectedCaptures}}
+          <tr><td>{{.SourceID}}</td><td>{{stamp .ReceivedAt}}</td><td><code>{{.Reason}}</code></td></tr>
+        {{end}}</tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+  {{range .Checkpoints}}
+  {{$count := counts .}}
+  <section class="card">
+    <h2>Effective cutoff / 有效截止 <span class="muted">{{stamp .At}}</span></h2>
+    <p class="muted">Knowledge cutoff / 已知截止 {{stamp .KnownAt}}</p>
+    <ul class="counts">
+      <li><strong>{{if .InventoryEndpoints}}{{.InventoryEndpoints}}{{else}}Unknown / 未知{{end}}</strong>Inventory endpoints / 清单入口</li>
+      <li><strong>{{$count.Total}}</strong>Judgments / 判断行</li>
+      <li><strong>{{$count.Risks}}</strong>Confirmed risk / 确认风险</li>
+      <li><strong>{{$count.Expected}}</strong>Expected / 符合预期</li>
+      <li><strong>{{$count.Pending}}</strong>Needs evidence / 待补证</li>
+      <li><strong>{{$count.Restored}}</strong>Observed restored / 观察到恢复</li>
+      <li><strong>{{$count.Recurred}}</strong>Recurrences / 复发</li>
+    </ul>
+    <h3>Independent source coverage / 独立来源覆盖</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Role / 角色</th><th>Source / 来源</th><th>Authority / 主体</th><th>Coverage state / 覆盖状态</th><th>Source receipt / 来源回执</th></tr></thead>
+        <tbody>{{range .Coverage}}
+          <tr><td>{{.Role}}</td><td>{{if .SourceID}}{{.SourceID}}{{else}}—{{end}}</td><td>{{if .AuthorityRef}}{{.AuthorityRef}}{{else}}—{{end}}</td><td><code>{{.State}}</code></td><td>{{if .SourceRun}}<code>{{.SourceRun}}</code>{{else}}—{{end}}</td></tr>
+        {{end}}</tbody>
+      </table>
+    </div>
+    {{if .Receipts}}
+    <details>
+      <summary>Received export evidence / 接收导出证据</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Source / 来源</th><th>Received / 接收时间</th><th>Run / 回执</th><th>Input digest / 输入摘要</th></tr></thead>
+        <tbody>{{range .Receipts}}
+          <tr><td>{{.SourceID}}</td><td>{{stamp .ReceivedAt}}</td><td><code>{{.SourceRun}}</code></td><td><code>{{.InputDigest}}</code></td></tr>
+        {{end}}</tbody>
+      </table></div>
+    </details>
+    {{end}}
+    <h3>Ingress posture / 入口姿态</h3>
+    {{if .Findings}}
+    <div class="scroll">
+      <table class="findings">
+        <thead><tr><th>Registered endpoint / 登记入口</th><th>Gateway readback / 网关配置回读</th><th>External observation / 独立外部观察</th><th>Risk and reasons / 风险及理由</th><th>Evidence / 观测证据</th></tr></thead>
+        <tbody>{{range .Findings}}
+          <tr>
+            <td>
+              <strong>{{.EndpointID}}</strong>
+              {{if .Asset}}
+              <br>Protocol / 协议 {{.Asset.Protocol}}
+              <br>Deployment / 部署 {{.Asset.DeploymentID}}
+              <br>Asset / 资产 {{.Asset.AssetRef}}
+              <br>Owner / 负责人 {{.Asset.OwnerRef}}
+              <br>Binding / 绑定 {{.Asset.BindingID}}
+              <br>Route / 路由 {{.Asset.RouteRef}}
+              <br>Expected visibility / 预期可见性 <strong>{{.Asset.ExpectedVisibility}}</strong>
+              {{else}}<br>Missing asset evidence / 缺少资产证据{{end}}
+              {{if .FindingID}}<details><summary>Finding ID / 风险引用</summary><code>{{.FindingID}}</code></details>{{end}}
+            </td>
+            <td>
+              {{if .Gateway}}
+              Revision / 修订 <code>{{.Gateway.EffectiveRevision}}</code>
+              <br>Visibility / 可见性 <strong>{{.Gateway.Visibility}}</strong>
+              <br>Authentication / 鉴权 <strong>{{.Gateway.Authentication}}</strong>
+              {{else}}Unknown / 缺少对应网关回读{{end}}
+            </td>
+            <td>
+              {{if .External}}
+              Visibility / 可见性 <strong>{{.External.Visibility}}</strong>
+              <br>Authentication / 鉴权 <strong>{{.External.Authentication}}</strong>
+              {{else}}Unknown / 缺少对应外部观察{{end}}
+            </td>
+            <td>
+              <span class="status {{.Decision}}">{{decision .Decision}}</span>
+              {{if .ObservedRestored}}<br><span class="tag">Observed restored posture / 已观察到入口姿态恢复</span>{{end}}
+              {{if .Recurred}}<br><span class="status confirmed_risk">Confirmed risk recurred / 确认风险复发</span>{{end}}
+              {{if .Reasons}}<ul class="reasons">{{range .Reasons}}<li>{{reason .}}<br><code>{{.}}</code></li>{{end}}</ul>{{end}}
+            </td>
+            <td>
+              {{if .Evidence}}<details open>
+                <summary>Independent citations / 独立证据引用</summary>
+                <ul class="proofs">{{range .Evidence}}<li><strong>{{.Role}}</strong> {{stamp .ObservedAt}}<br>
+                  Revision / 修订 <code>{{.Revision}}</code><br>Observation / 观测 <code>{{.Observation}}</code><br>
+                  Run / 回执 <code>{{.SourceRun}}</code></li>{{end}}</ul>
+              </details>{{else}}No matching evidence / 缺少对应证据{{end}}
+            </td>
+          </tr>
+        {{end}}</tbody>
+      </table>
+    </div>
+    {{else}}<p>No inventory-derived endpoint judgment at this cutoff. Inspect source coverage. / 本时点没有可由清单建立的入口判断，请核对来源覆盖。</p>{{end}}
+  </section>
+  {{end}}
+  <footer class="card">
+    <p>This report reconciles supplied local evidence and previously recorded independent observations. Authorization, actual source provenance, network coverage and independent business verification require separate acceptance.</p>
+    <p lang="zh-Hans">本机报告核对已提供的授权材料及独立历史外部观察。实际授权、来源真实性、网络覆盖及独立业务复核须另行验收。</p>
+  </footer>
+</main>
+</body>
+</html>

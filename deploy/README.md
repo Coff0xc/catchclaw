@@ -1,6 +1,6 @@
 # CatchClaw on Linux with Docker
 
-The container builds the same defensive suite for Linux as the release packager. It contains the workbench, durable runtime, export connector, detection-quality command, supply patch-review command, dependency notices and checked package manifest. The default process is the runtime, as an unprivileged user, with a numeric loopback listener.
+The container builds the same defensive suite for Linux as the release packager. It contains the workbench, durable runtime, export connector, detection-quality command, supply patch-review and ingress posture-review commands, dependency notices and checked package manifest. The default process is the runtime, as an unprivileged user, with a numeric loopback listener.
 
 Build from a clean trusted source checkout. The base image supplies the Go toolchain and is pulled during the build. The final image has only the suite files and a working directory.
 
@@ -16,7 +16,7 @@ docker run --rm --network none --read-only --tmpfs /tmp:rw,mode=1777 \
   catchclaw-suite:local --exercise-demo /tmp/exercise
 ```
 
-Execute the two embedded synthetic detection-quality exercises inside the same image. They need neither network access, mounts, credentials nor a running service. Their JSON reports describe limited synthetic-quality evidence. The packaged supply review also supports a synthetic offline patch review under the same network and privilege restrictions.
+Execute the two embedded synthetic detection-quality exercises inside the same image. They need neither network access, mounts, credentials nor a running service. Their JSON reports describe limited synthetic-quality evidence. The packaged supply and perimeter reviews support synthetic offline patch and posture reviews under the same network and privilege restrictions.
 
 ```sh
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \

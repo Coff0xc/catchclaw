@@ -10,6 +10,10 @@ Der separate [Laufzeitdienst](docs/enterprise/runtime-service.md#english) empfä
 
 [Installation der Sicherheits-Suite](docs/enterprise/suite-release.md) · [Autorisierter lokaler Arbeitsbereich](docs/enterprise/field-workspace.md) · [Kontinuierlicher OTLP-Import](docs/enterprise/runtime-spool.md) · [Produktabnahme](docs/enterprise/production-readiness.md)
 
+Im [Laufzeit-Arbeitsbereich](docs/enterprise/runtime-workbench.md) lassen sich autorisierte KI-Ressourcen erfassen, zugehörige Nachweise prüfen und plattformübergreifende Aktivitäten untersuchen. Genehmigte [Infrastruktur-](docs/enterprise/local-asset-catalogs.md), [Modell-](docs/enterprise/local-model-catalog.md) und [MCP-Konfigurationsexporte](docs/enterprise/local-mcp-catalog.md) können eingelesen werden. Die [lokale Patch-Prüfung](docs/enterprise/supply-patch-review.md) gleicht unabhängig erfasste Versionen mit Herstellerangaben ab. Der [Abnahmebericht](docs/enterprise/ai-security-platform-iteration-acceptance.md) dokumentiert den geprüften Umfang.
+
+Die [Prüfung externer KI-Zugänge](docs/enterprise/perimeter-posture-review.md) gleicht genehmigte Bestands- und Gateway-Daten mit vorhandenen unabhängigen Beobachtungen ab, um Exposition, Authentifizierung und beobachtete Wiederherstellung zu beurteilen.
+
 ## Arbeitsbereich starten
 
 Die ZIP-Dateien beginnen mit `catchclaw-workbench-`. Darauf folgen `windows`, `darwin` (macOS) oder `linux` und die Prozessorarchitektur. Wählen Sie `amd64` für 64-Bit-Prozessoren von Intel oder AMD und `arm64` für ARM64-Geräte, etwa Macs mit Apple-Chip.
