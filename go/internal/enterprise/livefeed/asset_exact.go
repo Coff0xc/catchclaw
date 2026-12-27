@@ -73,7 +73,7 @@ func (i assetIndex) readExact(ctx context.Context, policy ingest.Policy, referen
 		if versions == nil || string(row.Get(assetSource)) != ref.SourceID {
 			return errCorrupt
 		}
-		asset, rowBytes, complete, err := versionAt(ctx, versions, id, ref.SourceID, page, &budget)
+		asset, rowBytes, complete, err := versionAt(ctx, versions, id, ref.SourceID, policy, page, &budget)
 		if err != nil {
 			return err
 		}
@@ -85,7 +85,7 @@ func (i assetIndex) readExact(ctx context.Context, policy ingest.Policy, referen
 		if asset.AssetID == "" {
 			continue
 		}
-		if asset.NativeID != ref.NativeID || asset.TenantID != policy.TenantID || asset.Region != policy.Region {
+		if asset.NativeID != ref.NativeID {
 			return errCorrupt
 		}
 		page.Assets = append(page.Assets, asset)

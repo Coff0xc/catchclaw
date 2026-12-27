@@ -206,7 +206,7 @@ func TestAssetIndexBitemporalRecoveryAndSourceIsolation(t *testing.T) {
 		a := all[0]
 		history := index.bucket.Bucket(assetRows).Bucket([]byte(a.SourceID)).Bucket([]byte(a.AssetID)).Bucket(assetVersions)
 		budget := 0
-		got, _, known, err := versionAt(t.Context(), history, a.AssetID, a.SourceID, &ready, &budget)
+		got, _, known, err := versionAt(t.Context(), history, a.AssetID, a.SourceID, c.Policy, &ready, &budget)
 		if err != nil || known || got.AssetID != "" {
 			t.Fatal("exhausted historical search returned an asset", err)
 		}
