@@ -20,6 +20,12 @@ go -C go build -mod=readonly -o ../dist/catchclaw-perimeter-review ./cmd/catchcl
 
 Windows 输出文件名可加 .exe。内置演练使用合成资料，登记到期时间是 2031-01-01 UTC。真实本机核对必须提供两份各自获批准的 JSON。程序先验证当前登记再打开证据文件，然后逐路验证授权后归一化已提供材料。JSON 报告写到标准输出；有效报告（包括已确认风险和待补证）以 0 退出，非法输入或整体授权无效返回非零。使用 --help 查看参数。
 
+如需同一份本机核对的双语可读报告，可将 HTML 标准输出保存在获准目录后在浏览器打开。报告逐点展示清单覆盖、入口、网关配置回读、独立外部观察、风险及理由、原始回执和观察到的恢复及复发。报告是自包含、自动转义的只读 HTML 文件，无外链或脚本。
+
+```sh
+go -C go run -mod=readonly ./cmd/catchclaw-perimeter-review --demo --format html > perimeter-posture-review.html
+```
+
 ### 明确登记与独立来源
 
 登记格式为 catchclaw.perimeter-review-registration/v1，沿用与[供应链核对](supply-patch-review.md)相同的局部授权/证据时钟契约。明确租户、地域、环境、连接器、数据类别、运营方身份、审批引用、有效期和显式撤权状态。每路来源具备单独主体、审批引用、授权有效期、撤权标志和精确范围。
@@ -64,6 +70,8 @@ Windows 输出文件名可加 .exe。内置演练使用合成资料，登记到�
 The local perimeter-review command evaluates three previously provided, operator-authorized materials: registered ingress assets and expected visibility, effective gateway policy, and independent external observations. It uses the same perimeter assessment logic as the older synthetic discovery path, with a distinct scoped read-only registration and the shared local capture/receipt/checkpoint infrastructure. It neither accesses an endpoint nor obtains external records. It accepts opaque registered endpoint/binding/route IDs, not URLs, credentials, request payloads or probing parameters.
 
 Use the build and invocation commands above. The embedded exercise is synthetic and its registration expires at 00:00 UTC on 2031-01-01. The operator provides current authorization before the evidence file is opened, and each source grant is checked before a capture is normalized. Existing field and synthetic intake boundaries are separate; the dedicated perimeter posture route admits only the three formats in the table and excludes business canaries.
+
+Choose `--format html` to save the same review as a self-contained bilingual local report containing every effective and knowledge cutoff, registered inventory coverage, gateway and outside observation, risk reasons, evidence receipts, observed restoration and recurrence. It uses automatically escaped HTML with embedded static styles and no scripts or external content. JSON is the default format for machine consumers.
 
 Keep the tenant, region, scope, producer authority, approved evidence and separate receipt time under operator control. Producer identities and operator identity must be independent. Source identities and approval refs in a document are local assertions subject to independent organizational verification. Effective/knowledge cutoffs are ordered, authorized and no later than the current evaluation clock. A rejected capture, source revocation, expired grant, incomplete or stale snapshot, incompatible binding, ambiguous receipt or missing observation prevents definitive review for that source path. Unknown inventory coverage is null, never interpreted as zero assets or safety.
 
