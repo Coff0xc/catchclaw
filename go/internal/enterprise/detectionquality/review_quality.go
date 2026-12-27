@@ -9,6 +9,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/buildinfo"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetreview"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -16,8 +17,12 @@ type ReviewAssetResult struct {
 	SubmissionID  string              `json:"submission_id"`
 	NativeID      string              `json:"native_id"`
 	AssetID       string              `json:"asset_id,omitempty"`
+	SourceID      string              `json:"source_id,omitempty"`
+	Scope         *ingest.Scope       `json:"scope,omitempty"`
+	SourceRunID   string              `json:"source_run_id,omitempty"`
 	ObservationID string              `json:"observation_id,omitempty"`
 	ObservedAt    time.Time           `json:"observed_at,omitzero"`
+	ReceivedAt    time.Time           `json:"received_at,omitzero"`
 	Expected      []ReviewExpectation `json:"expected_items"`
 	Actual        []assetreview.Item  `json:"actual_items"`
 	Missing       bool                `json:"missing"`
@@ -103,6 +108,10 @@ func EvaluateReview(corpusData, labelsData []byte, thresholds Thresholds) (Revie
 	}
 	predicted := make(map[assetKey]ReviewAssetResult)
 	received := make(map[string]bool)
+	registered := make(map[string]ingest.Scope, len(policy.Sources))
+	for _, source := range policy.Sources {
+		registered[source.ID] = source.Scope
+	}
 	identityByFinding := map[string]string{}
 	findingByIdentity := map[string]string{}
 	for _, s := range c.Submissions {
@@ -121,8 +130,9 @@ func EvaluateReview(corpusData, labelsData []byte, thresholds Thresholds) (Revie
 				r.Failures = append(r.Failures, "duplicate_asset_prediction")
 				continue
 			}
-			if asset.SourceID != s.SourceID || asset.TenantID != policy.TenantID || asset.Region != policy.Region ||
-				!evidence.IsHash(asset.AssetID) || !evidence.IsHash(asset.ObservationID) {
+			if asset.SourceID != s.SourceID || asset.Scope != registered[s.SourceID] ||
+				asset.TenantID != policy.TenantID || asset.Region != policy.Region ||
+				!evidence.IsHash(asset.AssetID) || !validAssetEvidence(asset, c.AsOf) {
 				r.Failures = append(r.Failures, "invalid_asset_lineage")
 			}
 			items := assetreview.Evaluate([]assetgraph.Asset{asset})
@@ -139,7 +149,8 @@ func EvaluateReview(corpusData, labelsData []byte, thresholds Thresholds) (Revie
 				identityByFinding[item.ID], findingByIdentity[identity] = identity, item.ID
 			}
 			predicted[key] = ReviewAssetResult{SubmissionID: s.ID, NativeID: asset.NativeID, AssetID: asset.AssetID,
-				ObservationID: asset.ObservationID, ObservedAt: asset.ObservedAt, Actual: items}
+				SourceID: asset.SourceID, Scope: &asset.Scope, SourceRunID: asset.SourceRunID,
+				ObservationID: asset.ObservationID, ObservedAt: asset.ObservedAt, ReceivedAt: asset.ReceivedAt, Actual: items}
 		}
 	}
 	for _, label := range l.Assets {

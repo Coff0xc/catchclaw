@@ -35,6 +35,19 @@ func TestReviewBenchmarkActualRulesAndRecurrence(t *testing.T) {
 	if len(r.Transitions) != 1 || !r.Transitions[0].StableID || !r.Transitions[0].Repaired || !r.Transitions[0].NewEvidence {
 		t.Fatal("repair/recurrence contract failed", r.Transitions)
 	}
+	assets := normalizedAssets(t, corpus)
+	if len(assets) != len(r.Assets) {
+		t.Fatal("report does not cite every normalized asset")
+	}
+	for _, a := range r.Assets {
+		want, exists := assets[assetKey{a.SubmissionID, a.NativeID}]
+		if !exists || a.AssetID != want.AssetID || a.SourceID != want.SourceID || a.Scope == nil || *a.Scope != want.Scope ||
+			a.SourceRunID != want.SourceRunID || a.ObservationID != want.ObservationID ||
+			!evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
+			!a.ObservedAt.Equal(want.ObservedAt) || !a.ObservedAt.Before(a.ReceivedAt) || !a.ReceivedAt.Equal(r.AsOf) {
+			t.Fatal("report did not preserve observation evidence", a)
+		}
+	}
 	first, err := json.Marshal(r)
 	if err != nil {
 		t.Fatal(err)
