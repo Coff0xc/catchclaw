@@ -316,6 +316,9 @@ func (s *Store) commitCheckpoint(ctx context.Context, q *review, m *manifest, c 
 		if err := index.Put("state", "v1", c); err != nil {
 			return err
 		}
+		if err := markAssetIndexWrite(tx); err != nil {
+			return err
+		}
 		return s.verifyReview(ctx, q, m)
 	})
 	if errors.Is(err, errUnchanged) {
@@ -331,7 +334,7 @@ func (s *Store) commitCheckpoint(ctx context.Context, q *review, m *manifest, c 
 
 func reviewSource(src ingest.Source) bool {
 	// Tool spans and business outcomes belong to the separate correlation view.
-	return src.Schema != ingest.ToolCallsSchema && src.Schema != ingest.BusinessSchema
+	return src.Schema != ingest.ToolCallsSchema && src.Schema != ingest.BusinessSchema && src.Schema != ingest.AssetInventorySchema
 }
 
 func (s *Store) verifyReview(ctx context.Context, q *review, m *manifest) error {
