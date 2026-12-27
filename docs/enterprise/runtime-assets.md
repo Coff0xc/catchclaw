@@ -1,6 +1,6 @@
 # 实时 AI 资产中心 / Live AI asset center
 
-[资产契约 / Asset contract](live-asset-contract.md) · [索引与恢复 / Index and recovery](runtime-asset-index.md) · [运行时工作台 / Runtime desk](runtime-workbench.md) · [现场工作区 / Field workspace](field-workspace.md) · [Kubernetes / Docker](local-asset-catalogs.md) · [Ollama](local-model-catalog.md) · [MCP 配置 / MCP configurations](local-mcp-catalog.md) · [持续接入 / Continuous intake](runtime-asset-spool.md)
+[资产契约 / Asset contract](live-asset-contract.md) · [索引与恢复 / Index and recovery](runtime-asset-index.md) · [运行时工作台 / Runtime desk](runtime-workbench.md) · [现场工作区 / Field workspace](field-workspace.md) · [Kubernetes / Docker](local-asset-catalogs.md) · [Ollama](local-model-catalog.md) · [MCP 配置 / MCP configurations](local-mcp-catalog.md) · [持续接入 / Continuous intake](runtime-asset-spool.md) · [显式资产关系 / Asset relations](runtime-asset-relations.md)
 
 ## 从安装到可见资产 / Start from an installation
 
@@ -38,6 +38,6 @@ Optional `at` and `known_at` must be UTC timestamps. Provide `at` whenever speci
 
 ## 验收范围 / Acceptance boundary
 
-本版本支持已登记资产目录在本机的持续投影、精确范围读取、来源失效后撤下不可用记录、固定窗口分页及补证工作项。原始目录报送的上游完整性、真实责任证明、跨来源实体归并、可执行补丁建议、持久案件与独立关单仍需各自验收。按 [#333](https://github.com/Coff0xc/catchclaw/issues/333) 跟踪，现场数据和真实容量分别由 #43 和 #80 记录。
+本版本支持已登记资产目录在本机的持续投影、精确范围读取、来源失效后撤下不可用记录、固定窗口分页及补证工作项。原始目录报送的上游完整性、真实责任证明、跨来源实体归并与规模化关系登记、统一补丁/资产流程、持久案件与独立关单仍需各自验收。按 [#333](https://github.com/Coff0xc/catchclaw/issues/333) 跟踪，现场数据和真实容量分别由 #43 和 #80 记录。
 
-This delivery supports registered directory ingestion, recoverable local projection, scoped reads, withdrawal of inaccessible observations and evidence review. Source completeness, independently verified accountability, cross-source identity reconciliation, applicable patch recommendations, persisted cases and independent remediation closure have separate gates in the master plan. Track field evidence and capacity in #43 and #80.
+This delivery supports registered directory ingestion, recoverable local projection, scoped reads, withdrawal of inaccessible observations and evidence review. Source completeness, independently verified accountability, cross-source identity reconciliation at scale, unified asset-to-patch recommendations, persisted cases and independent remediation closure have separate gates in the master plan. Track field evidence and capacity in #43 and #80.

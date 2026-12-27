@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -15,10 +15,10 @@ const decision={schema:"catchclaw.preflight-decision/v1",request_id:"a1",request
   valid_until:"2026-12-20T10:05:00Z",evidence:[]};
 const proposalFields={operation:"refund",recipient_ref:"r1",amount_minor:"6000",currency:"CNY",fields:"amount, reason"};
 
-test("Only five fixed API paths, no executable strings or saved identity",async ()=>{
+test("Only six fixed API paths, no executable strings or saved identity",async ()=>{
   const asset=name=>readFile(new URL("../web/"+name,import.meta.url),"utf8");
   const js=await asset("runtime.js"), html=await asset("index.html");
-  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["assets","audit","authorize","correlate","status"]);
+  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["assets","audit","authorize","correlate","relations","status"]);
   assert.doesNotMatch(js,/\b(?:eval|Function|XMLHttpRequest|EventSource|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|indexedDB|console|cookie|sendBeacon|location|window\.name|clipboard|postMessage|window\.open|document\.write|window\.history)\b/);
   assert.doesNotMatch(html,/\b(?:src|href)=["'](https?:)?\/\/|<input\b[^>]*\bname=|\bon\w+=/i);
   assert.match(js,/redirect:"error"/);
@@ -32,6 +32,28 @@ test("Only five fixed API paths, no executable strings or saved identity",async 
   for (const [,id] of js.matchAll(/\$\("([a-z-]+)"\)/g)) {
     if (!id.startsWith("p-")) assert.ok(ids.includes(id),id);
   }
+});
+
+test("Relation responses pin both clocks, scopes and current authorization",()=>{
+  const other={...row,source_id:"model-source",scope:otherScope};
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:3,sources:[row,other]});
+  const request=relationQuery({...base,scope,at,known_at:at,generation:5,config_revision:3});
+  const witness={asset_id:hash,observation_id:hash,source_run_id:hash,native_id:"owned-agent",source_id:row.source_id,scope,kind:"agent",observed_at:at,received_at:at};
+  const model={...witness,asset_id:"sha256:"+"b".repeat(64),native_id:"owned-model",source_id:other.source_id,scope:otherScope,kind:"model"};
+  const linked={relation_id:"registered-edge",revision:1,kind:"uses_model",state:"linked",reason:"operator_mapping_matched",proof_ref:"operator-proof",from:witness,to:model};
+  const pending={relation_id:"pending-edge",revision:1,kind:"uses_model",state:"pending",reason:"endpoint_unavailable"};
+  const page={...base,scope,schema:"catchclaw.runtime-asset-relations/v1",data_class:"field",generation:5,config_revision:3,captured_at:at,at,known_at:at,
+    complete:false,result_digest:hash,relations:[linked,pending]};
+  assert.equal(checkRelationPage(page,status,request),page);
+  assert.throws(()=>checkRelationPage(page,{...status,sources:[row]},request));
+  assert.throws(()=>checkRelationPage(page,{...status,sources:[row,{...other,active:false}]},request));
+  for (const changed of [
+    {...page,scope:otherScope},{...page,generation:6},{...page,config_revision:4},{...page,complete:true},
+    {...page,relations:[linked,{...pending,proof_ref:"hidden-proof"}]},{...page,relations:[linked,{...pending,from:witness}]},
+    {...page,relations:[{...linked,to:{...model,source_id:"hidden-source"}},pending]},
+    {...page,relations:[{...linked,to:{...model,received_at:"2026-12-21T00:00:00Z"}},pending]},
+    {...page,relations:[linked,linked]}
+  ]) assert.throws(()=>checkRelationPage(changed,status,request));
 });
 
 test("Asset requests and responses remain scoped, paged and version-bound",()=>{

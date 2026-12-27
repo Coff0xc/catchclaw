@@ -95,13 +95,24 @@ The query addresses exact source and asset ID buckets in the existing asset inde
 
 Every pending relation returns its operator relation ID, revision, kind and reason only; both asset witnesses and proof references are withheld. `complete` describes whether all returned registered relations matched, not enterprise-wide graph coverage. `result_digest` binds the published result. Actual execution and ownership still require appropriate independent evidence.
 
+## Web 资产中心 / Web asset inventory
+
+在已有本机 Web 工作台的资产中心，选择获准范围及可选两时间截止、读取资产，关系面板自动读取同一 generation、config revision 和截止条件的独立登记关系。关联条目展示双方资产和观测引用、关系版本及证明；待核条目仅展示原因。后台轮询持续核对当前授权和来源状态，任何配置、接收 generation 或权限变化均清除已发布证据，重新核对后再显示。退出登录亦清空面板。
+
+In the existing local Web asset inventory, select an authorized scope and optional cutoffs, then view assets. The relations panel reads independently registered links pinned to the same generation, configuration revision and cutoffs. Matched rows show both asset and observation references, relation revision and proof. Pending rows show their reason only. Status polling rechecks current authorization and source state, clearing previously published evidence after configuration, receipt generation or access changes until a new authorized read succeeds. Signing out clears the panel as well.
+
 ## 实测 / Verification
 
 ```sh
 go -C go test -mod=readonly -count=1 -shuffle=on ./internal/enterprise/assetgraph ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi
 go -C go vet ./internal/enterprise/assetgraph ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi
+node --test go/internal/enterprise/runtimeweb/testdata/runtime-test.mjs
 ```
 
 验收包括实际本机服务、独立来源凭据和接收批次、同 native ID 跨来源识别、超过普通资产分页的精确点查与原始回放对照、缺源/退役挂起、修正与撤回、历史双时钟、重启、旧 config/control 记录兼容、持久历史回写拒绝、消费者范围隔离及来源撤权后历史查询不披露端点。真实企业关系证明、覆盖率及业务实际使用须在获准现场独立核验。
 
 Acceptance covers an actual local service, registered source credentials and received batches, cross-source isolation of shared native IDs, exact lookups beyond ordinary paging compared with original replay, missing/retired endpoints, versioned correction and withdrawal, historical cutoffs, restart, earlier config/control record compatibility, rejection of history rewriting, consumer-scoped authorization and withholding historical endpoint evidence after source revocation. Real enterprise relationship proof, coverage and actual use require independent authorized field verification.
+
+本机 Chromium 浏览器实测覆盖合成工作台原有流程及独立登记、独立来源接收、关系展示、双语窄屏及撤销模型来源后清除双方身份与证明，随后显示待核原因，退出时保持清空。Web 响应校验拒绝越权来源及待核状态中附带的证据引用。
+
+The local Chromium exercise covers the existing synthetic workflow, independent field registration and source intake, relationship display, bilingual narrow-screen layout, source withdrawal clearing both endpoint identities and proof, and the pending state and sign-out cleanup. Browser response validation rejects out-of-scope sources and evidence references embedded in pending rows.

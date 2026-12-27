@@ -29,7 +29,7 @@ const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
   ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
-  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"]
+  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"]
 ]);
 async function connect() {
   for (let i=0;i<200;i++) {
@@ -120,7 +120,7 @@ async function cleared() {
   await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
     "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
-    "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
+    "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
 }
 async function review(kind,decision) {
   const result=field("#"+kind+"-result");
@@ -135,16 +135,21 @@ const text=(selector,literal)=>field(selector)+".textContent.includes("+JSON.str
 
 async function fieldJourney() {
   await login("asset-reviewer",tokens["asset-reviewer"]);
-  await wait(text("#workspace-mode","Field")+" && document.querySelectorAll('#source-list [data-state=waiting]').length===1");
+  await wait(text("#workspace-mode","Field")+" && document.querySelectorAll('#source-list [data-state=waiting]').length===2");
   await wait("document.querySelector('#refund-examples').hidden && document.querySelector('#sample-query').hidden");
   emit("ready");
   await view("assets");
   await command("seed");
   await wait(text("#asset-list","owned-agent")+" && "+text("#asset-list","owned-accounting")+" && "+text("#asset-list","owned-host"),12500);
   await wait(text("#asset-list","AI asset")+" && "+text("#asset-list","Non-AI asset")+" && "+text("#asset-list","Confirm lifecycle"));
+  await wait(text("#relation-list","owned-agent")+" && "+text("#relation-list","owned-model")+" && "+text("#relation-list","approved-model-relation"),12500);
   await size(320);
   await click("#language");
   await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
+  await wait(text("#relation-list","已关联（来源报告）"));
+  await command("revoke-model");
+  await click("#refresh");
+  await wait(text("#relation-list","端点证据缺失或不可用")+" && !"+text("#relation-list","owned-model")+" && !"+text("#relation-list","approved-model-relation"),12500);
   emit("review");
   await click("#logout");
   await cleared();
