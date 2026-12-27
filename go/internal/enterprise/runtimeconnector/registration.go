@@ -1,5 +1,6 @@
 // Package runtimeconnector projects a registered local OTLP trace export into
-// the existing tool-call intake. It has no client, credentials or listener.
+// the tool-call intake. Its optional spool delivers only to a registered
+// loopback receiver with persistent sequence acknowledgement.
 package runtimeconnector
 
 import (
