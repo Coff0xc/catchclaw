@@ -26,7 +26,7 @@ func TestSuiteArchiveAndGuide(t *testing.T) {
 				}
 			}
 			guide := string(files["README.txt"].data)
-			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "--serve-demo", "--review", "examples/quality", "--asset-catalog", "examples/asset-catalog", "--format html", "examples/supply-review", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
+			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "--serve-demo", "--review", "examples/quality", "--asset-catalog", "examples/asset-catalog", "--format html", "examples/supply-review", "examples/perimeter-review", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
 				if !strings.Contains(guide, option) {
 					t.Fatal("missing operations instruction", option)
 				}
@@ -126,7 +126,7 @@ func TestNativeSuite(t *testing.T) {
 		"examples/asset-catalog/policy.json", "examples/asset-catalog/kubernetes.json", "examples/asset-catalog/kubernetes-registration.json",
 		"examples/asset-catalog/docker.json", "examples/asset-catalog/docker-registration.json", "examples/asset-catalog/ollama.json", "examples/asset-catalog/ollama-registration.json", "examples/asset-catalog/ollama-policy.json",
 		"examples/asset-catalog/mcp-policy.json", "examples/asset-catalog/vscode-mcp.json", "examples/asset-catalog/vscode-mcp-registration.json", "examples/asset-catalog/copilot-mcp.json", "examples/asset-catalog/copilot-mcp-registration.json",
-		"examples/supply-review/registration.json", "examples/supply-review/evidence.json", "SHA256SUMS"} {
+		"examples/supply-review/registration.json", "examples/supply-review/evidence.json", "examples/perimeter-review/registration.json", "examples/perimeter-review/evidence.json", "SHA256SUMS"} {
 		if len(files[file].data) == 0 {
 			t.Fatal("missing suite member", file)
 		}

@@ -73,6 +73,8 @@ The [runtime workbench](docs/enterprise/runtime-workbench.md), including the [au
 
 Review [authorized deployed dependency versions and vendor patch evidence](docs/enterprise/supply-patch-review.md) using the local supply-review command. It produces a machine-readable or self-contained bilingual HTML report with applicable patch references, missing evidence, and observed recurrence.
 
+Review [AI API and MCP ingress posture](docs/enterprise/perimeter-posture-review.md) from separately approved asset, gateway and existing independent external observations, including exposed endpoints, authentication drift, observed restoration and recurrence.
+
 [Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 
 ## AI security acceptance

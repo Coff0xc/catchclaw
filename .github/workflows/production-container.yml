@@ -46,6 +46,12 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
             --entrypoint /opt/catchclaw/catchclaw-supply-review catchclaw-suite:ci --demo > "$RUNNER_TEMP/supply-review.json"
           jq -e '.schema == "catchclaw.supply-patch-review/v1" and (.checkpoints | length == 6) and any(.checkpoints[0].findings[]; .deployment_id == "deployment-main" and .decision == "affected" and .recommendation.target_version == "1.2.4") and any(.checkpoints[2].findings[]; .deployment_id == "deployment-main" and .affected_version_recurred)' "$RUNNER_TEMP/supply-review.json"
+      - name: Exercise the packaged offline ingress posture review
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint /opt/catchclaw/catchclaw-perimeter-review catchclaw-suite:ci --demo > "$RUNNER_TEMP/perimeter-review.json"
+          jq -e '.schema == "catchclaw.perimeter-posture-review/v1" and (.checkpoints | length == 6) and any(.checkpoints[0].findings[]; .endpoint_id == "api-private" and .decision == "confirmed_risk") and any(.checkpoints[1].findings[]; .endpoint_id == "api-private" and .posture_restored_after_risk) and any(.checkpoints[3].findings[]; .endpoint_id == "api-private" and .confirmed_risk_recurred)' "$RUNNER_TEMP/perimeter-review.json"
       - name: Restart persistent local service and verify readiness and workbench
         run: |
           set -euo pipefail

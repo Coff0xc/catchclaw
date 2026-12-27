@@ -10,6 +10,10 @@ Le [service d’exécution indépendant](docs/enterprise/runtime-service.md#engl
 
 [Installation de la suite de sécurité](docs/enterprise/suite-release.md) · [Espace local autorisé](docs/enterprise/field-workspace.md) · [Import OTLP continu](docs/enterprise/runtime-spool.md) · [Critères d'acceptation](docs/enterprise/production-readiness.md)
 
+L’espace de [travail d’exécution](docs/enterprise/runtime-workbench.md) permet d’inventorier les actifs IA autorisés, d’examiner les éléments de preuve et de suivre les activités entre plateformes. Il accepte des exports approuvés d’[infrastructure](docs/enterprise/local-asset-catalogs.md), de [modèles](docs/enterprise/local-model-catalog.md) et de [configurations MCP](docs/enterprise/local-mcp-catalog.md). La [revue locale des correctifs](docs/enterprise/supply-patch-review.md) rapproche les versions observées indépendamment et les avis des fournisseurs. Le [rapport de validation](docs/enterprise/ai-security-platform-iteration-acceptance.md) précise le périmètre vérifié.
+
+La [revue des points d’entrée IA](docs/enterprise/perimeter-posture-review.md) compare les inventaires et passerelles approuvés avec des observations externes indépendantes déjà disponibles, afin de vérifier l’exposition, l’authentification et la restauration observée.
+
 ## Ouvrir l’espace de travail
 
 Le nom du ZIP commence par `catchclaw-workbench-`, suivi de `windows`, `darwin` (macOS) ou `linux`. Choisissez `amd64` pour un processeur Intel ou AMD 64 bits et `arm64` pour un appareil ARM64, notamment un Mac avec puce Apple.

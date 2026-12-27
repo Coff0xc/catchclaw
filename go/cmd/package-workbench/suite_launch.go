@@ -13,7 +13,7 @@ func (t target) suiteGuide() []byte {
 		}
 		return prefix + t.suiteExecutable(command)
 	}
-	workbench, runtime, connector, quality, supply := local(program), local(runtimeProgram), local(connectorProgram), local(qualityProgram), local(supplyReviewProgram)
+	workbench, runtime, connector, quality, supply, perimeter := local(program), local(runtimeProgram), local(connectorProgram), local(qualityProgram), local(supplyReviewProgram), local(perimeterReviewProgram)
 	text := fmt.Sprintf(`CatchClaw Defensive Suite | %s
 
 Extract the entire archive to a trusted version-specific directory. Open
@@ -61,6 +61,11 @@ Review local supply inventory, independent deployment versions and vendor patch 
 Open the generated HTML report locally to review the deployment and patch evidence.
 The examples are synthetic. For field use, obtain and retain actual authorized evidence.
 
+Review registered endpoint intent, gateway state and independent existing external observations:
+    %s --demo
+    %s --registration examples/perimeter-review/registration.json --evidence examples/perimeter-review/evidence.json --format html > perimeter-review.html
+The local report shows confirmed posture risks, missing evidence, observed restoration and recurrence.
+
 For an operator-authorized field workspace, obtain the approved registration
 JSON and choose a new dedicated data directory outside this installation:
     %s --init-field ../field-data --registration ../approved-registration.json
@@ -99,6 +104,9 @@ CatchClaw 防御套件 | %s
 本地供应链版本及补丁核对：
     %s --demo
 使用英文两文件命令生成双语 HTML，在本机浏览器查看部署版本、厂商补丁依据、缺证及复发。
+外部姿态核对（使用获准已提供的三路独立材料）：
+    %s --demo
+使用英文两文件命令生成本机 HTML 报告，查看暴露、认证、恢复观察及复发。
 获得明确授权的现场登记文件后，使用 --init-field DIR --registration FILE
 创建现场工作区；不要使用合成凭证连接现场。
 保留终端才能维持服务运行，按 Ctrl+C 停止服务。把正式配置、凭证、
@@ -109,8 +117,8 @@ manifest.json记录各二进制指纹。依赖许可见 licenses/。
 
 Release and operations guide / 发行与操作说明：
 https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
-`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, runtime, connector, connector, connector, connector, connector, connector, quality, quality, supply, supply,
-		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality, supply)
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, runtime, connector, connector, connector, connector, connector, connector, quality, quality, supply, supply, perimeter, perimeter,
+		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality, supply, perimeter)
 	if t.system == "windows" {
 		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")
 	}

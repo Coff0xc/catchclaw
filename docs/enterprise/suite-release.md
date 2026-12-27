@@ -73,6 +73,7 @@ Use a trusted extractor that preserves executable permissions. GitHub artifact a
 | `catchclaw-runtime-connector` | 本机已登记 OTLP 工具调用导出的转换 / Conversion of registered local OTLP tool-call exports |
 | `catchclaw-quality` | 独立本机合成检测质量和资产补证规则基准 / Local synthetic classification and evidence-review quality evaluation |
 | `catchclaw-supply-review` | 已授权本地独立部署版本与厂商补丁核对，JSON 或双语 HTML / Authorized local deployed-version and vendor-patch review in JSON or bilingual HTML |
+| `catchclaw-perimeter-review` | 使用已批准提供的资产、网关及独立外观证据核对 AI 入口姿态 / Review AI ingress posture using approved inventory, gateway and independent external observation evidence |
 
 One command starts a fully seeded private runtime exercise in a new folder and prints the browser desk URL and credential-file location. The default listener is a free local port.
 
@@ -136,6 +137,13 @@ In suites that include the quality command, both exercises use embedded syntheti
 ./catchclaw-supply-review --registration examples/supply-review/registration.json --evidence examples/supply-review/evidence.json --format html > supply-review.html
 ```
 
+使用[外部姿态独立核对](perimeter-posture-review.md)读取获准提供的资产、网关及既有独立外部观测。该步骤无需访问外部入口即可复核意外暴露、鉴权变化、缺证、独立恢复及复发。The offline [ingress posture review](perimeter-posture-review.md) consumes separately approved evidence and produces a local report of posture risks, observed restoration and recurrence.
+
+```sh
+./catchclaw-perimeter-review --demo
+./catchclaw-perimeter-review --registration examples/perimeter-review/registration.json --evidence examples/perimeter-review/evidence.json --format html > perimeter-review.html
+```
+
 ## 获准现场部署 / Authorized field deployment
 
 现场登记及其明确授权由企业运营方提供。将登记、凭证、数据和配置保存在受限、独立于程序安装的路径。现场工作区初始化命令需要新目录，返回文件路径，分别保管生成的来源与消费者凭证。以下以程序目录的相邻数据目录举例；实际位置应由组织的数据保留权限和驻留要求确定。
@@ -169,8 +177,8 @@ go -C go vet -mod=readonly ./cmd/package-workbench
 go -C go run -mod=readonly ./cmd/package-workbench suite --target all --out ../dist/suite --check-repeat --smoke
 ```
 
-当前源码构建逐项检查五个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、原生目录持续接入到实际运行时资产页（重启核对）、两种质量核对与供应链补丁 JSON/HTML 报告（内置与显式文件输入语义一致，并验证门禁失败退出和撤权拒收）。六目标交叉编译与本机运行是不同验收层级。
+当前源码构建逐项检查六个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、原生目录持续接入到实际运行时资产页（重启核对）、两种质量核对与供应链补丁与外部姿态 JSON/HTML 报告（内置与显式文件输入语义一致，并验证门禁失败退出和撤权拒收）。六目标交叉编译与本机运行是不同验收层级。
 
-The current packager checks actual dependency closures, binary entry points, target settings and license files for all five programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, continuous native asset catalog delivery and runtime restart, both quality modes, and supply patch JSON/HTML review including explicit fixtures, nonzero gate exits and revoked registration rejection. Cross-platform compilation and native execution have separate acceptance evidence.
+The current packager checks actual dependency closures, binary entry points, target settings and license files for all six programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, continuous native asset catalog delivery and runtime restart, both quality modes, and supply patch and ingress posture JSON/HTML review including explicit fixtures, nonzero gate exits and revoked registration rejection. Cross-platform compilation and native execution have separate acceptance evidence.
 
 The release workflow builds all six targets twice and executes the Linux amd64 archive on its runner. Pull-request packaging CI executes the native suite on Linux, Windows and macOS runners with `CATCHCLAW_SUITE_INTEGRATION=1`. Existing CLI and short-lived [workbench archives](workbench-packages.md) retain their established formats. No version tag or Release is implied by a pull-request build.

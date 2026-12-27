@@ -73,6 +73,8 @@ go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 
 使用[获授权供应链版本与厂商补丁核对](docs/enterprise/supply-patch-review.md)读取独立登记的组件清单、实际部署版本及厂商公告，生成可机读 JSON 或本机双语 HTML 报告，查看适用补丁依据、缺证及修复后复发。
 
+使用[AI API 与 MCP 外部入口姿态核对](docs/enterprise/perimeter-posture-review.md)关联分别获准的资产、网关配置和既有独立外部观测，核实意外暴露、鉴权变化、独立恢复观察及复发。
+
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 
 [工作台模块](docs/enterprise/workbench-modules.md) · [产品调研](docs/enterprise/product-direction.md) · [技术计划](docs/enterprise/README.md) · [逐项验收](docs/enterprise/platform-acceptance.md) · [发布安全验收](examples/acceptance/README.md) · [安全](SECURITY.md) · [法律](LEGAL.md) · [许可](LICENSE)
