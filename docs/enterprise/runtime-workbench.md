@@ -1,6 +1,6 @@
 # 本机运行时工作台 / Local runtime desk
 
-[本机服务 / Service](runtime-service.md) · [执行前核对 / Preflight](preflight.md) · [实时资产中心 / Live assets](runtime-assets.md)
+[本机服务 / Service](runtime-service.md) · [执行前核对 / Preflight](preflight.md) · [实时资产中心 / Live assets](runtime-assets.md) · [增量关联 / Durable correlation](runtime-correlation-index.md)
 
 已具备获准来源和独立消费者登记的用户，可按[现场工作区](field-workspace.md)初始化自己的本机运行时。现场浏览器入口需要 `enable_field_workspace`，连接后只使用当前授权范围，合成默认值会隐藏。现场容量、数据保护与独立来源有效性按实际部署验收。
 

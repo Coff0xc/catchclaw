@@ -638,6 +638,11 @@ func (s *Service) decide(w http.ResponseWriter, req *http.Request) {
 	s.publish(w, req, c, entry, decision, evidence.HashBytes(proposal), validUntil, snapshot.Sources)
 }
 
+type correlationResponse struct {
+	crossplatform.Report
+	IndexProgress *livefeed.CorrelationProgress `json:"index_progress,omitempty"`
+}
+
 func (s *Service) correlate(w http.ResponseWriter, req *http.Request) {
 	c, ok := s.begin(w, req, CapabilityCorrelate)
 	if !ok {
@@ -667,26 +672,40 @@ func (s *Service) correlate(w http.ResponseWriter, req *http.Request) {
 			scopes = append(scopes, endpoint.Scope)
 		}
 	}
-	snapshot, policy, ok := s.snapshot(w, req, c, scopes)
-	if !ok {
-		return
+	var snapshot runtimeview.Snapshot
+	var result correlationResponse
+	var err error
+	if c.config.SnapshotLimit == 0 {
+		var progress livefeed.CorrelationProgress
+		result.Report, snapshot, progress, err = s.feed.EvaluateCorrelation(req.Context(), set, query, c.grant.ExpiresAt)
+		if errors.Is(err, livefeed.ErrCorrelationQuery) {
+			errorJSON(w, http.StatusBadRequest, "invalid_correlation_query")
+			return
+		}
+		result.IndexProgress = &progress
+	} else {
+		var policy ingest.Policy
+		snapshot, policy, ok = s.snapshot(w, req, c, scopes)
+		if !ok {
+			return
+		}
+		if query.At.IsZero() {
+			query.At = snapshot.CapturedAt
+		}
+		if query.KnownAt.IsZero() {
+			query.KnownAt = snapshot.CapturedAt
+		}
+		if query.At.After(snapshot.CapturedAt) || query.KnownAt.After(snapshot.CapturedAt) {
+			errorJSON(w, http.StatusBadRequest, "future_cutoff_denied")
+			return
+		}
+		result.Report, err = crossplatform.Evaluate(snapshot, policy, set, query)
 	}
-	if query.At.IsZero() {
-		query.At = snapshot.CapturedAt
-	}
-	if query.KnownAt.IsZero() {
-		query.KnownAt = snapshot.CapturedAt
-	}
-	if query.At.After(snapshot.CapturedAt) || query.KnownAt.After(snapshot.CapturedAt) {
-		errorJSON(w, http.StatusBadRequest, "future_cutoff_denied")
-		return
-	}
-	report, err := crossplatform.Evaluate(snapshot, policy, set, query)
 	if err != nil {
 		errorJSON(w, http.StatusServiceUnavailable, "correlation_unavailable")
 		return
 	}
-	data, err := json.Marshal(report)
+	data, err := json.Marshal(result)
 	if err != nil || len(data) > maxResultBytes {
 		errorJSON(w, http.StatusServiceUnavailable, "correlation_unavailable")
 		return
@@ -694,7 +713,7 @@ func (s *Service) correlate(w http.ResponseWriter, req *http.Request) {
 	entry := AuditEntry{
 		Kind: "correlation", ConsumerID: c.grant.ID, Scopes: scopes,
 		ConfigRevision: c.config.Revision, SnapshotGeneration: snapshot.Generation,
-		SubjectRef: query.RootTaskID, Decision: report.Decision, ResultRef: evidence.HashBytes(data),
+		SubjectRef: query.RootTaskID, Decision: result.Decision, ResultRef: evidence.HashBytes(data),
 	}
 	s.publish(w, req, c, entry, json.RawMessage(data), "", nil, snapshot.Sources)
 }

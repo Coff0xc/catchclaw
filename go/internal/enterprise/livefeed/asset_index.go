@@ -372,6 +372,9 @@ func (s *Store) advanceAssets(ctx context.Context, m *manifest, policy ingest.Po
 		if err := markCheckpointWrite(tx); err != nil {
 			return err
 		}
+		if err := markCorrelationWrite(tx); err != nil {
+			return err
+		}
 		return s.verifyAssetPage(ctx, m, page)
 	})
 }
