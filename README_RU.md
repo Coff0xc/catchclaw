@@ -8,6 +8,12 @@
 
 Отдельный [сервис мониторинга во время работы](docs/enterprise/runtime-service.md#english) принимает разрешённые события, проверяет предполагаемые действия и связывает подтверждённые вызовы на разных платформах. В руководстве есть локальное упражнение на синтетических данных.
 
+[Установка защитного комплекта](docs/enterprise/suite-release.md) · [Авторизованное локальное пространство](docs/enterprise/field-workspace.md) · [Непрерывный импорт OTLP](docs/enterprise/runtime-spool.md) · [Критерии приёмки](docs/enterprise/production-readiness.md)
+
+В [рабочем интерфейсе среды выполнения](docs/enterprise/runtime-workbench.md) можно вести инвентаризацию разрешённых ИИ-активов, проверять подтверждающие сведения и сопоставлять действия на разных платформах. Поддерживается импорт одобренных экспортов [инфраструктуры](docs/enterprise/local-asset-catalogs.md), [моделей](docs/enterprise/local-model-catalog.md) и [конфигураций MCP](docs/enterprise/local-mcp-catalog.md). [Локальная проверка исправлений](docs/enterprise/supply-patch-review.md) сопоставляет независимо зафиксированные версии с данными поставщиков. [Отчёт о приёмке](docs/enterprise/ai-security-platform-iteration-acceptance.md) описывает проверенную область применения.
+
+[Проверка внешних точек входа ИИ](docs/enterprise/perimeter-posture-review.md) сопоставляет разрешённые сведения об активах и шлюзах с имеющимися независимыми внешними наблюдениями, оценивая экспозицию, аутентификацию и подтверждённое восстановление.
+
 ## Запуск
 
 После префикса `catchclaw-workbench-` в имени архива указана система `windows`, `darwin` (macOS) или `linux`. Выберите `amd64` для 64-разрядных процессоров Intel и AMD или `arm64` для устройств ARM64, включая Mac с чипом Apple.

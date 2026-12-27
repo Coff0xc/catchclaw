@@ -2,6 +2,8 @@
 
 [English](architecture.en.md) · [工作台](../../examples/enterprise/workbench/README.zh-Hans.md) · [复现记录](platform-acceptance.md) · [能力清单](capability-audit.md) · [早期设计](https://github.com/Coff0xc/catchclaw/blob/85f9fe366f22396476b5e03c52798c58b811c067/docs/enterprise/architecture.md)
 
+[下一代目标架构、统一领域模型与阶段计划](ai-security-platform-plan.md)
+
 ## 先确定问题和依据
 
 以共享模型服务为例。配置允许客服 Agent 访问，只能证明存在权限。调用记录可以证明哪个 Agent 发出了请求。判断资料是否交给了指定的服务，还需核对实际传输与接收方。若要核实退款有没有生效，就要查独立账本。修复授权后，历史上的付款仍可能需要处置。

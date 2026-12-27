@@ -1,0 +1,56 @@
+{
+  "schema": "catchclaw.perimeter-review-registration/v1",
+  "tenant_id": "posture-demo",
+  "region": "eu-demo",
+  "data_class": "synthetic",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "posture-local-demo"
+  },
+  "operator_authority_ref": "synthetic-posture-operator",
+  "authorization_ref": "synthetic-posture-approval",
+  "not_before": "2026-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "sources": [
+    {
+      "source_id": "registered-asset-owner",
+      "schema": "catchclaw.ingress-assets-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "posture-local-demo"
+      },
+      "authority_ref": "synthetic-asset-authority",
+      "authorization_ref": "synthetic-asset-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "source_id": "registered-gateway-owner",
+      "schema": "catchclaw.ingress-gateway-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "posture-local-demo"
+      },
+      "authority_ref": "synthetic-gateway-authority",
+      "authorization_ref": "synthetic-gateway-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "schema": "catchclaw.ingress-observer-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "posture-local-demo"
+      },
+      "authority_ref": "synthetic-external-authority",
+      "authorization_ref": "synthetic-independent-observation-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    }
+  ]
+}

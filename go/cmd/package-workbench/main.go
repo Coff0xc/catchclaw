@@ -1,4 +1,4 @@
-// Command package-workbench produces standalone local workbench archives.
+// Command package-workbench produces local workbench and defensive suite archives.
 // Run from the go module directory. No general CLI binary is built or copied.
 package main
 
@@ -51,9 +51,16 @@ func run(args []string, output, diagnostics io.Writer) error {
 	if len(args) > 0 && (args[0] == "offline-demo" || args[0] == "offline-stage") {
 		return offlineCommand(args, output, diagnostics)
 	}
-	flags := flag.NewFlagSet("package-workbench", flag.ContinueOnError)
+	if len(args) > 0 && args[0] == "suite" {
+		return packageTargets("package-workbench suite", args[1:], output, diagnostics, "../dist/suite", suiteFolder, assembleSuite)
+	}
+	return packageTargets("package-workbench", args, output, diagnostics, "../dist/workbench", target.folder, assemble)
+}
+
+func packageTargets(command string, args []string, output, diagnostics io.Writer, defaultOut string, folder func(target) string, build func(target, string, bool) ([]byte, error)) error {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
-	dir := flags.String("out", "../dist/workbench", "Directory for ZIP files and SHA256SUMS")
+	dir := flags.String("out", defaultOut, "Directory for ZIP files and SHA256SUMS")
 	selected := flags.String("target", "all", "all or one platform, for example windows-arm64")
 	repeat := flags.Bool("check-repeat", false, "Build each archive twice in separate directories and compare all bytes")
 	smoke := flags.Bool("smoke", false, "Check the packaged host executable with no browser launch")
@@ -87,12 +94,12 @@ func run(args []string, output, diagnostics io.Writer) error {
 	var sums bytes.Buffer
 	for _, t := range targets {
 		fmt.Fprintf(diagnostics, "Building %s\n", t.label())
-		data, err := assemble(t, out, *smoke && t.host())
+		data, err := build(t, out, *smoke && t.host())
 		if err != nil {
 			return fmt.Errorf("%s: %w", t.label(), err)
 		}
 		if *repeat {
-			second, err := assemble(t, out, false)
+			second, err := build(t, out, false)
 			if err != nil {
 				return fmt.Errorf("%s repeat: %w", t.label(), err)
 			}
@@ -100,7 +107,7 @@ func run(args []string, output, diagnostics io.Writer) error {
 				return fmt.Errorf("%s: repeated package differed", t.label())
 			}
 		}
-		name := t.folder() + ".zip"
+		name := folder(t) + ".zip"
 		if err := publish(out, name, data); err != nil {
 			return err
 		}

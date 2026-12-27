@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,4 +148,46 @@ func TestRefuseInputsBeforeWriting(t *testing.T) {
 		t.Fatal("expiration after open ignored")
 	}
 	assertNoOutput(t, root)
+}
+
+func TestWatchCommand(t *testing.T) {
+	root := workspace(t)
+	for _, dir := range []string{"registrations", "exports", "credentials", "state"} {
+		if err := root.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+	config, err := json.Marshal(runtimeconnector.Delivery{Schema: runtimeconnector.SpoolSchema, Endpoint: server.URL,
+		SourceID: "otel-tools", Generation: 1, TokenFile: "credentials/source.token", PollMillis: 100})
+	if err != nil || root.WriteFile("delivery.json", config, 0o600) != nil {
+		t.Fatal("could not create delivery configuration")
+	}
+	var out bytes.Buffer
+	watchArgs := []string{"--watch", ".", "--once"}
+	if err := dispatch(t.Context(), root, watchArgs, &out, syntheticTime); err != nil ||
+		strings.TrimSpace(out.String()) != `{"code":"waiting_registration","next_sequence":1,"pending":false}` {
+		t.Fatalf("unexpected watch output: %s (%v)", out.String(), err)
+	}
+	out.Reset()
+	ctx, cancel := context.WithTimeout(t.Context(), 250*time.Millisecond)
+	defer cancel()
+	if err := dispatch(ctx, root, []string{"--watch=."}, &out, syntheticTime); err != nil || strings.Count(out.String(), "waiting_registration") != 1 {
+		t.Fatal("continuous mode failed to cancel or duplicated unchanged status")
+	}
+	const filename = "00000000000000000001.json"
+	for _, file := range []struct{ input, target string }{{"registration.json", "registrations/" + filename}, {"traces.otlp.json", "exports/" + filename}} {
+		data, err := root.ReadFile(file.input)
+		if err != nil || root.WriteFile(file.target, data, 0o600) != nil {
+			t.Fatal("could not publish fixture")
+		}
+	}
+	out.Reset()
+	if err := dispatch(t.Context(), root, watchArgs, &out, syntheticTime); err == nil ||
+		strings.TrimSpace(out.String()) != `{"code":"credentials_unavailable","next_sequence":1,"pending":false}` {
+		t.Fatal("held batch did not surface fixed code and nonzero result")
+	}
 }

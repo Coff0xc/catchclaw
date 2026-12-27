@@ -8,6 +8,12 @@ The workbench runs locally in English and Simplified Chinese. **Use synthetic da
 
 The separate [runtime service](docs/enterprise/runtime-service.md#english) accepts authorized event exports, reviews proposed actions and links observed calls across registered platforms. Its guide includes a local synthetic exercise.
 
+[Defensive suite installation](docs/enterprise/suite-release.md) · [Authorized local field workspace](docs/enterprise/field-workspace.md) · [Continuous OTLP intake](docs/enterprise/runtime-spool.md) · [Product acceptance](docs/enterprise/production-readiness.md)
+
+Open the [runtime desk](docs/enterprise/runtime-workbench.md) to inventory authorized AI assets, review their supporting evidence and investigate cross-platform behavior. Import approved [infrastructure](docs/enterprise/local-asset-catalogs.md), [model](docs/enterprise/local-model-catalog.md) and [MCP configuration](docs/enterprise/local-mcp-catalog.md) exports, or run [local supply-chain patch review](docs/enterprise/supply-patch-review.md) for independently registered versions and vendor statements. The [implementation evidence](docs/enterprise/ai-security-platform-iteration-acceptance.md) records the validated scope.
+
+The [ingress posture review](docs/enterprise/perimeter-posture-review.md) reconciles approved asset intent, gateway state and independent existing external observations to assess visibility, authentication, observed restoration and recurrence.
+
 ## Start the workbench
 
 Look for `catchclaw-workbench-` followed by `windows`, `darwin` (macOS) or `linux`. Choose `amd64` for 64-bit Intel or AMD processors and `arm64` for ARM64 devices, including Apple silicon.

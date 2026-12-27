@@ -99,6 +99,57 @@ The [tests](../../go/internal/enterprise/stream/report_digest_test.go) also cove
 
 ## 百万观测的复验入口 · Separate scale verification
 
+<a id="fixture-preflight"></a>
+
+### 新的合成源准备与只读预检 · New synthetic reference preparation and preflight
+
+在创建计时副本之前，先在单独进程对已关闭的合成参考库运行元数据预检。该入口复用运行时的受权只读打开、任务增量日志及尾批次摘要校验。它检查第 428 代、两任务索引桶均为第 403 代、连续增量、历史增量摘要及 25 条与当前事务绑定的尾批次摘要。记录原件大小、修改时间和索引元数据。不会读取观测、任务载荷或全量回放。预检失败时先修正参考库条件，避免创建无效计时副本。不要对即将计时的独立副本执行预检。
+
+Run the metadata preflight in a separate process on the closed synthetic reference before creating a timed copy. It verifies authorized read-only access, generation 428, both task index buckets at generation 403, a valid continuous delta with the archived digest and 25 tail run summaries bound to the current transaction. It reports the source size, modification time and index metadata. It reads no observations or task payloads and performs no replay. A pass establishes metadata eligibility only. Never run this preflight against a copy about to be timed.
+
+```powershell
+# Point to the closed synthetic reference, never a timed working copy.
+$env:CATCHCLAW_REFUND_PREFLIGHT_DB = $reference
+go -C go test -mod=readonly -count=1 -v -run '^TestPreflightRefundCheckpointFixture$' ./internal/enterprise/stream
+```
+
+若第 428 代参考库不可用，可从合成源模板独立生成新的参考库。以下 PowerShell 示例从仓库根目录运行。先为本次试验指定一个新建的空目录 `$work`，在每条命令成功后继续。在准备阶段会生成两份大库，请先确认可用空间及批准的范围。所有写入仅发生在这次新创建的合成文件；既有参考库不参与。第一步还运行既有百万规模基线测试，生成及测试可以用时较长。第二步在新生成的库上构建任务索引，第三步分轮追加 25 批、共 100 条合成撤权到独立新文件。
+
+If the generation-428 reference is unavailable, prepare a new one from the synthetic source templates. Run the following from the repository root with `$work` pointing to a newly created empty directory and continue only after each command succeeds. Preparation creates two large stores, so confirm available space and the approved scope first. Only files created for this preparation are written. Existing references are never inputs. Generation also runs the original scale baseline, which may take considerable time. Build the task index on the newly generated base, then append the 25 batches of four synthetic revocations (100 total) to a newly created distinct database.
+
+```powershell
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_SCALE_DIR = Join-Path $work 'base'
+$env:CATCHCLAW_REFUND_SCALE_TASKS = '10000'
+$env:CATCHCLAW_REFUND_SCALE_RESUME = '0'
+go -C go test -mod=readonly -count=1 -timeout=0 -v -run '^TestMeasureRefundStreamScale$' ./internal/cli
+
+$env:CATCHCLAW_REFUND_TASK_DB = Join-Path $env:CATCHCLAW_REFUND_SCALE_DIR 'refund.db'
+$env:CATCHCLAW_REFUND_TASK_MODE = 'build'
+go -C go test -mod=readonly -count=1 -timeout=0 -v -run '^TestMeasureRefundTaskIndex$' ./internal/cli
+
+$reference = Join-Path $work 'reference-428.db'
+$env:CATCHCLAW_REFUND_TASK_MIXED_COPY = $reference
+$env:CATCHCLAW_REFUND_TASK_MODE = 'waves'
+$env:CATCHCLAW_REFUND_TASK_SAMPLES = Join-Path $work 'waves.json'
+go -C go test -mod=readonly -count=1 -timeout=0 -v -run '^TestMeasureRefundTaskIndex$' ./internal/cli
+
+$env:CATCHCLAW_REFUND_PREFLIGHT_DB = $reference
+go -C go test -mod=readonly -count=1 -v -run '^TestPreflightRefundCheckpointFixture$' ./internal/enterprise/stream
+
+# Inspect the reference, outside the timed-copy workload.
+$env:CATCHCLAW_REFUND_TASK_DB = $reference
+$env:CATCHCLAW_REFUND_TASK_MODE = 'inspect'
+go -C go test -mod=readonly -count=1 -timeout=0 -v -run '^TestMeasureRefundTaskIndex$' ./internal/cli
+```
+
+元数据预检通过后，参考库的独立全事实检查仍须与[历史记录](benchmarks/refund-incremental-runs.txt)一致，共 1,000,109 条观测、986,579,462 序列化字节，事实 SHA-256 为 `a65010f7499d19d4ee4330bf83bf6e84a332ccb94e565aed4c94a6202ed871d8`。另外按下方 `phase-replay` 入口核对相同种子任务。文件物理尺寸、页布局及运行环境可能不同，分别记录。只有从这个已验证且已关闭的参考库逐次创建独立新副本、执行全部冻结任务序列并保留正确性及原始计时时，才有新的同机配对证据。预检、源库构建成本和热读都不计入冷读达标结果。
+
+After preflight, the independent full-fact inspection must match the [archived source](benchmarks/refund-incremental-runs.txt), with 1,000,109 observations, 986,579,462 serialized bytes and fact SHA-256 `a65010f7499d19d4ee4330bf83bf6e84a332ccb94e565aed4c94a6202ed871d8`. Use `phase-replay` below for an additional independent page witness with the frozen seed. Record physical file size, page layout and environment differences separately. Only successive fresh copies of this validated, closed reference with the complete frozen task sequences, correctness checks and raw timings provide new paired evidence on the same host. Preparation, preflight and warm measurements cannot establish the cold read threshold.
+
+
+### 固定与变动时点的配对计时 · Paired timing at fixed and moving cutoffs
+
 使用同一个测试构建以及独立关闭的授权合成副本。在 `TestMeasureRefundCheckpoint` 的原始环境变量中保留 `CATCHCLAW_REFUND_CHECKPOINT_DB`、`CATCHCLAW_REFUND_CHECKPOINT_SEED`，每轮为 `CATCHCLAW_REFUND_CHECKPOINT_SAMPLES` 指定未使用的路径。模式选择 `CATCHCLAW_REFUND_CHECKPOINT_MODE=block-reference` 和 `CATCHCLAW_REFUND_VISIBILITY=fixed` 或 `moving`。两侧唯一算法开关是 `CATCHCLAW_REFUND_DIGEST=reference` 或 `checked`，不得启用尾部复用或准备。顶层记录 `digest_mode`。每项 `digest_path` 记录实际路径，触发 `fallback` 时停止该次对照。留空摘要选项保持既有测量方式。
 
 Use the same test build and independent closed synthetic copies. Keep the original DB and seed settings. Give each timed run a new output path. Select `block-reference` and fixed or moving visibility. Change only the digest selector between A and B. The actual digest path must match the requested arm. A fallback invalidates the comparison. An unset selector retains the earlier measurement mode.

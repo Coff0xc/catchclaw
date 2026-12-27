@@ -1,14 +1,18 @@
 # CatchClaw for enterprise AI risk and remediation
 
-[中文主计划](README.md) · [Run the workbench](workbench-packages.md) · [Guided shift](guided-shift.md#en) · [Runtime service](runtime-service.md) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Acceptance record](platform-acceptance.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+[中文主计划](README.md) · [Install the suite](suite-release.md) · [Authorized field workspace](field-workspace.md) · [Guided shift](guided-shift.md#en) · [Runtime service](runtime-service.md) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Production acceptance](production-readiness.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+
+The [AI security platform master plan AP01–AP30](ai-security-platform-plan.en.md) defines the next-phase product and engineering acceptance contract, tracked in [#333](https://github.com/Coff0xc/catchclaw/issues/333). The [implementation checkpoint](ai-security-platform-iteration-acceptance.md) records tested product workflows and remaining acceptance gates. Existing capability history and #43/#80 field and scale acceptance remain applicable.
 
 ## What a team can check today
 
 Start with a gateway change or a supplier advisory. Find the deployment owner, check whether a tool was actually called and follow the evidence to the affected business action. An upgrade, a closed ticket and an independently verified recovery answer different questions.
 
-This is a **local synthetic implementation**. The standalone workbench, offline CLI and independent receiver use registered inputs. Keep customer records, credentials and production connections out of the exercises. The [operator guide](../../examples/enterprise/workbench/README.md) covers import, state retention and repair history. **Load sample** opens 10 reports and 14 cases by default. The example access policy limits it to 9 reports and 13 cases, excluding another tenant’s refund.
+The exercises run locally with synthetic materials. The standalone workbench, offline CLI and independent receiver use registered inputs. A separately initialized [field workspace](field-workspace.md) supports an operator's authorized local sources and consumers. Keep customer records, credentials and production connections out of the exercises. The [operator guide](../../examples/enterprise/workbench/README.md) covers import, state retention and repair history. **Load sample** opens 10 reports and 14 cases by default. The example access policy limits it to 9 reports and 13 cases, excluding another tenant’s refund.
 
 The separate [runtime service](runtime-service.md) accepts authenticated source pushes, evaluates proposed actions and correlates registered tasks across platforms. The ten-source loopback exercise checks current authorization, cumulative refund limits, two platforms and restart recovery. The [incremental preflight](preflight-incremental.md), [native OTLP export adapter](runtime-connectors.md), [runtime workspace](runtime-workbench.md) and [local admission boundary](runtime-admission.md) add the first continuous and interactive paths. Field adapters, cross-platform incremental state and fully integrated customer enforcement still require P1–P3 validation.
+
+The [continuous OTLP intake](runtime-spool.md) resumes delivery from persistent source receipts; [background preflight and scoped readiness](runtime-operations.md) advance registered evidence even when no browser is open. The [suite](suite-release.md) packages the three defensive programs; the [production acceptance matrix](production-readiness.md) specifies the remaining publication, capacity and real field gates.
 
 | Task | Reproducible result | Limit |
 | --- | --- | --- |

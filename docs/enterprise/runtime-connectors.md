@@ -4,6 +4,8 @@
 
 ## Demo
 
+转换后如需常驻接入，请使用[持续 OTLP 文件接入](runtime-spool.md)。For ongoing ingestion after projection, use [continuous OTLP file intake](runtime-spool.md).
+
 在仓库根目录执行。先查看[本机来源策略](../../go/internal/enterprise/runtimeconnector/testdata/policy.json)、[独立任务登记](../../go/internal/enterprise/runtimeconnector/testdata/registration.json)和[合成 OTLP 追踪](../../go/internal/enterprise/runtimeconnector/testdata/traces.otlp.json)。示例有效期截止 2031-01-01 00:00 UTC。
 
 Run from the repository root. Inspect the [source policy](../../go/internal/enterprise/runtimeconnector/testdata/policy.json), [operator manifest](../../go/internal/enterprise/runtimeconnector/testdata/registration.json) and [synthetic OTLP file](../../go/internal/enterprise/runtimeconnector/testdata/traces.otlp.json). The example expires at 00:00 UTC on 2031-01-01.

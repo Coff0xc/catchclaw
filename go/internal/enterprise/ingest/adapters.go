@@ -23,6 +23,7 @@ type adapter struct {
 
 var localAdapters = []adapter{
 	{DirectorySchema, directoryRecords},
+	{AssetInventorySchema, assetInventoryRecords},
 	{TasksSchema, taskRecords},
 	{PermissionsSchema, permissionRecords},
 	{ReportSchema, reportRecords},
@@ -40,6 +41,7 @@ var localAdapters = []adapter{
 	{SupplyInventorySchema, supplyInventoryRecords},
 	{SupplyRuntimeSchema, supplyRuntimeRecords},
 	{SupplyAdvisorySchema, supplyAdvisoryRecords},
+	{SupplyAdvisoryV2Schema, supplyAdvisoryV2Records},
 	{SupplyBusinessSchema, supplyBusinessRecords},
 }
 
@@ -65,15 +67,33 @@ type recordMetadata struct {
 	ObservedAt *time.Time `json:"observed_at,omitempty"`
 }
 
-type deploymentRecord struct {
-	OwnerStatus string     `json:"owner_status,omitempty"`
-	Aliases     []string   `json:"trusted_aliases,omitempty"`
-	ValidTo     *time.Time `json:"valid_to,omitempty"`
-	recordMetadata
-	DeploymentID string `json:"deployment_id"`
-	AssetRef     string `json:"asset_ref"`
-	OwnerRef     string `json:"owner_ref,omitempty"`
-	Release      string `json:"release,omitempty"`
+const DirectoryDeploymentKind = "deployment"
+
+// DirectoryDeployment is the original agent-directory deployment contract.
+// Its optional ownership expiry does not establish asset retirement.
+type DirectoryDeployment struct {
+	OwnerStatus  string     `json:"owner_status,omitempty"`
+	Aliases      []string   `json:"trusted_aliases,omitempty"`
+	ValidTo      *time.Time `json:"valid_to,omitempty"`
+	DeploymentID string     `json:"deployment_id"`
+	AssetRef     string     `json:"asset_ref"`
+	OwnerRef     string     `json:"owner_ref,omitempty"`
+	Release      string     `json:"release,omitempty"`
+}
+
+func (r DirectoryDeployment) Valid(at *time.Time) bool {
+	if r.OwnerStatus != "" && r.OwnerStatus != "active" && r.OwnerStatus != "departed" && r.OwnerStatus != "unknown" {
+		return false
+	}
+	for _, alias := range r.Aliases {
+		if !present(alias) {
+			return false
+		}
+	}
+	if r.ValidTo != nil && (at == nil || !r.ValidTo.After(*at)) {
+		return false
+	}
+	return present(r.DeploymentID) && present(r.AssetRef)
 }
 
 type actionRecord struct {
@@ -99,19 +119,11 @@ type permissionRecord struct {
 }
 
 func directoryRecords(x export) ([]record, error) {
-	return projection(x, "deployment", func(r deploymentRecord) (recordMetadata, bool) {
-		if r.OwnerStatus != "" && r.OwnerStatus != "active" && r.OwnerStatus != "departed" && r.OwnerStatus != "unknown" {
-			return r.recordMetadata, false
-		}
-		for _, alias := range r.Aliases {
-			if !present(alias) {
-				return r.recordMetadata, false
-			}
-		}
-		if r.ValidTo != nil && (r.ObservedAt == nil || !r.ValidTo.After(*r.ObservedAt)) {
-			return r.recordMetadata, false
-		}
-		return r.recordMetadata, present(r.DeploymentID) && present(r.AssetRef)
+	return projection(x, DirectoryDeploymentKind, func(r struct {
+		recordMetadata
+		DirectoryDeployment
+	}) (recordMetadata, bool) {
+		return r.recordMetadata, r.Valid(r.ObservedAt)
 	})
 }
 

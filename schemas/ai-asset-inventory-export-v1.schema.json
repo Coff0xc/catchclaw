@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/ai-asset-inventory-export-v1.schema.json",
+  "title": "CatchClaw registered runtime asset inventory export v1",
+  "type": "object",
+  "required": ["schema", "tenant_id", "region", "source_id", "scope", "data_class", "batch_id", "source_revision", "mode", "page", "started_at", "ended_at", "records"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "catchclaw.ai-asset-inventory-export/v1"},
+    "tenant_id": {"$ref": "#/$defs/reference"},
+    "region": {"$ref": "#/$defs/reference"},
+    "source_id": {"$ref": "#/$defs/reference"},
+    "scope": {
+      "type": "object",
+      "required": ["environment", "connector"],
+      "additionalProperties": false,
+      "properties": {
+        "environment": {"$ref": "#/$defs/reference"},
+        "connector": {"$ref": "#/$defs/reference"}
+      }
+    },
+    "data_class": {"enum": ["synthetic", "field"]},
+    "batch_id": {"$ref": "#/$defs/reference"},
+    "source_revision": {"$ref": "#/$defs/reference"},
+    "mode": {"enum": ["full", "delta"]},
+    "cursor": {"anyOf": [{"$ref": "#/$defs/reference"}, {"const": ""}]},
+    "page": {
+      "type": "object",
+      "required": ["number", "total"],
+      "additionalProperties": false,
+      "properties": {"number": {"const": 1}, "total": {"const": 1}}
+    },
+    "started_at": {"type": "string", "format": "date-time"},
+    "ended_at": {"type": "string", "format": "date-time"},
+    "records": {"type": "array", "maxItems": 1024, "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "reference": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "observed_at", "native_id", "kind", "classification", "lifecycle"],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/reference"},
+        "observed_at": {"type": "string", "format": "date-time"},
+        "native_id": {"$ref": "#/$defs/reference"},
+        "kind": {
+          "enum": [
+            "agent", "agent_deployment", "agent_platform", "model", "model_endpoint", "mcp_server",
+            "agent_tool", "agent_plugin", "agent_workflow", "agent_gateway", "agent_connector", "agent_runtime",
+            "agent_policy_engine", "agent_identity", "agent_data_store", "agent_registry", "non_ai_application",
+            "tool", "plugin", "workflow", "gateway", "api", "data_store", "vector_store", "identity", "policy_engine",
+            "connector", "runtime", "service", "host", "queue", "registry", "unknown"
+          ]
+        },
+        "classification": {"enum": ["ai", "non_ai", "supporting", "unknown"]},
+        "lifecycle": {"enum": ["active", "retired", "unknown"]},
+        "owner_ref": {"anyOf": [{"$ref": "#/$defs/reference"}, {"const": ""}]},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9_.:+-]{0,128}$"}
+      }
+    }
+  }
+}

@@ -15,7 +15,9 @@ Read [LEGAL.md](LEGAL.md) and [SECURITY.md](SECURITY.md) before you send a patch
 
 ## Tree
 
-Supported implementation: **`go/`** (v6.2.0, Go 1.26+). The v5 Rust tree is not on `master`.
+Supported implementation: **`go/`** (development source version declared in [buildinfo.go](go/internal/buildinfo/buildinfo.go), Go 1.26+). Published version and support status are tracked by [Releases](https://github.com/Coff0xc/catchclaw/releases) and [SECURITY.md](SECURITY.md).
+
+The defensive product has three separately buildable programs with a shared [suite packager](docs/enterprise/suite-release.md). See the [product acceptance matrix](docs/enterprise/production-readiness.md) for integration, operations, security and field acceptance criteria.
 
 ## Development setup
 

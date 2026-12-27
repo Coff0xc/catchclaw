@@ -32,6 +32,11 @@ func (p Policy) AuthorizeRuntime(sourceID, destinationRegion string) (Route, err
 		return Route{}, failure("invalid_policy", "runtime source and scope require explicit identifiers")
 	}
 	switch s.Schema {
+	case AssetInventorySchema:
+		if !EvidenceReference(s.AuthorityRef) {
+			return Route{}, failure("invalid_policy", "asset inventory requires an explicit source authority")
+		}
+		return route, nil
 	case DirectorySchema, TasksSchema, PermissionsSchema, ToolCallsSchema, ApprovalsSchema, BusinessSchema,
 		BehaviorTasksSchema, BehaviorGrantsSchema, BehaviorInvocationsSchema, BehaviorLedgerSchema:
 		return route, nil
@@ -56,6 +61,9 @@ func NormalizeRuntime(route Route, data []byte, receivedAt time.Time) (Batch, er
 	if !utf8.Valid(data) || json.Unmarshal(data, &document) != nil || !runtimeShape(document, 0) {
 		return Batch{}, failure("invalid_export", "expected one bounded runtime export")
 	}
+	if route.source.Schema == AssetInventorySchema && !assetEnvelope(document) {
+		return Batch{}, failure("invalid_export", "asset inventory requires an allowlisted envelope without null fields")
+	}
 	if records, ok := document["records"].([]any); ok && len(records) > MaxRuntimeRecords {
 		return Batch{}, failure("too_many_records", "runtime export exceeds the record limit")
 	}
@@ -63,7 +71,7 @@ func NormalizeRuntime(route Route, data []byte, receivedAt time.Time) (Batch, er
 	if revision, ok := document["source_revision"].(string); ok && len(revision) > 256 {
 		return Batch{}, failure("invalid_export", "source revision exceeds the runtime limit")
 	}
-	batch, err := Normalize(route, data, receivedAt)
+	batch, err := normalize(route, data, receivedAt)
 	if err != nil {
 		return Batch{}, err
 	}

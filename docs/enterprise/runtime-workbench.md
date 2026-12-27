@@ -1,8 +1,24 @@
 # 本机运行时工作台 / Local runtime desk
 
-[本机服务 / Service](runtime-service.md) · [执行前核对 / Preflight](preflight.md)
+[本机服务 / Service](runtime-service.md) · [执行前核对 / Preflight](preflight.md) · [实时资产中心 / Live assets](runtime-assets.md) · [增量关联 / Durable correlation](runtime-correlation-index.md)
+
+已具备获准来源和独立消费者登记的用户，可按[现场工作区](field-workspace.md)初始化自己的本机运行时。现场浏览器入口需要 `enable_field_workspace`，连接后只使用当前授权范围，合成默认值会隐藏。现场容量、数据保护与独立来源有效性按实际部署验收。
+
+An operator with approved sources and independently registered consumers can initialize a [field workspace](field-workspace.md). The local browser desk requires explicit `enable_field_workspace`, uses the current authorized scope and hides synthetic defaults. Field capacity, data protection and independence of sources are verified per deployment.
 
 ## 用现有演练开始 / Start with the existing exercise
+
+在包含 `--serve-demo` 的版本中，一条命令可初始化、填入并实际启动一份新合成工作区。命令默认选择随机本机回环端口，打印工作台地址及私有凭据文件位置。解压套件后运行，Windows 使用 `catchclaw-runtime.exe`。
+
+For versions with `--serve-demo`, one command provisions, seeds and serves a new private synthetic workspace on a randomly selected numeric loopback port. Open the printed desk URL and use the individual consumer token from the printed private file.
+
+```sh
+./catchclaw-runtime --serve-demo ../runtime-desk-demo
+```
+
+本机开发者也可直接运行 `go -C go run ./cmd/catchclaw-runtime --serve-demo ../runtime-desk-demo`。目录必须为新目录；按 Ctrl+C 正常停止。正式现场按[独立登记](field-workspace.md)初始化。
+
+## 分步演练 / Separate setup and serving
 
 在仓库根目录执行下列命令。演练目录应当是新的、受控的本机目录。下面的第一条命令使用临时回环服务，写入十份合成导出和四张核对回执，验证重启与重投后退出。第二条命令打开同一份持久状态。
 
@@ -90,3 +106,9 @@ CATCHCLAW_RUNTIME_BROWSER=1 CATCHCLAW_RUNTIME_CHROME="$chrome" \
 本机 Windows 走查覆盖中英文、320 和 1,366 像素宽度、键盘登录、十个来源从空库到达、两种账户、同一请求内容冲突、重复点击、回执、关联、HTTP 403、401 及断开重连。故意跳过第 2 批并以新批次标识送第 3 批，验证断流和旧结论清除。另模拟一次状态读取失败并恢复。这些检查仅针对合成演练。
 
 The local Windows exercise covers English and Simplified Chinese, 320 and 1,366 pixel widths, keyboard sign-in, ten arrivals into an empty receiver, two consumers, conflicting proposals, duplicate clicks, receipts, correlation, HTTP 403, HTTP 401 and reconnect. Sending a distinct third batch while skipping the second verifies a gap and clears the previous decision. One failed status read tests recovery. All checks use synthetic data.
+
+### 表格无障碍 / Accessible evidence tables
+
+窄屏下来源、资产和关系表格以逐行卡片展示，同时在浏览器无障碍树中保留表格、列标题与单元格结构。表格以对应的中英文标题命名，卡片视觉列名不会在单元格中重复朗读。证据折叠项的无障碍名称包含来源、资产及适用的关系和端点。使用 Tab、Enter 可从跳转链接进入主内容并打开证据折叠项。上方 Chromium 测试直接核对 320 和 1,366 像素宽度的无障碍树、两语言名称和键盘焦点。现场模式测试采用独立登记的本机合成来源。真实辅助技术与独立用户试用仍需单独验收。
+
+On narrow screens, the source, asset and relation tables display as row cards while retaining table, column header and cell roles in the browser accessibility tree. Localized headings identify the tables. The visual card headings are excluded from each cell's accessible content. Evidence disclosures identify the source, asset and applicable relation and endpoint. Tab and Enter exercise the skip link and evidence disclosure. The Chromium test above inspects the accessibility tree at 320 and 1,366 pixels, localized names and keyboard focus using synthetic data, including separately registered sources in field mode. Actual assistive technology and independent user trials require separate acceptance.

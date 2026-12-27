@@ -1,0 +1,20 @@
+{
+  "schema": "catchclaw.asset-catalog-registration/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "data_class": "synthetic",
+  "source": {"source_id": "docker-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "owned-docker"}, "authority_ref": "catalog-operator"},
+  "format": "docker_container_inspect",
+  "target_ref": "engine-demo",
+  "export_digest": "sha256:14ab74897c6ba2e5c3ef0d878bc57033811b0b8b0561d757be83c2d7beb592d2",
+  "source_revision": "catalog-r1",
+  "not_before": "2025-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "window_start": "2025-01-05T00:00:00Z",
+  "window_end": "2025-01-05T00:05:00Z",
+  "bindings": [
+    {"uid": "405e9f0152e945d68583d6f0d9724158405e9f0152e945d68583d6f0d9724158", "name": "/orders-runtime", "proof_ref": "inventory-record-3", "kind": "agent_runtime", "classification": "supporting", "owner_ref": "orders-team", "version": "release-2"},
+    {"uid": "a334ba83a84c44cc80d31aa94c6e4d78a334ba83a84c44cc80d31aa94c6e4d78", "name": "/utility", "proof_ref": "inventory-record-4"}
+  ]
+}

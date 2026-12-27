@@ -8,11 +8,15 @@ CatchClaw keeps a case for each deployment. Review the running version and busin
 
 [简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-[Start the workbench](docs/enterprise/workbench-packages.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Runtime service](docs/enterprise/runtime-service.md) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+[Install the defensive suite](docs/enterprise/suite-release.md) · [Connect your own authorized sources](docs/enterprise/field-workspace.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Production acceptance](docs/enterprise/production-readiness.md) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
+
+[Next-generation AI security platform master plan](docs/enterprise/ai-security-platform-plan.en.md) · [中文完整计划](docs/enterprise/ai-security-platform-plan.md) · [Implementation program #333](https://github.com/Coff0xc/catchclaw/issues/333)
 
 ![Synthetic case inbox with owners, missing evidence and reopened cases](examples/enterprise/workbench/overview-en.png)
 
 ## Start with a case
+
+The source tree now builds a versioned suite containing the desktop workbench, durable runtime and continuous export connector for Windows, macOS and Linux. See the [release and source-build guide](docs/enterprise/suite-release.md) or [Linux container deployment](deploy/README.md). Check [Releases](https://github.com/Coff0xc/catchclaw/releases) for published versions.
 
 1. Pick a successful [Workbench packages build](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml) from a trusted commit. Select your Windows, macOS or Linux ZIP and the separate `SHA256SUMS` from that run. [Verify and extract the entire folder](docs/enterprise/workbench-packages.md). These unsigned CI artifacts are retained for seven days.
 2. Run **Start-CatchClaw** and keep the terminal running. On Linux, use `./Start-CatchClaw.sh` in the extracted folder. The workbench opens on your computer. If needed, copy the local URL from the terminal.
@@ -65,7 +69,11 @@ The separate [runtime service](docs/enterprise/runtime-service.md) accepts regis
 go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 ```
 
-The [runtime workbench](docs/enterprise/runtime-workbench.md) opens at `/runtime/` on a running synthetic instance. The [incremental preflight](docs/enterprise/preflight-incremental.md) resumes from committed checkpoints across restarts. A [local native OTLP adapter](docs/enterprise/runtime-connectors.md) and [one-shot admission boundary](docs/enterprise/runtime-admission.md) provide the first source and control integrations. Field use, cross-platform incremental history and reservation reconciliation have separate acceptance requirements.
+The [runtime workbench](docs/enterprise/runtime-workbench.md), including the [authorized AI asset center](docs/enterprise/runtime-assets.md), opens at `/runtime/` on a synthetic or explicitly enabled authorized field instance. Create a private [field workspace](docs/enterprise/field-workspace.md) with registered sources and consumers, deliver [continuous OTLP exports](docs/enterprise/runtime-spool.md), and track [background computation and readiness](docs/enterprise/runtime-operations.md). The [incremental preflight](docs/enterprise/preflight-incremental.md) resumes from committed checkpoints across restarts; the [one-shot admission boundary](docs/enterprise/runtime-admission.md) has a separate integration contract. The [durable cross-platform correlation](docs/enterprise/runtime-correlation-index.md) advances bounded checkpoints beyond the raw snapshot limit. Real field acceptance, broad history capacity and reservation reconciliation have separate gates in the [production acceptance matrix](docs/enterprise/production-readiness.md).
+
+Review [authorized deployed dependency versions and vendor patch evidence](docs/enterprise/supply-patch-review.md) using the local supply-review command. It produces a machine-readable or self-contained bilingual HTML report with applicable patch references, missing evidence, and observed recurrence.
+
+Review [AI API and MCP ingress posture](docs/enterprise/perimeter-posture-review.md) from separately approved asset, gateway and existing independent external observations, including exposed endpoints, authentication drift, observed restoration and recurrence.
 
 [Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 

@@ -8,11 +8,15 @@
 
 [English](README.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
-[下载与启动](docs/enterprise/workbench-packages.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [实时证据服务](docs/enterprise/runtime-service.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
+[安装防御套件](docs/enterprise/suite-release.md) · [接入自有授权环境](docs/enterprise/field-workspace.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [产品验收](docs/enterprise/production-readiness.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
+
+[下一代 AI 安全平台产品与工程总计划](docs/enterprise/ai-security-platform-plan.md) · [English master plan](docs/enterprise/ai-security-platform-plan.en.md) · [实施总任务 #333](https://github.com/Coff0xc/catchclaw/issues/333)
 
 ![本机合成工作台中的责任人、复发案件和待补证部署](examples/enterprise/workbench/overview-zh.png)
 
 ## 第一次打开
+
+当前源码已支持 Windows、macOS、Linux 的版本化防御套件，包含案件工作台、持续证据服务和文件接入连接器。参阅[发行与源码构建](docs/enterprise/suite-release.md)及 [Linux 容器部署](deploy/README.md)，已正式发布的版本请见 [Releases](https://github.com/Coff0xc/catchclaw/releases)。
 
 1. 在 [Workbench packages 构建记录](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml) 中选择可信提交的成功运行，按[设备对照表](docs/enterprise/workbench-packages.md)下载 Windows、macOS 或 Linux 的 ZIP。从同一轮下载单独的 `SHA256SUMS`，先核对 ZIP 再完整解压。CI 构建尚未签名，保留 7 天。
 2. 运行 **Start-CatchClaw**，保留终端窗口。Linux 在解压目录执行 `./Start-CatchClaw.sh`。浏览器会打开本机工作台。若未自动打开，复制终端打印的本机网址。
@@ -65,7 +69,11 @@ go -C go run ./cmd/catchclaw-workbench --open
 go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 ```
 
-本机合成实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)。[增量执行前核对](docs/enterprise/preflight-incremental.md)可从已提交检查点在重启后继续，[原生 OTLP 导出适配](docs/enterprise/runtime-connectors.md)与[单次准入](docs/enterprise/runtime-admission.md)提供首条来源和控制接入路径。现场使用、跨平台增量历史以及占用额度的独立核销仍需分别验收。
+本机合成实例和显式启用的获准现场实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)（含[授权 AI 资产中心](docs/enterprise/runtime-assets.md)）。先按[现场工作区](docs/enterprise/field-workspace.md)登记来源与消费者，使用[持续 OTLP 接入](docs/enterprise/runtime-spool.md)提交导出，并从[运行状态](docs/enterprise/runtime-operations.md)查看后台计算与就绪情况。[增量执行前核对](docs/enterprise/preflight-incremental.md)可在重启后从已提交检查点继续。[单次准入](docs/enterprise/runtime-admission.md)提供独立的控制接入契约。[持久跨平台关联索引](docs/enterprise/runtime-correlation-index.md)可在原始快照上限之外有界续算。真实现场、宽历史窗口容量及占用核销仍需按[产品验收矩阵](docs/enterprise/production-readiness.md)逐项验收。
+
+使用[获授权供应链版本与厂商补丁核对](docs/enterprise/supply-patch-review.md)读取独立登记的组件清单、实际部署版本及厂商公告，生成可机读 JSON 或本机双语 HTML 报告，查看适用补丁依据、缺证及修复后复发。
+
+使用[AI API 与 MCP 外部入口姿态核对](docs/enterprise/perimeter-posture-review.md)关联分别获准的资产、网关配置和既有独立外部观测，核实意外暴露、鉴权变化、独立恢复观察及复发。
 
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 

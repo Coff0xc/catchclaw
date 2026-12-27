@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -18,6 +19,38 @@ import (
 func refundPhaseStore(t testing.TB, runs int) *stream.Store {
 	t.Helper()
 	return refundPhaseFixture(t, filepath.Join(t.TempDir(), "query-phases.db"), runs)
+}
+
+// Produce a stable first-page witness from complete replay checks in the two
+// small stores. The same witness distinguishes reference and optimized fact
+// decoders without relying on either implementation's timing.
+func TestRefundCanonicalReadWitness(t *testing.T) {
+	for _, runs := range []int{428, 3007} {
+		t.Run(fmt.Sprint(runs), func(t *testing.T) {
+			store := refundPhaseStore(t, runs)
+			at := historyTime("10:10:00")
+			hash := sha256.New()
+			for _, id := range []int{0, 3, tailReaders - 1} {
+				for _, known := range []time.Time{at, at.Add(32 * time.Millisecond)} {
+					snap, err := store.Query(t.Context(), scaleTask(id), at, known, true)
+					if err != nil {
+						t.Fatal(err)
+					}
+					page, err := snap.FirstPage()
+					if err != nil {
+						t.Fatal(err)
+					}
+					raw, err := json.Marshal(page)
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, _ = hash.Write(raw)
+					_, _ = hash.Write([]byte{'\n'})
+				}
+			}
+			t.Logf("runs=%d complete-replay-page-sha256=%x", runs, hash.Sum(nil))
+		})
+	}
 }
 
 func refundPhaseFixture(t testing.TB, path string, runs int) *stream.Store {
@@ -99,7 +132,7 @@ func BenchmarkRefundPhasePage(b *testing.B) {
 					b.Run(order+"/"+digest, func(b *testing.B) {
 						ctx := b.Context()
 						b.ReportAllocs()
-						var digestTime, pageTime time.Duration
+						var digestTime, pageTime, relationshipTime, evaluationTime time.Duration
 						i := 0
 						for b.Loop() {
 							id := i % tailReaders
@@ -118,10 +151,14 @@ func BenchmarkRefundPhasePage(b *testing.B) {
 							}
 							digestTime += q.ReportDigest
 							pageTime += q.FirstPage
+							relationshipTime += q.Relationships
+							evaluationTime += q.Evaluation
 							i++
 						}
 						b.ReportMetric(float64(digestTime)/float64(i), "digest-ns/op")
 						b.ReportMetric(float64(pageTime)/float64(i), "page-ns/op")
+						b.ReportMetric(float64(relationshipTime)/float64(i), "relationship-ns/op")
+						b.ReportMetric(float64(evaluationTime)/float64(i), "evaluation-ns/op")
 					})
 				}
 			}

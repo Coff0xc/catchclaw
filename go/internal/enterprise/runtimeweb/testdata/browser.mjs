@@ -13,7 +13,7 @@ const next=async()=>JSON.parse((await lines.next()).value);
 function emit(name) { process.stdout.write(name+"\n"); }
 function ensure(condition) { if (!condition) throw new Error("check failed"); }
 async function command(name) { emit(name); ensure(await next()===true); }
-const {origin,tokens,profile}=await next();
+const {origin,tokens,profile,field:fieldMode}=await next();
 ensure(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
 const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
   "--headless=new","--incognito","--disable-background-networking","--disable-default-apps",
@@ -24,25 +24,34 @@ const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
   "--user-data-dir="+profile,"about:blank"
 ],{stdio:"ignore",windowsHide:true});
 const exited=once(chrome,"exit");
-let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false;
+let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false, browserConnected=false;
 const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
   ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
-  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"]
+  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"]
 ]);
 async function connect() {
-  for (let i=0;i<200;i++) {
+  const deadline=Date.now()+30000;
+  while (Date.now()<deadline && chrome.exitCode===null && chrome.signalCode===null) {
+    let candidate;
     try {
       const [port]=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split(/\r?\n/);
       ensure(/^\d+$/.test(port));
-      const target=await fetch("http://127.0.0.1:"+port+"/json/list",{redirect:"error"});
+      const target=await fetch("http://127.0.0.1:"+port+"/json/list",{redirect:"error",signal:AbortSignal.timeout(1000)});
       const tab=(await target.json()).find(t=>t.type==="page" && t.url==="about:blank");
       ensure(tab?.webSocketDebuggerUrl.startsWith("ws://127.0.0.1:"+port+"/devtools/page/"));
-      socket=new WebSocket(tab.webSocketDebuggerUrl);
-      await once(socket,"open");
+      candidate=new WebSocket(tab.webSocketDebuggerUrl);
+      await once(candidate,"open",{signal:AbortSignal.timeout(1500)});
+      socket=candidate;
+      browserConnected=true;
       return;
-    } catch { await sleep(60); }
+    } catch {
+      if (candidate) {
+        try { candidate.close(); } catch { /* Startup retry owns this unused socket. */ }
+      }
+      await sleep(100);
+    }
   }
   throw new Error("no browser");
 }
@@ -104,6 +113,23 @@ async function size(width) {
   await send("Emulation.setDeviceMetricsOverride",{width,height:840,deviceScaleFactor:1,mobile:false});
   await wait("window.innerWidth==="+width+" && document.documentElement.scrollWidth<=window.innerWidth");
 }
+async function evidenceAccessibility(name,headers,disclosures=[]) {
+  const {nodes}=await send("Accessibility.getFullAXTree");
+  const byID=new Map(nodes.map(node=>[node.nodeId,node]));
+  const table=nodes.find(node=>!node.ignored && node.role?.value==="table" && node.name?.value===name);
+  ensure(table);
+  function descendants(node) {
+    const children=(node.childIds||[]).map(id=>byID.get(id)).filter(Boolean);
+    return children.flatMap(child=>[child,...descendants(child)]);
+  }
+  const visible=descendants(table).filter(node=>!node.ignored);
+  ensure(JSON.stringify(visible.filter(node=>node.role?.value==="columnheader").map(node=>node.name?.value))===JSON.stringify(headers));
+  const cells=visible.filter(node=>node.role?.value==="cell");
+  ensure(cells.length>=headers.length);
+  // The mobile visual headings must not be repeated in the cell's accessible name.
+  ensure(cells.every(cell=>!headers.some(header=>descendants(cell).some(node=>!node.ignored && node.role?.value==="StaticText" && node.name?.value===header))));
+  for (const disclosure of disclosures) ensure(visible.some(node=>node.name?.value===disclosure));
+}
 async function login(id,token) {
   await wait("!document.querySelector('#welcome').hidden && !document.querySelector('#connect').disabled");
   await evaluate("document.querySelector('#consumer').focus()");
@@ -120,7 +146,7 @@ async function cleared() {
   await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
     "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
-    "!document.querySelector('#source-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
+    "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
 }
 async function review(kind,decision) {
   const result=field("#"+kind+"-result");
@@ -132,6 +158,42 @@ async function review(kind,decision) {
   await wait("document.activeElement==="+result);
 }
 const text=(selector,literal)=>field(selector)+".textContent.includes("+JSON.stringify(literal)+")";
+
+async function fieldJourney() {
+  await login("asset-reviewer",tokens["asset-reviewer"]);
+  await wait(text("#workspace-mode","Field")+" && document.querySelectorAll('#source-list [data-state=waiting]').length===2");
+  await wait("document.querySelector('#refund-examples').hidden && document.querySelector('#sample-query').hidden");
+  emit("ready");
+  await view("assets");
+  await command("seed");
+  await wait(text("#asset-list","owned-agent")+" && "+text("#asset-list","owned-accounting")+" && "+text("#asset-list","owned-host"),12500);
+  await wait(text("#asset-list","AI asset")+" && "+text("#asset-list","Non-AI asset")+" && "+text("#asset-list","Confirm lifecycle"));
+  await wait(text("#relation-list","owned-agent")+" && "+text("#relation-list","owned-model")+" && "+text("#relation-list","approved-model-relation"),12500);
+  await click("#poll");
+  await idle();
+  await size(1366);
+  await evidenceAccessibility("AI asset inventory",["Asset and source","Type","Owner and version","Lifecycle","Review needs"],["Evidence references · owned-agent · directory"]);
+  await evidenceAccessibility("Registered asset relations",["Relation","From","To","Evidence"],["Asset evidence · registered-model-edge · From · owned-agent · directory","Asset evidence · registered-model-edge · To · owned-model · model-directory"]);
+  await size(320);
+  await evidenceAccessibility("AI asset inventory",["Asset and source","Type","Owner and version","Lifecycle","Review needs"]);
+  await evidenceAccessibility("Registered asset relations",["Relation","From","To","Evidence"]);
+  await evaluate("document.querySelector('#asset-list summary').focus()");
+  await key("Enter",13);
+  await wait("document.querySelector('#asset-list details').open && document.activeElement===document.querySelector('#asset-list summary')");
+  await click("#language");
+  await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
+  await wait(text("#relation-list","已关联（来源报告）"));
+  await evidenceAccessibility("AI 资产与证据",["资产及来源","分类","责任人与版本","生命周期","证据待核"],["证据引用 · owned-agent · directory"]);
+  await evidenceAccessibility("已登记资产关系",["关系","起点","终点","证据"],["资产证据 · registered-model-edge · 起点 · owned-agent · directory","资产证据 · registered-model-edge · 终点 · owned-model · model-directory"]);
+  await command("revoke-model");
+  await click("#refresh");
+  await wait(text("#relation-list","端点证据缺失或不可用")+" && !"+text("#relation-list","owned-model")+" && !"+text("#relation-list","approved-model-relation"),12500);
+  emit("review");
+  await click("#logout");
+  await cleared();
+  ensure(!unsafe && !jsError);
+  emit("done");
+}
 
 async function journey() {
   await connect();
@@ -145,16 +207,24 @@ async function journey() {
   });
   await send("Runtime.enable");
   await send("Page.enable");
+  await send("Accessibility.enable");
   await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
   await send("Page.navigate",{url:origin+"/runtime/"});
   await wait("document.readyState==='complete' && document.querySelector('#p-request_id')");
   await size(320);
+  await key("Tab",9);
+  await wait("document.activeElement.matches('.skip')");
+  await key("Enter",13);
+  await wait("document.activeElement.id==='main'");
+  if (fieldMode) return fieldJourney();
   await login("crm-reader",tokens["reviewer-demo"]);
   await wait(text("#login-error","rejected"));
   await cleared();
   await login("reviewer-demo",tokens["reviewer-demo"]);
   await wait("document.querySelectorAll('#source-list [data-state=waiting]').length===10");
+  await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
   await size(1366);
+  await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
   await click("#attention");
   await wait("document.querySelectorAll('#source-list tbody tr').length===10");
   await click("#attention");
@@ -176,6 +246,14 @@ async function journey() {
   ensure(counts.get("/v1/runtime/status")>before);
   await wait("!document.querySelector('#authorize-result').dataset.decision && !document.querySelector('#correlate-result').dataset.decision");
   await click("#poll");
+  await view("assets");
+  await wait(text("#asset-list","deployment-a")+" && "+text("#asset-list","Confirm running version"));
+  await wait(text("#asset-list","AI asset"));
+  await idle();
+  await size(320);
+  await size(1366);
+  await click("#asset-list summary");
+  await wait("document.querySelector('#asset-list details').open");
   await view("authorize");
   await review("authorize","allow");
   await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));
@@ -237,6 +315,7 @@ async function journey() {
 
   await login("crm-reader",tokens["crm-reader"]);
   await wait("document.querySelectorAll('#source-list tbody tr').length===7 && !document.body.textContent.includes('billing-b')");
+  await wait("document.querySelector('[data-view=assets]').hidden && !document.querySelector('#asset-list').childElementCount");
   await view("audit");
   await wait(text("#receipts","暂无回执"));
   await view("correlate");
@@ -265,7 +344,9 @@ async function journey() {
 try {
   await journey();
 } catch {
-  process.exitCode=unsafe?249:jsError?248:Math.min(247,check+1);
+  // The Go fixture may retry only an actual DevTools startup failure, before
+  // any navigation, credential entry, or evidence mutation has occurred.
+  process.exitCode=unsafe?249:jsError?248:!browserConnected?250:Math.min(247,check+1);
 } finally {
   if (socket?.readyState===WebSocket.OPEN) {
     socket.send(JSON.stringify({id:++serial,method:"Browser.close"}));

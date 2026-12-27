@@ -258,6 +258,13 @@ type export struct {
 // Normalize applies the registered adapter to one offline export. Replays of a
 // source batch and page have the same run ID and never advance a partial cursor.
 func Normalize(route Route, data []byte, now time.Time) (Batch, error) {
+	if route.source.Schema == AssetInventorySchema {
+		return Batch{}, failure("use_denied", "asset inventory requires runtime normalization")
+	}
+	return normalize(route, data, now)
+}
+
+func normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	if route.tenantID == "" || now.IsZero() {
 		return Batch{}, failure("invalid_context", "an authorized route and ingestion time are required")
 	}
@@ -271,12 +278,18 @@ func Normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	if err := json.Unmarshal(canonical, &header); err != nil {
 		return Batch{}, failure("invalid_export", "expected a versioned export object")
 	}
+	if header.Schema == SupplyAdvisoryV2Schema && route.purpose != SupplyReviewPurpose {
+		return Batch{}, failure("format_denied", "advisory v2 requires the local supply review route")
+	}
 	selected, err := findAdapter(header.Schema, localAdapters)
 	if err != nil {
 		return Batch{}, err
 	}
 	if selected.schema != route.source.Schema {
 		return Batch{}, failure("format_denied", "format differs from the source registration")
+	}
+	if selected.schema == AssetInventorySchema && (route.purpose != RuntimePurpose || !EvidenceReference(route.source.AuthorityRef)) {
+		return Batch{}, failure("use_denied", "asset inventory requires a registered runtime authority")
 	}
 	var x export
 	if err := decodeCanonical(canonical, &x); err != nil {
@@ -438,6 +451,9 @@ func checkedJSON(data []byte) ([]byte, error) {
 
 // DecodeDocument reads one bounded, unambiguous local JSON document.
 func DecodeDocument(data []byte, target any) error {
+	if plainCanonicalJSON(data) {
+		return decodeCanonical(data, target)
+	}
 	if !json.Valid(data) {
 		return failure("invalid_export", "expected one JSON document")
 	}

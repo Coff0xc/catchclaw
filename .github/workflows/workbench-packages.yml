@@ -35,6 +35,7 @@ jobs:
       - name: Test packaging and launchers
         env:
           CATCHCLAW_PACKAGE_INTEGRATION: "1"
+          CATCHCLAW_SUITE_INTEGRATION: "1"
         run: go test -mod=readonly -count=1 ./cmd/package-workbench
 
       - name: Rebuild all six archives and smoke test the packaged Linux host
@@ -117,6 +118,7 @@ jobs:
       - name: Build twice, inspect the ZIP and start its native binary
         env:
           CATCHCLAW_PACKAGE_INTEGRATION: "1"
+          CATCHCLAW_SUITE_INTEGRATION: "1"
         working-directory: go
         run: go test -mod=readonly -count=1 -v ./cmd/package-workbench
 

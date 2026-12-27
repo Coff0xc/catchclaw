@@ -1,0 +1,21 @@
+{
+  "schema": "catchclaw.asset-catalog-registration/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "data_class": "synthetic",
+  "source": {"source_id": "editor-mcp-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "editor-mcp-config"}, "authority_ref": "mcp-catalog-operator"},
+  "format": "vscode_mcp_config",
+  "target_ref": "workspace-demo",
+  "export_digest": "sha256:2ad3a71b81caca0364964f1f33096dadb07735924dbeed9e88304f9c78eb86fb",
+  "source_revision": "config-r1",
+  "not_before": "2025-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "window_start": "2025-01-05T00:00:00Z",
+  "window_end": "2025-01-05T00:05:00Z",
+  "bindings": [
+    {"uid": "mcp-slot-a", "name": "开发工具", "transport": "stdio", "proof_ref": "mcp-config-proof-a", "kind": "mcp_server", "classification": "supporting", "owner_ref": "developer-team"},
+    {"uid": "mcp-slot-b", "name": "remoteAlias", "transport": "http", "proof_ref": "mcp-config-proof-b", "classification": "ai"},
+    {"uid": "mcp-slot-c", "name": "legacySSE", "transport": "sse", "proof_ref": "mcp-config-proof-c"}
+  ]
+}

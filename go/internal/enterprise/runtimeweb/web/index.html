@@ -21,9 +21,9 @@
     <noscript>Enable JavaScript for this local workbench. 请为本机工作台启用 JavaScript。</noscript>
     <section id="welcome" class="login">
       <div class="intro">
-        <p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p>
+        <p class="eyebrow" data-zh="本机受控工作区">Local governed workspace</p>
         <h1 data-zh="运行时工作台">Runtime desk</h1>
-        <p class="lead" data-zh="从独立来源查到账记录，在下一笔退款前核对授权，再按平台追踪调用和业务结果。">Check settlements before the next refund. Trace the calls and business outcomes on each platform.</p>
+        <p class="lead" data-zh="核对 Agent 的来源状态、拟执行授权、实际调用和独立业务结果。">Review Agent source health, proposed authorization, observed calls, and independent business outcomes.</p>
         <ol class="steps">
           <li><span data-zh="看哪些来源已送达，哪些仍缺证。">See which sources have reported and where evidence is missing.</span></li>
           <li><span data-zh="核对一笔提议，不会执行操作或预留额度。">Review a proposal without executing it or reserving funds.</span></li>
@@ -32,22 +32,22 @@
       </div>
       <form class="paper login-box" id="login" autocomplete="off">
         <h2 data-zh="连接本机服务">Connect locally</h2>
-        <p class="muted" data-zh="仅使用本次演练的消费者凭据。页面不保存凭据，刷新即断开。">Use this exercise’s consumer credentials only. Refreshing the page clears the in-memory session.</p>
+        <p class="muted" data-zh="使用此工作区运营方签发的消费者凭据。页面不保存凭据，刷新即断开。">Use a consumer credential issued by this workspace's operator. Refreshing the page clears the in-memory session.</p>
         <div class="login-fields">
           <label><span data-zh="消费者 ID">Consumer ID</span><input id="consumer" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9_.:\-]+"></label>
           <label><span data-zh="授权代次">Generation</span><input id="generation" required autocomplete="off" inputmode="numeric" pattern="[1-9][0-9]{0,19}" maxlength="20"></label>
         </div>
-        <label><span data-zh="演练令牌">Demo token</span><input type="password" required id="token" autocomplete="new-password" minlength="32" maxlength="256" spellcheck="false"></label>
+        <label><span data-zh="消费者令牌">Consumer token</span><input type="password" required id="token" autocomplete="new-password" minlength="32" maxlength="256" spellcheck="false"></label>
         <button type="submit" id="connect" class="primary" data-zh="连接工作台">Connect to desk</button>
         <p id="login-error" class="error" role="alert" hidden></p>
         <details><summary data-zh="到哪里找这些值？">Where do I find these values?</summary>
-          <p data-zh="从本机演练配置 config.json 的 consumers 核对 ID 和代次。只粘贴 demo-credentials.json 中 consumers 下对应的单个令牌。不要粘贴整份文件或来源令牌。">Check the consumer ID and generation in config.json. Enter only its individual token from consumers in demo-credentials.json. Keep the entire file and source tokens out of this page.</p>
+          <p data-zh="使用运营方批准的 ID、代次和单个消费者令牌。现场工作区通过凭据索引定位个人令牌文件，合成演练可使用 demo-credentials.json 的 consumers 条目。不要粘贴整份配置或来源令牌。">Use your operator-approved ID, generation and individual consumer token. For a field workspace use the credential index to locate your token file. For synthetic exercises use the relevant consumers entry in demo-credentials.json. Keep the entire configuration and source tokens out of this page.</p>
         </details>
       </form>
     </section>
     <section id="desk" hidden>
       <div class="headline between">
-        <div><p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p><h1 data-zh="运行时工作台">Runtime desk</h1><p id="context" class="muted"></p></div>
+        <div><p class="eyebrow" id="workspace-mode"></p><h1 data-zh="运行时工作台">Runtime desk</h1><p id="context" class="muted"></p></div>
         <div class="right">
           <div class="row"><button type="button" id="poll" class="quiet" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div>
           <p id="as-of" class="muted"></p>
@@ -55,6 +55,7 @@
       </div>
       <nav id="views" aria-label="Views">
         <button type="button" data-view="sources" data-zh="来源状态">Live sources</button>
+        <button type="button" data-view="assets" hidden data-zh="资产中心">Assets</button>
         <button type="button" data-view="authorize" data-zh="授权核对">Authorization</button>
         <button type="button" data-view="correlate" data-zh="跨平台关联">Correlation</button>
         <button type="button" data-view="audit" data-zh="我的回执">My receipts</button>
@@ -64,11 +65,42 @@
       <section id="sources" class="view">
         <div class="metrics" id="metrics"></div>
         <section class="paper">
-          <div class="between"><h2 data-zh="证据来源">Evidence sources</h2>
+          <div class="between"><h2 id="source-heading" data-zh="证据来源">Evidence sources</h2>
             <label class="check"><input id="attention" type="checkbox"><span data-zh="只看待处理">Needs attention only</span></label>
           </div>
           <p class="muted" data-zh="新鲜度按接收时点计算。原始快照完整只说明本次提取未截断。授权核对单独检查覆盖、来源截止和实际权限。">Freshness uses receipt time. Raw snapshot completeness refers to extraction limits. Reviews assess their own coverage, collection cutoffs and effective permissions.</p>
           <div id="source-list"></div>
+        </section>
+      </section>
+      <section id="assets" class="view" hidden>
+        <section class="paper">
+          <div class="between"><h2 id="asset-heading" data-zh="AI 资产与证据">AI asset inventory</h2><span id="asset-summary" class="muted"></span></div>
+          <p class="muted" data-zh="统一显示获准来源中登记的资产、类型、版本、责任及证据缺口。同名资产在不同来源保持独立。">Review registered assets, types, running version, ownership and evidence gaps from authorized sources. Same names in distinct sources remain separate.</p>
+          <form id="asset-form" autocomplete="off">
+            <div class="asset-query grid">
+              <label><span data-zh="环境与连接器">Environment and connector</span><select id="asset-scope" required></select></label>
+              <label><span data-zh="业务截止 (UTC，可选)">Effective cutoff (UTC, optional)</span><input id="asset-at" maxlength="35" spellcheck="false" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+              <label><span data-zh="获知截止 (UTC，可选)">Knowledge cutoff (UTC, optional)</span><input id="asset-known-at" maxlength="35" spellcheck="false" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+              <button class="primary" id="asset-query" type="submit" data-zh="查看资产">View assets</button>
+            </div>
+          </form>
+          <p id="asset-notice" class="muted" role="status" aria-live="polite"></p>
+          <div id="asset-coverage"></div>
+          <div id="asset-list"></div>
+          <div class="between asset-pagination" id="asset-pagination" hidden>
+            <span id="asset-page-label" class="muted"></span>
+            <div class="row">
+              <button type="button" id="asset-first" data-zh="回到首页">First page</button>
+              <button type="button" id="asset-prev" data-zh="上一页">Previous</button>
+              <button type="button" id="asset-next" data-zh="下一页">Next</button>
+            </div>
+          </div>
+        </section>
+        <section class="paper">
+          <h2 id="relation-heading" data-zh="已登记资产关系">Registered asset relations</h2>
+          <p class="muted" data-zh="仅显示独立登记、双方获准的精确关系；关联不替代实际运行或归属证明。">View independently registered exact relations visible within both authorized scopes. A match remains a reported connection.</p>
+          <p id="relation-notice" class="muted" role="status" aria-live="polite"></p>
+          <div id="relation-list"></div>
         </section>
       </section>
       <section id="authorize" class="view columns" hidden>

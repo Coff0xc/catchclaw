@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -15,10 +15,10 @@ const decision={schema:"catchclaw.preflight-decision/v1",request_id:"a1",request
   valid_until:"2026-12-20T10:05:00Z",evidence:[]};
 const proposalFields={operation:"refund",recipient_ref:"r1",amount_minor:"6000",currency:"CNY",fields:"amount, reason"};
 
-test("Only four fixed API paths, no executable strings or saved identity",async ()=>{
+test("Only six fixed API paths, no executable strings or saved identity",async ()=>{
   const asset=name=>readFile(new URL("../web/"+name,import.meta.url),"utf8");
   const js=await asset("runtime.js"), html=await asset("index.html");
-  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["audit","authorize","correlate","status"]);
+  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["assets","audit","authorize","correlate","relations","status"]);
   assert.doesNotMatch(js,/\b(?:eval|Function|XMLHttpRequest|EventSource|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|indexedDB|console|cookie|sendBeacon|location|window\.name|clipboard|postMessage|window\.open|document\.write|window\.history)\b/);
   assert.doesNotMatch(html,/\b(?:src|href)=["'](https?:)?\/\/|<input\b[^>]*\bname=|\bon\w+=/i);
   assert.match(js,/redirect:"error"/);
@@ -32,6 +32,55 @@ test("Only four fixed API paths, no executable strings or saved identity",async 
   for (const [,id] of js.matchAll(/\$\("([a-z-]+)"\)/g)) {
     if (!id.startsWith("p-")) assert.ok(ids.includes(id),id);
   }
+});
+
+test("Relation responses pin both clocks, scopes and current authorization",()=>{
+  const other={...row,source_id:"model-source",scope:otherScope};
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:3,sources:[row,other]});
+  const request=relationQuery({...base,scope,at,known_at:at,generation:5,config_revision:3});
+  const witness={asset_id:hash,observation_id:hash,source_run_id:hash,native_id:"owned-agent",source_id:row.source_id,scope,kind:"agent",observed_at:at,received_at:at};
+  const model={...witness,asset_id:"sha256:"+"b".repeat(64),native_id:"owned-model",source_id:other.source_id,scope:otherScope,kind:"model"};
+  const linked={relation_id:"registered-edge",revision:1,kind:"uses_model",state:"linked",reason:"operator_mapping_matched",proof_ref:"operator-proof",from:witness,to:model};
+  const pending={relation_id:"pending-edge",revision:1,kind:"uses_model",state:"pending",reason:"endpoint_unavailable"};
+  const page={...base,scope,schema:"catchclaw.runtime-asset-relations/v1",data_class:"field",generation:5,config_revision:3,captured_at:at,at,known_at:at,
+    complete:false,result_digest:hash,relations:[linked,pending]};
+  assert.equal(checkRelationPage(page,status,request),page);
+  assert.throws(()=>checkRelationPage(page,{...status,sources:[row]},request));
+  assert.throws(()=>checkRelationPage(page,{...status,sources:[row,{...other,active:false}]},request));
+  for (const changed of [
+    {...page,scope:otherScope},{...page,generation:6},{...page,config_revision:4},{...page,complete:true},
+    {...page,relations:[linked,{...pending,proof_ref:"hidden-proof"}]},{...page,relations:[linked,{...pending,from:witness}]},
+    {...page,relations:[{...linked,to:{...model,source_id:"hidden-source"}},pending]},
+    {...page,relations:[{...linked,to:{...model,received_at:"2026-12-21T00:00:00Z"}},pending]},
+    {...page,relations:[linked,linked]}
+  ]) assert.throws(()=>checkRelationPage(changed,status,request));
+});
+
+test("Asset requests and responses remain scoped, paged and version-bound",()=>{
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:3});
+  const request=assetQuery(base,scope,"","");
+  const asset={...base,scope,source_id:row.source_id,asset_id:hash,native_id:"owned-agent",kind:"agent",classification:"ai",
+    reported_classification:"ai",reason:"kind_ai_component",trust:"reported",owner_status:"reported",owner_ref:"team-a",lifecycle:"active",
+    observation_id:hash,source_run_id:hash,observed_at:at,received_at:at,revision:"r1"};
+  const item={finding_id:hash,asset_id:hash,code:"version_unknown",state:"needs_evidence",observation_id:hash};
+  const page={...base,scope,schema:"catchclaw.runtime-asset-page/v1",data_class:"field",generation:5,config_revision:3,
+    captured_at:at,at,known_at:at,complete:true,index_ready:true,pending_batches:0,query_budget_exceeded:false,coverage_fresh:true,
+    max_source_age_seconds:300,classification_rule_digest:hash,review_version:"catchclaw.asset-evidence-review/v1",review_rule_digest:hash,result_digest:hash,
+    sources:[{source_id:row.source_id,active:true,gap:false,last_sequence:1,indexed_through:1,known_coverage:true,last_received_at:at}],assets:[asset],review_items:[item],next_after:hash};
+  assert.equal(checkAssetPage(page,status,request),page);
+  const next=assetQuery(base,scope,at,at,{after_id:hash,generation:"9007199254740993",config_revision:3});
+  assert.equal(next.generation,"9007199254740993");
+  assert.throws(()=>checkAssetPage(page,status,next));
+  assert.throws(()=>assetQuery(base,scope,"",at,{after_id:hash,generation:5,config_revision:3}));
+  assert.throws(()=>assetQuery(base,scope,"",at));
+  assert.throws(()=>assetQuery(base,scope,"2026-02-30T00:00:00Z",""));
+  for (const changed of [
+    {...page,tenant_id:"other-tenant"},{...page,scope:otherScope},{...page,config_revision:4},
+    {...page,sources:[{...page.sources[0],source_id:"other-source"}]},{...page,sources:[{...page.sources[0],active:false}]},
+    {...page,assets:[{...asset,scope:otherScope}]},{...page,assets:[asset,asset]},
+    {...page,review_items:[{...item,asset_id:"sha256:"+"b".repeat(64)}]},{...page,classification_rule_digest:"unknown"},
+    {...page,review_rule_digest:"unknown"}
+  ]) assert.throws(()=>checkAssetPage(changed,status,request));
 });
 
 test("Integer proposals, exact decoded money and revisions, no lossy formatting",()=>{
@@ -82,6 +131,16 @@ test("Freshness, gap, scope heads and raw completeness are separate",()=>{
   }
 });
 
+test("Field workspaces never get synthetic defaults, including matching tenant names",()=>{
+  const synthetic={...report,data_class:"synthetic"};
+  const field={...report,data_class:"field"};
+  assert.equal(canUseDemoExamples(checkStatus(synthetic)),true);
+  assert.equal(canUseDemoExamples(checkStatus(field)),false);
+  assert.equal(canUseDemoExamples(checkStatus(report)),false);
+  assert.throws(()=>checkStatus({...report,data_class:"unrecognized"}));
+  assert.notEqual(sourceHeads(synthetic,[scope]),sourceHeads(field,[scope]));
+});
+
 test("A personal receipt cannot stand in for a different review, scope or permission",()=>{
   const valid=(r=decision,a=receipt)=>reviewValid("authorize",{result:r,review_receipt:a},actor,{scope,request_id:"a1"});
   assert.ok(valid());
@@ -107,6 +166,10 @@ test("A correlation cannot disclose outcomes outside the reviewed scopes",()=>{
   const review_receipt={...receipt,kind:"correlation",decision:"linked"};
   const valid=patch=>reviewValid("correlate",{result:{...result,...patch},review_receipt},actor,{...base,root_task_id:"a1"});
   assert.ok(valid({}));
+  const index_progress={checkpointed_batches:306,applied_batches:50,pending_batches:0,index_ready:true,query_budget_exceeded:false};
+  assert.ok(valid({index_progress}));
+  assert.equal(valid({index_progress:{...index_progress,index_ready:false,pending_batches:1}}),false);
+  assert.equal(valid({index_progress:{...index_progress,query_budget_exceeded:true}}),false);
   assert.equal(valid({complete:false}),false);
   assert.equal(valid({outcomes:[{scope:otherScope}]}),false);
   assert.equal(valid({root_task_id:"wrong"}),false);

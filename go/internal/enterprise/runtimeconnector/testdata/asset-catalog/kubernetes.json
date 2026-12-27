@@ -1,0 +1,41 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "DeploymentList",
+  "metadata": {"resourceVersion": "882992", "continue": "", "remainingItemCount": 0},
+  "items": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "orders-agent",
+        "namespace": "demo-ai",
+        "uid": "405e9f01-52e9-45d6-8583-d6f0d9724158",
+        "resourceVersion": "882900",
+        "creationTimestamp": "2025-01-04T00:00:00Z",
+        "annotations": {"example.invalid/PRIVATE-FIXTURE": "PRIVATE-FIXTURE-K8S"},
+        "labels": {"app.kubernetes.io/name": "raw-private-name", "ai-claim": "non_ai"}
+      },
+      "spec": {
+        "replicas": 2,
+        "selector": {"matchLabels": {"app": "raw-private-name"}},
+        "template": {"metadata": {"labels": {"app": "raw-private-name"}}, "spec": {"containers": [
+          {"name": "app", "image": "registry.example.invalid/PRIVATE-FIXTURE:latest", "env": [{"name": "TOKEN", "value": "PRIVATE-FIXTURE-ENV"}], "args": ["PRIVATE-FIXTURE-ARG"]}
+        ]}}
+      },
+      "status": {"readyReplicas": 2}
+    },
+    {
+      "metadata": {
+        "name": "utility",
+        "namespace": "demo-ai",
+        "uid": "a334ba83-a84c-44cc-80d3-1aa94c6e4d78",
+        "resourceVersion": "882901",
+        "creationTimestamp": "2025-01-04T00:00:00Z",
+        "deletionTimestamp": "2025-01-05T00:06:00Z",
+        "labels": {"ai-claim": "ai"}
+      },
+      "spec": {"replicas": 0, "template": {"spec": {"containers": [{"name": "utility", "image": "registry.example.invalid/PRIVATE-FIXTURE"}]}}},
+      "status": {"replicas": 0}
+    }
+  ]
+}

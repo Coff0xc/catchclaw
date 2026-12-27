@@ -1,0 +1,16 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "synthetic-tenant",
+  "region": "eu-demo",
+  "purpose": "runtime_evidence",
+  "data_class": "synthetic",
+  "output_dir": ".",
+  "sources": [
+    {
+      "source_id": "owned-directory",
+      "schema": "catchclaw.ai-asset-inventory-export/v1",
+      "scope": {"environment": "test", "connector": "local-directory"},
+      "authority_ref": "inventory-maintainer"
+    }
+  ]
+}

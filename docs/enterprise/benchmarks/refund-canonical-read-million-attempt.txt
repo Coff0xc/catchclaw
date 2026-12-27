@@ -1,0 +1,24 @@
+2026-12-27 UTC — supplemental #80 fixture suitability check
+Host: Windows amd64, Intel Core i7-11800H, D: volume, GOMAXPROCS=16
+Expected: 1,000,109 observations, generation 428, indexed ordinary checked block reader, 20 readers x 25 different tasks
+Mode: block-reference; digest: checked; visibility: fixed; seed: 1582236524
+Source bytes: 3,221,225,472
+Source last write UTC: 2026-12-23T16:07:42.4449629Z
+Before-test source commit: 5a88660
+Before executable SHA-256: 12008b010e9ed179b267dededd83756b1f47e17dcf892bacd1c6f4ddc2839641
+After-test source commit: 99c1c24
+After executable SHA-256: a367725c52d6966887e3ffdad81c984c107acdaef2654ff99d8f82fe9dfb67f7
+Source held open for read sharing during copy and test; one disposable copy only.
+before copy_ms=60107.7322 bytes=3221225472 source_mtime=2026-12-23T16:07:42.4449629Z
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:333: expected block for scale-task-00513, got event
+--- FAIL: TestMeasureRefundCheckpoint (38.43s)
+FAIL
+before temporary copy removed; source size/mtime unchanged
+Temporary copies remaining: 0
+After variant: not started because first source failed fixture path assertion.
+Subsequent read-only metadata:
+generation=403 task_directory_present=false task_blocks_present=false
+task_delta_bytes=0 task_runs_bytes=0
+Full raw-fact inspection: timed out at 2m; no full-file/fact hash conclusion.
+Accepted million-event samples: 0. #80 stays open.

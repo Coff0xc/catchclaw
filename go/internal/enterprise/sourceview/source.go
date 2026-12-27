@@ -73,6 +73,39 @@ type Snapshot[T sourceFact] struct {
 }
 
 func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, role, schema, kind string) (Snapshot[T], error) {
+	return readSnapshot[T](q, policy, batches, role, schema, kind, policy.Authorize)
+}
+
+// ReadSupplyReview shares the existing snapshot selection while preserving a
+// separate route for operator-authorized local supply evidence.
+func ReadSupplyReview[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, role, schema, kind string) (Snapshot[T], error) {
+	if policy.Purpose != ingest.SupplyReviewPurpose {
+		return Snapshot[T]{}, fmt.Errorf("supply review registration required")
+	}
+	switch schema {
+	case ingest.SupplyInventorySchema, ingest.SupplyRuntimeSchema, ingest.SupplyAdvisorySchema, ingest.SupplyAdvisoryV2Schema:
+	default:
+		return Snapshot[T]{}, fmt.Errorf("source format is outside supply review")
+	}
+	return readSnapshot[T](q, policy, batches, role, schema, kind, policy.AuthorizeSupplyReview)
+}
+
+// ReadPerimeterReview reads previously provided asset, gateway and external
+// observation exports through their dedicated local authorization route.
+func ReadPerimeterReview[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, role, schema, kind string) (Snapshot[T], error) {
+	if policy.Purpose != ingest.PerimeterReviewPurpose {
+		return Snapshot[T]{}, fmt.Errorf("perimeter review registration required")
+	}
+	switch schema {
+	case ingest.IngressAssetsSchema, ingest.IngressGatewaySchema, ingest.IngressObserverSchema:
+	default:
+		return Snapshot[T]{}, fmt.Errorf("source format is outside perimeter review")
+	}
+	return readSnapshot[T](q, policy, batches, role, schema, kind, policy.AuthorizePerimeterReview)
+}
+
+func readSnapshot[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, role, schema, kind string,
+	authorize func(string, string) (ingest.Route, error)) (Snapshot[T], error) {
 	view := Snapshot[T]{Coverage: Coverage{Role: role, State: "not_registered"}}
 	if q.TenantID == "" || q.TenantID != policy.TenantID || q.Region == "" || q.Region != policy.Region {
 		return view, fmt.Errorf("snapshot scope does not match policy")
@@ -81,7 +114,7 @@ func Read[T sourceFact](q Query, policy ingest.Policy, batches []ingest.Batch, r
 		if source.Schema != schema || source.Scope != q.Scope {
 			continue
 		}
-		if _, err := policy.Authorize(source.ID, q.Region); err != nil {
+		if _, err := authorize(source.ID, q.Region); err != nil {
 			return view, err
 		}
 		if view.Coverage.SourceID != "" {

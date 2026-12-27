@@ -1,0 +1,1019 @@
+{
+  "schema": "catchclaw.supply-review-evidence/v1",
+  "tenant_id": "supply-review-demo",
+  "region": "eu-demo",
+  "data_class": "synthetic",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "supply-review-demo"
+  },
+  "max_age_seconds": 86400,
+  "checkpoints": [
+    {
+      "at": "2026-06-01T11:10:00Z",
+      "known_at": "2026-06-01T11:10:00Z"
+    },
+    {
+      "at": "2026-06-01T11:30:00Z",
+      "known_at": "2026-06-01T11:30:00Z"
+    },
+    {
+      "at": "2026-06-01T11:50:00Z",
+      "known_at": "2026-06-01T11:50:00Z"
+    },
+    {
+      "at": "2026-06-01T12:10:00Z",
+      "known_at": "2026-06-01T12:10:00Z"
+    },
+    {
+      "at": "2026-06-01T12:25:00Z",
+      "known_at": "2026-06-01T12:25:00Z"
+    },
+    {
+      "at": "2026-06-01T12:26:00Z",
+      "known_at": "2026-06-01T12:35:00Z"
+    }
+  ],
+  "captures": [
+    {
+      "source_id": "authorized-inventory",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.supply-inventory-export/v1",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-inventory",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "inventory-initial",
+        "source_revision": "inventory-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "event_id": "inventory-1",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-main",
+            "dependency_id": "primary",
+            "binding_id": "deployment-main-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-main-owner"
+          },
+          {
+            "event_id": "inventory-2",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-branch",
+            "dependency_id": "primary",
+            "binding_id": "deployment-branch-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-branch-owner"
+          },
+          {
+            "event_id": "inventory-3",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-unaffected",
+            "dependency_id": "primary",
+            "binding_id": "deployment-unaffected-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-unaffected-owner"
+          },
+          {
+            "event_id": "inventory-4",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-version-unknown",
+            "dependency_id": "primary",
+            "binding_id": "deployment-version-unknown-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-version-unknown-owner"
+          },
+          {
+            "event_id": "inventory-5",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-dialect",
+            "dependency_id": "primary",
+            "binding_id": "deployment-dialect-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-dialect-owner"
+          },
+          {
+            "event_id": "inventory-6",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-outside",
+            "dependency_id": "primary",
+            "binding_id": "deployment-outside-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-outside-owner"
+          },
+          {
+            "event_id": "inventory-7",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-conflict",
+            "dependency_id": "primary",
+            "binding_id": "deployment-conflict-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-conflict-owner"
+          },
+          {
+            "event_id": "inventory-8",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-model",
+            "dependency_id": "primary",
+            "binding_id": "deployment-model-binding",
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-model-owner"
+          },
+          {
+            "event_id": "inventory-9",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-other-publisher",
+            "dependency_id": "primary",
+            "binding_id": "deployment-other-publisher-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "owner_ref": "deployment-other-publisher-owner"
+          },
+          {
+            "event_id": "inventory-10",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-mirror",
+            "dependency_id": "primary",
+            "binding_id": "deployment-mirror-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "unknown-mirror",
+            "owner_ref": "deployment-mirror-owner"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-runtime",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.supply-runtime-export/v1",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-runtime",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "runtime-initial",
+        "source_revision": "runtime-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "event_id": "runtime-initial-1",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-main",
+            "dependency_id": "primary",
+            "binding_id": "deployment-main-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          },
+          {
+            "event_id": "runtime-initial-2",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-branch",
+            "dependency_id": "primary",
+            "binding_id": "deployment-branch-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "2.4.1"
+          },
+          {
+            "event_id": "runtime-initial-3",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-unaffected",
+            "dependency_id": "primary",
+            "binding_id": "deployment-unaffected-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "0.9.0"
+          },
+          {
+            "event_id": "runtime-initial-4",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-version-unknown",
+            "dependency_id": "primary",
+            "binding_id": "deployment-version-unknown-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original"
+          },
+          {
+            "event_id": "runtime-initial-5",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-dialect",
+            "dependency_id": "primary",
+            "binding_id": "deployment-dialect-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3-rc1"
+          },
+          {
+            "event_id": "runtime-initial-6",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-outside",
+            "dependency_id": "primary",
+            "binding_id": "deployment-outside-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "3.0.0"
+          },
+          {
+            "event_id": "runtime-initial-7",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-conflict",
+            "dependency_id": "primary",
+            "binding_id": "deployment-conflict-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.1"
+          },
+          {
+            "event_id": "runtime-initial-8",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-model",
+            "dependency_id": "primary",
+            "binding_id": "deployment-model-binding",
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "release-a"
+          },
+          {
+            "event_id": "runtime-initial-9",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-other-publisher",
+            "dependency_id": "primary",
+            "binding_id": "deployment-other-publisher-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          },
+          {
+            "event_id": "runtime-initial-10",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "deployment_id": "deployment-mirror",
+            "dependency_id": "primary",
+            "binding_id": "deployment-mirror-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "unknown-mirror",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-vendor",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.supply-advisory-export/v2",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-vendor",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "vendor-initial",
+        "source_revision": "vendor-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MCP-PATCH-01",
+            "notice_ref": "synthetic-vendor-notice-mcp",
+            "status": "active",
+            "version_scheme": "numeric_triplet",
+            "statements": [
+              {
+                "min_inclusive": "1.2.0",
+                "max_exclusive": "1.2.4",
+                "state": "affected"
+              },
+              {
+                "version": "1.2.4",
+                "state": "fixed"
+              },
+              {
+                "version": "0.9.0",
+                "state": "unaffected"
+              },
+              {
+                "version": "1.2.1",
+                "state": "unaffected"
+              },
+              {
+                "min_inclusive": "2.4.0",
+                "max_exclusive": "2.4.3",
+                "state": "affected"
+              },
+              {
+                "version": "2.4.3",
+                "state": "fixed"
+              },
+              {
+                "version": "2.0.0",
+                "state": "under_investigation"
+              }
+            ],
+            "patches": [
+              {
+                "applies_to": {
+                  "min_inclusive": "1.2.0",
+                  "max_exclusive": "1.2.4"
+                },
+                "target_version": "1.2.4",
+                "patch_ref": "synthetic-patch-1-2-4",
+                "availability": "available"
+              },
+              {
+                "applies_to": {
+                  "min_inclusive": "2.4.0",
+                  "max_exclusive": "2.4.3"
+                },
+                "target_version": "2.4.3",
+                "patch_ref": "synthetic-patch-2-4-3",
+                "availability": "unknown"
+              }
+            ],
+            "event_id": "vendor-initial-1",
+            "observed_at": "2026-06-01T11:03:00Z"
+          },
+          {
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MODEL-PATCH-01",
+            "notice_ref": "synthetic-vendor-notice-model",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "release-a",
+                "state": "affected"
+              },
+              {
+                "version": "release-b",
+                "state": "fixed"
+              }
+            ],
+            "patches": [
+              {
+                "applies_to": {
+                  "version": "release-a"
+                },
+                "target_version": "release-b",
+                "patch_ref": "synthetic-model-patch-b",
+                "availability": "available"
+              }
+            ],
+            "event_id": "vendor-initial-2",
+            "observed_at": "2026-06-01T11:03:00Z"
+          },
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-FOREIGN-01",
+            "notice_ref": "synthetic-foreign-claim",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "1.2.3",
+                "state": "affected"
+              }
+            ],
+            "event_id": "vendor-initial-3",
+            "observed_at": "2026-06-01T11:03:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-runtime",
+      "received_at": "2026-06-01T11:26:00Z",
+      "document": {
+        "schema": "catchclaw.supply-runtime-export/v1",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-runtime",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "runtime-fixed",
+        "source_revision": "runtime-fixed",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:20:00Z",
+        "ended_at": "2026-06-01T11:24:00Z",
+        "records": [
+          {
+            "event_id": "runtime-fixed-1",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-main",
+            "dependency_id": "primary",
+            "binding_id": "deployment-main-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-fixed",
+            "resolved_version": "1.2.4"
+          },
+          {
+            "event_id": "runtime-fixed-2",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-branch",
+            "dependency_id": "primary",
+            "binding_id": "deployment-branch-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "2.4.1"
+          },
+          {
+            "event_id": "runtime-fixed-3",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-unaffected",
+            "dependency_id": "primary",
+            "binding_id": "deployment-unaffected-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "0.9.0"
+          },
+          {
+            "event_id": "runtime-fixed-4",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-version-unknown",
+            "dependency_id": "primary",
+            "binding_id": "deployment-version-unknown-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original"
+          },
+          {
+            "event_id": "runtime-fixed-5",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-dialect",
+            "dependency_id": "primary",
+            "binding_id": "deployment-dialect-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3-rc1"
+          },
+          {
+            "event_id": "runtime-fixed-6",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-outside",
+            "dependency_id": "primary",
+            "binding_id": "deployment-outside-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "3.0.0"
+          },
+          {
+            "event_id": "runtime-fixed-7",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-conflict",
+            "dependency_id": "primary",
+            "binding_id": "deployment-conflict-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.1"
+          },
+          {
+            "event_id": "runtime-fixed-8",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-model",
+            "dependency_id": "primary",
+            "binding_id": "deployment-model-binding",
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "release-a"
+          },
+          {
+            "event_id": "runtime-fixed-9",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-other-publisher",
+            "dependency_id": "primary",
+            "binding_id": "deployment-other-publisher-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          },
+          {
+            "event_id": "runtime-fixed-10",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "deployment_id": "deployment-mirror",
+            "dependency_id": "primary",
+            "binding_id": "deployment-mirror-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "unknown-mirror",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-runtime",
+      "received_at": "2026-06-01T11:46:00Z",
+      "document": {
+        "schema": "catchclaw.supply-runtime-export/v1",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-runtime",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "runtime-rollback",
+        "source_revision": "runtime-rollback",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:44:00Z",
+        "records": [
+          {
+            "event_id": "runtime-rollback-1",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-main",
+            "dependency_id": "primary",
+            "binding_id": "deployment-main-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-rollback",
+            "resolved_version": "1.2.3"
+          },
+          {
+            "event_id": "runtime-rollback-2",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-branch",
+            "dependency_id": "primary",
+            "binding_id": "deployment-branch-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "2.4.1"
+          },
+          {
+            "event_id": "runtime-rollback-3",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-unaffected",
+            "dependency_id": "primary",
+            "binding_id": "deployment-unaffected-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "0.9.0"
+          },
+          {
+            "event_id": "runtime-rollback-4",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-version-unknown",
+            "dependency_id": "primary",
+            "binding_id": "deployment-version-unknown-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original"
+          },
+          {
+            "event_id": "runtime-rollback-5",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-dialect",
+            "dependency_id": "primary",
+            "binding_id": "deployment-dialect-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3-rc1"
+          },
+          {
+            "event_id": "runtime-rollback-6",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-outside",
+            "dependency_id": "primary",
+            "binding_id": "deployment-outside-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "3.0.0"
+          },
+          {
+            "event_id": "runtime-rollback-7",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-conflict",
+            "dependency_id": "primary",
+            "binding_id": "deployment-conflict-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.1"
+          },
+          {
+            "event_id": "runtime-rollback-8",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-model",
+            "dependency_id": "primary",
+            "binding_id": "deployment-model-binding",
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "release-a"
+          },
+          {
+            "event_id": "runtime-rollback-9",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-other-publisher",
+            "dependency_id": "primary",
+            "binding_id": "deployment-other-publisher-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          },
+          {
+            "event_id": "runtime-rollback-10",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "deployment_id": "deployment-mirror",
+            "dependency_id": "primary",
+            "binding_id": "deployment-mirror-binding",
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "unknown-mirror",
+            "effective_revision": "runtime-original",
+            "resolved_version": "1.2.3"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-vendor",
+      "received_at": "2026-06-01T12:06:00Z",
+      "document": {
+        "schema": "catchclaw.supply-advisory-export/v2",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-vendor",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "vendor-withdrawn",
+        "source_revision": "vendor-withdrawn",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T12:00:00Z",
+        "ended_at": "2026-06-01T12:04:00Z",
+        "records": [
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MCP-PATCH-01",
+            "notice_ref": "synthetic-withdrawal-mcp",
+            "status": "withdrawn",
+            "version_scheme": "numeric_triplet",
+            "statements": [],
+            "event_id": "vendor-withdrawn-1",
+            "observed_at": "2026-06-01T12:03:00Z"
+          },
+          {
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MODEL-PATCH-01",
+            "notice_ref": "synthetic-vendor-notice-model",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "release-a",
+                "state": "affected"
+              },
+              {
+                "version": "release-b",
+                "state": "fixed"
+              }
+            ],
+            "patches": [
+              {
+                "applies_to": {
+                  "version": "release-a"
+                },
+                "target_version": "release-b",
+                "patch_ref": "synthetic-model-patch-b",
+                "availability": "available"
+              }
+            ],
+            "event_id": "vendor-withdrawn-2",
+            "observed_at": "2026-06-01T12:03:00Z"
+          },
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-FOREIGN-01",
+            "notice_ref": "synthetic-foreign-claim",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "1.2.3",
+                "state": "affected"
+              }
+            ],
+            "event_id": "vendor-withdrawn-3",
+            "observed_at": "2026-06-01T12:03:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "authorized-vendor",
+      "received_at": "2026-06-01T12:30:00Z",
+      "document": {
+        "schema": "catchclaw.supply-advisory-export/v2",
+        "tenant_id": "supply-review-demo",
+        "region": "eu-demo",
+        "source_id": "authorized-vendor",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "supply-review-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "vendor-late",
+        "source_revision": "vendor-late",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T12:20:00Z",
+        "ended_at": "2026-06-01T12:21:00Z",
+        "records": [
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MCP-PATCH-01",
+            "notice_ref": "synthetic-vendor-notice-mcp",
+            "status": "active",
+            "version_scheme": "numeric_triplet",
+            "statements": [
+              {
+                "min_inclusive": "1.2.0",
+                "max_exclusive": "1.2.4",
+                "state": "affected"
+              },
+              {
+                "version": "1.2.4",
+                "state": "fixed"
+              },
+              {
+                "version": "0.9.0",
+                "state": "unaffected"
+              },
+              {
+                "version": "1.2.1",
+                "state": "unaffected"
+              },
+              {
+                "min_inclusive": "2.4.0",
+                "max_exclusive": "2.4.3",
+                "state": "affected"
+              },
+              {
+                "version": "2.4.3",
+                "state": "fixed"
+              },
+              {
+                "version": "2.0.0",
+                "state": "under_investigation"
+              }
+            ],
+            "patches": [
+              {
+                "applies_to": {
+                  "min_inclusive": "1.2.0",
+                  "max_exclusive": "1.2.4"
+                },
+                "target_version": "1.2.4",
+                "patch_ref": "synthetic-patch-1-2-4",
+                "availability": "available"
+              },
+              {
+                "applies_to": {
+                  "min_inclusive": "2.4.0",
+                  "max_exclusive": "2.4.3"
+                },
+                "target_version": "2.4.3",
+                "patch_ref": "synthetic-patch-2-4-3",
+                "availability": "unknown"
+              }
+            ],
+            "event_id": "vendor-late-1",
+            "observed_at": "2026-06-01T12:20:00Z"
+          },
+          {
+            "component_kind": "model",
+            "publisher_ref": "synthetic-publisher",
+            "product_ref": "demo-text-model",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-MODEL-PATCH-01",
+            "notice_ref": "synthetic-vendor-notice-model",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "release-a",
+                "state": "affected"
+              },
+              {
+                "version": "release-b",
+                "state": "fixed"
+              }
+            ],
+            "patches": [
+              {
+                "applies_to": {
+                  "version": "release-a"
+                },
+                "target_version": "release-b",
+                "patch_ref": "synthetic-model-patch-b",
+                "availability": "available"
+              }
+            ],
+            "event_id": "vendor-late-2",
+            "observed_at": "2026-06-01T12:20:00Z"
+          },
+          {
+            "component_kind": "mcp_service",
+            "publisher_ref": "other-synthetic-publisher",
+            "product_ref": "demo-catalog-mcp",
+            "origin_ref": "demo-registry",
+            "advisory_id": "DEMO-FOREIGN-01",
+            "notice_ref": "synthetic-foreign-claim",
+            "status": "active",
+            "version_scheme": "exact",
+            "statements": [
+              {
+                "version": "1.2.3",
+                "state": "affected"
+              }
+            ],
+            "event_id": "vendor-late-3",
+            "observed_at": "2026-06-01T12:20:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

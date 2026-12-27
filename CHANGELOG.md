@@ -7,6 +7,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Versioned three-program defensive suite with six OS/architecture ZIP targets, deterministic manifests, dependency notices, native package smoke tests and Linux container build.
+- Operator-authorized local field registration, isolated per-role credentials and an explicitly enabled read-only runtime workbench.
+- Recoverable throttled background preflight, scoped operations indicators and runtime readiness endpoint.
+- Continuous authorized local OTLP export delivery with durable source cursor, pending projection binding and receipt-confirmed retries.
+- Installation, lifecycle and production acceptance matrix with separate field and performance gates.
 - Group synthetic permission findings into local risk cases with an idempotent event ledger and English and Simplified Chinese summaries.
 - Offline risk assessment compares synthetic approved tasks with effective permissions and identifies conditional approval differences.
 - Offline risk inventory queries expose Agent deployments and ownership at a selected time.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeview"
@@ -14,6 +15,16 @@ import (
 // relationships, not authorization, monetary loss or eligibility for closure.
 // Missing evidence is a decision, not an empty successful result.
 func Evaluate(s runtimeview.Snapshot, policy ingest.Policy, set MappingSet, q Query) (Report, error) {
+	return evaluate(s, policy, set, q, s.Complete, func(reg registration, mappings []MappingState, q Query) (sourceReader, bool, error) {
+		index := indexSources(s, q, mappings)
+		return index.read, s.Complete, nil
+	})
+}
+
+type sourceReader func(ingest.Source, string, MappingState, time.Time) (Coverage, []record)
+
+func evaluate(s runtimeview.Snapshot, policy ingest.Policy, set MappingSet, q Query, complete bool,
+	open func(registration, []MappingState, Query) (sourceReader, bool, error)) (Report, error) {
 	if !ingest.EvidenceReference(q.TenantID) || !ingest.EvidenceReference(q.Region) || !exact(q.RootTaskID) ||
 		q.At.IsZero() || q.KnownAt.IsZero() || q.KnownAt.Before(q.At) {
 		return Report{}, errors.New("cross-platform query requires an explicit scope, root and ordered cutoffs")
@@ -42,9 +53,6 @@ func Evaluate(s runtimeview.Snapshot, policy ingest.Policy, set MappingSet, q Qu
 	}
 
 	r.Generation = s.Generation
-	if !s.Complete {
-		r.Reasons = append(r.Reasons, "snapshot_incomplete")
-	}
 	for _, endpoint := range reg.required {
 		m := resolve(endpoint, reg.history[endpoint], q)
 		if m.Status != "current" {
@@ -53,18 +61,25 @@ func Evaluate(s runtimeview.Snapshot, policy ingest.Policy, set MappingSet, q Qu
 		}
 		r.Mappings = append(r.Mappings, m)
 	}
-	sources := indexSources(s, q, r.Mappings)
+	read, available, err := open(reg, r.Mappings, q)
+	if err != nil {
+		return Report{}, err
+	}
+	complete = complete && available
+	if !complete {
+		r.Reasons = append(r.Reasons, "snapshot_incomplete")
+	}
 	for j := range r.Mappings {
 		m := &r.Mappings[j]
 		var inputs [3][]record
 		for i, id := range m.Endpoint.sourceIDs() {
 			role := []string{"task", "invocation", "outcome"}[i]
-			coverage, items := sources.read(reg.sources[id], role, *m, q.At)
+			coverage, items := read(reg.sources[id], role, *m, q.At)
 			r.Coverage = append(r.Coverage, coverage)
 			m.Reasons = append(m.Reasons, coverage.Reasons...)
 			inputs[i] = items
 		}
-		if s.Complete && m.Status == "current" {
+		if complete && m.Status == "current" {
 			p := platform{report: &r, reasons: map[string]bool{}, refs: map[string]Citation{}}
 			p.link(m.Current.NativeTaskID, inputs[0], inputs[1], inputs[2])
 			m.Reasons = append(m.Reasons, slices.Sorted(maps.Keys(p.reasons))...)
