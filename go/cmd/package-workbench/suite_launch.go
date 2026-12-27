@@ -1,0 +1,82 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+func (t target) suiteGuide() []byte {
+	local := func(command string) string {
+		prefix := "./"
+		if t.system == "windows" {
+			prefix = ".\\"
+		}
+		return prefix + t.suiteExecutable(command)
+	}
+	workbench, runtime, connector := local(program), local(runtimeProgram), local(connectorProgram)
+	text := fmt.Sprintf(`CatchClaw Defensive Suite | %s
+
+Extract the entire archive to a trusted version-specific directory. Open
+%s for the local Workbench, select a synthetic exercise and
+follow the browser instructions. To check the packaged example reports:
+    %s --reports examples/cases --check
+To open those reports:
+    %s --reports examples/cases --open
+
+Run the independent local runtime exercise (use a new directory):
+    %s --exercise-demo runtime-exercise
+It verifies an allowed decision, a denied decision and replay after restart.
+For an interactive synthetic workspace, in a new directory:
+    %s --init-demo runtime-demo
+    %s --config runtime-demo/config.json --state runtime-demo/state --listen 127.0.0.1:8080
+Open http://127.0.0.1:8080/runtime/ and use the consumer credentials
+in runtime-demo/demo-credentials.json. They expire after one hour.
+Treat the entire demo directory as private.
+
+Convert the packaged synthetic OTLP export offline:
+    %s --policy examples/otlp/policy.json --registration examples/otlp/registration.json --input examples/otlp/traces.otlp.json --output tool-call-export.json
+
+For an operator-authorized field workspace, obtain the approved registration
+JSON and choose a new dedicated data directory outside this installation:
+    %s --init-field ../field-data --registration ../approved-registration.json
+    %s --config ../field-data/config.json --state ../field-data/state --listen 127.0.0.1:8080
+The service binds a numeric loopback address. Keep credentials and state
+private. Do not use synthetic credentials for a field workspace.
+
+Keep a terminal open while a service runs. Ctrl+C stops it.
+Keep field data and configuration outside the unpacked program directory.
+To upgrade, stop the services, back up data and configuration and unpack
+the verified new archive to a different directory. Check compatibility
+before reopening state. To uninstall, stop the services and remove the
+extracted program directory; retain data until your retention policy allows
+its removal.
+
+Compare the ZIP against the Release SHA256SUMS.txt, check the GitHub
+artifact attestation and see manifest.json for the binary fingerprints.
+See LICENSE, LEGAL.md and licenses/ for repository and dependency terms.
+
+CatchClaw 防御套件 | %s
+
+将完整的 ZIP 解压到可信的独立版本目录。打开 %s，
+选择合成演练。工作台也可读取 examples/cases 中的样例报告。
+在解压目录运行以下命令，独立验证运行时的允许、拒绝及重启重送：
+    %s --exercise-demo runtime-exercise
+交互式演练使用 --init-demo，按照英文命令启动服务，
+在浏览器打开 http://127.0.0.1:8080/runtime/ 并使用本地合成凭证。
+获得明确授权的现场登记文件后，使用 --init-field DIR --registration FILE
+创建现场工作区；不要使用合成凭证连接现场。
+保留终端才能维持服务运行，按 Ctrl+C 停止服务。把正式配置、凭证、
+状态放在安装目录外。升级前停服、备份并核对兼容性，将新包解压到另一目录。
+卸载时移除已停止服务的解压目录，按保留政策处理数据。
+下载后对照 Release SHA256SUMS.txt 与 GitHub 制品证明核验，包内
+manifest.json记录各二进制指纹。依赖许可见 licenses/。
+
+Release and operations guide / 发行与操作说明：
+https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector,
+		runtime, runtime, t.label(), t.launcher(), runtime)
+	if t.system == "windows" {
+		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return []byte(text)
+}

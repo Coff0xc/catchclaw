@@ -76,6 +76,10 @@ func assembleWithGuide(t target, out string, smoke, guided bool) ([]byte, error)
 }
 
 func (t target) verifyBinary(raw []byte, files bundle) error {
+	return t.verifyBinaryFor(raw, files, entry)
+}
+
+func (t target) verifyBinaryFor(raw []byte, files bundle, expectedEntry string) error {
 	info, err := buildinfo.Read(bytes.NewReader(raw))
 	if err != nil {
 		return err
@@ -87,7 +91,7 @@ func (t target) verifyBinary(raw []byte, files bundle) error {
 		}
 		settings[kv.Key] = kv.Value
 	}
-	if info.Path != entry || settings["GOOS"] != t.system || settings["GOARCH"] != t.arch || settings["CGO_ENABLED"] != "0" || settings["-trimpath"] != "true" {
+	if info.Path != expectedEntry || info.Main.Path != module || settings["GOOS"] != t.system || settings["GOARCH"] != t.arch || settings["CGO_ENABLED"] != "0" || settings["-trimpath"] != "true" {
 		return fmt.Errorf("unexpected entry point or build settings")
 	}
 	for _, dep := range info.Deps {
@@ -101,6 +105,10 @@ func (t target) verifyBinary(raw []byte, files bundle) error {
 // Check the actual target-specific dependency closure. The package includes
 // only the workbench entry point, enterprise logic and shared evidence code.
 func moduleDirectories(list string) (map[string]string, error) {
+	return moduleDirectoriesFor(list, entry)
+}
+
+func moduleDirectoriesFor(list, expectedEntry string) (map[string]string, error) {
 	dirs := map[string]string{}
 	found := false
 	for _, line := range strings.Split(list, "\n") {
@@ -120,29 +128,42 @@ func moduleDirectories(list string) (map[string]string, error) {
 			return nil, fmt.Errorf("invalid local dependency metadata")
 		}
 		switch pkg := parts[0]; {
-		case pkg == entry:
+		case pkg == expectedEntry:
 			found = true
 		case strings.HasPrefix(pkg, module+"/internal/enterprise/"):
 		case pkg == module+"/pkg/catchclaw/acceptance", pkg == module+"/pkg/catchclaw/attestation", pkg == module+"/pkg/catchclaw/evidence":
 		case pkg == module+"/pkg/catchclaw/statistics": // Wilson intervals for paired workflow reviews.
 		default:
-			return nil, fmt.Errorf("unexpected local workbench dependency %q", pkg)
+			return nil, fmt.Errorf("unexpected local dependency %q", pkg)
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("workbench entry point missing")
+		return nil, fmt.Errorf("expected entry point missing")
 	}
 	return dirs, nil
 }
 
 func (t target) notices() (bundle, error) {
-	list, err := t.goTool("list", "-mod=readonly", "-deps", "-f", `{{if not .Standard}}{{.ImportPath}}{{if not .Module.Main}}|{{.Module.Path}}|{{.Module.Dir}}{{end}}{{end}}`, "./cmd/"+program)
-	if err != nil {
-		return nil, err
-	}
-	dirs, err := moduleDirectories(list)
-	if err != nil {
-		return nil, err
+	return t.noticesFor([]string{program})
+}
+
+func (t target) noticesFor(programs []string) (bundle, error) {
+	dirs := make(map[string]string)
+	for _, name := range programs {
+		list, err := t.goTool("list", "-mod=readonly", "-deps", "-f", `{{if not .Standard}}{{.ImportPath}}{{if not .Module.Main}}|{{.Module.Path}}|{{.Module.Dir}}{{end}}{{end}}`, "./cmd/"+name)
+		if err != nil {
+			return nil, err
+		}
+		dependencies, err := moduleDirectoriesFor(list, module+"/cmd/"+name)
+		if err != nil {
+			return nil, err
+		}
+		for dep, dir := range dependencies {
+			if previous, ok := dirs[dep]; ok && previous != dir {
+				return nil, fmt.Errorf("inconsistent directory for %s", dep)
+			}
+			dirs[dep] = dir
+		}
 	}
 	goRoot, err := t.goTool("env", "GOROOT")
 	if err != nil {

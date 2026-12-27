@@ -18,18 +18,26 @@ import (
 // Never invoke a browser in CI. Only the freshly started child's numeric
 // loopback port is usable. Redirects and environment proxies are disabled.
 func smokeTest(binary string) error {
+	return smokeTestAt(binary, "internal/enterprise/workbench/sample", "")
+}
+
+func smokeTestAt(binary, reports, directory string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	check := exec.CommandContext(ctx, binary, "--reports", "internal/enterprise/workbench/sample", "--check")
+	check := exec.CommandContext(ctx, binary, "--reports", reports, "--check")
+	check.Dir = directory
 	summary, err := check.CombinedOutput()
 	if err != nil || !json.Valid(summary) {
 		return fmt.Errorf("packaged report check failed: %s", summary)
 	}
-	help, _ := exec.CommandContext(ctx, binary, "--help").CombinedOutput()
+	helpCommand := exec.CommandContext(ctx, binary, "--help")
+	helpCommand.Dir = directory
+	help, _ := helpCommand.CombinedOutput()
 	if !bytes.Contains(help, []byte("-open")) {
 		return fmt.Errorf("workbench does not advertise --open")
 	}
 	child := exec.CommandContext(ctx, binary)
+	child.Dir = directory
 	stream, err := child.StdoutPipe()
 	if err != nil {
 		return err

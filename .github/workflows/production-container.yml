@@ -1,0 +1,66 @@
+name: Defensive suite container
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+concurrency:
+  group: defensive-suite-container-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    name: Linux container install and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build embedded suite and verify its package checksums
+        run: docker build --pull -f deploy/Dockerfile -t catchclaw-suite:ci .
+      - name: Exercise the non-root image without external networking
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            catchclaw-suite:ci --exercise-demo /tmp/exercise > "$RUNNER_TEMP/suite-exercise.json"
+          jq -e '.allowed.result.decision == "allow" and .denied.result.decision == "deny" and .redelivery_after_restart.code == "replayed"' "$RUNNER_TEMP/suite-exercise.json"
+      - name: Restart persistent local service and verify readiness and workbench
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/catchclaw-field"
+          common=(--user "$(id -u):$(id -g)" --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --mount "type=bind,src=$RUNNER_TEMP/catchclaw-field,dst=/workspace")
+          docker run --rm --network none "${common[@]}" catchclaw-suite:ci --init-demo /workspace/demo
+          container=""
+          trap 'if [ -n "$container" ]; then docker stop "$container" >/dev/null 2>&1 || true; fi' EXIT
+          for iteration in 1 2; do
+            echo "Checking persistent service start $iteration"
+            container=$(docker run --rm -d --network host "${common[@]}" catchclaw-suite:ci \
+              --config /workspace/demo/config.json --state /workspace/demo/state --listen 127.0.0.1:0)
+            url=""
+            for attempt in $(seq 1 30); do
+              url=$(docker logs "$container" 2>/dev/null | sed -n 's/^CatchClaw runtime: \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\)\/healthz$/\1/p' | head -n 1)
+              if [ -n "$url" ] && curl --noproxy '*' --fail --silent "$url/readyz" | jq -e '.status == "ready"'; then
+                break
+              fi
+              if [ "$attempt" = 30 ]; then
+                echo "Runtime failed to become ready" >&2
+                exit 1
+              fi
+              sleep 1
+            done
+            test -n "$url"
+            curl --noproxy '*' --fail --silent "$url/readyz" | jq -e '.status == "ready"'
+            curl --noproxy '*' --fail --silent "$url/runtime/" > "$RUNNER_TEMP/runtime-desk.html"
+            grep -q 'CatchClaw' "$RUNNER_TEMP/runtime-desk.html"
+            docker stop "$container" >/dev/null
+            container=""
+          done
