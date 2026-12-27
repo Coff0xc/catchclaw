@@ -1,0 +1,21 @@
+{
+  "schema": "catchclaw.ai-asset-inventory-export/v1",
+  "tenant_id": "synthetic-tenant",
+  "region": "eu-demo",
+  "source_id": "owned-directory",
+  "scope": {"environment": "test", "connector": "local-directory"},
+  "data_class": "synthetic",
+  "batch_id": "inventory-1",
+  "source_revision": "revision-1",
+  "mode": "full",
+  "page": {"number": 1, "total": 1},
+  "started_at": "2026-12-27T00:00:00Z",
+  "ended_at": "2026-12-27T00:05:00Z",
+  "records": [
+    {"event_id": "inventory-event-1", "observed_at": "2026-12-27T00:01:00Z", "native_id": "orders-agent", "kind": "agent_deployment", "classification": "ai", "owner_ref": "orders-team", "version": "1.2.3+build.5", "lifecycle": "active"},
+    {"event_id": "inventory-event-2", "observed_at": "2026-12-27T00:02:00Z", "native_id": "tools-catalog", "kind": "mcp_server", "classification": "supporting", "lifecycle": "active"},
+    {"event_id": "inventory-event-3", "observed_at": "2026-12-27T00:03:00Z", "native_id": "generic-service", "kind": "service", "classification": "ai", "lifecycle": "unknown"},
+    {"event_id": "inventory-event-4", "observed_at": "2026-12-27T00:04:00Z", "native_id": "legacy-model", "kind": "model", "classification": "non_ai", "lifecycle": "retired"},
+    {"event_id": "inventory-event-5", "observed_at": "2026-12-27T00:05:00Z", "native_id": "accounting-application", "kind": "non_ai_application", "classification": "non_ai", "lifecycle": "active"}
+  ]
+}
