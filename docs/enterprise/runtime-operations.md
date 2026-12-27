@@ -13,6 +13,10 @@ durable receiver, advances one bounded segment per selected scope, and needs no
 browser or asset query to make progress. Both workers can run concurrently by
 interleaving their independently scheduled, bounded transactions.
 
+The correlation worker advances the [cross-platform receipt index](runtime-correlation-index.md)
+for registered mappings without materializing results. It shares source
+checkpoints between mappings and has an independent schedule.
+
 ## Configuration
 
 Provision a private workspace using `catchclaw-runtime --init-field DIR
@@ -27,7 +31,8 @@ fields and increment `revision` before atomically replacing the config file.
   "snapshot_limit": 0,
   "background_preflight_interval_ms": 250,
   "background_preflight_batch_limit": 64,
-  "background_asset_interval_ms": 500
+  "background_asset_interval_ms": 500,
+  "background_correlation_interval_ms": 750
 }
 ```
 
@@ -45,6 +50,12 @@ to disable it. It can coexist with bounded snapshot mode. It rotates only
 through scopes that contain a registered inventory source and remembers the
 durable prefix across restart. Its maximum segment is 128 batches subject to
 the existing byte and record budgets.
+
+The correlation interval accepts 100–600000 milliseconds or zero to disable
+it. It requires `snapshot_limit=0`, rotates across registered root mappings
+and processes at most one bounded segment per interval. A consumer needs
+both `operations` and `correlate` and authorization for every scope of a
+mapping to see its root-specific progress.
 
 Start a single process per private state directory. For example, on a system
 where CatchClaw was installed on the executable search path:
@@ -155,6 +166,14 @@ every deployed asset. Inactive source batch positions and worker statistics
 which would include inactive sources are withheld. `/readyz` checks the
 asset index metadata alongside the receiver and control stores.
 
+When at least one mapping is authorized to the operations consumer, the
+response also includes `correlation_background_enabled`,
+`correlation_interval_ms` and `correlations`. Each permitted root includes
+required and blocked source counts, index progress and freshness with the
+optional worker statistics. Inactive-source positions are excluded and
+statistics that could expose a previous grant window are withheld. Readiness
+checks mapping checkpoint metadata in incremental mode.
+
 If the config file is malformed, rolled back, or cannot be jointly accepted by
 the two stores, the worker holds and protected endpoints return an unavailable
 response. No raw source details, business values, credentials, filesystem paths
@@ -168,6 +187,8 @@ credentials out of shell history, logs and monitoring labels.
    review requests still use the existing bounded incremental path. Set
    `background_asset_interval_ms` to zero to pause asset index advancement;
    authorized asset queries can still advance the bounded index themselves.
+   Set `background_correlation_interval_ms` to zero to pause background
+   association indexing; authorized correlation queries can still advance it.
 2. For a backup stop the runtime and evidence producers, reconcile the latest
    independently recorded receipts, and preserve both matching databases
    (`runtime-events.db` and `runtime-control.db`) with the corresponding
@@ -213,3 +234,8 @@ concurrent readers, repeated evidence, withdrawal, and isolated scopes.
 `TestAssetBackgroundWorkerAlongsidePreflight` sends 270 directory batches and
 six preflight source batches through HTTP, checks both interval orderings,
 separate pause and restart, scoped telemetry, and revoked source visibility.
+
+The correlation worker regression verifies 275 task-source batches, two
+registered mappings sharing source positions, independently timed preflight,
+asset and correlation workers, restart, pause, resume, source withdrawal
+and consumer scope/capability boundaries.
