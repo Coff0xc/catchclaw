@@ -184,6 +184,9 @@ func smokeSuite(t target, root string, checked bundle) error {
 	if json.Unmarshal(runtimeResult, &demo) != nil || demo.Schema != "catchclaw.runtime-demo-result/v1" || demo.Allowed.Result.Decision != "allow" || demo.Denied.Result.Decision != "deny" || demo.Replay.Code != "replayed" {
 		return fmt.Errorf("packaged runtime exercise returned unexpected results")
 	}
+	if err := smokeFieldProvision(root, command); err != nil {
+		return err
+	}
 	connectorResult, err := command(connectorProgram, "--policy", "examples/otlp/policy.json", "--registration", "examples/otlp/registration.json", "--input", "examples/otlp/traces.otlp.json", "--output", "tool-call-export.json")
 	if err != nil {
 		return fmt.Errorf("packaged OTLP example failed: %w", err)
@@ -195,6 +198,47 @@ func smokeSuite(t target, root string, checked bundle) error {
 	export, err := os.ReadFile(filepath.Join(root, "tool-call-export.json"))
 	if err != nil || !json.Valid(export) || json.Unmarshal(connectorResult, &stats) != nil || stats.Calls != 2 || stats.Duplicates != 1 || stats.Skipped != 1 || stats.Sampling != "unknown" {
 		return fmt.Errorf("packaged OTLP example returned unexpected results")
+	}
+	return nil
+}
+
+// The installed command must also provision a separately registered workspace.
+// Every value in this registration is synthetic exercise material.
+func smokeFieldProvision(root string, command func(string, ...string) ([]byte, error)) error {
+	now := time.Now().UTC()
+	scope := map[string]string{"environment": "development", "connector": "owned-demo"}
+	start, expires := now.Add(-time.Minute), now.Add(time.Hour)
+	registration := map[string]any{
+		"schema": "catchclaw.runtime-field-registration/v1", "authorization_ref": "synthetic-package-approval",
+		"tenant_id": "package-demo", "region": "local-test", "max_source_age_seconds": 300, "max_audit_entries": 100,
+		"enable_field_workspace": true,
+		"sources": []map[string]any{{"source_id": "directory", "schema": "catchclaw.agent-directory-export/v1", "scope": scope,
+			"authority_ref": "synthetic-directory-approval", "not_before": start, "expires_at": expires}},
+		"consumers": []map[string]any{{"consumer_id": "reviewer", "scopes": []map[string]string{scope},
+			"capabilities": []string{"status", "operations"}, "not_before": start, "expires_at": expires}},
+	}
+	data, err := json.Marshal(registration)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(root, "field-registration.json"), data, 0o600); err != nil {
+		return err
+	}
+	result, err := command(runtimeProgram, "--init-field", "field-workspace", "--registration", "field-registration.json")
+	if err != nil {
+		return fmt.Errorf("packaged field initialization failed: %w", err)
+	}
+	var workspace struct {
+		Mode string `json:"mode"`
+	}
+	if json.Unmarshal(result, &workspace) != nil || workspace.Mode != "field" {
+		return fmt.Errorf("packaged field initialization returned unexpected result")
+	}
+	for _, relative := range []string{"config.json", "credentials/index.json", "state/runtime-events.db", "state/runtime-control.db"} {
+		info, err := os.Stat(filepath.Join(root, "field-workspace", filepath.FromSlash(relative)))
+		if err != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("packaged field initialization missing %s", relative)
+		}
 	}
 	return nil
 }

@@ -11,6 +11,8 @@
 
 The supported product is the Go implementation in `go/`.
 
+The development branch declares its next source version in [buildinfo.go](go/internal/buildinfo/buildinfo.go). Reports against that branch are welcome with the exact commit. Availability and maintenance status of a released version depend on [published release artifacts](https://github.com/Coff0xc/catchclaw/releases). The suite build and release are tracked separately.
+
 ## Reporting a vulnerability in CatchClaw
 
 **Do not open a public GitHub issue for security vulnerabilities in this tool.**
@@ -34,7 +36,7 @@ Do not attach live target data, customer reports, or credentials.
 
 ## Scope
 
-This policy covers **CatchClaw itself** (CLI, scan engine, MCP server, Nuclei runner, OSINT client, build and CI).
+This policy covers **CatchClaw itself**, including the CLI, scan engine, MCP server, Nuclei runner, OSINT client, workbench, runtime service, export connector, release suite, container build and CI.
 
 It does **not** cover vulnerabilities in platforms CatchClaw assesses (Open-WebUI, Dify, Ollama, and others). Report those to the respective maintainers.
 

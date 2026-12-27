@@ -1,0 +1,161 @@
+name: Defensive suite candidate
+
+on:
+  push:
+    tags:
+      - 'suite-v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
+
+concurrency:
+  group: suite-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Verify candidate tag and accepted master commit
+    if: github.repository == 'Coff0xc/catchclaw'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the versioned tag and all accepted master workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^suite-v([0-9]+\.[0-9]+\.[0-9]+)-rc\.([1-9][0-9]*)$ ]]; then
+            echo "Invalid candidate tag" >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          actual=$(sed -n 's/^const Version = "\(.*\)"/\1/p' go/internal/buildinfo/buildinfo.go)
+          test "$version" = "$actual"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --branch master --event push --limit 50 --json workflowName,status,conclusion)
+          for workflow in CI CodeQL 'Independent offline review' 'Workbench packages' 'Defensive suite container'; do
+            jq -e --arg name "$workflow" 'any(.[]; .workflowName == $name and .status == "completed" and .conclusion == "success")' <<< "$runs"
+          done
+
+  suite:
+    name: Native candidate ${{ matrix.target }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            os: ubuntu-latest
+          - target: linux-arm64
+            os: ubuntu-24.04-arm
+          - target: darwin-amd64
+            os: macos-15-intel
+          - target: darwin-arm64
+            os: macos-latest
+          - target: windows-amd64
+            os: windows-latest
+          - target: windows-arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Build twice and smoke test the actual native suite
+        if: runner.os != 'Windows'
+        working-directory: go
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go run -mod=readonly ./cmd/package-workbench suite --target "$TARGET" --out "$RUNNER_TEMP/suite" --check-repeat --smoke
+      - name: Build twice and smoke test the actual native Windows suite
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: go
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go run -mod=readonly ./cmd/package-workbench suite --target "$env:TARGET" --out "$env:RUNNER_TEMP/suite" --check-repeat --smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-${{ matrix.target }}
+          path: ${{ runner.temp }}/suite/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Verify and publish the defensive pre-release
+    needs: [validate, suite]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: candidate-*
+          merge-multiple: true
+          path: dist
+      - name: Verify the complete set and every archive's internal checksums
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^const Version = "\(.*\)"/\1/p' go/internal/buildinfo/buildinfo.go)
+          mkdir candidate-unpacked
+          for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+            name="catchclaw-suite-$version-$target"
+            unzip -tq "dist/$name.zip"
+            unzip -q "dist/$name.zip" -d candidate-unpacked
+            (cd "candidate-unpacked/$name" && sha256sum -c SHA256SUMS)
+          done
+          test "$(find dist -maxdepth 1 -type f -name '*.zip' | wc -l)" -eq 6
+      - name: Create SPDX SBOM for the extracted defensive binaries
+        uses: anchore/sbom-action@v0
+        with:
+          path: candidate-unpacked
+          format: spdx-json
+          artifact-name: catchclaw-suite.spdx.json
+          output-file: dist/catchclaw-suite.spdx.json
+          upload-release-assets: false
+      - name: Verify SBOM and create the candidate checksums
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          jq -e '(.spdxVersion | startswith("SPDX-")) and (.packages | length > 0)' catchclaw-suite.spdx.json
+          sha256sum catchclaw-suite-*.zip catchclaw-suite.spdx.json > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - name: Attest packages, SBOM and checksums
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+      - name: Publish candidate only
+        uses: softprops/action-gh-release@v3
+        with:
+          name: CatchClaw Defensive Suite ${{ github.ref_name }}
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          body: |
+            Installable defensive suite candidate for independent evaluation. Contains the local case workbench, governed evidence runtime and continuous authorized export connector.
+
+            Six native platforms are built twice and exercised on their matching CI runners. Each archive contains its version manifest, SHA-256 checksums, licenses and synthetic examples. Verify the external SHA256SUMS.txt file and the candidate workflow's build attestation before extraction.
+
+            [Installation and upgrade guide](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/suite-release.md) · [Field workspace](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/field-workspace.md) · [Acceptance criteria](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/production-readiness.md)
+
+            Candidate scope is the three defensive suite programs. Customer field verification, cold million-event capacity, additional platform integrations and multi-host operation remain individually tracked in #28, #43 and #80.
+          files: |
+            dist/catchclaw-suite-*.zip
+            dist/catchclaw-suite.spdx.json
+            dist/SHA256SUMS.txt

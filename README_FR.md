@@ -8,6 +8,8 @@ L’interface est disponible en anglais et en chinois simplifié. **Utilisez uni
 
 Le [service d’exécution indépendant](docs/enterprise/runtime-service.md#english) reçoit les événements autorisés, vérifie les actions envisagées et rapproche les appels observés sur plusieurs plateformes. Son guide propose un exercice synthétique local.
 
+[Installation de la suite de sécurité](docs/enterprise/suite-release.md) · [Espace local autorisé](docs/enterprise/field-workspace.md) · [Import OTLP continu](docs/enterprise/runtime-spool.md) · [Critères d'acceptation](docs/enterprise/production-readiness.md)
+
 ## Ouvrir l’espace de travail
 
 Le nom du ZIP commence par `catchclaw-workbench-`, suivi de `windows`, `darwin` (macOS) ou `linux`. Choisissez `amd64` pour un processeur Intel ou AMD 64 bits et `arm64` pour un appareil ARM64, notamment un Mac avec puce Apple.

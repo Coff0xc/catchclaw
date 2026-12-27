@@ -8,6 +8,8 @@ The workbench runs locally in English and Simplified Chinese. **Use synthetic da
 
 The separate [runtime service](docs/enterprise/runtime-service.md#english) accepts authorized event exports, reviews proposed actions and links observed calls across registered platforms. Its guide includes a local synthetic exercise.
 
+[Defensive suite installation](docs/enterprise/suite-release.md) · [Authorized local field workspace](docs/enterprise/field-workspace.md) · [Continuous OTLP intake](docs/enterprise/runtime-spool.md) · [Product acceptance](docs/enterprise/production-readiness.md)
+
 ## Start the workbench
 
 Look for `catchclaw-workbench-` followed by `windows`, `darwin` (macOS) or `linux`. Choose `amd64` for 64-bit Intel or AMD processors and `arm64` for ARM64 devices, including Apple silicon.

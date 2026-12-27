@@ -2,6 +2,20 @@
 
 [GitHub Releases](https://github.com/Coff0xc/catchclaw/releases) · [Issue #323](https://github.com/Coff0xc/catchclaw/issues/323) · [现场工作区 / Field workspace](field-workspace.md) · [实时服务 / Runtime service](runtime-service.md) · [接入 / Connectors](runtime-connectors.md)
 
+## 候选发行 / Release candidates
+
+候选发行使用 `suite-v<version>-rc.<number>` 独立标签，在 GitHub Releases 标为预发行。仅包含六个平台的防御套件 ZIP、SPDX SBOM 和外部 SHA-256 清单。候选流水线要求对应主分支提交的五套验收工作流成功，并在全部六种原生架构环境中重复构建、启动实际套件，检查原生运行时合成回路、现场初始化及 OTLP 导出。发布前再次核对包内校验与 SBOM。候选发行用于独立体验和验收。
+
+Candidates use a dedicated `suite-v<version>-rc.<number>` tag and a GitHub pre-release. A candidate contains the six defensive suite ZIPs, the SPDX SBOM and external checksums. Five successful master acceptance workflows are required for the tagged commit. Candidate jobs build twice and exercise the actual suite on all six native runner targets, with synthetic runtime, field provisioning and OTLP export smoke checks. The publication job re-verifies the internal checksums and SBOM and provides build attestations.
+
+候选资产的证明使用候选工作流路径。For a candidate ZIP, verify its external checksum first, then verify provenance against the candidate workflow, for example:
+
+```sh
+gh attestation verify catchclaw-suite-7.4.0-linux-amd64.zip --repo Coff0xc/catchclaw --signer-workflow Coff0xc/catchclaw/.github/workflows/suite-candidate.yml
+```
+
+正式发行使用下面独立的稳定版本工作流。Stable release assets use the separate version-tagged release workflow described below.
+
 ## 下载、验证与安装 / Download, verify and install
 
 版本发布工作流在每次符合版本格式且与程序版本匹配的标签上构建六份 ZIP。选择操作系统和 CPU 架构，核对相应版本的清单和制品证明，完整解压到独立目录。无需安装 Go。
