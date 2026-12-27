@@ -130,6 +130,11 @@
               <br>{{.Dependency.Kind}} · {{.Dependency.Publisher}} / {{.Dependency.Product}}
               <br>Origin / 来源 {{.Dependency.Origin}}
               <br>Owner / 负责人 {{.Dependency.OwnerRef}}
+              {{else if .Runtime}}
+              <br>Runtime-reported identity, inventory binding pending / 运行来源报告身份，待清单绑定
+              <br>Binding / 绑定 {{.Runtime.BindingID}}
+              <br>{{.Runtime.Kind}} · {{.Runtime.Publisher}} / {{.Runtime.Product}}
+              <br>Origin / 来源 {{.Runtime.Origin}}
               {{end}}
               {{if .FindingID}}<details><summary>Finding ID / 风险引用</summary><code>{{.FindingID}}</code></details>{{end}}
             </td>
@@ -137,7 +142,7 @@
               {{if .Runtime}}
               <strong>{{if .Runtime.ResolvedVersion}}{{.Runtime.ResolvedVersion}}{{else}}Unknown / 未解析{{end}}</strong>
               <br>Revision / 修订 <code>{{.Runtime.EffectiveRevision}}</code>
-              {{else}}Unknown / 缺少运行回读{{end}}
+              {{else}}Unknown / 无唯一运行回读{{end}}
               {{if .ObservedFix}}<br><span class="tag">Fixed version observed after affected / 已观察到修复版本</span>{{end}}
               {{if .Recurred}}<br><span class="status affected">Affected version recurred / 已观察到受影响版本复发</span>{{end}}
             </td>
@@ -160,18 +165,18 @@
               </details>{{end}}
             </td>
             <td>
-              {{if .Evidence}}<details open><summary>Independent citations / 独立证据引用</summary>
+              {{if .Evidence}}<details open><summary>{{if .Dependency}}Independent citations / 独立证据引用{{else}}Runtime observation citation / 运行观测引用{{end}}</summary>
                 <ul class="proofs">{{range .Evidence}}<li><strong>{{.Role}}</strong> {{stamp .ObservedAt}}<br>
                   Revision / 修订 <code>{{.Revision}}</code><br>
                   Observation / 观测 <code>{{.Observation}}</code><br>
                   Run / 回执 <code>{{.SourceRun}}</code></li>{{end}}</ul>
-              </details>{{else}}No matching evidence / 缺少对应证据{{end}}
+              </details>{{else}}No unique matching evidence / 无唯一对应证据{{end}}
             </td>
           </tr>
         {{end}}</tbody>
       </table>
     </div>
-    {{else}}<p>No inventory-derived deployment judgment at this cutoff. Inspect source coverage. / 本时点没有可由清单建立的部署判断，请核对来源覆盖。</p>{{end}}
+    {{else}}<p>No deployment slot reported in scope at this cutoff. Inspect source coverage. / 本时点范围内无已报告部署槽位，请核对来源覆盖。</p>{{end}}
   </section>
   {{end}}
   <footer class="card">
