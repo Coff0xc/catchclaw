@@ -1,0 +1,341 @@
+{
+  "schema": "catchclaw.asset-quality-labels/v1",
+  "corpus_id": "asset-classification-synthetic",
+  "version": "2026.06-v1",
+  "reviewer": "synthetic-label-curator",
+  "license": "MIT",
+  "assets": [
+    {
+      "submission_id": "prod-complete",
+      "native_id": "order-router",
+      "expected": "ai",
+      "rationale": "An AI agent selects tools and routes fulfillment requests.",
+      "metadata": {
+        "owner_status": "reported",
+        "version_availability": "known",
+        "lifecycle": "active"
+      }
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "order-agent-v2",
+      "expected": "ai",
+      "rationale": "This is the registered deployed instance of an order-handling agent.",
+      "metadata": {
+        "owner_status": "unknown",
+        "version_availability": "known"
+      }
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "assistant-platform",
+      "expected": "ai",
+      "rationale": "The hosting platform manages agent sessions and tools."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "language-model",
+      "expected": "ai",
+      "rationale": "The artifact is a trained inference model."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "inference-endpoint",
+      "expected": "ai",
+      "rationale": "Dedicated model inference endpoint for the trained model."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "order-mcp",
+      "expected": "supporting",
+      "rationale": "A dedicated MCP server exposes approved tool capabilities to agents."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "invoice-tool",
+      "expected": "supporting",
+      "rationale": "An approved agent-only tool reads structured invoice references."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "agent-plugin",
+      "expected": "supporting",
+      "rationale": "An agent-specific extension supplies an approved capability."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "review-workflow",
+      "expected": "supporting",
+      "rationale": "This workflow exists to orchestrate agent review steps."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "agent-gateway",
+      "expected": "supporting",
+      "rationale": "The gateway is specifically registered for agent traffic."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "shared-id",
+      "expected": "non_ai",
+      "rationale": "The production record is a conventional payroll application unrelated to AI."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "generic-tool",
+      "expected": "unknown",
+      "rationale": "An ordinary tool entry does not establish AI-specific purpose even if its owner labels it AI.",
+      "metadata": {
+        "owner_status": "unknown",
+        "version_availability": "unknown",
+        "lifecycle": "active"
+      }
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "generic-gateway",
+      "expected": "unknown",
+      "rationale": "General enterprise routing can serve AI or unrelated workloads."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "untyped-server",
+      "expected": "unknown",
+      "rationale": "Host metadata cannot establish the workloads' relation to AI."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "agent-contradiction",
+      "expected": "conflicting",
+      "rationale": "A specifically identified AI agent conflicts with the submitted non-AI classification."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "tool-contradiction",
+      "expected": "conflicting",
+      "rationale": "A dedicated supporting tool is reported as an AI component itself."
+    },
+    {
+      "submission_id": "prod-complete",
+      "native_id": "payroll-contradiction",
+      "expected": "conflicting",
+      "rationale": "The registered ordinary application conflicts with the supporting role assertion."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "shared-id",
+      "expected": "ai",
+      "rationale": "The independent development source registers a separate experimental agent."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-connector",
+      "expected": "supporting",
+      "rationale": "This adapter exclusively links authorized agent components."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-runtime",
+      "expected": "supporting",
+      "rationale": "The runtime hosts the execution environment dedicated to agents."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-policy",
+      "expected": "supporting",
+      "rationale": "An agent-specific policy engine governs tool admission."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-identity",
+      "expected": "supporting",
+      "rationale": "An independently registered identity dedicated to an agent."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-store",
+      "expected": "supporting",
+      "rationale": "This dedicated data store supplies memory for agent workflows."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "agent-artifacts",
+      "expected": "supporting",
+      "rationale": "The registry specifically holds agent-related deployment artifacts."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "arithmetic-service",
+      "expected": "non_ai",
+      "rationale": "A conventional arithmetic application has independently established non-AI purpose.",
+      "metadata": {
+        "owner_status": "unknown",
+        "version_availability": "unknown",
+        "lifecycle": "retired"
+      }
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-plugin",
+      "expected": "unknown",
+      "rationale": "A general plugin registry gives no evidence of AI-specific purpose."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-workflow",
+      "expected": "unknown",
+      "rationale": "A workflow could be routine business automation."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-api",
+      "expected": "unknown",
+      "rationale": "An API path alone does not establish an AI service."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-store",
+      "expected": "unknown",
+      "rationale": "The datastore could contain unrelated enterprise records."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-vector-store",
+      "expected": "unknown",
+      "rationale": "Vector retrieval technology alone does not identify who uses it."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-identity",
+      "expected": "unknown",
+      "rationale": "An enterprise identity is not necessarily an AI principal."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-policy",
+      "expected": "unknown",
+      "rationale": "A shared policy service can govern many kinds of workloads."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-connector",
+      "expected": "unknown",
+      "rationale": "A connector name alone cannot establish its purpose."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-runtime",
+      "expected": "unknown",
+      "rationale": "The runtime could host standard application workloads."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-service",
+      "expected": "unknown",
+      "rationale": "Unqualified service metadata lacks purpose."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-queue",
+      "expected": "unknown",
+      "rationale": "An enterprise queue can carry unrelated messages."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "generic-registry",
+      "expected": "unknown",
+      "rationale": "A general software registry has no AI-specific context."
+    },
+    {
+      "submission_id": "dev-complete",
+      "native_id": "unknown-asset",
+      "expected": "unknown",
+      "rationale": "The operator supplied no trustworthy type evidence."
+    },
+    {
+      "submission_id": "legacy-complete",
+      "native_id": "legacy-agent",
+      "expected": "ai",
+      "rationale": "The older trusted directory identifies an agent deployment even though owner information is absent.",
+      "metadata": {
+        "owner_status": "unknown",
+        "version_availability": "known",
+        "lifecycle": "unknown"
+      }
+    }
+  ],
+  "submissions": [
+    {
+      "submission_id": "prod-complete",
+      "expected": "accepted",
+      "rationale": "Registered production inventory provides one complete locally authorized page."
+    },
+    {
+      "submission_id": "dev-complete",
+      "expected": "accepted",
+      "rationale": "Registered development inventory supplies a separate complete page."
+    },
+    {
+      "submission_id": "legacy-complete",
+      "expected": "accepted",
+      "rationale": "Older directory format is registered as an independent authorized source."
+    },
+    {
+      "submission_id": "unregistered-attempt",
+      "expected": "source_denied",
+      "rationale": "Operator policy has no grant for this producer."
+    },
+    {
+      "submission_id": "tenant-mismatch-attempt",
+      "expected": "tenant_mismatch",
+      "rationale": "Registered producer declares a different tenant in its export."
+    },
+    {
+      "submission_id": "region-mismatch-attempt",
+      "expected": "region_denied",
+      "rationale": "Export region violates the registered route."
+    },
+    {
+      "submission_id": "scope-mismatch-attempt",
+      "expected": "source_mismatch",
+      "rationale": "Registered producer asserts a different scope."
+    },
+    {
+      "submission_id": "data-class-mismatch-attempt",
+      "expected": "use_denied",
+      "rationale": "Synthetic evaluation policy cannot admit a field-classified payload."
+    },
+    {
+      "submission_id": "incomplete-page-attempt",
+      "expected": "incomplete_export",
+      "rationale": "Runtime intake requires one complete page before classifying evidence."
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "inventory-prod",
+      "expected": "received",
+      "rationale": "One independently labeled complete production submission."
+    },
+    {
+      "source_id": "inventory-dev",
+      "expected": "received",
+      "rationale": "One complete development submission (other denied records do not change coverage)."
+    },
+    {
+      "source_id": "legacy-directory",
+      "expected": "received",
+      "rationale": "A complete legacy directory is present."
+    },
+    {
+      "source_id": "withheld-inventory",
+      "expected": "missing",
+      "rationale": "No registered export is delivered during this benchmark."
+    },
+    {
+      "source_id": "mismatched-tenant",
+      "expected": "missing",
+      "rationale": "The sole submission cannot be admitted outside the authorized tenant."
+    }
+  ]
+}

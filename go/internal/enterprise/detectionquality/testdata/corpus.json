@@ -1,0 +1,669 @@
+{
+  "schema": "catchclaw.asset-quality-corpus/v1",
+  "corpus_id": "asset-classification-synthetic",
+  "version": "2026.06-v1",
+  "owner": "catchclaw-benchmark",
+  "license": "MIT",
+  "as_of": "2026-06-01T12:00:00Z",
+  "policy": {
+    "schema": "catchclaw.import-policy/v1",
+    "tenant_id": "quality-tenant",
+    "region": "quality-region",
+    "purpose": "runtime_evidence",
+    "data_class": "synthetic",
+    "output_dir": "unused-in-memory",
+    "sources": [
+      {
+        "source_id": "inventory-prod",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "inventory-catalog"
+        },
+        "authority_ref": "prod-catalog-owner"
+      },
+      {
+        "source_id": "inventory-dev",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "dev-sim",
+          "connector": "developer-catalog"
+        },
+        "authority_ref": "dev-catalog-owner"
+      },
+      {
+        "source_id": "legacy-directory",
+        "schema": "catchclaw.agent-directory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "legacy-directory"
+        },
+        "authority_ref": "legacy-platform-owner"
+      },
+      {
+        "source_id": "withheld-inventory",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "missing-catalog"
+        },
+        "authority_ref": "missing-catalog-owner"
+      },
+      {
+        "source_id": "mismatched-tenant",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "tenant-mismatch-catalog"
+        },
+        "authority_ref": "other-catalog-owner"
+      }
+    ]
+  },
+  "submissions": [
+    {
+      "submission_id": "prod-complete",
+      "source_id": "inventory-prod",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "inventory-prod",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "inventory-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "prod-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "prod-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-router",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "order-service-owner",
+            "version": "2026.06"
+          },
+          {
+            "event_id": "prod-2",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-agent-v2",
+            "kind": "agent_deployment",
+            "classification": "unknown",
+            "lifecycle": "active",
+            "version": "2"
+          },
+          {
+            "event_id": "prod-3",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "assistant-platform",
+            "kind": "agent_platform",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-4",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "language-model",
+            "kind": "model",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-5",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "inference-endpoint",
+            "kind": "model_endpoint",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-6",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-mcp",
+            "kind": "mcp_server",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-7",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "invoice-tool",
+            "kind": "agent_tool",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-8",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-plugin",
+            "kind": "agent_plugin",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-9",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "review-workflow",
+            "kind": "agent_workflow",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-10",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-gateway",
+            "kind": "agent_gateway",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-11",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "shared-id",
+            "kind": "non_ai_application",
+            "classification": "non_ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-12",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-tool",
+            "kind": "tool",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-13",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-gateway",
+            "kind": "gateway",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-14",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "untyped-server",
+            "kind": "host",
+            "classification": "non_ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-15",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-contradiction",
+            "kind": "agent",
+            "classification": "non_ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-16",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "tool-contradiction",
+            "kind": "agent_tool",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "prod-17",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "payroll-contradiction",
+            "kind": "non_ai_application",
+            "classification": "supporting",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "dev-complete",
+      "source_id": "inventory-dev",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "inventory-dev",
+        "scope": {
+          "environment": "dev-sim",
+          "connector": "developer-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "dev-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "dev-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "shared-id",
+            "kind": "agent",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-2",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-connector",
+            "kind": "agent_connector",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-3",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-runtime",
+            "kind": "agent_runtime",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-4",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-policy",
+            "kind": "agent_policy_engine",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-5",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-identity",
+            "kind": "agent_identity",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-6",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-store",
+            "kind": "agent_data_store",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-7",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-artifacts",
+            "kind": "agent_registry",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-8",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "arithmetic-service",
+            "kind": "non_ai_application",
+            "classification": "unknown",
+            "lifecycle": "retired"
+          },
+          {
+            "event_id": "dev-9",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-plugin",
+            "kind": "plugin",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-10",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-workflow",
+            "kind": "workflow",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-11",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-api",
+            "kind": "api",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-12",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-store",
+            "kind": "data_store",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-13",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-vector-store",
+            "kind": "vector_store",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-14",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-identity",
+            "kind": "identity",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-15",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-policy",
+            "kind": "policy_engine",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-16",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-connector",
+            "kind": "connector",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-17",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-runtime",
+            "kind": "runtime",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-18",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-service",
+            "kind": "service",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-19",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-queue",
+            "kind": "queue",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-20",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "generic-registry",
+            "kind": "registry",
+            "classification": "unknown",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "dev-21",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unknown-asset",
+            "kind": "unknown",
+            "classification": "unknown",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "legacy-complete",
+      "source_id": "legacy-directory",
+      "document": {
+        "schema": "catchclaw.agent-directory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "legacy-directory",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "legacy-directory"
+        },
+        "data_class": "synthetic",
+        "batch_id": "legacy-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "legacy-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "deployment_id": "legacy-agent",
+            "asset_ref": "legacy-owned-agent",
+            "release": "1"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "unregistered-attempt",
+      "source_id": "unregistered-source",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "unregistered-source",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "inventory-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "unauthorized-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "prod-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-router",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "order-service-owner",
+            "version": "2026.06"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "tenant-mismatch-attempt",
+      "source_id": "mismatched-tenant",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "other-synthetic-tenant",
+        "region": "quality-region",
+        "source_id": "mismatched-tenant",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "tenant-mismatch-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "tenant-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "prod-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-router",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "order-service-owner",
+            "version": "2026.06"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "region-mismatch-attempt",
+      "source_id": "inventory-prod",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "wrong-synthetic-region",
+        "source_id": "inventory-prod",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "inventory-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "region-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "prod-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-router",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "order-service-owner",
+            "version": "2026.06"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "scope-mismatch-attempt",
+      "source_id": "inventory-prod",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "inventory-prod",
+        "scope": {
+          "environment": "dev-sim",
+          "connector": "developer-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "scope-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "prod-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "order-router",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "order-service-owner",
+            "version": "2026.06"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "data-class-mismatch-attempt",
+      "source_id": "inventory-dev",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "inventory-dev",
+        "scope": {
+          "environment": "dev-sim",
+          "connector": "developer-catalog"
+        },
+        "data_class": "field",
+        "batch_id": "class-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "dev-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "shared-id",
+            "kind": "agent",
+            "classification": "unknown",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "incomplete-page-attempt",
+      "source_id": "inventory-dev",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "quality-tenant",
+        "region": "quality-region",
+        "source_id": "inventory-dev",
+        "scope": {
+          "environment": "dev-sim",
+          "connector": "developer-catalog"
+        },
+        "data_class": "synthetic",
+        "batch_id": "page-quality",
+        "source_revision": "fixture-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 2
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "dev-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "shared-id",
+            "kind": "agent",
+            "classification": "unknown",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    }
+  ]
+}
