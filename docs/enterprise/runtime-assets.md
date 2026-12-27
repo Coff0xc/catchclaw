@@ -1,6 +1,6 @@
 # 实时 AI 资产中心 / Live AI asset center
 
-[资产契约 / Asset contract](live-asset-contract.md) · [索引与恢复 / Index and recovery](runtime-asset-index.md) · [运行时工作台 / Runtime desk](runtime-workbench.md) · [现场工作区 / Field workspace](field-workspace.md) · [Kubernetes / Docker](local-asset-catalogs.md)
+[资产契约 / Asset contract](live-asset-contract.md) · [索引与恢复 / Index and recovery](runtime-asset-index.md) · [运行时工作台 / Runtime desk](runtime-workbench.md) · [现场工作区 / Field workspace](field-workspace.md) · [Kubernetes / Docker](local-asset-catalogs.md) · [Ollama](local-model-catalog.md) · [持续接入 / Continuous intake](runtime-asset-spool.md)
 
 ## 从安装到可见资产 / Start from an installation
 
