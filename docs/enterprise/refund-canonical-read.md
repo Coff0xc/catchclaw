@@ -151,3 +151,94 @@ result. It is a failed fixture precondition, not an accepted million-event
 query measurement. #80 remains open; the earlier small-store paired results
 and the existing frozen large-store observations retain their respective
 scope.
+
+<a id="canonical-scale-follow-up"></a>
+
+## New verified reference and actual paired scale results (2026-12-27) / 新参考库及实际对照
+
+[#380](https://github.com/Coff0xc/catchclaw/pull/380) introduced the read-only
+[reference preflight and preparation procedure](refund-query-phases.md#fixture-preflight).
+The previously missing prepared reference has now been replaced with an
+independently generated synthetic reference. The first new HDD generation
+stopped advancing after 460,000 committed business observations amid sustained
+disk activity and was stopped after 766.615 s. It produced no valid timing
+sample. A separate SSD preparation created the complete corpus from scratch.
+No earlier reference was used or modified.
+
+| Preparation / 准备步骤 | Actual evidence / 实测 |
+| --- | --- |
+| New corpus | 10,000 roots, 1,000,000 business observations and nine configuration observations; setup 156.422 s; corpus SHA-256 `c25e7657bd6787542cbcff976468051f85cdf1c2cbb884bb47911b3f397b28c0`. [Separate pre-index latency](benchmarks/refund-canonical-scale-base-latency-ns.json). |
+| Index and waves | Index generation 403, 20,000 tasks, 10,000 blocks, zero skipped tasks, 71,513,865 compressed bytes, 63.852 s build; 25 waves of 100 revocations created generation 428. [Separate mixed wave samples](benchmarks/refund-canonical-scale-waves.json). |
+| Read-only preflight | Both index buckets at 403, generation 428, 9,648-byte delta SHA-256 `45789b35b936e056f791d7c4e617143f5dfc4fd0aabc3121af2f14406fb0bd36`, 25 verified tail runs. |
+| Full fact inspection | 1,000,109 observations, 986,579,462 serialized bytes, full fact SHA-256 `a65010f7499d19d4ee4330bf83bf6e84a332ccb94e565aed4c94a6202ed871d8`, matching the archived fixture. Inspection 20.61 s on the SSD reference. |
+| Independent replay | Seed 1582236524, `scale-task-00513`, 100 selected of 1,000,109 replayed observations. Reference and checked page SHA-256 both `61054a5002308599bbd272fb313f7cbad259c4b6c0b39707457f519aed2f14bc`, matching the normalized independent event-replay page. Full event/replay 21.604 s. |
+| Preserved local reference | The 3,221,225,472-byte reference was copied to the development workspace's `dist/ap80-verified-reference-20261227/reference-428.db`. Source and independently read destination whole-file SHA-256 both `0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c`. The reference remains synthetic; no database is added to Git. |
+
+### New HDD copies / 机械盘新副本
+
+Windows amd64, Go 1.27.3, `GOMAXPROCS=16`, WDC WD10SPZX HDD. A is the
+original `5a88660` build, B the `99c1c24` build containing the canonical read
+change. Test binary SHA-256 values were respectively
+`473039e67cba48a9bbee4ce07e8271dfa1261a71d4a52ddbfac43c61450c133b` and
+`17b811ce4e7001f29227f1ebaf2fe1c5e897bc3846397c857184486109b24f8e`.
+Each arm used one exclusively created new
+3,221,225,472-byte copy on D: with a flushed destination. The copy was deleted
+after each run and the reference length and modification time were checked.
+No OS cache flush, preloading, explicit preparation, or concurrent writes were
+used during the measured reader workload. The frozen request settings were
+20 readers × 25 distinct tasks, fixed cutoffs, `block-reference` and `checked`.
+
+Each pair's task order and ordered digest match the historical checked witness
+exactly, all 3,000 first-page checks passed, and an independent full replay was
+performed for the specified task above. Units below are milliseconds; P95 is
+the 475th sorted request, first-group P95 the 19th of the initial 20, and P99
+the 495th of 500.
+
+| Pair / arm and raw result | First P95 | P50 | P95 | P99 | >100 ms / 500 | Wall | Mean allocated bytes/query |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 [A](benchmarks/refund-canonical-scale-before1-fresh.json) | 3566.8791 | 208.1987 | 1321.5382 | 3424.3291 | 389 | 11173.5786 | 2902240 |
+| 1 [B](benchmarks/refund-canonical-scale-after1-fresh.json) | 6359.2778 | 217.2098 | 1655.6587 | 6359.2778 | 362 | 17702.2107 | 2390283 |
+| 2 [A](benchmarks/refund-canonical-scale-before2-fresh.json) | 138.0343 | 82.7510 | 317.3214 | 396.7926 | 204 | 2816.5987 | 2855050 |
+| 2 [B](benchmarks/refund-canonical-scale-after2-fresh.json) | 8525.6589 | 183.7118 | 1052.0142 | 8177.2758 | 352 | 17712.5432 | 2387767 |
+| 3 [A](benchmarks/refund-canonical-scale-before3-fresh.json) | 478.8034 | 145.6423 | 401.9241 | 563.8832 | 305 | 5866.7396 | 2923000 |
+| 3 [B](benchmarks/refund-canonical-scale-after3-fresh.json) | 5950.7045 | 89.9371 | 532.9577 | 5949.7076 | 239 | 10298.1121 | 2395840 |
+
+Execution order was A→B, B→A, A→B, with seeds 1582236524, 857089304, and
+1064129939. The [run log](benchmarks/refund-canonical-scale-runs.txt) preserves
+copy duration, post-copy disk queue snapshot and ordered digests. Copy times
+ranged from 71.175 to 128.816 s and post-copy queue snapshots from 3 to 42.
+These conditions vary between runs. The median per-run P95 was 401.9241 →
+1052.0142 ms and requests exceeding 100 ms were 898 → 953 of 1,500. Median
+mean allocation fell from 2,902,240 to 2,390,283 bytes/query. Every candidate
+P95 exceeded 100 ms. This same-host observation shows slower candidate tail
+latencies in all three pairs; variable disk load prevents a causal estimate of
+the decoder change. Earlier small-store paired measurements have their own
+scope. #80 remains open for the cold-new-file target and continuous capacity.
+
+本次独立重建的百万事件参考库已恢复，并通过原冻结语料指纹、全事实摘要、索引
+及独立回放核对。机械盘六份新文件的三组 3,000 次历史任务首屏输出全部与归档
+逐槽一致。候选三轮 P95 均超过 100 ms，中位 P95 从 401.9241 增至
+1052.0142 ms。磁盘负载变化与复制时长差异较大，因此保留全部实测并继续跟踪
+#80，不能据此推断解码优化的独立时间收益。
+
+Validate the archived timings, paths, fixed seeds, and ordered page digests
+without opening a large database:
+
+```sh
+go -C go test -mod=readonly -count=1 -v -run '^TestRefundCanonicalScaleEvidence$' ./internal/cli
+```
+
+### Final dependency-upgrade compatibility / 依赖升级后的兼容核对
+
+After #322 upgraded bbolt from 1.4.3 to 1.5.1, the final implementation
+master `93c6525` passed the new metadata preflight on the retained reference.
+An actual read-only 500-task, 20-reader compatibility run using two local
+processors and seed 1582236524 also produced the original ordered page SHA-256
+`b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8`.
+The whole-file SHA-256 was recomputed after both reads and remained
+`0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c`.
+The [compatibility sample](benchmarks/refund-canonical-scale-final-compat.json)
+is checked separately by the archive validator. This was a direct reference
+read to verify backward compatibility after the dependency upgrade, with no
+new-file copy. The sample is outside the three timed pairs and does not change
+the #80 result.
