@@ -51,6 +51,25 @@ including pending and checkpointed receipt counts, blocked-source count and
 receipt freshness. The caller must apply the registered mapping and current
 consumer authorization when publishing these metrics.
 
+## Runtime API and browser desk
+
+For normal `snapshot_limit=0` service configurations, `POST /v1/runtime/correlate`
+automatically uses the durable index. The existing result schema gains an
+`index_progress` object describing the applied, pending and checkpointed
+receipt batches, index readiness and query budget. The review receipt binds
+the entire result, including this object. Current consumer and all required
+source authorizations are checked before publication. A request with explicit
+positive `snapshot_limit` retains the raw bounded evaluator and does not
+report index progress.
+
+In the bilingual [runtime desk](runtime-workbench.md), choose Cross-platform
+correlation and the registered root task. Review the progress separately
+from the chain evidence and independent business outcomes. A pending index
+indicates recoverable catch-up; the operator can submit another review at
+the same two cutoffs. A history-budget hold calls for narrower evidence
+cutoffs. The full raw scope snapshot reported by the source status page can
+remain incomplete while a specific indexed correlation is complete.
+
 ## Verification
 
 From the repository's `go` directory:

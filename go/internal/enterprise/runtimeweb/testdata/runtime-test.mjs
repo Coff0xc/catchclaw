@@ -144,6 +144,10 @@ test("A correlation cannot disclose outcomes outside the reviewed scopes",()=>{
   const review_receipt={...receipt,kind:"correlation",decision:"linked"};
   const valid=patch=>reviewValid("correlate",{result:{...result,...patch},review_receipt},actor,{...base,root_task_id:"a1"});
   assert.ok(valid({}));
+  const index_progress={checkpointed_batches:306,applied_batches:50,pending_batches:0,index_ready:true,query_budget_exceeded:false};
+  assert.ok(valid({index_progress}));
+  assert.equal(valid({index_progress:{...index_progress,index_ready:false,pending_batches:1}}),false);
+  assert.equal(valid({index_progress:{...index_progress,query_budget_exceeded:true}}),false);
   assert.equal(valid({complete:false}),false);
   assert.equal(valid({outcomes:[{scope:otherScope}]}),false);
   assert.equal(valid({root_task_id:"wrong"}),false);

@@ -179,6 +179,11 @@ export function reviewValid(kind,data,consumer,request) {
     r.tenant_id===request.tenant_id && r.region===request.region && a.subject_ref===request.root_task_id &&
     r.root_task_id===request.root_task_id && validDate(r.at) && validDate(r.known_at) &&
     r.complete===(r.decision==="linked") && r.counts &&
+    (!Object.hasOwn(r,"index_progress") || (r.index_progress &&
+      ["applied_batches","pending_batches","checkpointed_batches"].every(k=>digits.test(r.index_progress[k])) &&
+      typeof r.index_progress.index_ready==="boolean" && typeof r.index_progress.query_budget_exceeded==="boolean" &&
+      r.index_progress.index_ready===(BigInt(r.index_progress.pending_batches)===0n) &&
+      (!r.complete || (r.index_progress.index_ready && !r.index_progress.query_budget_exceeded)))) &&
     ["platforms","tasks","delegations","calls","successful_calls","outcomes","business_effects","unresolved"].every(k=>digits.test(r.counts[k])) &&
     ["tasks","attempts","delegations","outcomes","coverage","citations","mappings","missing"].every(k=>Array.isArray(r[k]) &&
       r[k].every(row=>a.scopes.some(s=>key(s)===key(k==="mappings" ? row.endpoint.scope : row.scope))));
@@ -394,6 +399,16 @@ function renderCorrelation(parent,r) {
     tr("Reported links do not establish authorization, loss or eligibility for closure.","已关联报告中的事实，仍需单独判断授权、损失和关单条件。"):
     tr("The chain is incomplete. Counts only describe visible evidence. Missing evidence is not a zero outcome.","关联链尚不完整。计数仅描述可见证据，缺证时无法推断没有业务影响。"),
     r.complete?"info":"warning"));
+  if (r.index_progress) {
+    const index=r.index_progress;
+    parent.append(list([
+      [tr("Indexed receipt batches","已索引收据批次"),index.checkpointed_batches],
+      [tr("Pending receipt batches","待索引收据批次"),index.pending_batches],
+      [tr("Applied in this review","本轮已处理批次"),index.applied_batches]
+    ]));
+    if (!index.index_ready) parent.append(element("p",tr("History is catching up. Submit the review again to continue from the saved position.","历史索引追赶中。再次提交核对，从已保存位置继续。"),"warning"));
+    if (index.query_budget_exceeded) parent.append(element("p",tr("The review reached its bounded history budget. Narrow the time window to inspect evidence.","核对已达到有界历史预算。缩短时间窗口以查看证据。"),"warning"));
+  }
   const scope=row=>[tr("Scope","范围"),scopeName(row.scope)];
   const times=row=>[[tr("Effective","发生时间"),row.at],[tr("Known","获知时间"),row.known_at]];
   const task=row=>[tr("Task","任务"),row.task_id];
