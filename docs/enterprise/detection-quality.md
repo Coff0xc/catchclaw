@@ -1,0 +1,76 @@
+# 检测质量首条基准 / First detection-quality benchmark
+
+[AP05 #336](https://github.com/Coff0xc/catchclaw/issues/336) · [平台路线，第 7 节](ai-security-platform-plan.md#7-准确性全面性性能及独立验收) · [Evidence corpus](../../go/internal/enterprise/detectionquality/testdata/corpus.json) · [Independent label format](../../go/internal/enterprise/detectionquality/testdata/labels.json)
+
+## 中文
+
+首条检测质量基准覆盖 AP01 的受权 AI 资产分类。它使用与产品相同的来源注册、导出归一化、资产投影及分类逻辑，从两份独立文件读取证据与预期标签，输出机器可读取的逐项核对和候选门禁。执行时不打开网络，也不读取客户材料。
+
+从仓库根目录运行以下命令。已经编译的 `catchclaw-quality` 可在本机直接运行，Windows 版为 `catchclaw-quality.exe`。
+
+```sh
+go -C go run -mod=readonly ./cmd/catchclaw-quality
+go -C go run -mod=readonly ./cmd/catchclaw-quality --help
+go -C go run -mod=readonly ./cmd/catchclaw-quality --corpus internal/enterprise/detectionquality/testdata/corpus.json --labels internal/enterprise/detectionquality/testdata/labels.json
+```
+
+默认运行随程序内置的合成基准。提交证据在固定的接收时点经历 `ingest.AuthorizeRuntime`、`ingest.NormalizeRuntime`、`assetgraph.ProjectBatch`，然后才与标签按 submission ID 和来源本地 native ID 核对。拒绝提交在归一化前或归一化阶段终止，不能进入资产分类。不同来源相同 ID 的两条样例分别保留。输出中只保留合成 ID、分类、理由码和已标注的元数据状态，没有传播原始观测正文。
+
+### 本轮样例与结果
+
+| 分类 | 正样例 / TP | 反样例 / TN | FP | FN | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AI | 7 | 13 | 0 | 0 | 100% | 100% |
+| 非 AI | 2 | 18 | 0 | 0 | 100% | 100% |
+| AI 支撑组件 | 11 | 9 | 0 | 0 | 100% | 100% |
+| 三类 micro 合计 | 20 | 40 | 0 | 0 | 100% | 100% |
+
+39 个资产标签中，20 个具有确定分类，16 个属于类型证据不足，3 个属于确定类型与声明矛盾。本轮 20 个明确分类均正确，16 个未知及 3 个矛盾均保持预期状态。14 项所有者、版本及生命周期元数据状态核对通过。5 个已授权的注册来源中 3 个提交完整证据，1 个未提交，1 个仅提交了错误租户的证据，因此实际来源接收覆盖为 3/5（60%）。同时验证未登记来源、租户不符、地域不符、范围不符、数据类别不符和不完整分页这六种拒绝情形。
+
+### 口径和门禁
+
+- 三个明确类别分别计算 one-vs-rest TP、FP、FN、TN。只有具有明确真实标签的资产计入各类混淆矩阵。对明确正标签错误挂起、输出未知/冲突或缺少预测均导致该真实类的 FN，并计入充分标签弃权或未识别项。已知反样例上的弃权在该类二元矩阵中为 TN，同时按真实类别汇总弃权。未标注预测和标签对应预测缺失是覆盖失败。
+- 真实标签为未知或矛盾时，样本单独计入两种状态，不进入明确分类的混淆矩阵。如果系统在这类证据上强行输出确定类型，计入 `unsafe_concrete`，硬门禁失败。未知与矛盾也必须分别匹配。
+- `precision = TP/(TP+FP)`，`recall = TP/(TP+FN)`。分母为零时记录 JSON null 并使对应候选门禁失败。micro 合计汇总三个二元矩阵，同一充分样例在不同类别贡献多个矩阵计数；实际资产数另见 `asset_summary`。
+- 来源接收分母为已授权并能通过当前注册契约的全部来源。单个来源成功提交一个完整、可投影的样例即计为已接收，拒绝提交、未知范围以及未提交的来源按独立标签核对并保留在分母内。每个来源的范围及状态都在报告中。此值衡量本轮材料接收覆盖。
+- 默认每类 precision/recall 均要求 1.0，充分证据的错误弃权最多 0，最低来源覆盖 0.5 是此含故意缺源用例的候选阈值。可用 `--min-precision`、`--min-recall`、`--max-known-abstentions`、`--min-source-coverage` 调整候选门槛。授权预期、来源预期、标签对应覆盖、缺证安全及标注元数据检查仍是硬门禁。
+- 候选门禁通过时输出 JSON 且退出 0；门禁未通过仍输出完整 JSON 并退出非零。文件或参数不合法时直接失败。机器报告同时包含产品版本、分类规则版本及来自实际领域规则的摘要、语料 ID/版本/摘要、标签版本/摘要、固定观察时点、许可、作者/标注角色及所有阈值。无运行时当前时间或随机值参与结果，可逐字节重复。
+
+例如，要求覆盖率高于当前样例实际覆盖，应产生失败报告及非零退出码。
+
+```sh
+go -C go run ./cmd/catchclaw-quality --min-source-coverage 0.61
+```
+
+### 独立标注和真实支持等级
+
+本仓库的合成样例按 MIT 许可提供，覆盖首批资产分类规则、通用组件、明确身份、证据缺失和域内矛盾。标签在独立文档中逐项附有事实理由，标注角色和语料维护角色分别记录。这份开发用例由项目维护流程构造，尚未经过独立人工盲评。
+
+保持证据语料、规则调整使用的校准样本以及正式保留集分离。对新语料，同一资产证据使用经批准的独立来源。由两名独立审阅者冻结其分类及理由，核对分歧，版本化保留原始标签，记录许可、授权、数据类别和登记时间，禁止在看到分类结果后直接修改期望。可在不修改程序的前提下使用自己的本机合成语料及独立人工标签。外部语料的标签作者与语料所有者字段必须不同；实际角色独立性由验收流程证明。
+
+[规划第 7 节](ai-security-platform-plan.md) 的公开支持目标为每个准备声明支持的关键分类至少 100 个独立留出正样例、100 个独立留出反样例及另外的未知、矛盾、边界集。本轮三类正样例分别为 7/2/11，反样例分别为 13/18/9，远小于目标，存在样本量不足和共享分类规则导致的关联性。本轮是固定开发回归语料，无法估计现场总体置信区间。机器报告的 `support_claim.sample_size_met` 和 `public_claim_eligible` 均为 false；本地候选门禁通过后仍保持限定支持等级。禁止复制相同样例以虚增独立样本量。
+
+本阶段评估来源本地的类型判断和注册边界。组织实际归属、全量资产发现、未登记资产、跨源身份融合、实时攻击检测、外部覆盖及客户真实业务结果仍需各自的独立验收。未知所有者、未知版本、退役状态和未提供来源是补证或运营状态，不推导存在漏洞。已有客户授权、实际独立来源和有效期、双人盲标、校准/保留集、语言/区域和组件覆盖是进入真实现场及扩大公开支持的必备证据。
+
+## English
+
+The first AP05 harness evaluates the source-local asset classification contract from AP01. It accepts a bounded synthetic corpus separately from a versioned labels document. Every authorized submission passes through the product's runtime intake authorization, normalization and asset projection at a fixed receipt clock before labels are joined. The command is local and works with an embedded benchmark or the two fixture files supplied explicitly. Use the three commands above.
+
+The table records the synthetic results. Twenty assets have sufficient category evidence (7 AI, 2 non-AI, 11 supporting). Sixteen genuinely unknown and three conflicting labels remained in their expected states. Fourteen metadata checks preserved owner availability, version availability and active/retired/unknown lifecycle. Three of five authorized registered sources delivered a complete usable page. A withheld source and a wrong-tenant source remain in the 60% denominator. Six denied attempts cover unregistered source, tenant, region, scope, data class and incomplete pagination. Same native IDs in different sources are kept separate.
+
+Known classes use one-vs-rest confusion matrices on sufficient labels. An incorrect abstention on a sufficient positive counts as a false negative, including a missing prediction. A known negative that abstains is binary TN for the other class, while the abstention is separately charged to its true class. Unknown and conflicting ground truth is excluded from conclusive matrices and reported separately. A concrete classification where evidence should remain unknown or conflicting is a hard failure. Precision and recall are null with zero denominators. Micro totals pool the three matrices, and unique asset totals have separate counters. Unlabeled projections, missing predictions, rejected source mismatches and metadata disagreements are hard failures.
+
+Default candidate thresholds are 1.0 precision and recall for each class, zero abstentions on sufficient labels and 0.5 minimum source coverage for this intentionally incomplete benchmark. Adjust these with the CLI flags. Authorization, source expectations, unknown/conflict safety and evidence-state checks remain mandatory. Valid reports go to standard output; a failed gate also returns a nonzero status. Invalid files or options fail without a fabricated report. The output binds the corpus, labels, actual domain rule version and digest, product version, fixed clock, license and candidate thresholds.
+
+The fixture data and separately authored labels are MIT-licensed project regression materials. They have documented roles and reasons for each label. No independent human holdout review has been performed yet. Users may supply their own independent manually labeled synthetic files. Keep source evidence, calibration material, blind holdout labels and reconciliation records separate. Label two independent reviews before seeing the candidate results, preserve disputed labels and record source authority and licensing.
+
+The roadmap's aspirational minimum for a public supported classification is 100 applicable independently labeled holdout positives and 100 negatives per critical class, in addition to separate missing-evidence, conflict and boundary sets. This benchmark falls well short at 7/2/11 positives and 13/18/9 negatives. Scenarios share deterministic classification rules, so a field confidence interval cannot be estimated from these fixed regression rows. The machine report records the minimum counts and explicitly withholds eligibility for a public claim. Its passing development gate supports bounded synthetic acceptance only. A field decision requires separately authorized sources, independent blinded labels, actual population and coverage evidence, and operational validation. Missing owner/version, retired life cycle and absent evidence remain evidence or operational states; the harness issues no vulnerability or exploit verdict.
+
+## 检查 / Validation
+
+```sh
+go -C go test -mod=readonly -count=1 ./internal/enterprise/detectionquality ./cmd/catchclaw-quality
+go -C go vet -mod=readonly ./internal/enterprise/detectionquality ./cmd/catchclaw-quality
+```
+
+回归测试包含原始报告的确定性复跑、独立标签更改不影响预测、明确标签被错误挂起时计漏检、未知类型被输出为确定类别时硬失败、缺失或未标注的预测、来源比例/授权预期、元数据不符、非法语料、非法参数及门禁失败退出。The tests exercise deterministic replay, labels independent of predictions, false negatives due to abstention, unsafe classification of unknown evidence, missing or extra labels, authorization and source coverage, metadata contradictions, malformed input and the CLI failure path.
