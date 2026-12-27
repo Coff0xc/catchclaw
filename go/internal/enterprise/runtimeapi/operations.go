@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crossplatform"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	bolt "go.etcd.io/bbolt"
@@ -20,6 +21,26 @@ type workerResult struct {
 	Attempts            uint64    `json:"attempts"`
 	FailedAttempts      uint64    `json:"failed_attempts"`
 	TotalAppliedBatches uint64    `json:"total_applied_batches"`
+}
+
+func (result *workerResult) begin() {
+	result.LastAttemptAt = time.Now().UTC()
+	result.Attempts++
+	result.Result, result.AppliedBatches = "idle", 0
+}
+
+func (result *workerResult) finish(applied uint64, err error) {
+	result.LastCompletedAt = time.Now().UTC()
+	switch {
+	case err != nil:
+		// Worker telemetry never exposes raw evidence or filesystem errors.
+		result.Result = "failed"
+		result.FailedAttempts++
+	case applied > 0:
+		result.Result = "advanced"
+		result.AppliedBatches = applied
+		result.TotalAppliedBatches += applied
+	}
 }
 
 func registeredScopes(config Config) []ingest.Scope {
@@ -57,6 +78,7 @@ func (s *Service) startWorker() {
 	s.workerWake = make(chan struct{}, 1)
 	s.workerStatus = make(map[ingest.Scope]workerResult)
 	s.assetWorkerStatus = make(map[ingest.Scope]workerResult)
+	s.correlationWorkerStatus = make(map[string]workerResult)
 	go s.workerLoop(ctx)
 }
 
@@ -65,8 +87,10 @@ func (s *Service) startWorker() {
 func (s *Service) resetWorkerLocked() {
 	clear(s.workerStatus)
 	clear(s.assetWorkerStatus)
+	clear(s.correlationWorkerStatus)
 	s.workerNext = 0
 	s.assetWorkerNext = 0
+	s.correlationWorkerNext = 0
 	select {
 	case s.workerWake <- struct{}{}:
 	default:
@@ -96,18 +120,21 @@ func (schedule workerSchedule) ready(at time.Time) bool {
 
 func (s *Service) workerLoop(ctx context.Context) {
 	defer close(s.workerDone)
-	var preflight, assets workerSchedule
+	var preflight, assets, correlation workerSchedule
 	for ctx.Err() == nil {
 		s.mu.Lock()
 		now := time.Now()
 		preflight.configure(s.config.BackgroundPreflightIntervalMS, now)
 		assets.configure(s.config.BackgroundAssetIntervalMS, now)
+		correlation.configure(s.config.BackgroundCorrelationIntervalMS, now)
 		s.mu.Unlock()
 		var timer *time.Timer
 		var tick <-chan time.Time
-		due := preflight.due
-		if !assets.due.IsZero() && (due.IsZero() || assets.due.Before(due)) {
-			due = assets.due
+		var due time.Time
+		for _, schedule := range []workerSchedule{preflight, assets, correlation} {
+			if !schedule.due.IsZero() && (due.IsZero() || schedule.due.Before(due)) {
+				due = schedule.due
+			}
 		}
 		if !due.IsZero() {
 			timer = time.NewTimer(time.Until(due))
@@ -126,6 +153,10 @@ func (s *Service) workerLoop(ctx context.Context) {
 			if assets.ready(time.Now()) {
 				s.workerStep(ctx, true)
 				assets.due = time.Now().Add(assets.interval)
+			}
+			if correlation.ready(time.Now()) {
+				s.correlationWorkerStep(ctx)
+				correlation.due = time.Now().Add(correlation.interval)
 			}
 		}
 		if timer != nil {
@@ -159,9 +190,7 @@ func (s *Service) workerStep(ctx context.Context, assets bool) {
 	scope := scopes[*next%len(scopes)]
 	*next = (*next + 1) % len(scopes)
 	result := status[scope]
-	result.LastAttemptAt = time.Now().UTC()
-	result.Attempts++
-	result.Result, result.AppliedBatches = "idle", 0
+	result.begin()
 	var applied uint64
 	var err error
 	if assets {
@@ -171,18 +200,25 @@ func (s *Service) workerStep(ctx context.Context, assets bool) {
 	} else {
 		applied, err = s.feed.AdvancePreflight(ctx, scope, s.config.backgroundBatchLimit())
 	}
-	result.LastCompletedAt = time.Now().UTC()
-	switch {
-	case err != nil:
-		// Do not surface source payload, filesystem path, or database errors.
-		result.Result = "failed"
-		result.FailedAttempts++
-	case applied > 0:
-		result.Result = "advanced"
-		result.AppliedBatches = applied
-		result.TotalAppliedBatches += applied
-	}
+	result.finish(applied, err)
 	status[scope] = result
+}
+
+// A mapping tick advances one bounded receiver segment. Overlapping mappings
+// share the durable source checkpoint and cannot apply the same receipt twice.
+func (s *Service) correlationWorkerStep(ctx context.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil || s.refreshLocked() != nil || s.config.BackgroundCorrelationIntervalMS == 0 || len(s.config.Mappings) == 0 {
+		return
+	}
+	set := s.config.Mappings[s.correlationWorkerNext%len(s.config.Mappings)]
+	s.correlationWorkerNext = (s.correlationWorkerNext + 1) % len(s.config.Mappings)
+	result := s.correlationWorkerStatus[set.RootTaskID]
+	result.begin()
+	progress, err := s.feed.AdvanceCorrelation(ctx, set)
+	result.finish(progress.AppliedBatches, err)
+	s.correlationWorkerStatus[set.RootTaskID] = result
 }
 
 type assetOperations struct {
@@ -198,14 +234,24 @@ type scopeOperations struct {
 	Asset  assetOperations `json:"asset"`
 }
 
+type correlationOperations struct {
+	RootTaskID string `json:"root_task_id"`
+	livefeed.CorrelationProgress
+	Fresh  bool          `json:"fresh"`
+	Worker *workerResult `json:"worker,omitempty"`
+}
+
 type operationsReport struct {
-	Schema                 string            `json:"schema"`
-	BackgroundEnabled      bool              `json:"background_enabled"`
-	IntervalMS             int               `json:"interval_ms"`
-	BatchLimit             int               `json:"batch_limit"`
-	AssetBackgroundEnabled bool              `json:"asset_background_enabled"`
-	AssetIntervalMS        int               `json:"asset_interval_ms"`
-	Scopes                 []scopeOperations `json:"scopes"`
+	Schema                       string                  `json:"schema"`
+	BackgroundEnabled            bool                    `json:"background_enabled"`
+	IntervalMS                   int                     `json:"interval_ms"`
+	BatchLimit                   int                     `json:"batch_limit"`
+	AssetBackgroundEnabled       bool                    `json:"asset_background_enabled"`
+	AssetIntervalMS              int                     `json:"asset_interval_ms"`
+	Scopes                       []scopeOperations       `json:"scopes"`
+	CorrelationBackgroundEnabled *bool                   `json:"correlation_background_enabled,omitempty"`
+	CorrelationIntervalMS        *int                    `json:"correlation_interval_ms,omitempty"`
+	Correlations                 []correlationOperations `json:"correlations,omitempty"`
 }
 
 func operationFresh(at time.Time, oldest *time.Time, relevant, blocked int, maxAge time.Duration) bool {
@@ -245,6 +291,44 @@ func assetOperationSourcesCurrent(config Config, progress []livefeed.AssetIndexP
 					activeWindow(grant.NotBefore, grant.ExpiresAt, p.CapturedAt) != activeWindow(grant.NotBefore, grant.ExpiresAt, now) {
 					return false
 				}
+			}
+		}
+	}
+	return true
+}
+
+func requiredCorrelationSources(set crossplatform.MappingSet) []string {
+	var ids []string
+	for _, endpoint := range set.Required {
+		ids = append(ids, endpoint.TaskSourceID, endpoint.InvocationSourceID, endpoint.OutcomeSourceID)
+	}
+	return ids
+}
+
+func sourceGrantActive(config Config, id string, at time.Time) bool {
+	return slices.ContainsFunc(config.Feed.Grants, func(grant livefeed.Grant) bool {
+		return grant.SourceID == id && !grant.Revoked && activeWindow(grant.NotBefore, grant.ExpiresAt, at)
+	})
+}
+
+func correlationWorkerVisible(config Config, set crossplatform.MappingSet, at time.Time) bool {
+	for _, id := range requiredCorrelationSources(set) {
+		if !sourceGrantActive(config, id, at) {
+			return false
+		}
+	}
+	return true
+}
+
+func correlationOperationSourcesCurrent(config Config, report []correlationOperations, now time.Time) bool {
+	for _, item := range report {
+		set, ok := config.mapping(item.RootTaskID)
+		if !ok {
+			return false
+		}
+		for _, id := range requiredCorrelationSources(set) {
+			if sourceGrantActive(config, id, item.CapturedAt) != sourceGrantActive(config, id, now) {
+				return false
 			}
 		}
 	}
@@ -298,10 +382,36 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 		}
 		report.Scopes = append(report.Scopes, item)
 	}
+	// The root and its aggregate progress are disclosed only to an operator
+	// who already has both operations and full correlation scope authority.
+	for _, set := range c.config.Mappings {
+		if c.config.SnapshotLimit != 0 || !c.grant.covers(set) {
+			continue
+		}
+		p, err := s.feed.CorrelationProgress(req.Context(), set)
+		if err != nil {
+			errorJSON(w, http.StatusServiceUnavailable, "operations_unavailable")
+			return
+		}
+		item := correlationOperations{RootTaskID: set.RootTaskID, CorrelationProgress: p,
+			Fresh: operationFresh(p.CapturedAt, p.OldestActiveReceiptAt, p.RequiredSources, p.BlockedSources, maxAge)}
+		if worker, found := s.correlationWorkerStatus[set.RootTaskID]; found &&
+			c.config.BackgroundCorrelationIntervalMS != 0 && correlationWorkerVisible(c.config, set, p.CapturedAt) {
+			item.Worker = &worker
+		}
+		report.Correlations = append(report.Correlations, item)
+	}
+	if len(report.Correlations) != 0 {
+		enabled := c.config.BackgroundCorrelationIntervalMS != 0
+		report.CorrelationBackgroundEnabled = &enabled
+		report.CorrelationIntervalMS = &c.config.BackgroundCorrelationIntervalMS
+	}
 	if !s.current(w, req, c) {
 		return
 	}
-	if !assetOperationSourcesCurrent(c.config, assets, time.Now().UTC()) {
+	now := time.Now().UTC()
+	if !assetOperationSourcesCurrent(c.config, assets, now) ||
+		!correlationOperationSourcesCurrent(c.config, report.Correlations, now) {
 		errorJSON(w, http.StatusConflict, "source_authority_changed")
 		return
 	}
@@ -335,6 +445,12 @@ func (s *Service) ready(w http.ResponseWriter, req *http.Request) {
 		if _, err := s.feed.PreflightProgress(req.Context(), registeredScopes(s.config)); err != nil {
 			errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 			return
+		}
+		for _, set := range s.config.Mappings {
+			if _, err := s.feed.CorrelationProgress(req.Context(), set); err != nil {
+				errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+				return
+			}
 		}
 	}
 	if _, err := s.feed.AssetIndexProgress(req.Context(), registeredScopes(s.config)); err != nil {

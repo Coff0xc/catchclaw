@@ -21,20 +21,21 @@ const FieldRegistrationSchema = "catchclaw.runtime-field-registration/v1"
 // authorization reference identifies an independently retained approval.
 // The registration neither collects customer evidence nor executes actions.
 type FieldRegistration struct {
-	Schema                        string                     `json:"schema"`
-	AuthorizationRef              string                     `json:"authorization_ref"`
-	TenantID                      string                     `json:"tenant_id"`
-	Region                        string                     `json:"region"`
-	Sources                       []RegisteredProducer       `json:"sources"`
-	Consumers                     []RegisteredConsumer       `json:"consumers"`
-	Mappings                      []crossplatform.MappingSet `json:"mappings,omitempty"`
-	MaxSourceAgeSeconds           int                        `json:"max_source_age_seconds"`
-	SnapshotLimit                 int                        `json:"snapshot_limit,omitempty"`
-	MaxAuditEntries               uint64                     `json:"max_audit_entries"`
-	EnableFieldWorkspace          bool                       `json:"enable_field_workspace,omitempty"`
-	BackgroundPreflightIntervalMS int                        `json:"background_preflight_interval_ms,omitempty"`
-	BackgroundPreflightBatchLimit int                        `json:"background_preflight_batch_limit,omitempty"`
-	BackgroundAssetIntervalMS     int                        `json:"background_asset_interval_ms,omitempty"`
+	Schema                          string                     `json:"schema"`
+	AuthorizationRef                string                     `json:"authorization_ref"`
+	TenantID                        string                     `json:"tenant_id"`
+	Region                          string                     `json:"region"`
+	Sources                         []RegisteredProducer       `json:"sources"`
+	Consumers                       []RegisteredConsumer       `json:"consumers"`
+	Mappings                        []crossplatform.MappingSet `json:"mappings,omitempty"`
+	MaxSourceAgeSeconds             int                        `json:"max_source_age_seconds"`
+	SnapshotLimit                   int                        `json:"snapshot_limit,omitempty"`
+	MaxAuditEntries                 uint64                     `json:"max_audit_entries"`
+	EnableFieldWorkspace            bool                       `json:"enable_field_workspace,omitempty"`
+	BackgroundPreflightIntervalMS   int                        `json:"background_preflight_interval_ms,omitempty"`
+	BackgroundPreflightBatchLimit   int                        `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS       int                        `json:"background_asset_interval_ms,omitempty"`
+	BackgroundCorrelationIntervalMS int                        `json:"background_correlation_interval_ms,omitempty"`
 }
 
 type RegisteredProducer struct {
@@ -120,7 +121,8 @@ func prepareFieldRegistration(r FieldRegistration, now time.Time) (Config, []pro
 			TenantID: r.TenantID, Region: r.Region, OutputDir: "."}},
 		Mappings: r.Mappings, MaxSourceAgeSeconds: r.MaxSourceAgeSeconds, SnapshotLimit: r.SnapshotLimit, MaxAuditEntries: r.MaxAuditEntries,
 		EnableFieldWorkspace: r.EnableFieldWorkspace, BackgroundPreflightIntervalMS: r.BackgroundPreflightIntervalMS,
-		BackgroundPreflightBatchLimit: r.BackgroundPreflightBatchLimit, BackgroundAssetIntervalMS: r.BackgroundAssetIntervalMS}
+		BackgroundPreflightBatchLimit: r.BackgroundPreflightBatchLimit, BackgroundAssetIntervalMS: r.BackgroundAssetIntervalMS,
+		BackgroundCorrelationIntervalMS: r.BackgroundCorrelationIntervalMS}
 	var credentials []provisionCredential
 	for _, registration := range r.Sources {
 		if !ingest.EvidenceReference(registration.AuthorityRef) || !activeWindow(registration.NotBefore, registration.ExpiresAt, now) {
