@@ -17,10 +17,11 @@ import (
 
 const runtimeProgram = "catchclaw-runtime"
 const connectorProgram = "catchclaw-runtime-connector"
+const qualityProgram = "catchclaw-quality"
 
 // This fixed registry is deliberately separate from the general CLI. It
 // includes the supported local defensive tools, and never scans cmd/.
-var suitePrograms = []string{program, runtimeProgram, connectorProgram}
+var suitePrograms = []string{program, runtimeProgram, connectorProgram, qualityProgram}
 
 type suiteBinary struct {
 	Command string `json:"command"`
@@ -124,6 +125,7 @@ func suiteExamples(files bundle) error {
 			"supply-mcp-repair.json", "supply-plugin-repair.json", "supply-recurrence.json",
 		}},
 		{"internal/enterprise/runtimeconnector/testdata", "examples/otlp", []string{"policy.json", "registration.json", "traces.otlp.json"}},
+		{"internal/enterprise/detectionquality/testdata", "examples/quality", []string{"corpus.json", "labels.json", "review-corpus.json", "review-labels.json"}},
 	} {
 		for _, name := range sample.names {
 			data, err := os.ReadFile(filepath.Join(sample.source, name))
@@ -198,6 +200,63 @@ func smokeSuite(t target, root string, checked bundle) error {
 	export, err := os.ReadFile(filepath.Join(root, "tool-call-export.json"))
 	if err != nil || !json.Valid(export) || json.Unmarshal(connectorResult, &stats) != nil || stats.Calls != 2 || stats.Duplicates != 1 || stats.Skipped != 1 || stats.Sampling != "unknown" {
 		return fmt.Errorf("packaged OTLP example returned unexpected results")
+	}
+	return smokeQuality(command)
+}
+
+func smokeQuality(command func(string, ...string) ([]byte, error)) error {
+	for _, check := range []struct {
+		schema, prefix, failedCoverage string
+		args                           []string
+		truePositives, trueNegatives   int
+	}{
+		{"catchclaw.asset-quality-report/v1", "", "0.61", nil, 20, 40},
+		{"catchclaw.asset-evidence-review-quality/v1", "review-", "0.67", []string{"--review"}, 28, 67},
+	} {
+		result, err := command(qualityProgram, check.args...)
+		if err != nil {
+			return fmt.Errorf("packaged quality exercise failed: %w", err)
+		}
+		var report struct {
+			Schema    string `json:"schema"`
+			DataClass string `json:"data_class"`
+			Passed    bool   `json:"passed"`
+			Total     struct {
+				TP, TN, FP, FN int
+			} `json:"micro_total"`
+			Claim struct {
+				Eligible bool `json:"public_claim_eligible"`
+			} `json:"support_claim"`
+			Transitions []struct {
+				Stable   bool `json:"stable_finding_id"`
+				Repaired bool `json:"repaired_item_absent"`
+				Evidence bool `json:"distinct_observation_evidence"`
+			} `json:"repair_recurrence"`
+		}
+		if json.Unmarshal(result, &report) != nil || report.Schema != check.schema || report.DataClass != "synthetic" ||
+			!report.Passed || report.Claim.Eligible || report.Total.TP != check.truePositives ||
+			report.Total.TN != check.trueNegatives || report.Total.FP != 0 || report.Total.FN != 0 {
+			return fmt.Errorf("packaged quality exercise returned unexpected results")
+		}
+		if check.prefix == "review-" && (len(report.Transitions) != 1 || !report.Transitions[0].Stable ||
+			!report.Transitions[0].Repaired || !report.Transitions[0].Evidence) {
+			return fmt.Errorf("packaged review recurrence exercise failed")
+		}
+		externalArgs := append(append([]string{}, check.args...), "--corpus", "examples/quality/"+check.prefix+"corpus.json",
+			"--labels", "examples/quality/"+check.prefix+"labels.json")
+		external, err := command(qualityProgram, externalArgs...)
+		if err != nil || !bytes.Equal(result, external) {
+			return fmt.Errorf("packaged and embedded quality fixtures differ")
+		}
+		failureArgs := append(append([]string{}, check.args...), "--min-source-coverage", check.failedCoverage)
+		failed, err := command(qualityProgram, failureArgs...)
+		var failure struct {
+			Passed bool `json:"passed"`
+		}
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 1 || json.Unmarshal(failed, &failure) != nil || failure.Passed {
+			return fmt.Errorf("packaged quality gate failed to return a failure report and nonzero exit")
+		}
 	}
 	return nil
 }

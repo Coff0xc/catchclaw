@@ -26,7 +26,7 @@ func TestSuiteArchiveAndGuide(t *testing.T) {
 				}
 			}
 			guide := string(files["README.txt"].data)
-			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
+			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "--review", "examples/quality", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
 				if !strings.Contains(guide, option) {
 					t.Fatal("missing operations instruction", option)
 				}
@@ -57,6 +57,10 @@ func TestSuiteDependencyBoundary(t *testing.T) {
 		list := selected + "\n" + module + "/internal/enterprise/ingest"
 		if _, err := moduleDirectoriesFor(list, selected); err != nil {
 			t.Fatal(err)
+		}
+		_, versionErr := moduleDirectoriesFor(list+"\n"+module+"/internal/buildinfo", selected)
+		if (command == qualityProgram) != (versionErr == nil) {
+			t.Fatal("unexpected build version dependency permission", command, versionErr)
 		}
 		for _, unexpected := range []string{module + "/internal/core", module + "/internal/cli", module, module + "/cmd/package-workbench"} {
 			if _, err := moduleDirectoriesFor(list+"\n"+unexpected, selected); err == nil {
@@ -117,7 +121,8 @@ func TestNativeSuite(t *testing.T) {
 			t.Fatal("unexpected binary contents", binary.Path)
 		}
 	}
-	for _, file := range []string{"LICENSE", "LEGAL.md", "licenses/go/LICENSE", "examples/cases/workspace.json", "examples/otlp/traces.otlp.json", "SHA256SUMS"} {
+	for _, file := range []string{"LICENSE", "LEGAL.md", "licenses/go/LICENSE", "examples/cases/workspace.json", "examples/otlp/traces.otlp.json",
+		"examples/quality/corpus.json", "examples/quality/labels.json", "examples/quality/review-corpus.json", "examples/quality/review-labels.json", "SHA256SUMS"} {
 		if len(files[file].data) == 0 {
 			t.Fatal("missing suite member", file)
 		}

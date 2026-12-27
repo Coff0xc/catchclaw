@@ -1,6 +1,6 @@
 # CatchClaw on Linux with Docker
 
-The container builds the same defensive suite for Linux as the release packager. It contains the workbench, durable runtime, export connector, dependency notices and checked package manifest. The default process is the runtime, as an unprivileged user, with a numeric loopback listener.
+The container builds the same defensive suite for Linux as the release packager. It contains the workbench, durable runtime, export connector, detection-quality command, dependency notices and checked package manifest. The default process is the runtime, as an unprivileged user, with a numeric loopback listener.
 
 Build from a clean trusted source checkout. The base image supplies the Go toolchain and is pulled during the build. The final image has only the suite files and a working directory.
 
@@ -14,6 +14,15 @@ Run the synthetic HTTP exercise within its isolated network namespace. It demons
 docker run --rm --network none --read-only --tmpfs /tmp:rw,mode=1777 \
   --cap-drop ALL --security-opt no-new-privileges \
   catchclaw-suite:local --exercise-demo /tmp/exercise
+```
+
+Execute the two embedded synthetic detection-quality exercises inside the same image. They need neither network access, mounts, credentials nor a running service. Their JSON reports describe limited synthetic-quality evidence.
+
+```sh
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --entrypoint /opt/catchclaw/catchclaw-quality catchclaw-suite:local
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --entrypoint /opt/catchclaw/catchclaw-quality catchclaw-suite:local --review
 ```
 
 For a persistent local desk, prepare a private storage directory owned by the account running the service. The initialization below creates a fresh demo subdirectory. Use a fresh absolute path for each exercise.
