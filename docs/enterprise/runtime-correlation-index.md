@@ -41,6 +41,16 @@ unaware writer invalidates the correlation index transaction marker. It is
 then rebuilt in a new namespace from the original receipts. Ordinary restart
 retains the committed source checkpoints and resumes the next segment.
 
+The receiver also exposes mapping-scoped `AdvanceCorrelation` and
+`CorrelationProgress` operations. The first advances one bounded checkpoint
+segment, and the second reads the current metadata only. Neither reads
+observation result rows nor builds an association report. The runtime scheduler
+can use them to maintain shared source positions independently of viewer
+requests. Progress is an aggregate of currently active required sources,
+including pending and checkpointed receipt counts, blocked-source count and
+receipt freshness. The caller must apply the registered mapping and current
+consumer authorization when publishing these metrics.
+
 ## Verification
 
 From the repository's `go` directory:

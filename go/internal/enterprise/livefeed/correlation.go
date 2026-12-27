@@ -15,16 +15,28 @@ import (
 const ErrCorrelationQuery reason = "invalid_correlation_query"
 
 type CorrelationProgress struct {
-	AppliedBatches      uint64 `json:"applied_batches"`
-	PendingBatches      uint64 `json:"pending_batches"`
-	CheckpointedBatches uint64 `json:"checkpointed_batches"`
-	IndexReady          bool   `json:"index_ready"`
-	QueryBudgetExceeded bool   `json:"query_budget_exceeded"`
+	AppliedBatches        uint64     `json:"applied_batches"`
+	PendingBatches        uint64     `json:"pending_batches"`
+	CheckpointedBatches   uint64     `json:"checkpointed_batches"`
+	IndexReady            bool       `json:"index_ready"`
+	QueryBudgetExceeded   bool       `json:"query_budget_exceeded"`
+	CapturedAt            time.Time  `json:"captured_at"`
+	RequiredSources       int        `json:"required_sources"`
+	BlockedSources        int        `json:"blocked_sources"`
+	OldestActiveReceiptAt *time.Time `json:"oldest_active_receipt_at,omitempty"`
 }
 
 type correlationSource struct {
 	id    string
 	point correlationPoint
+}
+
+type correlationCapture struct {
+	manifest *manifest
+	policy   ingest.Policy
+	heads    runtimeview.Snapshot
+	points   map[string]correlationPoint
+	stats    CorrelationProgress
 }
 
 // EvaluateCorrelation evaluates a mapping against the durable local receipt
@@ -56,81 +68,20 @@ func (s *Store) EvaluateCorrelation(ctx context.Context, set crossplatform.Mappi
 		q.Region != s.reg.policy.Region || q.RootTaskID != set.RootTaskID {
 		return report, heads, stats, ErrCorrelationQuery
 	}
-	var scopes []ingest.Scope
-	required := make(map[string]bool)
-	for _, endpoint := range set.Required {
-		if !slices.Contains(scopes, endpoint.Scope) {
-			scopes = append(scopes, endpoint.Scope)
-		}
-		for _, id := range []string{endpoint.TaskSourceID, endpoint.InvocationSourceID, endpoint.OutcomeSourceID} {
-			required[id] = true
-		}
-	}
-	policy, err := (selection{scopes: scopes}).policy(s.reg.policy)
+	capture, err := s.correlationWork(ctx, set, at, expiresAt, true)
 	if err != nil {
-		return report, heads, stats, ErrCorrelationQuery
+		return report, heads, stats, publicError(err)
 	}
-	if crossplatform.ValidateMappings(policy, set) != nil {
-		return report, heads, stats, ErrCorrelationQuery
-	}
-	var m *manifest
-	var points map[string]correlationPoint
-	read := func(tx *bolt.Tx) error {
-		var err error
-		m, err = load(tx, s.reg, at)
-		if err != nil {
-			return err
-		}
-		heads = m.metadata(policy, at)
-		if heads.Validate(policy) != nil {
-			return errCorrupt
-		}
-		points = make(map[string]correlationPoint, len(required))
-		stats.PendingBatches, stats.CheckpointedBatches = 0, 0
-		for _, state := range heads.Sources {
-			if !required[state.SourceID] || !state.Active {
-				continue
-			}
-			index, err := openCorrelationIndex(tx, m, state.SourceID)
-			if err != nil {
-				return err
-			}
-			point, err := index.load(m.Sources[state.SourceID])
-			if err != nil {
-				return err
-			}
-			points[state.SourceID] = point
-			stats.CheckpointedBatches += point.Sequence
-			stats.PendingBatches += state.LastSequence - point.Sequence
-		}
-		stats.IndexReady = stats.PendingBatches == 0
-		return s.verifyCorrelation(ctx, m, heads, expiresAt)
-	}
-	if err := s.db.View(read); err != nil {
-		return report, runtimeview.Snapshot{}, stats, publicError(err)
-	}
-	if !stats.IndexReady {
-		pending := stats.PendingBatches
-		if err := s.advanceCorrelation(ctx, m, policy, heads, points, expiresAt); err != nil {
-			return report, runtimeview.Snapshot{}, stats, publicError(err)
-		}
-		if err := s.db.View(read); err != nil {
-			return report, runtimeview.Snapshot{}, stats, publicError(err)
-		}
-		if stats.PendingBatches >= pending {
-			return report, runtimeview.Snapshot{}, stats, errCorrupt
-		}
-		stats.AppliedBatches = pending - stats.PendingBatches
-	}
+	heads, stats = capture.heads, capture.stats
 	err = s.db.View(func(tx *bolt.Tx) error {
 		var err error
 		budget := correlationBudget{records: correlationQueryRecords, bytes: correlationQueryBytes}
-		report, err = crossplatform.EvaluateProjected(heads, policy, set, q, stats.IndexReady, func(source ingest.Source, role string, mapping crossplatform.MappingState, q crossplatform.Query) (crossplatform.ProjectedSource, error) {
-			index, err := openCorrelationIndex(tx, m, source.ID)
+		report, err = crossplatform.EvaluateProjected(heads, capture.policy, set, q, stats.IndexReady, func(source ingest.Source, role string, mapping crossplatform.MappingState, q crossplatform.Query) (crossplatform.ProjectedSource, error) {
+			index, err := openCorrelationIndex(tx, capture.manifest, source.ID)
 			if err != nil {
 				return crossplatform.ProjectedSource{}, err
 			}
-			p, err := index.prefix(q.KnownAt, points[source.ID])
+			p, err := index.prefix(q.KnownAt, capture.points[source.ID])
 			if err != nil {
 				return p, err
 			}
@@ -145,12 +96,119 @@ func (s *Store) EvaluateCorrelation(ctx context.Context, set crossplatform.Mappi
 		if err != nil {
 			return err
 		}
-		return s.verifyCorrelation(ctx, m, heads, expiresAt)
+		return s.verifyCorrelation(ctx, capture.manifest, heads, expiresAt)
 	})
 	if err != nil {
 		return crossplatform.Report{}, runtimeview.Snapshot{}, stats, publicError(err)
 	}
 	return report, heads, stats, nil
+}
+
+func (s *Store) correlationWork(ctx context.Context, set crossplatform.MappingSet, at, expiresAt time.Time, advance bool) (correlationCapture, error) {
+	var scopes []ingest.Scope
+	required := make(map[string]bool)
+	for _, endpoint := range set.Required {
+		if !slices.Contains(scopes, endpoint.Scope) {
+			scopes = append(scopes, endpoint.Scope)
+		}
+		for _, id := range []string{endpoint.TaskSourceID, endpoint.InvocationSourceID, endpoint.OutcomeSourceID} {
+			required[id] = true
+		}
+	}
+	policy, err := (selection{scopes: scopes}).policy(s.reg.policy)
+	if err != nil || crossplatform.ValidateMappings(policy, set) != nil {
+		return correlationCapture{}, ErrCorrelationQuery
+	}
+	capture := correlationCapture{policy: policy}
+	read := func(tx *bolt.Tx) error {
+		m, err := load(tx, s.reg, at)
+		if err != nil {
+			return err
+		}
+		capture.manifest = m
+		capture.heads = m.metadata(policy, at)
+		if capture.heads.Validate(policy) != nil {
+			return errCorrupt
+		}
+		capture.points = make(map[string]correlationPoint, len(required))
+		capture.stats = CorrelationProgress{CapturedAt: at, RequiredSources: len(required)}
+		for _, state := range capture.heads.Sources {
+			if !required[state.SourceID] {
+				continue
+			}
+			if !state.Active || state.Gap || state.LastSequence == 0 {
+				capture.stats.BlockedSources++
+			}
+			if !state.Active {
+				continue
+			}
+			if !state.Gap && state.LastSequence != 0 && (capture.stats.OldestActiveReceiptAt == nil ||
+				state.LastReceivedAt.Before(*capture.stats.OldestActiveReceiptAt)) {
+				receipt := state.LastReceivedAt
+				capture.stats.OldestActiveReceiptAt = &receipt
+			}
+			index, err := openCorrelationIndex(tx, m, state.SourceID)
+			if err != nil {
+				return err
+			}
+			point, err := index.load(m.Sources[state.SourceID])
+			if err != nil {
+				return err
+			}
+			capture.points[state.SourceID] = point
+			capture.stats.CheckpointedBatches += point.Sequence
+			capture.stats.PendingBatches += state.LastSequence - point.Sequence
+		}
+		capture.stats.IndexReady = capture.stats.PendingBatches == 0
+		return s.verifyCorrelation(ctx, m, capture.heads, expiresAt)
+	}
+	if err := s.db.View(read); err != nil {
+		return correlationCapture{}, err
+	}
+	if advance && !capture.stats.IndexReady {
+		pending := capture.stats.PendingBatches
+		if err := s.advanceCorrelation(ctx, capture.manifest, policy, capture.heads, capture.points, expiresAt); err != nil {
+			return correlationCapture{}, err
+		}
+		if err := s.db.View(read); err != nil {
+			return correlationCapture{}, err
+		}
+		if capture.stats.PendingBatches >= pending {
+			return correlationCapture{}, errCorrupt
+		}
+		capture.stats.AppliedBatches = pending - capture.stats.PendingBatches
+	}
+	return capture, nil
+}
+
+// AdvanceCorrelation performs one bounded checkpoint transaction for an
+// operator-registered mapping and returns aggregate source progress without
+// opening its observation query or attributing any business outcome.
+func (s *Store) AdvanceCorrelation(ctx context.Context, set crossplatform.MappingSet) (CorrelationProgress, error) {
+	return s.correlationPositions(ctx, set, true)
+}
+
+// CorrelationProgress reads current positions for the selected mapping. The
+// caller must apply its own mapping and consumer-scope authorization.
+func (s *Store) CorrelationProgress(ctx context.Context, set crossplatform.MappingSet) (CorrelationProgress, error) {
+	return s.correlationPositions(ctx, set, false)
+}
+
+func (s *Store) correlationPositions(ctx context.Context, set crossplatform.MappingSet, advance bool) (CorrelationProgress, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return CorrelationProgress{}, err
+	}
+	at, err := s.now()
+	if err != nil {
+		return CorrelationProgress{}, publicError(err)
+	}
+	capture, err := s.correlationWork(ctx, set, at, time.Time{}, advance)
+	if err != nil {
+		return CorrelationProgress{}, publicError(err)
+	}
+	return capture.stats, nil
 }
 
 func (s *Store) verifyCorrelation(ctx context.Context, m *manifest, heads runtimeview.Snapshot, expiresAt time.Time) error {
