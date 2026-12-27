@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crossplatform"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
@@ -21,21 +22,22 @@ const FieldRegistrationSchema = "catchclaw.runtime-field-registration/v1"
 // authorization reference identifies an independently retained approval.
 // The registration neither collects customer evidence nor executes actions.
 type FieldRegistration struct {
-	Schema                          string                     `json:"schema"`
-	AuthorizationRef                string                     `json:"authorization_ref"`
-	TenantID                        string                     `json:"tenant_id"`
-	Region                          string                     `json:"region"`
-	Sources                         []RegisteredProducer       `json:"sources"`
-	Consumers                       []RegisteredConsumer       `json:"consumers"`
-	Mappings                        []crossplatform.MappingSet `json:"mappings,omitempty"`
-	MaxSourceAgeSeconds             int                        `json:"max_source_age_seconds"`
-	SnapshotLimit                   int                        `json:"snapshot_limit,omitempty"`
-	MaxAuditEntries                 uint64                     `json:"max_audit_entries"`
-	EnableFieldWorkspace            bool                       `json:"enable_field_workspace,omitempty"`
-	BackgroundPreflightIntervalMS   int                        `json:"background_preflight_interval_ms,omitempty"`
-	BackgroundPreflightBatchLimit   int                        `json:"background_preflight_batch_limit,omitempty"`
-	BackgroundAssetIntervalMS       int                        `json:"background_asset_interval_ms,omitempty"`
-	BackgroundCorrelationIntervalMS int                        `json:"background_correlation_interval_ms,omitempty"`
+	Schema                          string                       `json:"schema"`
+	AuthorizationRef                string                       `json:"authorization_ref"`
+	TenantID                        string                       `json:"tenant_id"`
+	Region                          string                       `json:"region"`
+	Sources                         []RegisteredProducer         `json:"sources"`
+	Consumers                       []RegisteredConsumer         `json:"consumers"`
+	Mappings                        []crossplatform.MappingSet   `json:"mappings,omitempty"`
+	AssetRelations                  []assetgraph.RelationMapping `json:"asset_relations,omitempty"`
+	MaxSourceAgeSeconds             int                          `json:"max_source_age_seconds"`
+	SnapshotLimit                   int                          `json:"snapshot_limit,omitempty"`
+	MaxAuditEntries                 uint64                       `json:"max_audit_entries"`
+	EnableFieldWorkspace            bool                         `json:"enable_field_workspace,omitempty"`
+	BackgroundPreflightIntervalMS   int                          `json:"background_preflight_interval_ms,omitempty"`
+	BackgroundPreflightBatchLimit   int                          `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS       int                          `json:"background_asset_interval_ms,omitempty"`
+	BackgroundCorrelationIntervalMS int                          `json:"background_correlation_interval_ms,omitempty"`
 }
 
 type RegisteredProducer struct {
@@ -119,7 +121,7 @@ func prepareFieldRegistration(r FieldRegistration, now time.Time) (Config, []pro
 	c := Config{Schema: ConfigSchema, Revision: 1,
 		Feed: livefeed.Config{Policy: ingest.Policy{Schema: ingest.PolicySchema, Purpose: ingest.RuntimePurpose, DataClass: "field",
 			TenantID: r.TenantID, Region: r.Region, OutputDir: "."}},
-		Mappings: r.Mappings, MaxSourceAgeSeconds: r.MaxSourceAgeSeconds, SnapshotLimit: r.SnapshotLimit, MaxAuditEntries: r.MaxAuditEntries,
+		Mappings: r.Mappings, AssetRelations: r.AssetRelations, MaxSourceAgeSeconds: r.MaxSourceAgeSeconds, SnapshotLimit: r.SnapshotLimit, MaxAuditEntries: r.MaxAuditEntries,
 		EnableFieldWorkspace: r.EnableFieldWorkspace, BackgroundPreflightIntervalMS: r.BackgroundPreflightIntervalMS,
 		BackgroundPreflightBatchLimit: r.BackgroundPreflightBatchLimit, BackgroundAssetIntervalMS: r.BackgroundAssetIntervalMS,
 		BackgroundCorrelationIntervalMS: r.BackgroundCorrelationIntervalMS}

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crossplatform"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
@@ -43,19 +44,20 @@ const (
 // Config comes from an operator-controlled file. It is never supplied by an
 // event producer or a proposed action. Revision guards every file change.
 type Config struct {
-	Schema                          string                     `json:"schema"`
-	Revision                        uint64                     `json:"revision"`
-	Feed                            livefeed.Config            `json:"feed"`
-	Consumers                       []ConsumerGrant            `json:"consumers"`
-	Mappings                        []crossplatform.MappingSet `json:"mappings"`
-	MaxSourceAgeSeconds             int                        `json:"max_source_age_seconds"`
-	SnapshotLimit                   int                        `json:"snapshot_limit"`
-	MaxAuditEntries                 uint64                     `json:"max_audit_entries"`
-	EnableFieldWorkspace            bool                       `json:"enable_field_workspace,omitempty"`
-	BackgroundPreflightIntervalMS   int                        `json:"background_preflight_interval_ms,omitempty"`
-	BackgroundPreflightBatchLimit   int                        `json:"background_preflight_batch_limit,omitempty"`
-	BackgroundAssetIntervalMS       int                        `json:"background_asset_interval_ms,omitempty"`
-	BackgroundCorrelationIntervalMS int                        `json:"background_correlation_interval_ms,omitempty"`
+	Schema                          string                       `json:"schema"`
+	Revision                        uint64                       `json:"revision"`
+	Feed                            livefeed.Config              `json:"feed"`
+	Consumers                       []ConsumerGrant              `json:"consumers"`
+	Mappings                        []crossplatform.MappingSet   `json:"mappings"`
+	AssetRelations                  []assetgraph.RelationMapping `json:"asset_relations,omitempty"`
+	MaxSourceAgeSeconds             int                          `json:"max_source_age_seconds"`
+	SnapshotLimit                   int                          `json:"snapshot_limit"`
+	MaxAuditEntries                 uint64                       `json:"max_audit_entries"`
+	EnableFieldWorkspace            bool                         `json:"enable_field_workspace,omitempty"`
+	BackgroundPreflightIntervalMS   int                          `json:"background_preflight_interval_ms,omitempty"`
+	BackgroundPreflightBatchLimit   int                          `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS       int                          `json:"background_asset_interval_ms,omitempty"`
+	BackgroundCorrelationIntervalMS int                          `json:"background_correlation_interval_ms,omitempty"`
 }
 
 type ConsumerGrant struct {
@@ -236,6 +238,9 @@ func (c Config) Validate() error {
 		}
 		roots[set.RootTaskID] = true
 	}
+	if err := assetgraph.ValidateRelations(policy, c.AssetRelations); err != nil {
+		return errors.New("invalid operator asset relation registration")
+	}
 	return nil
 }
 
@@ -251,11 +256,12 @@ func configDigest(c Config) (string, error) {
 // detect operator file rollback and prevent previously retired credentials
 // from becoming valid after a restart.
 type controlRecord struct {
-	Revision    uint64                     `json:"revision"`
-	Digest      string                     `json:"digest"`
-	Grants      []ConsumerGrant            `json:"grants"`
-	Mappings    []crossplatform.MappingSet `json:"mappings"`
-	Credentials []credentialStamp          `json:"credential_history"`
+	Revision       uint64                       `json:"revision"`
+	Digest         string                       `json:"digest"`
+	Grants         []ConsumerGrant              `json:"grants"`
+	Mappings       []crossplatform.MappingSet   `json:"mappings"`
+	AssetRelations []assetgraph.RelationMapping `json:"asset_relations,omitempty"`
+	Credentials    []credentialStamp            `json:"credential_history"`
 }
 
 // Keep a second digest of all historical credential verifiers. A verifier
@@ -301,6 +307,7 @@ func nextControl(previous controlRecord, config Config) (controlRecord, error) {
 	next := controlRecord{
 		Revision: config.Revision, Digest: digest,
 		Grants: slices.Clone(config.Consumers), Mappings: slices.Clone(config.Mappings),
+		AssetRelations: slices.Clone(config.AssetRelations),
 	}
 	history := make(map[string]credentialStamp, len(previous.Credentials))
 	for _, stamp := range previous.Credentials {
@@ -378,6 +385,15 @@ func nextControl(previous controlRecord, config Config) (controlRecord, error) {
 	}
 	if len(next.Mappings) > maxMappings {
 		return controlRecord{}, errors.New("mapping registration history limit exceeded")
+	}
+	// Asset relations require explicit versioned withdrawal. A later file
+	// cannot erase or rewrite any previously recorded mapping revision.
+	for _, earlier := range previous.AssetRelations {
+		if !slices.ContainsFunc(next.AssetRelations, func(later assetgraph.RelationMapping) bool {
+			return reflect.DeepEqual(later, earlier)
+		}) {
+			return controlRecord{}, errors.New("operator asset relation history changed")
+		}
 	}
 	return next, nil
 }
