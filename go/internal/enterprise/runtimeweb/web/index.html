@@ -55,6 +55,7 @@
       </div>
       <nav id="views" aria-label="Views">
         <button type="button" data-view="sources" data-zh="来源状态">Live sources</button>
+        <button type="button" data-view="assets" hidden data-zh="资产中心">Assets</button>
         <button type="button" data-view="authorize" data-zh="授权核对">Authorization</button>
         <button type="button" data-view="correlate" data-zh="跨平台关联">Correlation</button>
         <button type="button" data-view="audit" data-zh="我的回执">My receipts</button>
@@ -69,6 +70,31 @@
           </div>
           <p class="muted" data-zh="新鲜度按接收时点计算。原始快照完整只说明本次提取未截断。授权核对单独检查覆盖、来源截止和实际权限。">Freshness uses receipt time. Raw snapshot completeness refers to extraction limits. Reviews assess their own coverage, collection cutoffs and effective permissions.</p>
           <div id="source-list"></div>
+        </section>
+      </section>
+      <section id="assets" class="view" hidden>
+        <section class="paper">
+          <div class="between"><h2 data-zh="AI 资产与证据">AI asset inventory</h2><span id="asset-summary" class="muted"></span></div>
+          <p class="muted" data-zh="统一显示获准来源中登记的资产、类型、版本、责任及证据缺口。同名资产在不同来源保持独立。">Review registered assets, types, running version, ownership and evidence gaps from authorized sources. Same names in distinct sources remain separate.</p>
+          <form id="asset-form" autocomplete="off">
+            <div class="asset-query grid">
+              <label><span data-zh="环境与连接器">Environment and connector</span><select id="asset-scope" required></select></label>
+              <label><span data-zh="业务截止 (UTC，可选)">Effective cutoff (UTC, optional)</span><input id="asset-at" maxlength="35" spellcheck="false" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+              <label><span data-zh="获知截止 (UTC，可选)">Knowledge cutoff (UTC, optional)</span><input id="asset-known-at" maxlength="35" spellcheck="false" placeholder="YYYY-MM-DDTHH:mm:ssZ"></label>
+              <button class="primary" id="asset-query" type="submit" data-zh="查看资产">View assets</button>
+            </div>
+          </form>
+          <p id="asset-notice" class="muted" role="status" aria-live="polite"></p>
+          <div id="asset-coverage"></div>
+          <div id="asset-list"></div>
+          <div class="between asset-pagination" id="asset-pagination" hidden>
+            <span id="asset-page-label" class="muted"></span>
+            <div class="row">
+              <button type="button" id="asset-first" data-zh="回到首页">First page</button>
+              <button type="button" id="asset-prev" data-zh="上一页">Previous</button>
+              <button type="button" id="asset-next" data-zh="下一页">Next</button>
+            </div>
+          </div>
         </section>
       </section>
       <section id="authorize" class="view columns" hidden>

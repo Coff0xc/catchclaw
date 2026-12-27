@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,canUseDemoExamples,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -15,10 +15,10 @@ const decision={schema:"catchclaw.preflight-decision/v1",request_id:"a1",request
   valid_until:"2026-12-20T10:05:00Z",evidence:[]};
 const proposalFields={operation:"refund",recipient_ref:"r1",amount_minor:"6000",currency:"CNY",fields:"amount, reason"};
 
-test("Only four fixed API paths, no executable strings or saved identity",async ()=>{
+test("Only five fixed API paths, no executable strings or saved identity",async ()=>{
   const asset=name=>readFile(new URL("../web/"+name,import.meta.url),"utf8");
   const js=await asset("runtime.js"), html=await asset("index.html");
-  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["audit","authorize","correlate","status"]);
+  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["assets","audit","authorize","correlate","status"]);
   assert.doesNotMatch(js,/\b(?:eval|Function|XMLHttpRequest|EventSource|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|indexedDB|console|cookie|sendBeacon|location|window\.name|clipboard|postMessage|window\.open|document\.write|window\.history)\b/);
   assert.doesNotMatch(html,/\b(?:src|href)=["'](https?:)?\/\/|<input\b[^>]*\bname=|\bon\w+=/i);
   assert.match(js,/redirect:"error"/);
@@ -32,6 +32,33 @@ test("Only four fixed API paths, no executable strings or saved identity",async 
   for (const [,id] of js.matchAll(/\$\("([a-z-]+)"\)/g)) {
     if (!id.startsWith("p-")) assert.ok(ids.includes(id),id);
   }
+});
+
+test("Asset requests and responses remain scoped, paged and version-bound",()=>{
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:3});
+  const request=assetQuery(base,scope,"","");
+  const asset={...base,scope,source_id:row.source_id,asset_id:hash,native_id:"owned-agent",kind:"agent",classification:"ai",
+    reported_classification:"ai",reason:"kind_ai_component",trust:"reported",owner_status:"reported",owner_ref:"team-a",lifecycle:"active",
+    observation_id:hash,source_run_id:hash,observed_at:at,received_at:at,revision:"r1"};
+  const item={finding_id:hash,asset_id:hash,code:"version_unknown",state:"needs_evidence",observation_id:hash};
+  const page={...base,scope,schema:"catchclaw.runtime-asset-page/v1",data_class:"field",generation:5,config_revision:3,
+    captured_at:at,at,known_at:at,complete:true,index_ready:true,pending_batches:0,query_budget_exceeded:false,coverage_fresh:true,
+    max_source_age_seconds:300,classification_rule_digest:hash,review_version:"catchclaw.asset-evidence-review/v1",review_rule_digest:hash,result_digest:hash,
+    sources:[{source_id:row.source_id,active:true,gap:false,last_sequence:1,indexed_through:1,known_coverage:true,last_received_at:at}],assets:[asset],review_items:[item],next_after:hash};
+  assert.equal(checkAssetPage(page,status,request),page);
+  const next=assetQuery(base,scope,at,at,{after_id:hash,generation:"9007199254740993",config_revision:3});
+  assert.equal(next.generation,"9007199254740993");
+  assert.throws(()=>checkAssetPage(page,status,next));
+  assert.throws(()=>assetQuery(base,scope,"",at,{after_id:hash,generation:5,config_revision:3}));
+  assert.throws(()=>assetQuery(base,scope,"",at));
+  assert.throws(()=>assetQuery(base,scope,"2026-02-30T00:00:00Z",""));
+  for (const changed of [
+    {...page,tenant_id:"other-tenant"},{...page,scope:otherScope},{...page,config_revision:4},
+    {...page,sources:[{...page.sources[0],source_id:"other-source"}]},{...page,sources:[{...page.sources[0],active:false}]},
+    {...page,assets:[{...asset,scope:otherScope}]},{...page,assets:[asset,asset]},
+    {...page,review_items:[{...item,asset_id:"sha256:"+"b".repeat(64)}]},{...page,classification_rule_digest:"unknown"},
+    {...page,review_rule_digest:"unknown"}
+  ]) assert.throws(()=>checkAssetPage(changed,status,request));
 });
 
 test("Integer proposals, exact decoded money and revisions, no lossy formatting",()=>{

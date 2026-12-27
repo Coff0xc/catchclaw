@@ -72,6 +72,15 @@ details>p { color:var(--muted); font-size:.87rem; margin-top:.6rem; }
 #views button { border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; color:var(--muted); padding:.65rem .3rem; }
 #views [aria-current=page] { color:var(--accent); border-color:var(--accent); }
 #views button:hover { background:var(--soft); }
+.asset-query { align-items:end; }
+.asset-query .primary { align-self:end; }
+.asset-pagination { margin-top:1rem; }
+#asset-notice { margin-top:1rem; }
+#asset-coverage details { margin-top:.75rem; border:1px solid var(--line); padding:.8rem; border-radius:9px; }
+#asset-list { margin-top:1rem; }
+#asset-list td details { margin-top:.42rem; }
+#asset-list td .muted { display:block; margin-top:.2rem; }
+#asset-list .asset-check { margin-bottom:.4rem; display:block; }
 .notice { color:var(--muted); margin-bottom:.9rem; font-size:.9rem; }
 .error,.warning,.info { border-radius:9px; font-size:.92rem; padding:.8rem 1rem; }
 .warning { background:#fff1da; color:var(--caution); }

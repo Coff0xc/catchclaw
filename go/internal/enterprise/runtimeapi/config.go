@@ -37,6 +37,7 @@ const (
 	CapabilityAudit      = "audit"
 	CapabilityAdmission  = "admission"
 	CapabilityOperations = "operations"
+	CapabilityAssets     = "assets"
 )
 
 // Config comes from an operator-controlled file. It is never supplied by an
@@ -53,6 +54,7 @@ type Config struct {
 	EnableFieldWorkspace          bool                       `json:"enable_field_workspace,omitempty"`
 	BackgroundPreflightIntervalMS int                        `json:"background_preflight_interval_ms,omitempty"`
 	BackgroundPreflightBatchLimit int                        `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS     int                        `json:"background_asset_interval_ms,omitempty"`
 }
 
 type ConsumerGrant struct {
@@ -183,6 +185,9 @@ func (c Config) Validate() error {
 		c.BackgroundPreflightBatchLimit < 0 || c.BackgroundPreflightBatchLimit > livefeed.MaxPreflightSegmentBatches {
 		return errors.New("invalid background preflight limits or snapshot mode")
 	}
+	if c.BackgroundAssetIntervalMS != 0 && (c.BackgroundAssetIntervalMS < 100 || c.BackgroundAssetIntervalMS > 600000) {
+		return errors.New("invalid background asset interval")
+	}
 	scopes := make(map[ingest.Scope]bool, len(policy.Sources))
 	for _, source := range policy.Sources {
 		scopes[source.Scope] = true
@@ -210,7 +215,7 @@ func (c Config) Validate() error {
 		seenCapabilities := make(map[string]bool, len(grant.Capabilities))
 		for _, capability := range grant.Capabilities {
 			if seenCapabilities[capability] ||
-				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAdmission, CapabilityOperations}, capability) {
+				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAdmission, CapabilityOperations, CapabilityAssets}, capability) {
 				return errors.New("unrecognized or duplicate consumer capability")
 			}
 			seenCapabilities[capability] = true

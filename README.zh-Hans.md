@@ -69,7 +69,7 @@ go -C go run ./cmd/catchclaw-workbench --open
 go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 ```
 
-本机合成实例和显式启用的获准现场实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)。先按[现场工作区](docs/enterprise/field-workspace.md)登记来源与消费者，使用[持续 OTLP 接入](docs/enterprise/runtime-spool.md)提交导出，并从[运行状态](docs/enterprise/runtime-operations.md)查看后台计算与就绪情况。[增量执行前核对](docs/enterprise/preflight-incremental.md)可在重启后从已提交检查点继续。[单次准入](docs/enterprise/runtime-admission.md)提供独立的控制接入契约。真实现场、跨平台增量历史及占用核销仍需按[产品验收矩阵](docs/enterprise/production-readiness.md)逐项验收。
+本机合成实例和显式启用的获准现场实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)（含[授权 AI 资产中心](docs/enterprise/runtime-assets.md)）。先按[现场工作区](docs/enterprise/field-workspace.md)登记来源与消费者，使用[持续 OTLP 接入](docs/enterprise/runtime-spool.md)提交导出，并从[运行状态](docs/enterprise/runtime-operations.md)查看后台计算与就绪情况。[增量执行前核对](docs/enterprise/preflight-incremental.md)可在重启后从已提交检查点继续。[单次准入](docs/enterprise/runtime-admission.md)提供独立的控制接入契约。真实现场、跨平台增量历史及占用核销仍需按[产品验收矩阵](docs/enterprise/production-readiness.md)逐项验收。
 
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 

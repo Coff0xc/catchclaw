@@ -13,7 +13,7 @@ const next=async()=>JSON.parse((await lines.next()).value);
 function emit(name) { process.stdout.write(name+"\n"); }
 function ensure(condition) { if (!condition) throw new Error("check failed"); }
 async function command(name) { emit(name); ensure(await next()===true); }
-const {origin,tokens,profile}=await next();
+const {origin,tokens,profile,field:fieldMode}=await next();
 ensure(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
 const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
   "--headless=new","--incognito","--disable-background-networking","--disable-default-apps",
@@ -29,7 +29,7 @@ const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
   ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
-  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"]
+  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"]
 ]);
 async function connect() {
   for (let i=0;i<200;i++) {
@@ -120,7 +120,7 @@ async function cleared() {
   await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
     "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
-    "!document.querySelector('#source-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
+    "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
 }
 async function review(kind,decision) {
   const result=field("#"+kind+"-result");
@@ -132,6 +132,25 @@ async function review(kind,decision) {
   await wait("document.activeElement==="+result);
 }
 const text=(selector,literal)=>field(selector)+".textContent.includes("+JSON.stringify(literal)+")";
+
+async function fieldJourney() {
+  await login("asset-reviewer",tokens["asset-reviewer"]);
+  await wait(text("#workspace-mode","Field")+" && document.querySelectorAll('#source-list [data-state=waiting]').length===1");
+  await wait("document.querySelector('#refund-examples').hidden && document.querySelector('#sample-query').hidden");
+  emit("ready");
+  await view("assets");
+  await command("seed");
+  await wait(text("#asset-list","owned-agent")+" && "+text("#asset-list","owned-accounting")+" && "+text("#asset-list","owned-host"),12500);
+  await wait(text("#asset-list","AI asset")+" && "+text("#asset-list","Non-AI asset")+" && "+text("#asset-list","Confirm lifecycle"));
+  await size(320);
+  await click("#language");
+  await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
+  emit("review");
+  await click("#logout");
+  await cleared();
+  ensure(!unsafe && !jsError);
+  emit("done");
+}
 
 async function journey() {
   await connect();
@@ -149,6 +168,7 @@ async function journey() {
   await send("Page.navigate",{url:origin+"/runtime/"});
   await wait("document.readyState==='complete' && document.querySelector('#p-request_id')");
   await size(320);
+  if (fieldMode) return fieldJourney();
   await login("crm-reader",tokens["reviewer-demo"]);
   await wait(text("#login-error","rejected"));
   await cleared();
@@ -176,6 +196,14 @@ async function journey() {
   ensure(counts.get("/v1/runtime/status")>before);
   await wait("!document.querySelector('#authorize-result').dataset.decision && !document.querySelector('#correlate-result').dataset.decision");
   await click("#poll");
+  await view("assets");
+  await wait(text("#asset-list","deployment-a")+" && "+text("#asset-list","Confirm running version"));
+  await wait(text("#asset-list","AI asset"));
+  await idle();
+  await size(320);
+  await size(1366);
+  await click("#asset-list summary");
+  await wait("document.querySelector('#asset-list details').open");
   await view("authorize");
   await review("authorize","allow");
   await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));
@@ -237,6 +265,7 @@ async function journey() {
 
   await login("crm-reader",tokens["crm-reader"]);
   await wait("document.querySelectorAll('#source-list tbody tr').length===7 && !document.body.textContent.includes('billing-b')");
+  await wait("document.querySelector('[data-view=assets]').hidden && !document.querySelector('#asset-list').childElementCount");
   await view("audit");
   await wait(text("#receipts","暂无回执"));
   await view("correlate");
