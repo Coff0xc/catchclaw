@@ -10,6 +10,8 @@
 
 [安装防御套件](docs/enterprise/suite-release.md) · [接入自有授权环境](docs/enterprise/field-workspace.md) · [值班演练](docs/enterprise/guided-shift.md#zh) · [产品验收](docs/enterprise/production-readiness.md) · [产品路线](https://github.com/Coff0xc/catchclaw/issues/28)
 
+[下一代 AI 安全平台产品与工程总计划](docs/enterprise/ai-security-platform-plan.md) · [English master plan](docs/enterprise/ai-security-platform-plan.en.md) · [实施总任务 #333](https://github.com/Coff0xc/catchclaw/issues/333)
+
 ![本机合成工作台中的责任人、复发案件和待补证部署](examples/enterprise/workbench/overview-zh.png)
 
 ## 第一次打开

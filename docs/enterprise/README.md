@@ -2,6 +2,8 @@
 
 [English overview](README.en.md) · [安装防御套件](suite-release.md) · [授权现场工作区](field-workspace.md) · [值班演练](guided-shift.md#zh) · [实时证据服务](runtime-service.md) · [四项专项演练](guided-exercise.md) · [产品研究](product-direction.md) · [产品成熟度验收](production-readiness.md) · [实施路线 #28](https://github.com/Coff0xc/catchclaw/issues/28)
 
+下一阶段以[AI 安全平台产品与工程总计划 AP01–AP30](ai-security-platform-plan.md)为新增能力实施及验收契约，由 [#333](https://github.com/Coff0xc/catchclaw/issues/333) 跟踪。既有功能、历史用例、#43 与 #80 保留独立验收依据。
+
 **一条入口策略变了，谁能从外部使用这个服务？它被哪个 Agent 调用过？有没有真实业务后果？** CatchClaw 用不同证据回答这三个问题，给每个部署找出后续动作和复核条件。修复后保留原始风险和业务影响，后续回退可重开原案。用户日常从[本地工作台](../../examples/enterprise/workbench/README.zh-Hans.md)进入。CLI 适用于离线重放与自动化核对。
 
 <a id="baseline"></a>
