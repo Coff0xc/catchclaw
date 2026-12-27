@@ -29,12 +29,16 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	demo := flags.Bool("demo", false, "run the embedded synthetic advisory review")
 	registrationPath := flags.String("registration", "", "local approved review registration JSON")
 	evidencePath := flags.String("evidence", "", "local inventory, deployment and advisory evidence JSON")
+	format := flags.String("format", "json", "report format: json or html")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *demo && (*registrationPath != "" || *evidencePath != "") ||
 		!*demo && (*registrationPath == "" || *evidencePath == "") {
 		return errors.New("choose --demo or --registration FILE --evidence FILE")
+	}
+	if *format != "json" && *format != "html" {
+		return errors.New("choose --format json or --format html")
 	}
 	registration, evidence := supply.PatchReviewSample()
 	now := clock().UTC()
@@ -55,6 +59,9 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	report, err := supply.EvaluatePatchReview(registration, evidence, now)
 	if err != nil {
 		return err
+	}
+	if *format == "html" {
+		return renderHTML(output, report)
 	}
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")
