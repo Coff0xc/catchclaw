@@ -223,6 +223,9 @@ func smokeSuite(t target, root string, checked bundle) error {
 			return fmt.Errorf("packaged %s catalog returned unexpected results", profile)
 		}
 	}
+	if err := smokeAssetInstall(ctx, t, root, command); err != nil {
+		return err
+	}
 	return smokeQuality(command)
 }
 
