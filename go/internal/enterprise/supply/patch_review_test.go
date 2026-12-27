@@ -129,6 +129,108 @@ func changeCapture(t *testing.T, c *patchCapture, mutate func(map[string]any)) {
 	c.Document = marshalPatch(t, doc)
 }
 
+func TestPatchReviewRetainsRuntimeOnlySlot(t *testing.T) {
+	r, in := reviewSample(t)
+	changeCapture(t, &in.Captures[0], func(doc map[string]any) {
+		doc["records"] = slices.DeleteFunc(doc["records"].([]any), func(raw any) bool {
+			return raw.(map[string]any)["deployment_id"] == "deployment-main"
+		})
+	})
+	report := evaluatePatch(t, r, in)
+	for i, point := range report.Checkpoints {
+		f := deployment(t, point, "deployment-main")
+		if len(point.Findings) != 10 || f.Decision != "needs_evidence" || f.Reason != "inventory_record_missing" ||
+			f.PatchState != "needs_evidence" || f.PatchReason != f.Reason || f.Dependency != nil || f.Runtime == nil ||
+			f.FindingID != "" || f.Recommendation != nil || f.NoticeRef != "" || f.ObservedFix || f.Recurred ||
+			len(f.Evidence) != 1 || f.Evidence[0].Role != "runtime" || !evidence.IsHash(f.Evidence[0].Observation) ||
+			!evidence.IsHash(f.Evidence[0].SourceRun) || f.Evidence[0].ObservedAt.After(point.At) {
+			t.Fatal("unconfirmed runtime-only slot lost evidence or received a vendor decision", i, f)
+		}
+		if f.Runtime.DeploymentID != "deployment-main" || f.Runtime.DependencyID != "primary" ||
+			f.Runtime.ResolvedVersion != []string{"1.2.3", "1.2.4", "1.2.3", "1.2.3", "1.2.3", "1.2.3"}[i] {
+			t.Fatal("runtime observation changed", i, f.Runtime)
+		}
+		if !slices.ContainsFunc(point.Receipts, func(receipt PatchReceipt) bool {
+			return receipt.SourceID == "authorized-runtime" && receipt.SourceRun == f.Evidence[0].SourceRun &&
+				!receipt.ReceivedAt.After(point.KnownAt)
+		}) {
+			t.Fatal("runtime-only evidence cannot be matched to a received capture", i)
+		}
+	}
+	in.DeploymentID = "deployment-main"
+	filtered := evaluatePatch(t, r, in)
+	for i, point := range filtered.Checkpoints {
+		if len(point.Findings) != 1 || !reflect.DeepEqual(point.Findings[0], deployment(t, report.Checkpoints[i], "deployment-main")) {
+			t.Fatal("deployment filter changed runtime-only evidence", i)
+		}
+	}
+}
+
+func TestPatchReviewMissingInventoryDoesNotChooseAmbiguousRuntime(t *testing.T) {
+	r, in := reviewSample(t)
+	in.Captures = slices.DeleteFunc(in.Captures, func(c patchCapture) bool { return c.SourceID == "authorized-inventory" })
+	// A second reported version in the same slot is not a unique readback.
+	changeCapture(t, &in.Captures[0], func(doc map[string]any) {
+		rows := doc["records"].([]any)
+		alternative := map[string]any{}
+		for key, value := range rows[0].(map[string]any) {
+			alternative[key] = value
+		}
+		alternative["event_id"] = "runtime-alternative"
+		alternative["resolved_version"] = "1.2.4"
+		alternative["effective_revision"] = "runtime-alternative"
+		doc["records"] = append(rows, alternative)
+	})
+	point := evaluatePatch(t, r, in).Checkpoints[0]
+	if len(point.Findings) != 10 {
+		t.Fatal("runtime slots omitted when inventory was not observed")
+	}
+	main := deployment(t, point, "deployment-main")
+	if main.Decision != "needs_evidence" || main.Reason != "inventory_not_observed" || main.Runtime != nil ||
+		len(main.Evidence) != 0 || main.Recommendation != nil || main.FindingID != "" {
+		t.Fatal("ambiguous runtime-only slot became a definitive observation", main)
+	}
+	other := deployment(t, point, "deployment-branch")
+	if other.Decision != "needs_evidence" || other.Reason != "inventory_not_observed" || other.Runtime == nil || len(other.Evidence) != 1 {
+		t.Fatal("unambiguous runtime-only observations were omitted", other)
+	}
+}
+
+func TestPatchReviewUnavailableRuntimeDoesNotIntroduceSlots(t *testing.T) {
+	for _, c := range []struct {
+		name, state string
+		mutate      func(*patchRegistration, *patchInput)
+	}{
+		{"rejected", "capture_rejected", func(_ *patchRegistration, in *patchInput) {
+			changeCapture(t, &in.Captures[0], func(doc map[string]any) { doc["tenant_id"] = "different-tenant" })
+		}},
+		{"revoked", "authorization_inactive", func(r *patchRegistration, _ *patchInput) {
+			revoked := true
+			r.Sources[1].Revoked = &revoked
+		}},
+		{"stale", "stale_snapshot", func(_ *patchRegistration, in *patchInput) { in.MaxAgeSeconds = 30 }},
+		{"not yet received", "not_observed", func(_ *patchRegistration, in *patchInput) {
+			in.Captures[0].ReceivedAt = in.Captures[0].ReceivedAt.Add(time.Hour)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, in := reviewSample(t)
+			in.Captures = slices.DeleteFunc(in.Captures, func(c patchCapture) bool { return c.SourceID == "authorized-inventory" })
+			c.mutate(&r, &in)
+			point := evaluatePatch(t, r, in).Checkpoints[0]
+			if len(point.Findings) != 0 || point.Coverage[1].Role != "runtime" || point.Coverage[1].State != c.state {
+				t.Fatal("unavailable runtime data introduced deployment slots", point.Coverage, point.Findings)
+			}
+			in.DeploymentID, in.DependencyID = "deployment-main", "primary"
+			f := deployment(t, evaluatePatch(t, r, in).Checkpoints[0], "deployment-main")
+			if f.Decision != "needs_evidence" || f.Reason != "inventory_not_observed" || f.Runtime != nil ||
+				len(f.Evidence) != 0 || f.Recommendation != nil {
+				t.Fatal("explicit target gained evidence from unavailable runtime", f)
+			}
+		})
+	}
+}
+
 func TestPatchReviewAuthorizationAndCoverageHolds(t *testing.T) {
 	for _, c := range []struct {
 		name, reason string

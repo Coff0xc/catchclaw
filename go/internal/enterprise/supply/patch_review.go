@@ -182,8 +182,20 @@ func (r *patchReview) point(point PatchCheckpoint) (PatchPointReport, error) {
 	for _, notice := range views.notices {
 		notices[notice.component] = append(notices[notice.component], notice)
 	}
-	slots := []ingest.SupplySlot{}
+	observedSlots := make(map[ingest.SupplySlot]bool, len(dependencies)+len(runtimes))
 	for slot := range dependencies {
+		observedSlots[slot] = true
+	}
+	// A current authorized runtime export may describe a dependency omitted
+	// from the inventory. Preserve that evidence gap without treating the
+	// reported component identity as a confirmed inventory binding.
+	if views.runtime.Coverage.State == "reported" {
+		for slot := range runtimes {
+			observedSlots[slot] = true
+		}
+	}
+	slots := []ingest.SupplySlot{}
+	for slot := range observedSlots {
 		if (r.input.DeploymentID == "" || r.input.DeploymentID == slot.DeploymentID) &&
 			(r.input.DependencyID == "" || r.input.DependencyID == slot.DependencyID) {
 			slots = append(slots, slot)
@@ -200,6 +212,10 @@ func (r *patchReview) point(point PatchCheckpoint) (PatchPointReport, error) {
 		base := PatchFinding{SupplySlot: slot, AdvisoryID: r.input.AdvisoryID, Decision: "needs_evidence",
 			PatchState: "needs_evidence", Evidence: []sourceview.Citation{}}
 		if base.Reason = uniqueReason(views.inventory.Coverage, len(dependencies[slot])); base.Reason != "" {
+			if uniqueReason(views.runtime.Coverage, len(runtimes[slot])) == "" {
+				run := runtimes[slot][0]
+				base.Runtime, base.Evidence = &run.Fact, append(base.Evidence, run.Proof)
+			}
 			base.PatchReason = base.Reason
 			report.Findings = append(report.Findings, base)
 			continue

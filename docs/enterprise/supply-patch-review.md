@@ -40,7 +40,7 @@ go -C go run -mod=readonly ./cmd/catchclaw-supply-review --demo --format html > 
 
 证据用 `catchclaw.supply-review-evidence/v1`，包含固定时点列表、接收的捕获、同一租户/地域/范围/数据类别以及最大证据年龄。每次捕获包括已注册来源 ID、独立收到材料的 received_at 和原始版本化导出。收集起止必须位于来源授权内，结束不晚于接收。点位中的 at 指有效观察截止，known_at 指实际已知截止，均不能晚于授权审查时的当前时钟。收到时间超过 known_at 的材料不能影响更早复算。
 
-沿用同一来源最新完整全量快照选择、不完整/陈旧/歧义/缺源处理。若某路有已知的拒绝捕获，该路保持挂起，直至运营方核对材料并提交受控证据包。报告保留各路状态、已选捕获的 SHA-256、独立接收时间、原始观察和修订引用。没有清单时不能推断安全分母；可在证据文件声明 deployment_id 和 dependency_id，保留目标的待补证结果。
+沿用同一来源最新完整全量快照选择、不完整/陈旧/歧义/缺源处理。若某路有已知的拒绝捕获，该路保持挂起，直至运营方核对材料并提交受控证据包。报告保留各路状态、已选捕获的 SHA-256、独立接收时间、原始观察和修订引用。当前获准的完整运行回读中出现、但清单遗漏或不能唯一确认的部署槽位，也列为 `needs_evidence`；唯一的运行记录及其引用作为待绑定身份和版本保留。运行记录存在歧义时保留待补证槽位，不能选择其中一个版本。拒绝、撤权、过期或未来回读不能新增这一证据。清单尚未确认时不生成厂商判断、风险引用、补丁建议、修复或复发结论。没有清单时不能推断安全分母；可在证据文件声明 deployment_id 和 dependency_id，保留目标的待补证结果。
 
 登记和证据文件各最多 8 MiB，一份登记最多三路来源，证据最多 256 次捕获、32 个时点，每次捕获最多 4,096 条归一化记录，整包最多 8,192 条记录及 8,192 行判断结果。
 
@@ -88,6 +88,8 @@ The registration records the operator's scope, data class, identity, approval re
 
 The evidence document records authorized scope, ordered effective/knowledge checkpoints, maximum snapshot age and captured source exports with independently supplied receipt time. Effective time and actual knowledge are separate. A later delivery is excluded before its receipt cutoff. A rejected capture, incomplete or stale snapshot, missing registration, ambiguous snapshot/record or deployment-binding mismatch prevents a definitive decision in the affected source path. Unknown version/identity remains explicit. Source receipt references include normalized export digest, run ID, receipt time, observation ID and revision.
 
+A slot present in a current authorized complete runtime snapshot is retained as `needs_evidence` if its inventory record is missing or cannot be uniquely confirmed. When the runtime record is unique, the report preserves its reported identity, version and observation citation for reconciliation; HTML labels it as awaiting inventory binding. Ambiguous runtime records leave the slot pending without selecting a version. Rejected, revoked, stale or future runtime observations cannot introduce these rows or citations. A pending inventory binding cannot support a vendor applicability decision, finding identity, patch recommendation, observed fix or recurrence. The inventory coverage denominator remains unknown when a complete inventory is unavailable.
+
 Each input file is limited to 8 MiB, with up to three registered sources, 256 captures, 32 checkpoints, 4,096 normalized records per capture and 8,192 aggregate records and findings.
 
 The v1 vendor format retains exact supplied version decisions without a recommendation based on its fixed-version list. V2 adds a notice reference, active/withdrawn status, explicit exact or bounded numeric_triplet selectors and structured patch paths. Intervals are inclusive lower bound/exclusive upper bound over three unsigned decimal components without leading zeroes. The profile does not infer SemVer prerelease/build ordering, date-version rules, aliases or other dialects. Explicit opaque version equality remains available. Contradictory declarations, investigation status, withdrawal and absent coverage remain pending.
@@ -106,3 +108,5 @@ go -C go vet -mod=readonly ./internal/enterprise/ingest ./internal/enterprise/so
 ```
 
 Tests exercise exact and bounded-range boundaries, unsupported dialects, contradictory and duplicate statements, unauthorized or expired sources, shared authorities, scope and source mismatches, partial and stale snapshots, missing evidence, withdrawal and knowledge-time delivery, explicit patch availability and multiple/conflicting paths, legacy exact-format compatibility, current fixed deployment evidence, recurrence and the CLI. Tests can inject a fixed authorization clock for deterministic replay; the installed CLI uses the actual current UTC clock.
+
+补证回归从原始合成证据中删去一个清单槽位或整个清单，保留其运行回读。对六个点位逐项检查原始运行证明及版本，确认无补丁或修复/复发结论，并验证歧义及拒收的运行材料不产生唯一回读。Regression also removes a single inventory slot or the entire inventory from the synthetic material, checks runtime-only rows and receipt linkage across all six checkpoints, and verifies pending results and no recommendation in both JSON and HTML. Ambiguous or rejected runtime data cannot supply a unique observation.

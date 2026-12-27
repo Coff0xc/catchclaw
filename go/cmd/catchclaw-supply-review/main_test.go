@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,58 @@ func TestSampleAndExplicitLocalFileEntry(t *testing.T) {
 	if err := run([]string{"--registration", regPath, "--evidence", dataPath}, &external, io.Discard, sampleClock); err != nil ||
 		!bytes.Equal(result.Bytes(), external.Bytes()) {
 		t.Fatal("explicit files did not reproduce the demo report", err)
+	}
+}
+
+func TestLocalFilesReportRuntimeOnlyDependencyAsPending(t *testing.T) {
+	registration, evidence := supply.PatchReviewSample()
+	var data map[string]any
+	if err := json.Unmarshal(evidence, &data); err != nil {
+		t.Fatal(err)
+	}
+	inventory := data["captures"].([]any)[0].(map[string]any)["document"].(map[string]any)
+	inventory["records"] = slices.DeleteFunc(inventory["records"].([]any), func(raw any) bool {
+		return raw.(map[string]any)["deployment_id"] == "deployment-main"
+	})
+	data["deployment_id"] = "deployment-main"
+	evidence, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	regPath, dataPath := filepath.Join(root, "registration.json"), filepath.Join(root, "evidence.json")
+	for path, body := range map[string][]byte{regPath: registration, dataPath: evidence} {
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args := []string{"--registration", regPath, "--evidence", dataPath}
+	var output bytes.Buffer
+	if err := run(args, &output, io.Discard, sampleClock); err != nil {
+		t.Fatal(err)
+	}
+	var report supply.PatchReviewReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil || len(report.Checkpoints) != 6 {
+		t.Fatal("unexpected report", err)
+	}
+	for _, point := range report.Checkpoints {
+		if len(point.Findings) != 1 || point.Findings[0].Decision != "needs_evidence" ||
+			point.Findings[0].Reason != "inventory_record_missing" || point.Findings[0].Runtime == nil || point.Findings[0].Recommendation != nil {
+			t.Fatal("runtime-only finding not preserved", point.Findings)
+		}
+	}
+	output.Reset()
+	if err := run(append(args, "--format", "html"), &output, io.Discard, sampleClock); err != nil {
+		t.Fatal(err)
+	}
+	page := output.String()
+	for _, value := range []string{"Runtime-reported identity, inventory binding pending", "Runtime observation citation", "deployment-main-binding", "inventory_record_missing", "runtime-original"} {
+		if !strings.Contains(page, value) {
+			t.Fatal("HTML missing runtime evidence distinction", value)
+		}
+	}
+	if strings.Contains(page, "synthetic-patch-1-2-4") || strings.Contains(page, "Fixed version observed after affected") {
+		t.Fatal("HTML claimed a patch or fix without confirmed inventory identity")
 	}
 }
 
