@@ -118,3 +118,36 @@ The next #80 acceptance remains a separately authorized million-observation,
 20-reader test on the frozen task and cutoff sequence, including a new file
 copy and full replay checks. These small-store results do not characterize
 first-read random I/O or the new-file HDD tail latency.
+## Supplemental million-event fixture check (2026-12-27)
+
+A follow-up same-device paired run was attempted under the existing authorization
+to retain at most one disposable source copy at a time. The original synthetic
+source was opened with read sharing and never modified. The available closed
+source was 3,221,225,472 bytes, modification time
+2026-12-23T16:07:42.4449629Z. The first copy took 60.1077322 s. Both benchmark
+executables were built before preparation, from `5a88660` (before canonical-read
+optimization) and `99c1c24` (integrated after).
+
+The first 20-reader, 500-task ordinary checked-block read at the fixed cutoffs
+and seed 1582236524 stopped on the harness's path assertion at task
+`scale-task-00513`: expected `block`, received `event`. It exited after
+38.43 s, with no accepted timing sample. The copied file was removed in the
+failure path. Source size and modification time remained unchanged. The
+second copy was not created.
+
+Subsequent metadata-only readback established that the available source is
+generation 403, with neither task-directory nor task-block bucket and no
+task-delta or task-runs state. The accepted #80 workload specifically requires
+the previously prepared generation-428 indexed snapshot. A full raw-fact
+inspection timed out at two minutes; no whole-file equality claim is made.
+No index was rebuilt or written to the original source. The prepared
+generation-428 matching reference is required for the comparable pair, or a
+separately approved preparation plan that retains the validated reference and
+still uses one working copy at a time.
+
+The following small [attempt record](benchmarks/refund-canonical-read-million-attempt.txt)
+retains the binary fingerprints, copy time, failed path assertion and metadata
+result. It is a failed fixture precondition, not an accepted million-event
+query measurement. #80 remains open; the earlier small-store paired results
+and the existing frozen large-store observations retain their respective
+scope.
