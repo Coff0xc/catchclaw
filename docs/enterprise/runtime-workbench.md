@@ -2,6 +2,10 @@
 
 [本机服务 / Service](runtime-service.md) · [执行前核对 / Preflight](preflight.md)
 
+已具备获准来源和独立消费者登记的用户，可按[现场工作区](field-workspace.md)初始化自己的本机运行时。现场浏览器入口需要 `enable_field_workspace`，连接后只使用当前授权范围，合成默认值会隐藏。现场容量、数据保护与独立来源有效性按实际部署验收。
+
+An operator with approved sources and independently registered consumers can initialize a [field workspace](field-workspace.md). The local browser desk requires explicit `enable_field_workspace`, uses the current authorized scope and hides synthetic defaults. Field capacity, data protection and independence of sources are verified per deployment.
+
 ## 用现有演练开始 / Start with the existing exercise
 
 在仓库根目录执行下列命令。演练目录应当是新的、受控的本机目录。下面的第一条命令使用临时回环服务，写入十份合成导出和四张核对回执，验证重启与重投后退出。第二条命令打开同一份持久状态。

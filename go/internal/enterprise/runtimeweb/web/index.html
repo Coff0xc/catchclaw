@@ -21,9 +21,9 @@
     <noscript>Enable JavaScript for this local workbench. 请为本机工作台启用 JavaScript。</noscript>
     <section id="welcome" class="login">
       <div class="intro">
-        <p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p>
+        <p class="eyebrow" data-zh="本机受控工作区">Local governed workspace</p>
         <h1 data-zh="运行时工作台">Runtime desk</h1>
-        <p class="lead" data-zh="从独立来源查到账记录，在下一笔退款前核对授权，再按平台追踪调用和业务结果。">Check settlements before the next refund. Trace the calls and business outcomes on each platform.</p>
+        <p class="lead" data-zh="核对 Agent 的来源状态、拟执行授权、实际调用和独立业务结果。">Review Agent source health, proposed authorization, observed calls, and independent business outcomes.</p>
         <ol class="steps">
           <li><span data-zh="看哪些来源已送达，哪些仍缺证。">See which sources have reported and where evidence is missing.</span></li>
           <li><span data-zh="核对一笔提议，不会执行操作或预留额度。">Review a proposal without executing it or reserving funds.</span></li>
@@ -32,22 +32,22 @@
       </div>
       <form class="paper login-box" id="login" autocomplete="off">
         <h2 data-zh="连接本机服务">Connect locally</h2>
-        <p class="muted" data-zh="仅使用本次演练的消费者凭据。页面不保存凭据，刷新即断开。">Use this exercise’s consumer credentials only. Refreshing the page clears the in-memory session.</p>
+        <p class="muted" data-zh="使用此工作区运营方签发的消费者凭据。页面不保存凭据，刷新即断开。">Use a consumer credential issued by this workspace's operator. Refreshing the page clears the in-memory session.</p>
         <div class="login-fields">
           <label><span data-zh="消费者 ID">Consumer ID</span><input id="consumer" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" pattern="[A-Za-z0-9_.:\-]+"></label>
           <label><span data-zh="授权代次">Generation</span><input id="generation" required autocomplete="off" inputmode="numeric" pattern="[1-9][0-9]{0,19}" maxlength="20"></label>
         </div>
-        <label><span data-zh="演练令牌">Demo token</span><input type="password" required id="token" autocomplete="new-password" minlength="32" maxlength="256" spellcheck="false"></label>
+        <label><span data-zh="消费者令牌">Consumer token</span><input type="password" required id="token" autocomplete="new-password" minlength="32" maxlength="256" spellcheck="false"></label>
         <button type="submit" id="connect" class="primary" data-zh="连接工作台">Connect to desk</button>
         <p id="login-error" class="error" role="alert" hidden></p>
         <details><summary data-zh="到哪里找这些值？">Where do I find these values?</summary>
-          <p data-zh="从本机演练配置 config.json 的 consumers 核对 ID 和代次。只粘贴 demo-credentials.json 中 consumers 下对应的单个令牌。不要粘贴整份文件或来源令牌。">Check the consumer ID and generation in config.json. Enter only its individual token from consumers in demo-credentials.json. Keep the entire file and source tokens out of this page.</p>
+          <p data-zh="使用运营方批准的 ID、代次和单个消费者令牌。现场工作区通过凭据索引定位个人令牌文件，合成演练可使用 demo-credentials.json 的 consumers 条目。不要粘贴整份配置或来源令牌。">Use your operator-approved ID, generation and individual consumer token. For a field workspace use the credential index to locate your token file. For synthetic exercises use the relevant consumers entry in demo-credentials.json. Keep the entire configuration and source tokens out of this page.</p>
         </details>
       </form>
     </section>
     <section id="desk" hidden>
       <div class="headline between">
-        <div><p class="eyebrow" data-zh="本机合成演练">Local synthetic exercise</p><h1 data-zh="运行时工作台">Runtime desk</h1><p id="context" class="muted"></p></div>
+        <div><p class="eyebrow" id="workspace-mode"></p><h1 data-zh="运行时工作台">Runtime desk</h1><p id="context" class="muted"></p></div>
         <div class="right">
           <div class="row"><button type="button" id="poll" class="quiet" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div>
           <p id="as-of" class="muted"></p>

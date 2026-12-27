@@ -1,0 +1,182 @@
+# Running continuous local preflight
+
+CatchClaw's runtime service receives explicitly authorized evidence on its
+numeric loopback HTTP listener. Its background preflight worker can fold
+already committed evidence into a durable scoped checkpoint while no review
+requests are running. The worker does not send network requests to sources or
+make business decisions. Source authorization, independent evidence freshness,
+coverage and proposed actions are checked again at review time.
+
+## Configuration
+
+Provision a private workspace using `catchclaw-runtime --init-field DIR
+--registration FILE` with the tenant operator's explicit field registration,
+or use `--init-demo DIR` to exercise synthetic evidence. In either registration
+or the generated runtime config, the following optional settings enable
+background processing. For an existing workspace, preserve the remaining
+fields and increment `revision` before atomically replacing the config file.
+
+```json
+{
+  "snapshot_limit": 0,
+  "background_preflight_interval_ms": 250,
+  "background_preflight_batch_limit": 64
+}
+```
+
+The interval is 100 through 600000 milliseconds, or zero to disable background
+processing. Omission is equivalent to zero. The worker walks the registered
+scopes in order, wraps around to the first scope, and processes at most one
+transaction per interval. The batch limit is 1 through 128, with zero or omission
+using 128. Receipt bytes and observation counts retain the existing request
+segment constraints. The explicit bounded snapshot mode (`snapshot_limit > 0`)
+cannot be combined with an enabled worker. Legacy configurations without these
+fields retain their previous behavior and config digest.
+
+Start a single process per private state directory. For example, on a system
+where CatchClaw was installed on the executable search path:
+
+```sh
+catchclaw-runtime --config /srv/catchclaw/config.json --state /srv/catchclaw/state --listen 127.0.0.1:8080
+```
+
+As an example Linux service definition for an existing dedicated local
+`catchclaw` account and installation, use the following systemd unit. The
+operator must set the actual binary and workspace paths, provision the
+directory with access for that account alone, and place the configuration
+and two matching state files in the correct paths.
+
+```ini
+[Unit]
+Description=CatchClaw governed local runtime
+After=local-fs.target
+
+[Service]
+Type=simple
+User=catchclaw
+Group=catchclaw
+WorkingDirectory=/srv/catchclaw
+ExecStart=/usr/local/bin/catchclaw-runtime --config /srv/catchclaw/config.json --state /srv/catchclaw/state --listen 127.0.0.1:8080
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/catchclaw/state
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Use the same command with Windows paths in an operating-system supervisor
+running as a dedicated account in a restricted NTFS directory. The Go runtime
+is a foreground application supporting graceful shutdown on its normal signal
+and cancellation paths. Service-manager installation and service account
+configuration are platform-specific operator responsibilities.
+
+## Health, readiness and scoped telemetry
+
+- `GET /healthz` checks the currently readable and accepted service configuration.
+- `GET /readyz` checks the accepted configuration, control store, durable
+  receiver metadata and incremental checkpoint metadata when enabled. Both
+  endpoints return only a status on success or a fixed error code on failure.
+  A ready process can still hold an individual review pending evidence.
+- `GET /v1/runtime/operations` requires a valid consumer bearer credential,
+  consumer identity, generation and an explicit `operations` capability.
+  It returns only the scopes granted to that consumer. Grant this capability
+  at initial registration or with a properly rotated consumer generation.
+
+Example operations response shape with illustrative synthetic values:
+
+```json
+{
+  "schema": "catchclaw.runtime-operations/v1",
+  "background_enabled": true,
+  "interval_ms": 250,
+  "batch_limit": 64,
+  "scopes": [
+    {
+      "scope": {"environment": "lab", "connector": "refunds"},
+      "captured_at": "2026-01-01T12:00:00Z",
+      "checkpointed_batches": 248,
+      "pending_batches": 16,
+      "relevant_sources": 7,
+      "blocked_sources": 0,
+      "oldest_active_receipt_at": "2026-01-01T11:59:50Z",
+      "fresh": true,
+      "worker": {
+        "last_attempt_at": "2026-01-01T11:59:59Z",
+        "last_completed_at": "2026-01-01T11:59:59Z",
+        "result": "advanced",
+        "applied_batches": 64,
+        "attempts": 4,
+        "failed_attempts": 0,
+        "total_applied_batches": 248
+      }
+    }
+  ]
+}
+```
+
+Treat `checkpointed_batches` and `pending_batches` as durable receiver counts
+for the preflight projection. Freshness is true only when every relevant source
+is active, sequence coverage has no gap, and the oldest relevant received
+batch meets the age bound. A scope with no preflight-relevant sources has zero
+counts and is not marked fresh. An idle worker can have no pending batches or
+be waiting for a source gap, unreceived batch, or current source authorization.
+Use `blocked_sources` and `pending_batches` to distinguish these conditions.
+The optional worker object reports the latest attempt and in-process counters
+(`advanced`, `idle` or `failed`). Its counters reset on restart or an accepted
+configuration revision. The durable checkpoint survives either event.
+
+If the config file is malformed, rolled back, or cannot be jointly accepted by
+the two stores, the worker holds and protected endpoints return an unavailable
+response. No raw source details, business values, credentials, filesystem paths
+or other scopes' metrics are included in operations responses. Keep bearer
+credentials out of shell history, logs and monitoring labels.
+
+## Pause, recover and verify
+
+1. To pause background work set `background_preflight_interval_ms` to zero in a
+   new config revision. Confirm acceptance using the readiness probe. Scoped
+   review requests still use the existing bounded incremental path.
+2. For a backup stop the runtime and evidence producers, reconcile the latest
+   independently recorded receipts, and preserve both matching databases
+   (`runtime-events.db` and `runtime-control.db`) with the corresponding
+   config. The receiver-owned checkpoint is transactionally committed with its
+   indexes. It may be rebuilt from original receipts after an older compatible
+   binary writes the database.
+3. Restart with the same matching files and current justified authorization.
+   An enabled worker continues from durable source positions. Expired grants
+   and interrupted sequences hold scoped processing until evidence and source
+   authority are restored. A cold or incomplete checkpoint cannot allow a
+   request by itself.
+4. Inspect scoped operations metrics and verify preflight results against
+   independent source evidence. Checkpoint progress is not evidence freshness,
+   proof of authorization, an admission ticket, or a customer action.
+
+The service currently uses one event-store writer per local instance. Deploy
+separate tenant/region instances with their own matching state and credentials.
+No shared-database replica or remote-network listener is introduced by the
+background worker.
+
+## Local regression verification
+
+Run from the repository's `go` directory:
+
+```sh
+go test ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./cmd/catchclaw-runtime -count=1
+go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./cmd/catchclaw-runtime
+```
+
+`TestBackgroundPreflightCheckpointRecovery` compares a synthetic 270-batch
+checkpoint with full replay, resumes from three committed batches after
+restart, and tests gap/cancellation and repeated advancement. The HTTP-level
+`TestRuntimeBackgroundOperationAndRestart` verifies bounded worker progress
+without issuing review requests, shutdown and reopen, operations scope
+authorization, configuration failure and pause/resume. The field browser
+regression checks explicit opt-in, loopback origin, consumer scope and
+review-only access. These are local synthetic checks.

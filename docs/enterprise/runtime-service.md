@@ -2,6 +2,8 @@
 
 [中文路线](README.md) · [English roadmap](README.en.md) · [Issue #28](https://github.com/Coff0xc/catchclaw/issues/28)
 
+[现场登记与本机工作区 / Field provisioning](field-workspace.md) · [连续计算与运行状态 / Operations](runtime-operations.md)
+
 ## 中文
 
 安全团队可把企业已获授权的来源接到独立运行的 CatchClaw 服务。每次推送后来源获得序号和持久回执。业务系统准备执行操作时，可查询当前权限、业务授权及累计已确认的业务结果是否支持该操作。调查人员可按登记的任务映射，跨平台查找实际调用、委托和独立业务结果。
@@ -78,9 +80,11 @@ try {
 | 接口 / Endpoint | 当前契约 / Contract |
 | --- | --- |
 | `GET /healthz` | 最小就绪状态。配置无效时返回 503。Minimal readiness or 503. |
-| `GET /runtime/` | 本机合成实时工作台。Synthetic loopback workspace. [Operator guide](runtime-workbench.md) |
+| `GET /readyz` | 当前配置及存储可用性。Current configuration and durable store readiness. |
+| `GET /runtime/` | 本机实时工作台，现场配置需显式启用。Loopback desk, explicitly enabled for field workspaces. [Operator guide](runtime-workbench.md) |
 | `POST /v1/runtime/batches` | 来源凭据、代次和序号。首次 201，原样重投 200，缺号或冲突 409。Scoped producer credentials and durable intake. [Producer contract](live-feed.md) |
 | `GET /v1/runtime/status` | 授权范围内的来源状态、缺口、新鲜度、原始快照完整性与 `preflight_mode`。Consumer with `status`. Scoped source health and review mode. |
+| `GET /v1/runtime/operations` | Consumer with `operations`. 授权范围的积压、阻塞、进度、新鲜度及可选后台统计。Scoped backlog, blockers, progress, freshness and optional worker statistics. |
 | `POST /v1/runtime/authorize` | Consumer with `preflight`. `allow`、`deny` 或 `hold`，附原因、证据、请求摘要及允许时的有效截止。[Decision contract](preflight.md) |
 | `POST /v1/runtime/correlate` | Consumer with `correlate` for every required scope. `linked` 或 `pending`，附实际调用、独立结果和来源引用。[Correlation contract](cross-platform-behavior.md) |
 | `POST /v1/runtime/admit` | Consumer with `preflight` and `admission`. 独立当前核对成功后提交一次性占用或返回待定、拒绝。[Admission contract](runtime-admission.md) |
@@ -92,8 +96,9 @@ try {
 
 - 从 `catchclaw.runtime-service/v1` 配置开始，每个服务实例登记一个租户及其区域。`feed.policy` 使用 `runtime_evidence` 用途，并指定 `synthetic` 或已获授权的 `field`。来源的范围、格式、可信主体和授权代次均由操作员登记。真实独立性需要来源方的可验证证明。首条 [OTLP JSON 本机导出适配](runtime-connectors.md) 保持未知采样范围，直接平台连接和真实覆盖仍待验收。
 - 生产者和消费者使用不同的随机凭据，配置保存 SHA-256 摘要。消费者登记 ID、作用域、代次、时间窗和能力。准入需要额外的 `admission` 及 `preflight`。过期与撤权立即阻止访问，允许判定的有效期同时受消费者及读取范围内有效来源的授权截止约束。轮换需提高代次并更换凭据，任何配置变更需提高 `revision`。配置文件和状态目录应由部署系统权限隔离，原子替换配置。回退修订、重写映射历史和复用旧凭据均会拒绝。
-- 默认监听 `127.0.0.1:8080`，只允许数字回环地址。现场传输由客户受控的身份、TLS 网关和网络策略负责。现有案件工作台与实时服务分别运行，实时服务同时提供本机合成浏览器入口。
+- 默认监听 `127.0.0.1:8080`，只允许数字回环地址。通过[现场登记](field-workspace.md)初始化正式配置、独立凭据与状态；本机构建支持显式启用现场浏览器核对。远程现场传输由客户受控的身份、TLS 网关和网络策略负责，并另行验收。现有案件工作台与实时服务分别运行。
 - 每个实例最多 128 个来源，单次推送最多 1 MiB、1,024 条记录。`max_source_age_seconds` 为 1–86,400 秒。原始快照最高 256 批、16 MiB 正文和 100,000 条观测，跨平台关联及状态中的原始快照完整性依然遵守此上限。默认 `snapshot_limit=0` 的执行前核对按[增量检查点](preflight-incremental.md)续算原始回执。显式声明正整数 `snapshot_limit` 保留原核对路径。积压超出单次预算时返回 `hold`，后续核对续算。原始历史保留、跨平台增量关联及现场容量仍单独验收。
+- 在增量模式下启用[后台连续计算](runtime-operations.md)，同一进程在核对请求之间按范围推进检查点。重启从已提交检查点恢复。新鲜、完整和授权检查仍适用于每一份拟执行操作。
 - `max_audit_entries` 可为 1–1,000,000，到达上限时暂停新判定。审计接口最多扫描当前消费者 2,000 条记录。运维需规划保留及完整历史受控读取。服务是本机单写者，使用两份分别持久化的 bbolt 库。配置更新只有两个库均接受后才发布。跨主机高可用与现场延迟 SLA 尚未验收。
 - 停止推送和服务，核对独立来源最后回执，备份同一实例的 `runtime-events.db`、`runtime-control.db` 与相应配置，在独立目录验证。服务拒绝缺失状态和不同实例的混合文件。恢复时使用当前有效配置，核对序号、覆盖、授权和时钟。同一实例的完整旧副本回滚仍依赖独立日志对账。核对后再恢复，保留已接收的新事件。
 - `allow` 是指定请求和受信证据时点的核对结果。实际控制点需要在客户业务系统内执行授权检查、原子额度预留、幂等和失败处置。跨平台 `linked` 表示登记可见链条已关联，各端结果仍独立，因果关系和损失需另行核实。

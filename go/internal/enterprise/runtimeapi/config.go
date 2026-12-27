@@ -31,24 +31,28 @@ const (
 )
 
 const (
-	CapabilityStatus    = "status"
-	CapabilityPreflight = "preflight"
-	CapabilityCorrelate = "correlate"
-	CapabilityAudit     = "audit"
-	CapabilityAdmission = "admission"
+	CapabilityStatus     = "status"
+	CapabilityPreflight  = "preflight"
+	CapabilityCorrelate  = "correlate"
+	CapabilityAudit      = "audit"
+	CapabilityAdmission  = "admission"
+	CapabilityOperations = "operations"
 )
 
 // Config comes from an operator-controlled file. It is never supplied by an
 // event producer or a proposed action. Revision guards every file change.
 type Config struct {
-	Schema              string                     `json:"schema"`
-	Revision            uint64                     `json:"revision"`
-	Feed                livefeed.Config            `json:"feed"`
-	Consumers           []ConsumerGrant            `json:"consumers"`
-	Mappings            []crossplatform.MappingSet `json:"mappings"`
-	MaxSourceAgeSeconds int                        `json:"max_source_age_seconds"`
-	SnapshotLimit       int                        `json:"snapshot_limit"`
-	MaxAuditEntries     uint64                     `json:"max_audit_entries"`
+	Schema                        string                     `json:"schema"`
+	Revision                      uint64                     `json:"revision"`
+	Feed                          livefeed.Config            `json:"feed"`
+	Consumers                     []ConsumerGrant            `json:"consumers"`
+	Mappings                      []crossplatform.MappingSet `json:"mappings"`
+	MaxSourceAgeSeconds           int                        `json:"max_source_age_seconds"`
+	SnapshotLimit                 int                        `json:"snapshot_limit"`
+	MaxAuditEntries               uint64                     `json:"max_audit_entries"`
+	EnableFieldWorkspace          bool                       `json:"enable_field_workspace,omitempty"`
+	BackgroundPreflightIntervalMS int                        `json:"background_preflight_interval_ms,omitempty"`
+	BackgroundPreflightBatchLimit int                        `json:"background_preflight_batch_limit,omitempty"`
 }
 
 type ConsumerGrant struct {
@@ -174,6 +178,11 @@ func (c Config) Validate() error {
 		c.SnapshotLimit < 0 || c.SnapshotLimit > 256 || c.MaxAuditEntries < 1 || c.MaxAuditEntries > 1000000 {
 		return errors.New("invalid runtime service contract or limits")
 	}
+	if c.BackgroundPreflightIntervalMS != 0 &&
+		(c.BackgroundPreflightIntervalMS < 100 || c.BackgroundPreflightIntervalMS > 600000 || c.SnapshotLimit != 0) ||
+		c.BackgroundPreflightBatchLimit < 0 || c.BackgroundPreflightBatchLimit > livefeed.MaxPreflightSegmentBatches {
+		return errors.New("invalid background preflight limits or snapshot mode")
+	}
 	scopes := make(map[ingest.Scope]bool, len(policy.Sources))
 	for _, source := range policy.Sources {
 		scopes[source.Scope] = true
@@ -201,7 +210,7 @@ func (c Config) Validate() error {
 		seenCapabilities := make(map[string]bool, len(grant.Capabilities))
 		for _, capability := range grant.Capabilities {
 			if seenCapabilities[capability] ||
-				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAdmission}, capability) {
+				!slices.Contains([]string{CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAdmission, CapabilityOperations}, capability) {
 				return errors.New("unrecognized or duplicate consumer capability")
 			}
 			seenCapabilities[capability] = true

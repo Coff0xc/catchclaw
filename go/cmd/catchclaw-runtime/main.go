@@ -35,11 +35,29 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	listen := flags.String("listen", "127.0.0.1:8080", "numeric loopback IP and port (0 selects a free port)")
 	init := flags.String("init-demo", "", "create a new synthetic exercise directory with local credentials")
 	exercise := flags.String("exercise-demo", "", "run the local synthetic HTTP exercise in a new directory")
+	field := flags.String("init-field", "", "provision a new operator-authorized field workspace")
+	registration := flags.String("registration", "", "explicit operator field registration JSON")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected arguments")
+	}
+	if *field != "" || *registration != "" {
+		mixed := false
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name != "init-field" && f.Name != "registration" {
+				mixed = true
+			}
+		})
+		if *field == "" || *registration == "" || mixed {
+			return errors.New("choose --init-field DIR --registration FILE independently")
+		}
+		result, err := runtimeapi.ProvisionField(*field, *registration, time.Now())
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(stdout).Encode(result)
 	}
 	if *init != "" || *exercise != "" {
 		if *init != "" && *exercise != "" || *config != "" || *state != "" || *listen != "127.0.0.1:8080" {
@@ -64,7 +82,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return enc.Encode(result)
 	}
 	if *config == "" || *state == "" {
-		return errors.New("use --config FILE --state DIR, --init-demo DIR or --exercise-demo DIR")
+		return errors.New("use --config FILE --state DIR, --init-demo DIR, --exercise-demo DIR or --init-field DIR --registration FILE")
 	}
 	listener, err := runtimeapi.ListenLocal(*listen)
 	if err != nil {

@@ -64,6 +64,7 @@ export function sourceState(s) {
 export function checkStatus(report) {
   if (report?.schema!=="catchclaw.runtime-source-status/v1" || !reference.test(report.tenant_id) ||
     !reference.test(report.region) || !validDate(report.captured_at) || !digits.test(report.generation) ||
+    (report.data_class!==undefined && !["synthetic","field"].includes(report.data_class)) ||
     typeof report.complete!=="boolean" || !Array.isArray(report.sources) || report.sources.length>128) invalid();
   const seen=new Set();
   for (const s of report.sources) {
@@ -73,6 +74,10 @@ export function checkStatus(report) {
     seen.add(s.source_id);
   }
   return report;
+}
+
+export function canUseDemoExamples(report) {
+  return report?.data_class==="synthetic" && report.tenant_id==="runtime-demo" && report.region==="local-test";
 }
 
 export function receiptValid(r, consumer) {
@@ -112,7 +117,7 @@ export function reviewValid(kind,data,consumer,request) {
 
 export function sourceHeads(report,scopes) {
   const wanted=new Set(scopes.map(key));
-  return JSON.stringify([report.tenant_id,report.region,report.preflight_mode,report.sources
+  return JSON.stringify([report.tenant_id,report.region,report.data_class,report.preflight_mode,report.sources
     .filter(s=>wanted.has(key(s.scope))).map(s=>[key(s.scope),s.source_id,s.last_sequence,s.last_received_at,s.active,s.gap,s.fresh]).sort()]);
 }
 
@@ -577,7 +582,7 @@ function bindReviews() {
     $("proposal").reset();
     $("query").reset();
     $("attention").checked=false;
-    for (const name of ["context","as-of","health","notice","source-list","metrics","scope","authorize-result","correlate-result","receipts"]) {
+    for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","authorize-result","correlate-result","receipts"]) {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
     }
@@ -594,15 +599,17 @@ function bindReviews() {
     const report=s.report, flags=[];
     if (!report) {
       $("refund-examples").hidden=$("sample-query").hidden=true;
-      for (const id of ["metrics","source-list","context","as-of"]) $(id).replaceChildren();
+      for (const id of ["workspace-mode","metrics","source-list","context","as-of"]) $(id).replaceChildren();
       flags.push(explain(s.error||"unavailable"));
     } else {
       const mode=report.preflight_mode==="incremental"?tr("Incremental review","增量核对"):
         report.preflight_mode==="bounded_snapshot"?tr("Bounded review","有界快照核对"):tr("Review mode unspecified","核对模式未提供");
       const raw=report.complete?tr("Raw snapshot complete","原始快照完整"):tr("Raw snapshot truncated","原始快照已截断");
+      $("workspace-mode").textContent=report.data_class==="field"?tr("Field · operator-registered evidence","现场 · 运营方登记的证据"):
+        report.data_class==="synthetic"?tr("Local synthetic exercise","本机合成演练"):tr("Data class unspecified","数据类别未提供");
       $("context").textContent=report.tenant_id+" · "+report.region+" · "+tr("Snapshot ","快照 ")+report.generation+" · "+raw+" · "+mode;
       $("as-of").textContent=tr("Captured ","采集于 ")+report.captured_at;
-      const example=report.tenant_id==="runtime-demo" && report.region==="local-test";
+      const example=canUseDemoExamples(report);
       $("refund-examples").hidden=!example || !scopeList(report).has(key(demoScope));
       $("sample-query").hidden=!example;
       if (!report.complete) flags.push(tr("Raw snapshot truncated. Refer to each review for its own coverage.","原始快照已截断。每次核对的实际覆盖范围请查看对应结果。"));
@@ -838,13 +845,14 @@ function bindReviews() {
     form.addEventListener("input",()=>{if (session?.views[kind]) review(session,kind,null);});
   }
   for (const over of [false,true]) $(over?"sample-deny":"sample-allow").addEventListener("click",()=>{
-    if (!session?.report) return;
+    if (!canUseDemoExamples(session?.report) || !scopeList(session.report).has(key(demoScope))) return;
     $("scope").value=key(demoScope);
     for (const [name,value] of Object.entries(sample(over))) $("p-"+name).value=value;
     review(session,"authorize",null);
     $("p-request_id").focus();
   });
   $("sample-query").addEventListener("click",()=>{
+    if (!canUseDemoExamples(session?.report)) return;
     $("query").reset();
     $("root-task").value="enterprise-order-9";
     review(session,"correlate",null);
