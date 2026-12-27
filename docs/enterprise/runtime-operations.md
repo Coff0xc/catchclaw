@@ -1,4 +1,4 @@
-# Running continuous local preflight
+# Running continuous local projections
 
 CatchClaw's runtime service receives explicitly authorized evidence on its
 numeric loopback HTTP listener. Its background preflight worker can fold
@@ -6,6 +6,12 @@ already committed evidence into a durable scoped checkpoint while no review
 requests are running. The worker does not send network requests to sources or
 make business decisions. Source authorization, independent evidence freshness,
 coverage and proposed actions are checked again at review time.
+
+The independent asset worker processes registered directory and typed asset
+inventory receipts into the [asset center](runtime-assets.md). It uses the same
+durable receiver, advances one bounded segment per selected scope, and needs no
+browser or asset query to make progress. Both workers can run concurrently by
+interleaving their independently scheduled, bounded transactions.
 
 ## Configuration
 
@@ -20,7 +26,8 @@ fields and increment `revision` before atomically replacing the config file.
 {
   "snapshot_limit": 0,
   "background_preflight_interval_ms": 250,
-  "background_preflight_batch_limit": 64
+  "background_preflight_batch_limit": 64,
+  "background_asset_interval_ms": 500
 }
 ```
 
@@ -32,6 +39,12 @@ using 128. Receipt bytes and observation counts retain the existing request
 segment constraints. The explicit bounded snapshot mode (`snapshot_limit > 0`)
 cannot be combined with an enabled worker. Legacy configurations without these
 fields retain their previous behavior and config digest.
+
+The asset interval independently accepts 100–600000 milliseconds or zero
+to disable it. It can coexist with bounded snapshot mode. It rotates only
+through scopes that contain a registered inventory source and remembers the
+durable prefix across restart. Its maximum segment is 128 batches subject to
+the existing byte and record budgets.
 
 Start a single process per private state directory. For example, on a system
 where CatchClaw was installed on the executable search path:
@@ -132,6 +145,16 @@ The optional worker object reports the latest attempt and in-process counters
 (`advanced`, `idle` or `failed`). Its counters reset on restart or an accepted
 configuration revision. The durable checkpoint survives either event.
 
+The extended response also returns `asset_background_enabled`,
+`asset_interval_ms`, and a nested `asset` object per authorized scope. It
+contains `through_batches`, `pending_batches`, `index_ready`, `complete`,
+`classification_rule_digest`, relevant and blocked source counts, freshness,
+and the optional asset worker counters. Asset readiness is distinct from
+coverage; an indexed directory does not establish that its producer reported
+every deployed asset. Inactive source batch positions and worker statistics
+which would include inactive sources are withheld. `/readyz` checks the
+asset index metadata alongside the receiver and control stores.
+
 If the config file is malformed, rolled back, or cannot be jointly accepted by
 the two stores, the worker holds and protected endpoints return an unavailable
 response. No raw source details, business values, credentials, filesystem paths
@@ -142,7 +165,9 @@ credentials out of shell history, logs and monitoring labels.
 
 1. To pause background work set `background_preflight_interval_ms` to zero in a
    new config revision. Confirm acceptance using the readiness probe. Scoped
-   review requests still use the existing bounded incremental path.
+   review requests still use the existing bounded incremental path. Set
+   `background_asset_interval_ms` to zero to pause asset index advancement;
+   authorized asset queries can still advance the bounded index themselves.
 2. For a backup stop the runtime and evidence producers, reconcile the latest
    independently recorded receipts, and preserve both matching databases
    (`runtime-events.db` and `runtime-control.db`) with the corresponding
@@ -180,3 +205,11 @@ without issuing review requests, shutdown and reopen, operations scope
 authorization, configuration failure and pause/resume. The field browser
 regression checks explicit opt-in, loopback origin, consumer scope and
 review-only access. These are local synthetic checks.
+
+`TestBackgroundAssetIndexFairRecoveryAndReplay` independently advances 400
+synthetic batches across two sources without asset queries and compares the
+result with raw replay. It checks cancellation, restart, fair source progress,
+concurrent readers, repeated evidence, withdrawal, and isolated scopes.
+`TestAssetBackgroundWorkerAlongsidePreflight` sends 270 directory batches and
+six preflight source batches through HTTP, checks both interval orderings,
+separate pause and restart, scoped telemetry, and revoked source visibility.

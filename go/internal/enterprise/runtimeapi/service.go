@@ -35,6 +35,7 @@ const (
 	HealthPath               = "/healthz"
 	ReadyPath                = "/readyz"
 	OperationsPath           = "/v1/runtime/operations"
+	AssetsPath               = "/v1/runtime/assets"
 	ConsumerHeader           = "X-CatchClaw-Consumer"
 	ConsumerGenerationHeader = "X-CatchClaw-Consumer-Generation"
 
@@ -46,21 +47,23 @@ const (
 // Service hosts a local HTTP boundary. The configuration and its two
 // independent transaction stores are owned by the local operator.
 type Service struct {
-	mu            sync.Mutex
-	configPath    string
-	config        Config
-	digest        string
-	control       *controlStore
-	feed          *livefeed.Store
-	closed        bool
-	needsRecovery bool
-	workerCancel  context.CancelFunc
-	workerDone    chan struct{}
-	workerWake    chan struct{}
-	workerNext    int
-	workerStatus  map[ingest.Scope]workerResult
-	closeOnce     sync.Once
-	closeErr      error
+	mu                sync.Mutex
+	configPath        string
+	config            Config
+	digest            string
+	control           *controlStore
+	feed              *livefeed.Store
+	closed            bool
+	needsRecovery     bool
+	workerCancel      context.CancelFunc
+	workerDone        chan struct{}
+	workerWake        chan struct{}
+	workerNext        int
+	workerStatus      map[ingest.Scope]workerResult
+	assetWorkerNext   int
+	assetWorkerStatus map[ingest.Scope]workerResult
+	closeOnce         sync.Once
+	closeErr          error
 }
 
 func regularIfPresent(path string) error {
@@ -294,7 +297,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		case OperationsPath:
 			s.operations(w, req)
 		}
-	case DecisionPath, CorrelationPath, AdmissionPath:
+	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
@@ -306,6 +309,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			s.decide(w, req)
 		case CorrelationPath:
 			s.correlate(w, req)
+		case AssetsPath:
+			s.assets(w, req)
 		}
 	default:
 		errorJSON(w, http.StatusNotFound, "unknown_runtime_endpoint")
@@ -482,15 +487,17 @@ type sourceStatus struct {
 }
 
 type statusReport struct {
-	Schema        string         `json:"schema"`
-	DataClass     string         `json:"data_class"`
-	TenantID      string         `json:"tenant_id"`
-	Region        string         `json:"region"`
-	CapturedAt    time.Time      `json:"captured_at"`
-	Generation    uint64         `json:"generation"`
-	Complete      bool           `json:"complete"`
-	PreflightMode string         `json:"preflight_mode"`
-	Sources       []sourceStatus `json:"sources"`
+	Schema         string         `json:"schema"`
+	DataClass      string         `json:"data_class"`
+	TenantID       string         `json:"tenant_id"`
+	Region         string         `json:"region"`
+	CapturedAt     time.Time      `json:"captured_at"`
+	Generation     uint64         `json:"generation"`
+	Complete       bool           `json:"complete"`
+	PreflightMode  string         `json:"preflight_mode"`
+	Sources        []sourceStatus `json:"sources"`
+	Capabilities   []string       `json:"capabilities"`
+	ConfigRevision uint64         `json:"config_revision"`
 }
 
 func (s *Service) status(w http.ResponseWriter, req *http.Request) {
@@ -508,7 +515,7 @@ func (s *Service) status(w http.ResponseWriter, req *http.Request) {
 		TenantID:  snapshot.TenantID, Region: snapshot.Region,
 		CapturedAt: snapshot.CapturedAt, Generation: snapshot.Generation,
 		Complete: snapshot.Complete, Sources: []sourceStatus{},
-		PreflightMode: "bounded_snapshot",
+		PreflightMode: "bounded_snapshot", Capabilities: slices.Clone(c.grant.Capabilities), ConfigRevision: c.config.Revision,
 	}
 	if c.config.SnapshotLimit == 0 {
 		report.PreflightMode = "incremental"

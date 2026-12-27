@@ -34,6 +34,7 @@ type FieldRegistration struct {
 	EnableFieldWorkspace          bool                       `json:"enable_field_workspace,omitempty"`
 	BackgroundPreflightIntervalMS int                        `json:"background_preflight_interval_ms,omitempty"`
 	BackgroundPreflightBatchLimit int                        `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS     int                        `json:"background_asset_interval_ms,omitempty"`
 }
 
 type RegisteredProducer struct {
@@ -119,7 +120,7 @@ func prepareFieldRegistration(r FieldRegistration, now time.Time) (Config, []pro
 			TenantID: r.TenantID, Region: r.Region, OutputDir: "."}},
 		Mappings: r.Mappings, MaxSourceAgeSeconds: r.MaxSourceAgeSeconds, SnapshotLimit: r.SnapshotLimit, MaxAuditEntries: r.MaxAuditEntries,
 		EnableFieldWorkspace: r.EnableFieldWorkspace, BackgroundPreflightIntervalMS: r.BackgroundPreflightIntervalMS,
-		BackgroundPreflightBatchLimit: r.BackgroundPreflightBatchLimit}
+		BackgroundPreflightBatchLimit: r.BackgroundPreflightBatchLimit, BackgroundAssetIntervalMS: r.BackgroundAssetIntervalMS}
 	var credentials []provisionCredential
 	for _, registration := range r.Sources {
 		if !ingest.EvidenceReference(registration.AuthorityRef) || !activeWindow(registration.NotBefore, registration.ExpiresAt, now) {

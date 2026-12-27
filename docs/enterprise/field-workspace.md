@@ -1,6 +1,6 @@
 # 自主管理的现场工作区 / Self-managed field workspace
 
-[发行套件 / Distribution](suite-release.md) · [实时服务 / Service](runtime-service.md) · [接入契约 / Intake](live-feed.md)
+[发行套件 / Distribution](suite-release.md) · [实时服务 / Service](runtime-service.md) · [接入契约 / Intake](live-feed.md) · [实时资产中心 / Live assets](runtime-assets.md)
 
 这个入口适合个人开发者、研究人员与企业操作员接入自己明确获准处理的 Agent 导出。每个工作区绑定一个租户与区域，操作员登记允许的来源、范围、用途、当前授权窗口和消费者权限。供应方与核对方使用各自的凭据。登记文件中的授权引用应能在组织内指向独立保存的真实审批。
 

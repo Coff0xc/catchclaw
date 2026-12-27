@@ -1,13 +1,13 @@
 // A fixed, local API surface. Credentials never leave the active session.
 const routes = Object.freeze({
   status:"/v1/runtime/status", audit:"/v1/runtime/audit",
-  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate"
+  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate", assets:"/v1/runtime/assets"
 });
 const reference = {test: v => typeof v==="string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(v)};
 const digits = {test: v => typeof v==="number" ? Number.isSafeInteger(v) && v>=0 :
   typeof v==="string" && /^(?:0|[1-9][0-9]{0,19})$/.test(v) && BigInt(v)<=18446744073709551615n};
 const digest = /^sha256:[a-f0-9]{64}$/;
-const choices = ["sources","authorize","correlate","audit"];
+const choices = ["sources","assets","authorize","correlate","audit"];
 const validDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));
 const scoped = s => s && reference.test(s.environment) && reference.test(s.connector);
 const key = s => JSON.stringify([s.environment,s.connector]);
@@ -45,13 +45,76 @@ export function proposal(base, fields) {
   return JSON.stringify({...base,...rest,fields:names}).slice(0,-1)+',"amount_minor":'+(minor||"null")+"}";
 }
 
-export function correlation(base, root, at, known) {
-  if (!reference.test(root)) invalid("invalid_correlation_query");
+function validateCutoffs(at, known) {
   const validUTC=s=>/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(s) && validDate(s) &&
     new Date(s).toISOString().slice(0,19)===s.slice(0,19);
   const instant=s=>s.slice(0,19)+(s.includes(".")?s.slice(20,-1):"").padEnd(9,"0");
   if ((at && !validUTC(at)) || (known && !validUTC(known)) || (known && at && instant(known)<instant(at))) invalid("cutoff_invalid");
+}
+
+export function correlation(base, root, at, known) {
+  if (!reference.test(root)) invalid("invalid_correlation_query");
+  validateCutoffs(at,known);
   return JSON.stringify({...base,root_task_id:root,at:at||undefined,known_at:known||undefined});
+}
+
+export function assetQuery(base,scope,at,known,cursor) {
+  if (!scoped(scope) || !reference.test(base.tenant_id) || !reference.test(base.region)) invalid("invalid_asset_query");
+  validateCutoffs(at,known);
+  if (known && !at) invalid("cutoff_invalid");
+  const pagination=cursor?{
+    after_id:cursor.after_id,generation:String(cursor.generation),config_revision:String(cursor.config_revision)
+  }:{};
+  if (cursor && (!digest.test(cursor.after_id) || !digits.test(cursor.generation) || !digits.test(cursor.config_revision) ||
+      String(cursor.generation)==="0" || String(cursor.config_revision)==="0" || !at || !known)) invalid("invalid_asset_query");
+  return {...base,scope,limit:50,at:at||undefined,known_at:known||undefined,...pagination};
+}
+
+const assetClasses=["ai","supporting","non_ai","unknown","conflicting"];
+const assetChecks=["classification_unresolved","classification_conflict","ownership_unresolved","version_unknown","lifecycle_unknown"];
+const assetText=value=>typeof value==="string" && value.length>0 && value.length<=65536;
+const optionalAssetText=value=>value===undefined || value==="" || assetText(value);
+
+export function checkAssetPage(page,report,request) {
+  if (page?.schema!=="catchclaw.runtime-asset-page/v1" || page.tenant_id!==report.tenant_id || page.region!==report.region ||
+      page.data_class!==report.data_class || !scoped(page.scope) || key(page.scope)!==key(request.scope) ||
+      !digits.test(page.generation) || !digits.test(page.config_revision) || String(page.config_revision)!==String(report.config_revision) ||
+      (request.generation!==undefined && (String(page.generation)!==String(request.generation) ||
+        page.at!==request.at || page.known_at!==request.known_at)) ||
+      ![page.captured_at,page.at,page.known_at].every(validDate) || Date.parse(page.at)>Date.parse(page.known_at) || Date.parse(page.known_at)>Date.parse(page.captured_at) ||
+      ![page.complete,page.index_ready,page.query_budget_exceeded,page.coverage_fresh].every(v=>typeof v==="boolean") ||
+      !digits.test(page.pending_batches) || !Number.isInteger(page.max_source_age_seconds) || page.max_source_age_seconds<1 ||
+      page.review_version!=="catchclaw.asset-evidence-review/v1" || !digest.test(page.result_digest) || !digest.test(page.classification_rule_digest) || !digest.test(page.review_rule_digest) ||
+      !Array.isArray(page.assets) || page.assets.length>request.limit || !Array.isArray(page.sources) || page.sources.length>128 ||
+      !Array.isArray(page.review_items) || page.review_items.length>page.assets.length*4 ||
+      (page.next_after!==undefined && page.next_after!=="" && !digest.test(page.next_after))) invalid();
+  const knownSources=new Set(report.sources.filter(source=>key(source.scope)===key(request.scope)).map(source=>source.source_id));
+  const sources=new Map();
+  for (const source of page.sources) {
+    if (!knownSources.has(source.source_id) || sources.has(source.source_id) ||
+        ![source.active,source.gap,source.known_coverage].every(v=>typeof v==="boolean") || !digits.test(source.last_sequence) || !digits.test(source.indexed_through) ||
+        BigInt(source.indexed_through)>BigInt(source.last_sequence) || (source.last_received_at && !validDate(source.last_received_at))) invalid();
+    sources.set(source.source_id,source);
+  }
+  const assets=new Map();
+  for (const asset of page.assets) {
+    const source=sources.get(asset.source_id);
+    if (!source?.active || source.gap || asset.tenant_id!==page.tenant_id || asset.region!==page.region || !scoped(asset.scope) || key(asset.scope)!==key(page.scope) ||
+        !digest.test(asset.asset_id) || assets.has(asset.asset_id) || !assetText(asset.native_id) || !reference.test(asset.kind) ||
+        !assetClasses.includes(asset.classification) || !assetClasses.includes(asset.reported_classification) || !optionalAssetText(asset.owner_ref) || !optionalAssetText(asset.version) ||
+        !["active","reported","departed","unknown"].includes(asset.owner_status) || !["active","retired","unknown"].includes(asset.lifecycle) ||
+        !reference.test(asset.reason) || asset.trust!=="reported" || !digest.test(asset.observation_id) || !digest.test(asset.source_run_id) ||
+        !validDate(asset.observed_at) || !validDate(asset.received_at) || typeof asset.revision!=="string" || asset.revision.length>256) invalid();
+    assets.set(asset.asset_id,asset);
+  }
+  const seen=new Set();
+  for (const item of page.review_items) {
+    if (!digest.test(item.finding_id) || seen.has(item.finding_id) || !assets.has(item.asset_id) ||
+        assets.get(item.asset_id).observation_id!==item.observation_id || !assetChecks.includes(item.code) ||
+        !["review_required","needs_evidence"].includes(item.state)) invalid();
+    seen.add(item.finding_id);
+  }
+  return page;
 }
 
 export function sourceState(s) {
@@ -65,7 +128,11 @@ export function checkStatus(report) {
   if (report?.schema!=="catchclaw.runtime-source-status/v1" || !reference.test(report.tenant_id) ||
     !reference.test(report.region) || !validDate(report.captured_at) || !digits.test(report.generation) ||
     (report.data_class!==undefined && !["synthetic","field"].includes(report.data_class)) ||
-    typeof report.complete!=="boolean" || !Array.isArray(report.sources) || report.sources.length>128) invalid();
+    typeof report.complete!=="boolean" || !Array.isArray(report.sources) || report.sources.length>128 ||
+    (report.config_revision!==undefined && !digits.test(report.config_revision)) ||
+    (report.capabilities!==undefined && (!Array.isArray(report.capabilities) || report.capabilities.length>7 ||
+      new Set(report.capabilities).size!==report.capabilities.length ||
+      report.capabilities.some(c=>!["status","preflight","correlate","audit","admission","operations","assets"].includes(c))))) invalid();
   const seen=new Set();
   for (const s of report.sources) {
     if (!scoped(s.scope) || !reference.test(s.source_id) || seen.has(s.source_id) ||
@@ -79,6 +146,8 @@ export function checkStatus(report) {
 export function canUseDemoExamples(report) {
   return report?.data_class==="synthetic" && report.tenant_id==="runtime-demo" && report.region==="local-test";
 }
+
+function canViewAssets(report) { return !!report?.capabilities?.includes("assets") && digits.test(report.config_revision); }
 
 export function receiptValid(r, consumer) {
   return r && r.consumer_id===consumer && validDate(r.at) && digest.test(r.receipt_id) && digest.test(r.result_ref) &&
@@ -140,6 +209,7 @@ const messages = {
   recipient_required:["A monetary proposal needs a recipient reference.","含金额的提议需要收款方引用。"],
   invalid_proposal:["Check proposal fields and scope.","请核对提议字段与范围。"],
   invalid_correlation_query:["Check the root task and UTC cutoffs.","请核对根任务和 UTC 截止时间。"],
+  invalid_asset_query:["Check the asset scope, time window and page selection.","请核对资产范围、时间窗和分页选择。"],
   retry:["The service declined this request. Check the input and refresh before retrying.","服务未接受请求。请核对输入并刷新后重试。"],
   changed:["Evidence, scope or configuration changed. Submit a new check for the current snapshot.","证据、范围或配置发生变化。请重新核对当前快照。"],
   expired:["This review window ended. Submit a new check.","本次核对窗口已过期，请重新核对。"],
@@ -437,6 +507,86 @@ function renderSources(report) {
   $("source-list").replaceChildren(visible.length?table:element("p",sources.length?tr("All visible sources have recent receipts.","可见来源均有近期接收记录。"):tr("No visible sources.","当前没有可见来源。"),"muted"));
 }
 
+const assetClassLabels={
+  ai:["AI asset","AI 资产"],supporting:["AI supporting asset","AI 支撑资产"],non_ai:["Non-AI asset","普通资产"],
+  unknown:["Type unknown","类型未知"],conflicting:["Classification conflict","分类冲突"]
+};
+const assetCheckLabels={
+  classification_unresolved:["Confirm asset type","补充资产类型依据"],classification_conflict:["Resolve classification conflict","核对类型冲突"],
+  ownership_unresolved:["Confirm accountable owner","核实责任归属"],version_unknown:["Confirm running version","补充运行版本"],lifecycle_unknown:["Confirm lifecycle","核实生命周期"]
+};
+
+function assetCell(row,label,content) {
+  const cell=row.insertCell();
+  cell.dataset.label=label;
+  cell.append(content);
+}
+
+function renderAssets(page,error,historyLength) {
+  const summary=$("asset-summary"), notice=$("asset-notice"), coverage=$("asset-coverage"), list=$("asset-list");
+  summary.textContent="";
+  coverage.replaceChildren();
+  list.replaceChildren();
+  $("asset-pagination").hidden=true;
+  if (!page) {
+    notice.textContent=error?explain(error):tr("Choose an authorized scope to read the current asset directory.","选择获准范围以查看当前资产目录。");
+    notice.className=error?"warning":"muted";
+    return;
+  }
+  const reports=page.assets.length;
+  summary.textContent=tr("Snapshot ","快照 ")+page.generation+" · "+tr("Visible rows ","本页条目 ")+reports;
+  const messages=[];
+  if (!page.index_ready) messages.push(tr("Index is catching up. Pending source batches: ","索引正在补齐，待处理来源批次：")+page.pending_batches);
+  if (page.query_budget_exceeded) messages.push(tr("The historical read budget was reached. Shorten the requested window and retry.","历史读取达到预算，请缩短查询窗口后重试。"));
+  if (!page.complete) messages.push(tr("Source coverage is incomplete or unknown.","来源覆盖不完整或未知。"));
+  if (page.complete && !page.coverage_fresh) messages.push(tr("Some source observations are stale or missing.","部分来源观测已过时或缺失。"));
+  if (page.coverage_fresh) messages.push(tr("Registered-source coverage is recent. These are reported facts, subject to independent confirmation.","已登记来源的覆盖近期有效；这些为来源报告事实，仍需独立确认。"));
+  notice.textContent=messages.join(" ");
+  notice.className=page.coverage_fresh?"info":"warning";
+  const sources=element("details"), header=element("summary",tr("Source coverage and retrieval clocks","来源覆盖与查询时钟"));
+  sources.append(header,element("p",tr("Effective ","业务截止 ")+page.at+" · "+tr("Known ","获知截止 ")+page.known_at+" · "+tr("Captured ","采集 ")+page.captured_at,"muted"));
+  for (const source of page.sources) {
+    const label=source.gap?tr("Gap","断流"):!source.active?tr("Inactive","失效"):String(source.last_sequence)==="0"?tr("Waiting","等待首批"):!source.known_coverage?tr("Coverage unknown","覆盖未知"):tr("Registered receipt","登记回执");
+    const p=element("p",source.source_id+" · "+label+" · "+tr("Indexed ","已索引 ")+source.indexed_through+" / "+source.last_sequence);
+    if (String(source.last_sequence)!=="0") p.append(element("small"," · "+source.last_received_at));
+    sources.append(p);
+  }
+  if (!page.sources.length) sources.append(element("p",tr("No compatible registered asset source in this scope.","此范围内尚无兼容的登记资产来源。")));
+  sources.append(element("p",tr("Result digest ","结果摘要 ")+page.result_digest,"muted"));
+  sources.append(element("p",tr("Classification rule ","分类规则 ")+page.classification_rule_digest,"muted"));
+  coverage.append(sources);
+  if (!reports) {
+    list.append(element("p",page.index_ready&&!page.query_budget_exceeded?tr("No assets in the visible result. Check source coverage.","当前结果中未包含资产，请核对来源覆盖。"):tr("Wait for the index or adjust the time window.","请等待索引补齐或调整时间窗。"),"muted"));
+  } else {
+    const table=element("table"), head=table.createTHead().insertRow(), body=table.createTBody();
+    const labels=[tr("Asset and source","资产及来源"),tr("Type","分类"),tr("Owner and version","责任人与版本"),tr("Lifecycle","生命周期"),tr("Review needs","证据待核")];
+    for (const label of labels) { const th=element("th",label); th.scope="col"; head.append(th); }
+    for (const asset of page.assets) {
+      const row=body.insertRow(), identity=element("div");
+      identity.append(element("strong",asset.native_id),element("p",asset.source_id,"muted"));
+      const detail=element("details");
+      detail.append(element("summary",tr("Evidence references","证据引用")));
+      for (const [label,value] of [[tr("Asset ID","资产 ID"),asset.asset_id],[tr("Observation","观测"),asset.observation_id],
+        [tr("Source run","来源批次"),asset.source_run_id],[tr("Observed","观测时间"),asset.observed_at],[tr("Received","接收时间"),asset.received_at],
+        [tr("Source revision","来源版本"),asset.revision],[tr("Classification reason","分类依据"),asset.reason]]) detail.append(element("p",label+" · "+value));
+      identity.append(detail);
+      const type=element("div");
+      type.append(element("span",tr(...assetClassLabels[asset.classification]),"pill "+(["unknown","conflicting"].includes(asset.classification)?"warn":"")),element("p",asset.kind,"muted"));
+      const version=element("div");
+      version.append(element("p",asset.owner_ref||tr("Owner unknown","责任人未知")),element("p",asset.owner_status,"muted"),element("p",asset.version||tr("Version unknown","版本未知"),"muted"));
+      const lifecycle=asset.lifecycle==="active"?tr("Active (reported)","活跃（来源报告）"):asset.lifecycle==="retired"?tr("Retired (reported)","已退役（来源报告）"):tr("Unknown","未知");
+      const review=element("div");
+      const items=page.review_items.filter(item=>item.asset_id===asset.asset_id);
+      for (const item of items) review.append(element("span",tr(...assetCheckLabels[item.code]),"pill warn asset-check"));
+      if (!items.length) review.append(element("span",tr("No listed evidence gap on this row","本条未列出证据缺口"),"muted"));
+      [identity,type,version,element("span",lifecycle,"pill"),review].forEach((cell,i)=>assetCell(row,labels[i],cell));
+    }
+    list.append(table);
+  }
+  $("asset-pagination").hidden=false;
+  $("asset-page-label").textContent=tr("Page ","第 ")+historyLength+tr(" · Only visible rows are counted"," 页 · 仅计算可见条目");
+}
+
 function classify(status,code) {
   if (status===401) return "unauthorized";
   if (status===403) {
@@ -444,7 +594,7 @@ function classify(status,code) {
     return ["scope_denied","capability_denied"].includes(code)?"denied":"revoked";
   }
   if (status===409) return code==="request_identity_conflict"?code:"changed";
-  if (status===400 && ["future_cutoff_denied","invalid_correlation_query","invalid_proposal"].includes(code)) return code;
+  if (status===400 && ["future_cutoff_denied","invalid_correlation_query","invalid_proposal","invalid_asset_query"].includes(code)) return code;
   return status>=500?"unavailable":"retry";
 }
 
@@ -509,8 +659,7 @@ function createInputs() {
   }
 }
 
-function setScopes(scopes) {
-  const select=$("scope");
+function fillScopes(select,scopes) {
   const available=[...scopes.keys()];
   if (JSON.stringify([...select.options].map(o=>o.value))===JSON.stringify(available)) return;
   const previous=select.value;
@@ -521,6 +670,11 @@ function setScopes(scopes) {
     select.append(option);
   }
   if (scopes.has(previous)) select.value=previous;
+}
+
+function setScopes(scopes) {
+  fillScopes($("scope"),scopes);
+  fillScopes($("asset-scope"),scopes);
 }
 
 function reviewBody(kind,report) {
@@ -560,6 +714,12 @@ function bindReviews() {
     for (const input of $("login").elements) input.disabled=!!s;
     $("refresh").disabled=!!s?.busy;
     for (const kind of kinds) $("run-"+kind).disabled=!!s?.busy || !s?.report;
+    const assetAccess=canViewAssets(s?.report);
+    tabs.find(button=>button.dataset.view==="assets").hidden=!assetAccess;
+    $("asset-query").disabled=!!s?.busy || !assetAccess;
+    $("asset-first").disabled=!!s?.busy || !assetAccess;
+    $("asset-prev").disabled=!!s?.busy || !assetAccess || (s?.assetHistory?.length||0)<2;
+    $("asset-next").disabled=!!s?.busy || !assetAccess || !s?.assetPage?.next_after;
     $("poll").setAttribute("aria-pressed",String(auto));
     $("poll").textContent=auto?tr("Auto · 5s","每 5 秒刷新"):tr("Auto · off","自动刷新已关");
     $("notice").textContent=!auto?explain("paused"):"";
@@ -576,16 +736,20 @@ function bindReviews() {
       old.pending?.abort();
       old.token=old.id=old.generation="";
       old.report=old.audit=null;
+      old.assetPage=null;
+      old.assetHistory=[];
       old.views={};
     }
     $("login").reset();
     $("proposal").reset();
     $("query").reset();
+    $("asset-form").reset();
     $("attention").checked=false;
-    for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","authorize-result","correlate-result","receipts"]) {
+    for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","asset-scope","authorize-result","correlate-result","receipts"]) {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
     }
+    renderAssets(null,"",0);
     $("desk").hidden=$("logout").hidden=true;
     $("welcome").hidden=false;
     auto=true;
@@ -636,6 +800,13 @@ function bindReviews() {
     s.report=report;
     s.error="";
     setScopes(scopes);
+    if (!canViewAssets(report) || (s.assetPage && (String(s.assetPage.generation)!==String(report.generation) ||
+        String(s.assetPage.config_revision)!==String(report.config_revision)))) {
+      s.assetPage=null;
+      s.assetHistory=[];
+      renderAssets(null,canViewAssets(report)?"changed":"denied",0);
+      if (!canViewAssets(report) && tab==="assets") showTab("sources");
+    }
     if (s.restoreScope && scopes.has(s.restoreScope)) $("scope").value=s.restoreScope;
     s.restoreScope="";
     for (const kind of kinds) {
@@ -659,6 +830,9 @@ function bindReviews() {
     }
     if (s.report) s.restoreScope=$("scope").value;
     s.report=s.audit=null;
+    s.assetPage=null;
+    s.assetHistory=[];
+    renderAssets(null,code,0);
     s.error=s.auditError=code;
     setScopes(new Map());
     displayStatus(s);
@@ -711,6 +885,69 @@ function bindReviews() {
     }
   }
 
+  function currentAssetQuery(s) {
+    const scope=scopeList(s.report).get($("asset-scope").value);
+    return assetQuery(s.report?{tenant_id:s.report.tenant_id,region:s.report.region}:{},scope,
+      $("asset-at").value.trim(),$("asset-known-at").value.trim());
+  }
+
+  async function readAssetPage(s,request,previousHistory=[]) {
+    try {
+      const response=await exchange(s,"assets",JSON.stringify(request));
+      if (session!==s) return;
+      const page=checkAssetPage(response,s.report,request);
+      s.assetHistory=[...previousHistory,request];
+      s.assetPage=page;
+      s.assetError="";
+      renderAssets(page,"",s.assetHistory.length);
+    } catch (e) {
+      if (session!==s) return;
+      const code=errorCode(e);
+      if (code==="unauthorized" || code==="revoked") throw e;
+      s.assetPage=null;
+      s.assetHistory=[];
+      s.assetError=code;
+      if (code==="invalid_asset_query" || code==="cutoff_invalid") s.assetDirty=true;
+      renderAssets(null,code,0);
+    }
+  }
+
+  async function firstAssetPage(s) {
+    try {
+      await readAssetPage(s,currentAssetQuery(s));
+    } catch (e) {
+      if (session!==s) return;
+      const code=errorCode(e);
+      if (code==="unauthorized" || code==="revoked") throw e;
+      s.assetPage=null;
+      s.assetHistory=[];
+      s.assetError=code;
+      if (code==="invalid_asset_query" || code==="cutoff_invalid") s.assetDirty=true;
+      renderAssets(null,code,0);
+    }
+  }
+
+  async function navigateAssetPage(direction) {
+    const s=session;
+    if (!s?.report || !canViewAssets(s.report) || s.busy) return;
+    await run(s,async ()=>{
+      s.assetDirty=false;
+      if (direction==="first") { await firstAssetPage(s); return; }
+      const page=s.assetPage;
+      if (!page) return;
+      if (direction==="previous") {
+        if (s.assetHistory.length<2) return;
+        const history=s.assetHistory.slice(0,-1);
+        await readAssetPage(s,history.at(-1),history.slice(0,-1));
+        return;
+      }
+      if (!page.next_after) return;
+      const request=assetQuery({tenant_id:page.tenant_id,region:page.region},page.scope,page.at,page.known_at,
+        {after_id:page.next_after,generation:page.generation,config_revision:page.config_revision});
+      await readAssetPage(s,request,s.assetHistory);
+    });
+  }
+
   async function refresh(s) {
     if (s.busy) { s.queued=true; return; }
     await run(s,async ()=>{
@@ -726,6 +963,7 @@ function bindReviews() {
         tabs[0].focus();
       }
       if (tab==="audit") await audit(s);
+      if (tab==="assets" && canViewAssets(s.report) && !s.assetDirty && (!s.assetPage || !s.assetPage.index_ready)) await firstAssetPage(s);
     });
   }
 
@@ -798,6 +1036,7 @@ function bindReviews() {
       displayStatus(s);
       for (const kind of kinds) renderReview(kind,s.views[kind]);
       renderAudit(s.audit,s.auditError);
+      renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0);
     }
   }
 
@@ -827,6 +1066,7 @@ function bindReviews() {
       if (!session.audit) renderAudit(null,session.auditError);
       void refresh(session);
     }
+    if (tab==="assets" && session) void refresh(session);
   });
   $("poll").addEventListener("click",()=>{
     auto=!auto;
@@ -836,6 +1076,19 @@ function bindReviews() {
   });
   $("refresh").addEventListener("click",()=>void refresh(session));
   $("attention").addEventListener("change",()=>{if (session?.report) renderSources(session.report);});
+  $("asset-form").addEventListener("submit",event=>{event.preventDefault(); void navigateAssetPage("first");});
+  $("asset-form").addEventListener("input",()=>{
+    if (!session) return;
+    session.assetDirty=true;
+    session.assetPage=null;
+    session.assetHistory=[];
+    session.assetError="";
+    renderAssets(null,"",0);
+    updateControls(session);
+  });
+  $("asset-first").addEventListener("click",()=>void navigateAssetPage("first"));
+  $("asset-prev").addEventListener("click",()=>void navigateAssetPage("previous"));
+  $("asset-next").addEventListener("click",()=>void navigateAssetPage("next"));
   for (const kind of kinds) {
     const form=kind==="authorize"?$("proposal"):$("query");
     form.addEventListener("submit",event=>{

@@ -32,6 +32,17 @@ func registeredScopes(config Config) []ingest.Scope {
 	return scopes
 }
 
+func registeredAssetScopes(config Config) []ingest.Scope {
+	var scopes []ingest.Scope
+	for _, source := range config.Feed.Policy.Sources {
+		if (source.Schema == ingest.DirectorySchema || source.Schema == ingest.AssetInventorySchema) &&
+			!slices.Contains(scopes, source.Scope) {
+			scopes = append(scopes, source.Scope)
+		}
+	}
+	return scopes
+}
+
 func (c Config) backgroundBatchLimit() int {
 	if c.BackgroundPreflightBatchLimit != 0 {
 		return c.BackgroundPreflightBatchLimit
@@ -45,6 +56,7 @@ func (s *Service) startWorker() {
 	s.workerDone = make(chan struct{})
 	s.workerWake = make(chan struct{}, 1)
 	s.workerStatus = make(map[ingest.Scope]workerResult)
+	s.assetWorkerStatus = make(map[ingest.Scope]workerResult)
 	go s.workerLoop(ctx)
 }
 
@@ -52,30 +64,69 @@ func (s *Service) startWorker() {
 // worker holds no timer and does no checkpoint work.
 func (s *Service) resetWorkerLocked() {
 	clear(s.workerStatus)
+	clear(s.assetWorkerStatus)
 	s.workerNext = 0
+	s.assetWorkerNext = 0
 	select {
 	case s.workerWake <- struct{}{}:
 	default:
 	}
 }
 
+type workerSchedule struct {
+	interval time.Duration
+	due      time.Time
+}
+
+func (schedule *workerSchedule) configure(milliseconds int, at time.Time) {
+	interval := time.Duration(milliseconds) * time.Millisecond
+	if schedule.interval == interval {
+		return
+	}
+	schedule.interval = interval
+	schedule.due = time.Time{}
+	if interval > 0 {
+		schedule.due = at.Add(interval)
+	}
+}
+
+func (schedule workerSchedule) ready(at time.Time) bool {
+	return !schedule.due.IsZero() && !schedule.due.After(at)
+}
+
 func (s *Service) workerLoop(ctx context.Context) {
 	defer close(s.workerDone)
+	var preflight, assets workerSchedule
 	for ctx.Err() == nil {
 		s.mu.Lock()
-		interval := time.Duration(s.config.BackgroundPreflightIntervalMS) * time.Millisecond
+		now := time.Now()
+		preflight.configure(s.config.BackgroundPreflightIntervalMS, now)
+		assets.configure(s.config.BackgroundAssetIntervalMS, now)
 		s.mu.Unlock()
 		var timer *time.Timer
 		var tick <-chan time.Time
-		if interval > 0 {
-			timer = time.NewTimer(interval)
+		due := preflight.due
+		if !assets.due.IsZero() && (due.IsZero() || assets.due.Before(due)) {
+			due = assets.due
+		}
+		if !due.IsZero() {
+			timer = time.NewTimer(time.Until(due))
 			tick = timer.C
 		}
 		select {
 		case <-ctx.Done():
 		case <-s.workerWake:
 		case <-tick:
-			s.workerStep(ctx)
+			// Each projection has its own deadline. A faster interval never
+			// postpones another projection's due work.
+			if preflight.ready(time.Now()) {
+				s.workerStep(ctx, false)
+				preflight.due = time.Now().Add(preflight.interval)
+			}
+			if assets.ready(time.Now()) {
+				s.workerStep(ctx, true)
+				assets.due = time.Now().Add(assets.interval)
+			}
 		}
 		if timer != nil {
 			timer.Stop()
@@ -85,23 +136,41 @@ func (s *Service) workerLoop(ctx context.Context) {
 
 // A single scope and a single bounded transaction per tick prevent an
 // unbounded catch-up from monopolizing the request publication lock.
-func (s *Service) workerStep(ctx context.Context) {
+func (s *Service) workerStep(ctx context.Context, assets bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if ctx.Err() != nil || s.refreshLocked() != nil || s.config.BackgroundPreflightIntervalMS == 0 {
+	if ctx.Err() != nil || s.refreshLocked() != nil {
 		return
 	}
-	scopes := registeredScopes(s.config)
-	if len(scopes) == 0 {
+	var scopes []ingest.Scope
+	var next *int
+	var status map[ingest.Scope]workerResult
+	var interval int
+	if assets {
+		scopes = registeredAssetScopes(s.config)
+		next, status, interval = &s.assetWorkerNext, s.assetWorkerStatus, s.config.BackgroundAssetIntervalMS
+	} else {
+		scopes = registeredScopes(s.config)
+		next, status, interval = &s.workerNext, s.workerStatus, s.config.BackgroundPreflightIntervalMS
+	}
+	if interval == 0 || len(scopes) == 0 {
 		return
 	}
-	scope := scopes[s.workerNext%len(scopes)]
-	s.workerNext = (s.workerNext + 1) % len(scopes)
-	result := s.workerStatus[scope]
+	scope := scopes[*next%len(scopes)]
+	*next = (*next + 1) % len(scopes)
+	result := status[scope]
 	result.LastAttemptAt = time.Now().UTC()
 	result.Attempts++
 	result.Result, result.AppliedBatches = "idle", 0
-	applied, err := s.feed.AdvancePreflight(ctx, scope, s.config.backgroundBatchLimit())
+	var applied uint64
+	var err error
+	if assets {
+		var progress livefeed.AssetIndexProgress
+		progress, err = s.feed.AdvanceAssetIndex(ctx, scope)
+		applied = progress.AppliedBatches
+	} else {
+		applied, err = s.feed.AdvancePreflight(ctx, scope, s.config.backgroundBatchLimit())
+	}
 	result.LastCompletedAt = time.Now().UTC()
 	switch {
 	case err != nil:
@@ -113,21 +182,73 @@ func (s *Service) workerStep(ctx context.Context) {
 		result.AppliedBatches = applied
 		result.TotalAppliedBatches += applied
 	}
-	s.workerStatus[scope] = result
+	status[scope] = result
 }
 
-type scopeOperations struct {
-	livefeed.ScopeProgress
+type assetOperations struct {
+	livefeed.AssetIndexProgress
 	Fresh  bool          `json:"fresh"`
 	Worker *workerResult `json:"worker,omitempty"`
 }
 
+type scopeOperations struct {
+	livefeed.ScopeProgress
+	Fresh  bool            `json:"fresh"`
+	Worker *workerResult   `json:"worker,omitempty"`
+	Asset  assetOperations `json:"asset"`
+}
+
 type operationsReport struct {
-	Schema            string            `json:"schema"`
-	BackgroundEnabled bool              `json:"background_enabled"`
-	IntervalMS        int               `json:"interval_ms"`
-	BatchLimit        int               `json:"batch_limit"`
-	Scopes            []scopeOperations `json:"scopes"`
+	Schema                 string            `json:"schema"`
+	BackgroundEnabled      bool              `json:"background_enabled"`
+	IntervalMS             int               `json:"interval_ms"`
+	BatchLimit             int               `json:"batch_limit"`
+	AssetBackgroundEnabled bool              `json:"asset_background_enabled"`
+	AssetIntervalMS        int               `json:"asset_interval_ms"`
+	Scopes                 []scopeOperations `json:"scopes"`
+}
+
+func operationFresh(at time.Time, oldest *time.Time, relevant, blocked int, maxAge time.Duration) bool {
+	if relevant == 0 || blocked != 0 || oldest == nil {
+		return false
+	}
+	age := at.Sub(*oldest)
+	return age >= 0 && age <= maxAge
+}
+
+// Worker counters can contain attempts from previous source grant windows.
+// Omit the cumulative statistics if any asset source in the scope is now
+// inactive. Current durable asset progress already excludes inactive positions.
+func assetWorkerVisible(config Config, scope ingest.Scope, at time.Time) bool {
+	for _, source := range config.Feed.Policy.Sources {
+		if source.Scope != scope || source.Schema != ingest.DirectorySchema && source.Schema != ingest.AssetInventorySchema {
+			continue
+		}
+		found := slices.ContainsFunc(config.Feed.Grants, func(grant livefeed.Grant) bool {
+			return grant.SourceID == source.ID && !grant.Revoked && activeWindow(grant.NotBefore, grant.ExpiresAt, at)
+		})
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func assetOperationSourcesCurrent(config Config, progress []livefeed.AssetIndexProgress, now time.Time) bool {
+	for _, p := range progress {
+		for _, source := range config.Feed.Policy.Sources {
+			if source.Scope != p.Scope || source.Schema != ingest.DirectorySchema && source.Schema != ingest.AssetInventorySchema {
+				continue
+			}
+			for _, grant := range config.Feed.Grants {
+				if grant.SourceID == source.ID && !grant.Revoked &&
+					activeWindow(grant.NotBefore, grant.ExpiresAt, p.CapturedAt) != activeWindow(grant.NotBefore, grant.ExpiresAt, now) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
@@ -145,28 +266,46 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 		errorJSON(w, http.StatusServiceUnavailable, "operations_unavailable")
 		return
 	}
+	assets, err := s.feed.AssetIndexProgress(req.Context(), c.grant.Scopes)
+	if err != nil || len(assets) != len(progress) {
+		errorJSON(w, http.StatusServiceUnavailable, "operations_unavailable")
+		return
+	}
 	report := operationsReport{
-		Schema:            "catchclaw.runtime-operations/v1",
-		BackgroundEnabled: c.config.BackgroundPreflightIntervalMS != 0,
-		IntervalMS:        c.config.BackgroundPreflightIntervalMS,
-		BatchLimit:        c.config.backgroundBatchLimit(),
-		Scopes:            make([]scopeOperations, 0, len(progress)),
+		Schema:                 "catchclaw.runtime-operations/v1",
+		BackgroundEnabled:      c.config.BackgroundPreflightIntervalMS != 0,
+		IntervalMS:             c.config.BackgroundPreflightIntervalMS,
+		BatchLimit:             c.config.backgroundBatchLimit(),
+		AssetBackgroundEnabled: c.config.BackgroundAssetIntervalMS != 0,
+		AssetIntervalMS:        c.config.BackgroundAssetIntervalMS,
+		Scopes:                 make([]scopeOperations, 0, len(progress)),
 	}
 	maxAge := time.Duration(c.config.MaxSourceAgeSeconds) * time.Second
-	for _, p := range progress {
-		item := scopeOperations{ScopeProgress: p}
-		if p.RelevantSources != 0 && p.BlockedSources == 0 && p.OldestActiveReceiptAt != nil {
-			age := p.CapturedAt.Sub(*p.OldestActiveReceiptAt)
-			item.Fresh = age >= 0 && age <= maxAge
+	for i, p := range progress {
+		a := assets[i]
+		if p.Scope != a.Scope {
+			errorJSON(w, http.StatusServiceUnavailable, "operations_unavailable")
+			return
 		}
+		item := scopeOperations{ScopeProgress: p, Asset: assetOperations{AssetIndexProgress: a}}
+		item.Fresh = operationFresh(p.CapturedAt, p.OldestActiveReceiptAt, p.RelevantSources, p.BlockedSources, maxAge)
+		item.Asset.Fresh = operationFresh(a.CapturedAt, a.OldestActiveReceiptAt, a.RelevantSources, a.BlockedSources, maxAge)
 		if worker, found := s.workerStatus[p.Scope]; found && report.BackgroundEnabled {
 			item.Worker = &worker
 		}
+		if worker, found := s.assetWorkerStatus[p.Scope]; found && report.AssetBackgroundEnabled && assetWorkerVisible(c.config, p.Scope, a.CapturedAt) {
+			item.Asset.Worker = &worker
+		}
 		report.Scopes = append(report.Scopes, item)
 	}
-	if s.current(w, req, c) {
-		writeJSON(w, http.StatusOK, report)
+	if !s.current(w, req, c) {
+		return
 	}
+	if !assetOperationSourcesCurrent(c.config, assets, time.Now().UTC()) {
+		errorJSON(w, http.StatusConflict, "source_authority_changed")
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
 }
 
 // Readiness covers availability of the current accepted config and both
@@ -197,6 +336,10 @@ func (s *Service) ready(w http.ResponseWriter, req *http.Request) {
 			errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 			return
 		}
+	}
+	if _, err := s.feed.AssetIndexProgress(req.Context(), registeredScopes(s.config)); err != nil {
+		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+		return
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Status string `json:"status"`

@@ -109,7 +109,7 @@ func NewDemo(now time.Time) (Demo, error) {
 	}
 	d.Config.Mappings = []crossplatform.MappingSet{set}
 	if err := d.addConsumer("reviewer-demo", []ingest.Scope{a, b}, []string{
-		CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit,
+		CapabilityStatus, CapabilityPreflight, CapabilityCorrelate, CapabilityAudit, CapabilityAssets,
 	}); err != nil {
 		return Demo{}, err
 	}

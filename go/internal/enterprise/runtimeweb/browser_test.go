@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeapi"
 )
@@ -44,6 +46,78 @@ func newBrowserFixture(t *testing.T) *browserFixture {
 		}
 	})
 	return f
+}
+
+func newFieldBrowserFixture(t *testing.T) *browserFixture {
+	t.Helper()
+	now := time.Now().UTC()
+	scope := ingest.Scope{Environment: "development", Connector: "owned-inventory"}
+	source := ingest.Source{ID: "directory", Schema: ingest.AssetInventorySchema, Scope: scope, AuthorityRef: "synthetic-source-approval"}
+	reg := runtimeapi.FieldRegistration{
+		Schema: runtimeapi.FieldRegistrationSchema, AuthorizationRef: "synthetic-operator-approval", TenantID: "field-browser-test", Region: "local-test",
+		Sources:             []runtimeapi.RegisteredProducer{{Source: source, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
+		Consumers:           []runtimeapi.RegisteredConsumer{{ID: "asset-reviewer", Scopes: []ingest.Scope{scope}, Capabilities: []string{runtimeapi.CapabilityStatus, runtimeapi.CapabilityAssets}, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
+		MaxSourceAgeSeconds: 300, MaxAuditEntries: 100, EnableFieldWorkspace: true, BackgroundAssetIntervalMS: 100,
+	}
+	root := t.TempDir()
+	regPath := filepath.Join(root, "registration.json")
+	data, err := json.Marshal(reg)
+	if err != nil || os.WriteFile(regPath, data, 0o600) != nil {
+		t.Fatal("could not prepare synthetic field registration")
+	}
+	workspaceDir := filepath.Join(root, "field")
+	workspace, err := runtimeapi.ProvisionField(workspaceDir, regPath, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Read only the individual, locally generated credentials identified by
+	// the actual provisioner. Keep the producer credential out of the browser.
+	index, err := os.ReadFile(workspace.CredentialsIndex)
+	var credentials struct {
+		Credentials []struct{ ID, Role, Path string } `json:"credentials"`
+	}
+	if err != nil || json.Unmarshal(index, &credentials) != nil || len(credentials.Credentials) != 2 {
+		t.Fatal("unexpected provisioned credential index")
+	}
+	secrets := runtimeapi.DemoSecrets{Sources: map[string]string{}, Consumers: map[string]string{}}
+	for _, credential := range credentials.Credentials {
+		token, err := os.ReadFile(filepath.Join(workspaceDir, filepath.FromSlash(credential.Path)))
+		if err != nil {
+			t.Fatal("provisioned credential unavailable")
+		}
+		switch credential.Role {
+		case "sources":
+			secrets.Sources[credential.ID] = strings.TrimSpace(string(token))
+		case "consumers":
+			secrets.Consumers[credential.ID] = strings.TrimSpace(string(token))
+		default:
+			t.Fatal("unexpected credential role")
+		}
+	}
+	data, err = json.Marshal(map[string]any{
+		"schema": source.Schema, "tenant_id": reg.TenantID, "region": reg.Region, "source_id": source.ID, "scope": scope, "data_class": "field",
+		"batch_id": "field-batch-1", "source_revision": "inventory-1", "mode": "full", "page": ingest.Page{Number: 1, Total: 1}, "started_at": now.Add(-time.Second), "ended_at": now,
+		"records": []map[string]any{
+			{"event_id": "agent-1", "observed_at": now, "native_id": "owned-agent", "kind": "agent", "classification": "ai", "lifecycle": "active"},
+			{"event_id": "app-1", "observed_at": now, "native_id": "owned-accounting", "kind": "non_ai_application", "classification": "non_ai", "lifecycle": "active"},
+			{"event_id": "host-1", "observed_at": now, "native_id": "owned-host", "kind": "host", "classification": "unknown", "lifecycle": "unknown"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := runtimeapi.Open(workspace.State, workspace.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := &browserFixture{config: workspace.Config, demo: runtimeapi.Demo{Secrets: secrets, Exports: []runtimeapi.DemoExport{{SourceID: source.ID, Data: data}}}, server: httptest.NewServer(service)}
+	t.Cleanup(func() {
+		fixture.server.Close()
+		if err := service.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return fixture
 }
 
 func (f *browserFixture) save(t *testing.T) {
@@ -123,7 +197,12 @@ func TestRuntimeBrowser(t *testing.T) {
 	if !filepath.IsAbs(browser) {
 		t.Fatal("set CATCHCLAW_RUNTIME_CHROME to an installed Chrome or Chromium executable")
 	}
-	f := newBrowserFixture(t)
+	t.Run("synthetic", func(t *testing.T) { runBrowserJourney(t, newBrowserFixture(t), false, 10) })
+	t.Run("field_assets", func(t *testing.T) { runBrowserJourney(t, newFieldBrowserFixture(t), true, 3) })
+}
+
+func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints int) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "testdata/browser.mjs")
@@ -148,7 +227,7 @@ func TestRuntimeBrowser(t *testing.T) {
 	}()
 	encoder := json.NewEncoder(in)
 	if err := encoder.Encode(map[string]any{
-		"origin": f.server.URL, "tokens": f.demo.Secrets.Consumers, "profile": t.TempDir(),
+		"origin": f.server.URL, "tokens": f.demo.Secrets.Consumers, "profile": t.TempDir(), "field": field,
 	}); err != nil {
 		t.Fatal("could not initialize the private browser exercise")
 	}
@@ -171,7 +250,7 @@ func TestRuntimeBrowser(t *testing.T) {
 	}
 	err = cmd.Wait()
 	waited = true
-	if scanner.Err() != nil || err != nil || stage != 10 {
+	if scanner.Err() != nil || err != nil || stage != checkpoints {
 		t.Fatalf("browser journey stopped after %d checkpoints (%v)", stage, err)
 	}
 }
