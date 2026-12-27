@@ -26,7 +26,7 @@ func TestSuiteArchiveAndGuide(t *testing.T) {
 				}
 			}
 			guide := string(files["README.txt"].data)
-			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "--review", "examples/quality", "--asset-catalog", "examples/asset-catalog", "--format html", "examples/supply-review", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
+			for _, option := range []string{"--init-field", "--registration", "--init-demo", "--exercise-demo", "--serve-demo", "--review", "examples/quality", "--asset-catalog", "examples/asset-catalog", "--format html", "examples/supply-review", "127.0.0.1:8080", "manifest.json", "SHA256SUMS.txt", "Ctrl+C"} {
 				if !strings.Contains(guide, option) {
 					t.Fatal("missing operations instruction", option)
 				}

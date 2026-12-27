@@ -35,6 +35,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	listen := flags.String("listen", "127.0.0.1:8080", "numeric loopback IP and port (0 selects a free port)")
 	init := flags.String("init-demo", "", "create a new synthetic exercise directory with local credentials")
 	exercise := flags.String("exercise-demo", "", "run the local synthetic HTTP exercise in a new directory")
+	serveDemo := flags.String("serve-demo", "", "seed a new private synthetic exercise and serve its interactive runtime desk")
 	field := flags.String("init-field", "", "provision a new operator-authorized field workspace")
 	registration := flags.String("registration", "", "explicit operator field registration JSON")
 	if err := flags.Parse(args); err != nil {
@@ -60,7 +61,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return json.NewEncoder(stdout).Encode(result)
 	}
 	if *init != "" || *exercise != "" {
-		if *init != "" && *exercise != "" || *config != "" || *state != "" || *listen != "127.0.0.1:8080" {
+		if *init != "" && *exercise != "" || *serveDemo != "" || *config != "" || *state != "" || *listen != "127.0.0.1:8080" {
 			return errors.New("choose one synthetic exercise or a runtime service")
 		}
 		if *init != "" {
@@ -81,12 +82,41 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		enc.SetIndent("", "  ")
 		return enc.Encode(result)
 	}
+	if *serveDemo != "" {
+		mixed := false
+		explicitListen := false
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "serve-demo":
+			case "listen":
+				explicitListen = true
+			default:
+				mixed = true
+			}
+		})
+		if mixed {
+			return errors.New("choose --serve-demo DIR with optional --listen independently")
+		}
+		if !explicitListen {
+			*listen = "127.0.0.1:0"
+		}
+		*config = filepath.Join(*serveDemo, "config.json")
+		*state = filepath.Join(*serveDemo, "state")
+	}
 	if *config == "" || *state == "" {
-		return errors.New("use --config FILE --state DIR, --init-demo DIR, --exercise-demo DIR or --init-field DIR --registration FILE")
+		return errors.New("use --config FILE --state DIR, --serve-demo DIR, --init-demo DIR, --exercise-demo DIR or --init-field DIR --registration FILE")
 	}
 	listener, err := runtimeapi.ListenLocal(*listen)
 	if err != nil {
 		return err
+	}
+	if *serveDemo != "" {
+		// Validate/bind the local address before creating state, then use the
+		// same real, restart-verified exercise as the offline demo command.
+		if _, err := runtimeapi.ExerciseDemo(ctx, *serveDemo); err != nil {
+			_ = listener.Close()
+			return err
+		}
 	}
 	service, err := runtimeapi.Open(*state, *config)
 	if err != nil {
@@ -98,6 +128,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if _, err := fmt.Fprintf(stdout, "CatchClaw runtime: http://%s/healthz\n", listener.Addr().String()); err != nil {
 		_ = listener.Close()
 		return err
+	}
+	if *serveDemo != "" {
+		if _, err := fmt.Fprintf(stdout, "Runtime desk / 实时工作台: http://%s/runtime/\nConsumer / 消费者: reviewer-demo, generation / 代次: 1\nPrivate credential file / 私有凭据: %s\n", listener.Addr().String(), filepath.Join(*serveDemo, "demo-credentials.json")); err != nil {
+			_ = listener.Close()
+			return err
+		}
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()

@@ -240,9 +240,12 @@ type installedRuntime struct {
 }
 
 func startInstalledRuntime(ctx context.Context, t target, root, workspace, listen string) (installedRuntime, error) {
+	return startInstalledRuntimeArgs(ctx, t, root, listen, "--config", filepath.Join(workspace, "config.json"), "--state", filepath.Join(workspace, "state"), "--listen", listen)
+}
+
+func startInstalledRuntimeArgs(ctx context.Context, t target, root, listen string, args ...string) (installedRuntime, error) {
 	childCtx, cancel := context.WithCancel(ctx)
-	child := exec.CommandContext(childCtx, filepath.Join(root, t.suiteExecutable(runtimeProgram)),
-		"--config", filepath.Join(workspace, "config.json"), "--state", filepath.Join(workspace, "state"), "--listen", listen)
+	child := exec.CommandContext(childCtx, filepath.Join(root, t.suiteExecutable(runtimeProgram)), args...)
 	child.Dir = root
 	child.Stderr = io.Discard
 	stream, err := child.StdoutPipe()
@@ -267,6 +270,36 @@ func startInstalledRuntime(ctx context.Context, t target, root, workspace, liste
 		return installedRuntime{}, errors.New("packaged runtime published an unexpected listener")
 	}
 	return installedRuntime{endpoint, stop}, nil
+}
+
+func smokeSeededDesk(ctx context.Context, t target, root string) error {
+	const path = "seeded-runtime-desk"
+	server, err := startInstalledRuntimeArgs(ctx, t, root, "127.0.0.1:0", "--serve-demo", path)
+	if err != nil {
+		return err
+	}
+	defer server.stop()
+	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}, Timeout: 5 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	defer client.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.endpoint+"/runtime/", nil)
+	if err != nil {
+		return err
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		return errors.New("packaged seeded runtime desk unavailable")
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil || response.StatusCode != http.StatusOK || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/html") || !bytes.Contains(data, []byte("CatchClaw")) {
+		return errors.New("packaged seeded runtime desk returned unexpected page")
+	}
+	info, err := os.Stat(filepath.Join(root, path, "demo-credentials.json"))
+	if err != nil || !info.Mode().IsRegular() {
+		return errors.New("packaged seeded runtime credential file unavailable")
+	}
+	return nil
 }
 
 // Credentials are consumed only in memory by the local HTTP client. They are

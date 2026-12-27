@@ -27,6 +27,10 @@ Run the independent local runtime exercise (use a new directory):
     %s --exercise-demo runtime-exercise
 It verifies an allowed decision, a denied decision and replay after restart.
 For an interactive synthetic workspace, in a new directory:
+    %s --serve-demo runtime-desk-demo
+Open the printed runtime desk address and use the single consumer credential
+from its private file. The command chooses a free local port by default.
+Alternatively, create an empty synthetic workspace and start the service:
     %s --init-demo runtime-demo
     %s --config runtime-demo/config.json --state runtime-demo/state --listen 127.0.0.1:8080
 Open http://127.0.0.1:8080/runtime/ and use the consumer credentials
@@ -82,7 +86,8 @@ CatchClaw 防御套件 | %s
 选择合成演练。工作台也可读取 examples/cases 中的样例报告。
 在解压目录运行以下命令，独立验证运行时的允许、拒绝及重启重送：
     %s --exercise-demo runtime-exercise
-交互式演练使用 --init-demo，按照英文命令启动服务，
+交互式演练可运行 --serve-demo runtime-desk-demo，使用输出的本机网址及单个私有凭据；
+或使用 --init-demo，按照英文命令启动服务，
 在浏览器打开 http://127.0.0.1:8080/runtime/ 并使用本地合成凭证。
 使用英文的 --asset-catalog 命令转换 examples/asset-catalog 中的合成基础设施、模型和 MCP 配置目录，
 获得类型化资产清单，再按运行时授权登记接入。
@@ -104,7 +109,7 @@ manifest.json记录各二进制指纹。依赖许可见 licenses/。
 
 Release and operations guide / 发行与操作说明：
 https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
-`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, connector, connector, connector, connector, connector, quality, quality, supply, supply,
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, runtime, connector, connector, connector, connector, connector, connector, quality, quality, supply, supply,
 		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality, supply)
 	if t.system == "windows" {
 		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")
