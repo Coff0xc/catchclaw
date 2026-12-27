@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeapi"
@@ -53,10 +54,16 @@ func newFieldBrowserFixture(t *testing.T) *browserFixture {
 	now := time.Now().UTC()
 	scope := ingest.Scope{Environment: "development", Connector: "owned-inventory"}
 	source := ingest.Source{ID: "directory", Schema: ingest.AssetInventorySchema, Scope: scope, AuthorityRef: "synthetic-source-approval"}
+	modelScope := ingest.Scope{Environment: "development", Connector: "owned-models"}
+	modelSource := ingest.Source{ID: "model-directory", Schema: ingest.AssetInventorySchema, Scope: modelScope, AuthorityRef: "synthetic-model-source-approval"}
 	reg := runtimeapi.FieldRegistration{
 		Schema: runtimeapi.FieldRegistrationSchema, AuthorizationRef: "synthetic-operator-approval", TenantID: "field-browser-test", Region: "local-test",
-		Sources:             []runtimeapi.RegisteredProducer{{Source: source, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
-		Consumers:           []runtimeapi.RegisteredConsumer{{ID: "asset-reviewer", Scopes: []ingest.Scope{scope}, Capabilities: []string{runtimeapi.CapabilityStatus, runtimeapi.CapabilityAssets}, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
+		Sources: []runtimeapi.RegisteredProducer{{Source: source, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)},
+			{Source: modelSource, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
+		Consumers: []runtimeapi.RegisteredConsumer{{ID: "asset-reviewer", Scopes: []ingest.Scope{scope, modelScope}, Capabilities: []string{runtimeapi.CapabilityStatus, runtimeapi.CapabilityAssets}, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour)}},
+		AssetRelations: []assetgraph.RelationMapping{{Schema: assetgraph.RelationMappingSchema, RelationID: "registered-model-edge", Revision: 1, Kind: assetgraph.UsesModel,
+			From: assetgraph.RelationEndpoint{SourceID: source.ID, Scope: scope, NativeID: "owned-agent"}, To: assetgraph.RelationEndpoint{SourceID: modelSource.ID, Scope: modelScope, NativeID: "owned-model"},
+			ProofRef: "approved-model-relation", ValidFrom: now.Add(-time.Minute), ValidUntil: now.Add(time.Hour), KnownAt: now.Add(-time.Minute)}},
 		MaxSourceAgeSeconds: 300, MaxAuditEntries: 100, EnableFieldWorkspace: true, BackgroundAssetIntervalMS: 100,
 	}
 	root := t.TempDir()
@@ -76,7 +83,7 @@ func newFieldBrowserFixture(t *testing.T) *browserFixture {
 	var credentials struct {
 		Credentials []struct{ ID, Role, Path string } `json:"credentials"`
 	}
-	if err != nil || json.Unmarshal(index, &credentials) != nil || len(credentials.Credentials) != 2 {
+	if err != nil || json.Unmarshal(index, &credentials) != nil || len(credentials.Credentials) != 3 {
 		t.Fatal("unexpected provisioned credential index")
 	}
 	secrets := runtimeapi.DemoSecrets{Sources: map[string]string{}, Consumers: map[string]string{}}
@@ -106,11 +113,23 @@ func newFieldBrowserFixture(t *testing.T) *browserFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	modelData, err := json.Marshal(map[string]any{
+		"schema": modelSource.Schema, "tenant_id": reg.TenantID, "region": reg.Region, "source_id": modelSource.ID, "scope": modelScope, "data_class": "field",
+		"batch_id": "model-batch-1", "source_revision": "model-1", "mode": "full", "page": ingest.Page{Number: 1, Total: 1}, "started_at": now.Add(-time.Second), "ended_at": now,
+		"records": []map[string]any{{"event_id": "model-1", "observed_at": now, "native_id": "owned-model", "kind": "model", "classification": "ai", "lifecycle": "active"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := runtimeapi.ReadConfig(workspace.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
 	service, err := runtimeapi.Open(workspace.State, workspace.Config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := &browserFixture{config: workspace.Config, demo: runtimeapi.Demo{Secrets: secrets, Exports: []runtimeapi.DemoExport{{SourceID: source.ID, Data: data}}}, server: httptest.NewServer(service)}
+	fixture := &browserFixture{config: workspace.Config, demo: runtimeapi.Demo{Config: config, Secrets: secrets, Exports: []runtimeapi.DemoExport{{SourceID: source.ID, Data: data}, {SourceID: modelSource.ID, Data: modelData}}}, server: httptest.NewServer(service)}
 	t.Cleanup(func() {
 		fixture.server.Close()
 		if err := service.Close(); err != nil {
@@ -182,6 +201,17 @@ func (f *browserFixture) step(t *testing.T, cmd string) {
 			}
 		}
 		t.Fatal("no restricted demo consumer")
+	case "revoke-model":
+		f.demo.Config.Revision++
+		for i, grant := range f.demo.Config.Feed.Grants {
+			if grant.SourceID == "model-directory" {
+				f.demo.Config.Feed.Grants[i].Generation++
+				f.demo.Config.Feed.Grants[i].Revoked = true
+				f.save(t)
+				return
+			}
+		}
+		t.Fatal("no registered model source")
 	default:
 		t.Fatal("unrecognized browser fixture step")
 	}
@@ -236,7 +266,7 @@ func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints 
 	for scanner.Scan() {
 		line := scanner.Text()
 		switch line {
-		case "seed", "gap", "revoke":
+		case "seed", "gap", "revoke", "revoke-model":
 			f.step(t, line)
 			if err := encoder.Encode(true); err != nil {
 				t.Fatal("could not signal browser exercise")

@@ -1,7 +1,7 @@
 // A fixed, local API surface. Credentials never leave the active session.
 const routes = Object.freeze({
   status:"/v1/runtime/status", audit:"/v1/runtime/audit",
-  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate", assets:"/v1/runtime/assets"
+  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate", assets:"/v1/runtime/assets", relations:"/v1/runtime/relations"
 });
 const reference = {test: v => typeof v==="string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(v)};
 const digits = {test: v => typeof v==="number" ? Number.isSafeInteger(v) && v>=0 :
@@ -114,6 +114,50 @@ export function checkAssetPage(page,report,request) {
         !["review_required","needs_evidence"].includes(item.state)) invalid();
     seen.add(item.finding_id);
   }
+  return page;
+}
+
+const relationKinds=["uses_model","uses_mcp","hosted_on"];
+const relationReasons=["mapping_not_effective","mapping_revoked","mapping_expired","endpoint_unavailable","endpoint_stale",
+  "endpoint_index_pending","endpoint_classification_conflict","endpoint_lifecycle_unresolved","endpoint_kind_mismatch"];
+
+export function relationQuery(page) {
+  if (!scoped(page.scope) || !reference.test(page.tenant_id) || !reference.test(page.region) ||
+      !digits.test(page.generation) || !digits.test(page.config_revision) || String(page.generation)==="0" || String(page.config_revision)==="0") invalid("invalid_asset_query");
+  validateCutoffs(page.at,page.known_at);
+  if (!page.at || !page.known_at) invalid("invalid_asset_query");
+  return {tenant_id:page.tenant_id,region:page.region,scope:page.scope,at:page.at,known_at:page.known_at,
+    generation:String(page.generation),config_revision:String(page.config_revision)};
+}
+
+export function checkRelationPage(page,report,request) {
+  if (page?.schema!=="catchclaw.runtime-asset-relations/v1" || page.tenant_id!==report.tenant_id || page.region!==report.region ||
+      page.data_class!==report.data_class || !scoped(page.scope) || key(page.scope)!==key(request.scope) ||
+      !digits.test(page.generation) || !digits.test(page.config_revision) || String(page.generation)!==String(request.generation) ||
+      String(page.config_revision)!==String(report.config_revision) || String(page.config_revision)!==String(request.config_revision) ||
+      page.at!==request.at || page.known_at!==request.known_at || ![page.at,page.known_at,page.captured_at].every(validDate) ||
+      Date.parse(page.at)>Date.parse(page.known_at) || Date.parse(page.known_at)>Date.parse(page.captured_at) ||
+      typeof page.complete!=="boolean" || !digest.test(page.result_digest) || !Array.isArray(page.relations) || page.relations.length>256) invalid();
+  const sources=new Map(report.sources.map(source=>[source.source_id,source]));
+  const witness=asset=>{
+    const source=sources.get(asset?.source_id);
+    return source?.active && !source.gap && scoped(asset.scope) && key(asset.scope)===key(source.scope) && reference.test(asset.native_id) &&
+      reference.test(asset.kind) && digest.test(asset.asset_id) && digest.test(asset.observation_id) && digest.test(asset.source_run_id) &&
+      validDate(asset.observed_at) && validDate(asset.received_at) && Date.parse(asset.observed_at)<=Date.parse(page.at) &&
+      Date.parse(asset.observed_at)<=Date.parse(asset.received_at) && Date.parse(asset.received_at)<=Date.parse(page.known_at);
+  };
+  const seen=new Set();
+  for (const row of page.relations) {
+    if (!reference.test(row?.relation_id) || seen.has(row.relation_id) || !digits.test(row.revision) || String(row.revision)==="0" || !relationKinds.includes(row.kind)) invalid();
+    seen.add(row.relation_id);
+    if (row.state==="pending") {
+      if (!relationReasons.includes(row.reason) || row.from!==undefined || row.to!==undefined || row.proof_ref!==undefined) invalid();
+      continue;
+    }
+    if (row.state!=="linked" || row.reason!=="operator_mapping_matched" || !reference.test(row.proof_ref) || !witness(row.from) || !witness(row.to) ||
+        row.from.source_id===row.to.source_id || (key(row.from.scope)!==key(request.scope) && key(row.to.scope)!==key(request.scope))) invalid();
+  }
+  if (page.complete!==page.relations.every(row=>row.state==="linked")) invalid();
   return page;
 }
 
@@ -544,6 +588,7 @@ function renderAssets(page,error,historyLength) {
   list.replaceChildren();
   $("asset-pagination").hidden=true;
   if (!page) {
+    renderAssetRelations(null,"");
     notice.textContent=error?explain(error):tr("Choose an authorized scope to read the current asset directory.","选择获准范围以查看当前资产目录。");
     notice.className=error?"warning":"muted";
     return;
@@ -600,6 +645,54 @@ function renderAssets(page,error,historyLength) {
   }
   $("asset-pagination").hidden=false;
   $("asset-page-label").textContent=tr("Page ","第 ")+historyLength+tr(" · Only visible rows are counted"," 页 · 仅计算可见条目");
+}
+
+const relationKindLabels={uses_model:["Uses model","使用模型"],uses_mcp:["Uses MCP","使用 MCP"],hosted_on:["Hosted on","承载于"]};
+const relationReasonLabels={mapping_not_effective:["Mapping not yet effective","登记尚未生效"],mapping_revoked:["Mapping withdrawn","关系登记已撤回"],
+  mapping_expired:["Mapping expired","关系登记已过期"],endpoint_unavailable:["Endpoint evidence missing or unavailable","端点证据缺失或不可用"],
+  endpoint_stale:["Source evidence stale","来源证据已过时"],endpoint_index_pending:["Asset index catching up","资产索引补齐中"],
+  endpoint_classification_conflict:["Asset classification conflict","资产分类冲突"],endpoint_lifecycle_unresolved:["Asset lifecycle unresolved","资产生命周期未核实"],
+  endpoint_kind_mismatch:["Asset kind does not match the registered relation","资产类型和登记关系不符"]};
+
+function renderAssetRelations(page,error) {
+  const notice=$("relation-notice"), list=$("relation-list");
+  list.replaceChildren();
+  notice.textContent="";
+  notice.className=error?"warning":"muted";
+  if (!page) {
+    if (error) notice.textContent=explain(error);
+    return;
+  }
+  notice.textContent=page.complete?tr("Visible registered relations","可见的已登记关系"):tr("Some registered relations need more evidence.","部分已登记关系仍缺证。");
+  if (!page.relations.length) {
+    list.append(element("p",tr("No registered relation is visible in both authorized scopes.","双方获准范围内暂无可见的登记关系。"),"muted"));
+    return;
+  }
+  const table=element("table"), head=table.createTHead().insertRow(), body=table.createTBody();
+  const labels=[tr("Relation","关系"),tr("From","起点"),tr("To","终点"),tr("Evidence","证据")];
+  for (const label of labels) { const th=element("th",label); th.scope="col"; head.append(th); }
+  const witness=asset=>{
+    const item=element("div");
+    item.append(element("strong",asset.native_id),element("p",asset.kind+" · "+asset.source_id,"muted"),element("p",scopeName(asset.scope),"muted"));
+    const detail=element("details");
+    detail.append(element("summary",tr("Asset evidence","资产证据")),element("p",asset.asset_id),element("p",asset.observation_id),
+      element("p",tr("Observed ","观测 ")+asset.observed_at),element("p",tr("Received ","接收 ")+asset.received_at));
+    item.append(detail);
+    return item;
+  };
+  for (const relation of page.relations) {
+    const row=body.insertRow(), title=element("div");
+    title.append(element("strong",tr(...relationKindLabels[relation.kind])),element("p",relation.relation_id+" · "+tr("Revision ","版本 ")+relation.revision,"muted"));
+    let from=element("span","—"), to=element("span","—"), evidence=element("div");
+    if (relation.state==="linked") {
+      from=witness(relation.from); to=witness(relation.to);
+      evidence.append(element("span",tr("Linked (reported)","已关联（来源报告）"),"pill"),element("p",relation.proof_ref,"muted"));
+    } else {
+      evidence.append(element("span",tr("Pending","待核"),"pill warn"),element("p",tr(...relationReasonLabels[relation.reason]),"muted"));
+    }
+    [title,from,to,evidence].forEach((cell,i)=>assetCell(row,labels[i],cell));
+  }
+  list.append(table);
 }
 
 function classify(status,code) {
@@ -752,6 +845,7 @@ function bindReviews() {
       old.token=old.id=old.generation="";
       old.report=old.audit=null;
       old.assetPage=null;
+      old.relationPage=null;
       old.assetHistory=[];
       old.views={};
     }
@@ -818,6 +912,8 @@ function bindReviews() {
     if (!canViewAssets(report) || (s.assetPage && (String(s.assetPage.generation)!==String(report.generation) ||
         String(s.assetPage.config_revision)!==String(report.config_revision)))) {
       s.assetPage=null;
+      s.relationPage=null;
+      s.relationError="";
       s.assetHistory=[];
       renderAssets(null,canViewAssets(report)?"changed":"denied",0);
       if (!canViewAssets(report) && tab==="assets") showTab("sources");
@@ -846,6 +942,8 @@ function bindReviews() {
     if (s.report) s.restoreScope=$("scope").value;
     s.report=s.audit=null;
     s.assetPage=null;
+    s.relationPage=null;
+    s.relationError="";
     s.assetHistory=[];
     renderAssets(null,code,0);
     s.error=s.auditError=code;
@@ -909,21 +1007,45 @@ function bindReviews() {
   async function readAssetPage(s,request,previousHistory=[]) {
     try {
       const response=await exchange(s,"assets",JSON.stringify(request));
-      if (session!==s) return;
+      if (session!==s || s.assetDirty) return;
       const page=checkAssetPage(response,s.report,request);
       s.assetHistory=[...previousHistory,request];
       s.assetPage=page;
       s.assetError="";
+      s.relationPage=null;
+      s.relationError="";
       renderAssets(page,"",s.assetHistory.length);
+      await readRelationPage(s,page);
     } catch (e) {
       if (session!==s) return;
       const code=errorCode(e);
       if (code==="unauthorized" || code==="revoked") throw e;
       s.assetPage=null;
+      s.relationPage=null;
+      s.relationError="";
       s.assetHistory=[];
       s.assetError=code;
       if (code==="invalid_asset_query" || code==="cutoff_invalid") s.assetDirty=true;
       renderAssets(null,code,0);
+    }
+  }
+
+  async function readRelationPage(s,page) {
+    s.relationPage=null;
+    s.relationError="";
+    renderAssetRelations(null,"");
+    try {
+      const request=relationQuery(page);
+      const response=await exchange(s,"relations",JSON.stringify(request));
+      if (session!==s || s.assetDirty || s.assetPage!==page) return;
+      s.relationPage=checkRelationPage(response,s.report,request);
+      renderAssetRelations(s.relationPage,"");
+    } catch (e) {
+      if (session!==s || s.assetDirty || s.assetPage!==page) return;
+      const code=errorCode(e);
+      if (["unauthorized","revoked","changed"].includes(code)) throw e;
+      s.relationError=code;
+      renderAssetRelations(null,code);
     }
   }
 
@@ -935,6 +1057,8 @@ function bindReviews() {
       const code=errorCode(e);
       if (code==="unauthorized" || code==="revoked") throw e;
       s.assetPage=null;
+      s.relationPage=null;
+      s.relationError="";
       s.assetHistory=[];
       s.assetError=code;
       if (code==="invalid_asset_query" || code==="cutoff_invalid") s.assetDirty=true;
@@ -978,7 +1102,10 @@ function bindReviews() {
         tabs[0].focus();
       }
       if (tab==="audit") await audit(s);
-      if (tab==="assets" && canViewAssets(s.report) && !s.assetDirty && (!s.assetPage || !s.assetPage.index_ready)) await firstAssetPage(s);
+      if (tab==="assets" && canViewAssets(s.report) && !s.assetDirty) {
+        if (!s.assetPage || !s.assetPage.index_ready) await firstAssetPage(s);
+        else await readRelationPage(s,s.assetPage);
+      }
     });
   }
 
@@ -1052,6 +1179,7 @@ function bindReviews() {
       for (const kind of kinds) renderReview(kind,s.views[kind]);
       renderAudit(s.audit,s.auditError);
       renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0);
+      renderAssetRelations(s.relationPage,s.relationError);
     }
   }
 
@@ -1096,6 +1224,8 @@ function bindReviews() {
     if (!session) return;
     session.assetDirty=true;
     session.assetPage=null;
+    session.relationPage=null;
+    session.relationError="";
     session.assetHistory=[];
     session.assetError="";
     renderAssets(null,"",0);
