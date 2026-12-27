@@ -97,6 +97,9 @@ func (m *manifest) save(tx *bolt.Tx) error {
 	if err := markAssetIndexWrite(tx); err != nil {
 		return err
 	}
+	if err := markCorrelationWrite(tx); err != nil {
+		return err
+	}
 	return b.Put(checksumKey, []byte(evidence.HashBytes(raw)))
 }
 

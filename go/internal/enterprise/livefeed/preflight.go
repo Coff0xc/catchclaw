@@ -319,6 +319,9 @@ func (s *Store) commitCheckpoint(ctx context.Context, q *review, m *manifest, c 
 		if err := markAssetIndexWrite(tx); err != nil {
 			return err
 		}
+		if err := markCorrelationWrite(tx); err != nil {
+			return err
+		}
 		return s.verifyReview(ctx, q, m)
 	})
 	if errors.Is(err, errUnchanged) {
