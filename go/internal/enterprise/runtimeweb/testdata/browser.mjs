@@ -24,7 +24,7 @@ const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
   "--user-data-dir="+profile,"about:blank"
 ],{stdio:"ignore",windowsHide:true});
 const exited=once(chrome,"exit");
-let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false;
+let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false, browserConnected=false;
 const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
@@ -32,17 +32,26 @@ const allowed=new Map([
   ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"]
 ]);
 async function connect() {
-  for (let i=0;i<200;i++) {
+  const deadline=Date.now()+30000;
+  while (Date.now()<deadline && chrome.exitCode===null && chrome.signalCode===null) {
+    let candidate;
     try {
       const [port]=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split(/\r?\n/);
       ensure(/^\d+$/.test(port));
-      const target=await fetch("http://127.0.0.1:"+port+"/json/list",{redirect:"error"});
+      const target=await fetch("http://127.0.0.1:"+port+"/json/list",{redirect:"error",signal:AbortSignal.timeout(1000)});
       const tab=(await target.json()).find(t=>t.type==="page" && t.url==="about:blank");
       ensure(tab?.webSocketDebuggerUrl.startsWith("ws://127.0.0.1:"+port+"/devtools/page/"));
-      socket=new WebSocket(tab.webSocketDebuggerUrl);
-      await once(socket,"open");
+      candidate=new WebSocket(tab.webSocketDebuggerUrl);
+      await once(candidate,"open",{signal:AbortSignal.timeout(1500)});
+      socket=candidate;
+      browserConnected=true;
       return;
-    } catch { await sleep(60); }
+    } catch {
+      if (candidate) {
+        try { candidate.close(); } catch { /* Startup retry owns this unused socket. */ }
+      }
+      await sleep(100);
+    }
   }
   throw new Error("no browser");
 }
@@ -299,7 +308,9 @@ async function journey() {
 try {
   await journey();
 } catch {
-  process.exitCode=unsafe?249:jsError?248:Math.min(247,check+1);
+  // The Go fixture may retry only an actual DevTools startup failure, before
+  // any navigation, credential entry, or evidence mutation has occurred.
+  process.exitCode=unsafe?249:jsError?248:!browserConnected?250:Math.min(247,check+1);
 } finally {
   if (socket?.readyState===WebSocket.OPEN) {
     socket.send(JSON.stringify({id:++serial,method:"Browser.close"}));

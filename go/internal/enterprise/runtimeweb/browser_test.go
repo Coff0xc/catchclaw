@@ -233,6 +233,20 @@ func TestRuntimeBrowser(t *testing.T) {
 
 func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints int) {
 	t.Helper()
+	if runBrowserAttempt(t, f, field, checkpoints) {
+		t.Log("isolated Chromium did not reach DevTools; retrying once with a new private browser profile")
+		if runBrowserAttempt(t, f, field, checkpoints) {
+			t.Fatal("isolated Chromium did not reach DevTools on either startup attempt")
+		}
+	}
+}
+
+// A startup-only failure may occur on a loaded CI runner before the browser
+// has opened a test tab or the fixture has accepted any producer request.
+// Every started journey, and every failure after reaching DevTools, retains
+// the ordinary checkpoint assertions and is never retried.
+func runBrowserAttempt(t *testing.T, f *browserFixture, field bool, checkpoints int) bool {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "testdata/browser.mjs")
@@ -280,7 +294,11 @@ func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints 
 	}
 	err = cmd.Wait()
 	waited = true
+	if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 250 && stage == 0 && scanner.Err() == nil {
+		return true
+	}
 	if scanner.Err() != nil || err != nil || stage != checkpoints {
 		t.Fatalf("browser journey stopped after %d checkpoints (%v)", stage, err)
 	}
+	return false
 }
