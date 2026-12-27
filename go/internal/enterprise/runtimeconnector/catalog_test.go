@@ -41,7 +41,11 @@ func catalog(t *testing.T, name string) catalogFixture {
 	t.Helper()
 	f := catalogFixture{raw: catalogFile(t, name)}
 	var err error
-	f.policy, err = ingest.ParsePolicy(catalogFile(t, "policy"))
+	policyName := "policy"
+	if name == "ollama" {
+		policyName = "ollama-policy"
+	}
+	f.policy, err = ingest.ParsePolicy(catalogFile(t, policyName))
 	if err != nil || json.Unmarshal(catalogFile(t, name+"-registration"), &f.reg) != nil {
 		t.Fatal("invalid local catalog fixture")
 	}

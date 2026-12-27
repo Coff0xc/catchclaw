@@ -1,0 +1,21 @@
+{
+  "schema": "catchclaw.asset-catalog-registration/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "data_class": "synthetic",
+  "source": {"source_id": "ollama-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "owned-ollama"}, "authority_ref": "model-catalog-operator"},
+  "format": "ollama_model_list",
+  "target_ref": "model-instance-demo",
+  "export_digest": "sha256:6ba7220e369d15a8bc92b5f329571bd3e03234e8880e118a5493ff0f09fe8094",
+  "source_revision": "model-catalog-r1",
+  "not_before": "2025-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "window_start": "2025-01-05T00:00:00Z",
+  "window_end": "2025-01-05T00:05:00Z",
+  "bindings": [
+    {"uid": "operator-model-slot-a", "name": "synthetic-team/catalog-model:release", "proof_ref": "model-proof-a", "kind": "model", "classification": "ai", "owner_ref": "model-owner", "expected_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"uid": "operator-model-slot-b", "name": "synthetic-team/catalog-model:alias", "proof_ref": "model-proof-b", "classification": "non_ai", "expected_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"uid": "operator-model-slot-c", "name": "synthetic-team/utility-model:latest", "proof_ref": "model-proof-c"}
+  ]
+}

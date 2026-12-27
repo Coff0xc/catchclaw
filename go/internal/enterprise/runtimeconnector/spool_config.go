@@ -137,7 +137,7 @@ func (c deliveryConfig) validProfile(fields object) bool {
 		switch c.CatalogFormat {
 		case KubernetesDeploymentList:
 			return dnsLabel(c.Namespace)
-		case DockerContainerInspect:
+		case DockerContainerInspect, OllamaModelList:
 			return c.Namespace == ""
 		}
 	}
