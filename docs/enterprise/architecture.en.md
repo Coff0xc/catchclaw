@@ -2,6 +2,8 @@
 
 [中文](architecture.md) · [Start the workbench](../../examples/enterprise/workbench/README.md) · [Acceptance record](platform-acceptance.md) · [Scope](README.en.md)
 
+[Next-generation target architecture, domain contracts and delivery plan](ai-security-platform-plan.en.md)
+
 A support agent can reach a model service. Did it call the service? Did customer data reach the receiver? Did an approved refund settle? Each question has a different source of evidence. Fixing a permission today leaves yesterday's business outcome intact.
 
 ## Entry points

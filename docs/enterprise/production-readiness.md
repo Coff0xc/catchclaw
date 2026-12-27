@@ -2,6 +2,8 @@
 
 [Roadmap #28](https://github.com/Coff0xc/catchclaw/issues/28) · [Install](suite-release.md) · [Local deployment](field-workspace.md) · [Operations](runtime-operations.md) · [Capability inventory](capability-audit.md) · [Existing acceptance records](platform-acceptance.md)
 
+The [next-generation engineering master plan](ai-security-platform-plan.en.md) ([中文](ai-security-platform-plan.md)) expands future implementation and quality gates under [#333](https://github.com/Coff0xc/catchclaw/issues/333). This matrix preserves the candidate release's measured baseline and field acceptance boundaries.
+
 CatchClaw has three supported defensive entry points in the source tree. The offline workbench handles cases and repair reviews; the runtime accepts registered evidence, evaluates preflight and correlates tasks; the export connector feeds the receiver from authorized OTLP files. The broader Go CLI remains available for its documented workflows. The release and pilot of each entry point are evaluated separately.
 
 产品验收按照是否可安装、是否能接入获准真实环境、是否能对风险给出可信结论、是否能被客户操作和恢复、是否能持续升级维护逐项进行。判断等级由可复查的验收材料决定。Issue 关闭数量只用于记录工作进度。

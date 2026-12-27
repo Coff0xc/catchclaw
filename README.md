@@ -10,6 +10,8 @@ CatchClaw keeps a case for each deployment. Review the running version and busin
 
 [Install the defensive suite](docs/enterprise/suite-release.md) · [Connect your own authorized sources](docs/enterprise/field-workspace.md) · [Try a guided shift](docs/enterprise/guided-shift.md#en) · [Production acceptance](docs/enterprise/production-readiness.md) · [Roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
 
+[Next-generation AI security platform master plan](docs/enterprise/ai-security-platform-plan.en.md) · [中文完整计划](docs/enterprise/ai-security-platform-plan.md) · [Implementation program #333](https://github.com/Coff0xc/catchclaw/issues/333)
+
 ![Synthetic case inbox with owners, missing evidence and reopened cases](examples/enterprise/workbench/overview-en.png)
 
 ## Start with a case
