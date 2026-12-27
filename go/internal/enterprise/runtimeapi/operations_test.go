@@ -20,13 +20,21 @@ func TestRuntimeBackgroundOperationAndRestart(t *testing.T) {
 	f := newFixture(t, func(c *Config) {
 		c.BackgroundPreflightIntervalMS = 100
 		c.BackgroundPreflightBatchLimit = 1
-		c.Consumers[1].Capabilities = append(c.Consumers[1].Capabilities, CapabilityOperations)
+		c.Consumers[1].Capabilities = []string{CapabilityOperations}
 	})
 	headers := demoConsumerHeaders(f.Demo, "crm-reader")
-	f.send(t, http.MethodGet, ReadyPath, nil, nil, http.StatusOK, nil)
+	for _, path := range []string{HealthPath, ReadyPath} {
+		var probe map[string]string
+		f.send(t, http.MethodGet, path, nil, nil, http.StatusOK, &probe)
+		if len(probe) != 1 || probe["status"] != "ready" {
+			t.Fatalf("unexpected public probe response: %v", probe)
+		}
+	}
 	f.send(t, http.MethodGet, OperationsPath, nil, nil, http.StatusUnauthorized, nil)
 	f.send(t, http.MethodGet, OperationsPath, demoConsumerHeaders(f.Demo, "reviewer-demo"), nil, http.StatusForbidden, nil)
+	f.send(t, http.MethodGet, StatusPath, headers, nil, http.StatusForbidden, nil)
 	f.pushAll(t)
+	var startedAt time.Time
 	get := func() scopeOperations {
 		t.Helper()
 		var report operationsReport
@@ -34,6 +42,15 @@ func TestRuntimeBackgroundOperationAndRestart(t *testing.T) {
 		if report.Schema != "catchclaw.runtime-operations/v1" || len(report.Scopes) != 1 ||
 			report.Scopes[0].Scope != f.Proposal.Scope {
 			t.Fatalf("operations scope escaped grant: %+v", report)
+		}
+		if report.ConfigRevision != f.Config.Revision || report.RuntimeStartedAt.IsZero() ||
+			report.RuntimeStartedAt.After(report.Scopes[0].CapturedAt) {
+			t.Fatalf("missing accepted configuration or runtime start: %+v", report)
+		}
+		if startedAt.IsZero() {
+			startedAt = report.RuntimeStartedAt
+		} else if !startedAt.Equal(report.RuntimeStartedAt) {
+			t.Fatal("runtime start changed between requests")
 		}
 		return report.Scopes[0]
 	}
@@ -65,9 +82,11 @@ func TestRuntimeBackgroundOperationAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.server = restarted
+	previousStart := startedAt
+	startedAt = time.Time{}
 	restored := get()
-	if restored.CheckpointedBatches < partial.CheckpointedBatches {
-		t.Fatal("checkpoint was lost at shutdown")
+	if startedAt.Equal(previousStart) || restored.CheckpointedBatches < partial.CheckpointedBatches {
+		t.Fatal("restart identity did not change or checkpoint was lost")
 	}
 	full := wait(7)
 	if full.PendingBatches != 0 || full.CheckpointedBatches != 7 || !full.Fresh || full.BlockedSources != 0 {
@@ -88,7 +107,8 @@ func TestRuntimeBackgroundOperationAndRestart(t *testing.T) {
 	f.send(t, http.MethodGet, ReadyPath, nil, nil, http.StatusOK, nil)
 	var report operationsReport
 	f.send(t, http.MethodGet, OperationsPath, headers, nil, http.StatusOK, &report)
-	if report.BackgroundEnabled || report.Scopes[0].Worker != nil || report.Scopes[0].CheckpointedBatches != 7 {
+	if report.ConfigRevision != next.Revision || !report.RuntimeStartedAt.Equal(startedAt) ||
+		report.BackgroundEnabled || report.Scopes[0].Worker != nil || report.Scopes[0].CheckpointedBatches != 7 {
 		t.Fatalf("disabled worker failed to preserve checkpoint: %+v", report)
 	}
 	next.Revision++
@@ -96,7 +116,7 @@ func TestRuntimeBackgroundOperationAndRestart(t *testing.T) {
 	f.save(t, next)
 	f.send(t, http.MethodGet, ReadyPath, nil, nil, http.StatusOK, nil)
 	f.send(t, http.MethodGet, OperationsPath, headers, nil, http.StatusOK, &report)
-	if !report.BackgroundEnabled {
+	if report.ConfigRevision != next.Revision || !report.RuntimeStartedAt.Equal(startedAt) || !report.BackgroundEnabled {
 		t.Fatal("accepted revised configuration did not enable worker")
 	}
 }
