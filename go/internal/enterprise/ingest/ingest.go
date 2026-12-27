@@ -278,6 +278,9 @@ func normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	if err := json.Unmarshal(canonical, &header); err != nil {
 		return Batch{}, failure("invalid_export", "expected a versioned export object")
 	}
+	if header.Schema == SupplyAdvisoryV2Schema && route.purpose != SupplyReviewPurpose {
+		return Batch{}, failure("format_denied", "advisory v2 requires the local supply review route")
+	}
 	selected, err := findAdapter(header.Schema, localAdapters)
 	if err != nil {
 		return Batch{}, err

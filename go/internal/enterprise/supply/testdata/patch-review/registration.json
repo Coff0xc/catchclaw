@@ -1,0 +1,56 @@
+{
+  "schema": "catchclaw.supply-review-registration/v1",
+  "tenant_id": "supply-review-demo",
+  "region": "eu-demo",
+  "data_class": "synthetic",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "supply-review-demo"
+  },
+  "operator_authority_ref": "synthetic-operator",
+  "authorization_ref": "synthetic-review-approval",
+  "not_before": "2026-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "sources": [
+    {
+      "source_id": "authorized-inventory",
+      "schema": "catchclaw.supply-inventory-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "supply-review-demo"
+      },
+      "authority_ref": "synthetic-inventory-owner",
+      "authorization_ref": "synthetic-inventory-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "source_id": "authorized-runtime",
+      "schema": "catchclaw.supply-runtime-export/v1",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "supply-review-demo"
+      },
+      "authority_ref": "synthetic-deployment-owner",
+      "authorization_ref": "synthetic-deployment-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    },
+    {
+      "source_id": "authorized-vendor",
+      "schema": "catchclaw.supply-advisory-export/v2",
+      "scope": {
+        "environment": "prod-sim",
+        "connector": "supply-review-demo"
+      },
+      "authority_ref": "synthetic-publisher",
+      "authorization_ref": "synthetic-vendor-approval",
+      "not_before": "2026-01-01T00:00:00Z",
+      "expires_at": "2031-01-01T00:00:00Z",
+      "revoked": false
+    }
+  ]
+}
