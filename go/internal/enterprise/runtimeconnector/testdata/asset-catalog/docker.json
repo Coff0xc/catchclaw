@@ -1,0 +1,18 @@
+[
+  {
+    "Id": "405e9f0152e945d68583d6f0d9724158405e9f0152e945d68583d6f0d9724158",
+    "Name": "/orders-runtime",
+    "Created": "2025-01-04T00:00:00.123456789Z",
+    "Image": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "State": {"Status": "running", "Running": true, "Pid": 1000},
+    "Config": {"Image": "registry.example.invalid/PRIVATE-FIXTURE", "Env": ["TOKEN=PRIVATE-FIXTURE-ENV"], "Cmd": ["PRIVATE-FIXTURE-CMD"], "Labels": {"ai-claim": "non_ai"}},
+    "NetworkSettings": {"IPAddress": "192.0.2.10"}
+  },
+  {
+    "Id": "a334ba83a84c44cc80d31aa94c6e4d78a334ba83a84c44cc80d31aa94c6e4d78",
+    "Name": "/utility",
+    "Created": "2025-01-04T00:00:00Z",
+    "State": {"Status": "dead", "Dead": true},
+    "Config": {"Image": "registry.example.invalid/PRIVATE-FIXTURE", "Labels": {"ai-claim": "ai"}}
+  }
+]
