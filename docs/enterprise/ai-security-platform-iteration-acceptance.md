@@ -55,6 +55,14 @@ fixed credential-shaped test strings; the corrected tested commit derives
 fresh test credentials with the existing generator. Both final PR check
 sets passed.
 
+The first main-branch Chromium run on the integrated tree also stopped before
+its synthetic DevTools session reached the first checkpoint; the separate
+field-mode browser subtest passed. The startup harness now permits one fresh
+private-profile retry only for a dedicated DevTools startup error before any
+navigation or evidence mutation. A started browser journey, failed assertion,
+or unsafe request still fails normally without retry. The actual local browser
+journey was repeated after this test-harness correction.
+
 The final local Windows amd64 archive from `99c1c24` was built twice with
 native installed smoke and matched byte-for-byte. It is a source-built
 local candidate of 20,975,030 bytes, with six actual binaries and the five
