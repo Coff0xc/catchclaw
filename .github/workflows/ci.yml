@@ -133,12 +133,38 @@ jobs:
         working-directory: .
         run: node scripts/verify-capability-audit.mjs --self-test
 
-      - name: Check upgrade and rollback with the original workbench baseline
+      - name: Prepare pinned compatibility and recovery module caches
         working-directory: .
         run: |
           set -euo pipefail
+          export GOWORK=off GOTOOLCHAIN=local
           go -C go mod download
-          node scripts/verify-acceptance-compatibility.mjs "$(git rev-parse HEAD)"
+          go -C go mod verify
+          git diff --exit-code -- go/go.mod go/go.sum
+
+          cache_input="$(mktemp -d "$RUNNER_TEMP/compat-modules.XXXXXX")"
+          # The acceptance and recovery tests build these immutable revisions.
+          # Populate their exact module versions before disabling Go module network access.
+          for revision in 85f9fe366f22396476b5e03c52798c58b811c067 8b7430146244c4f0714d4baa3d5b1f53ae63b674; do
+            baseline="$cache_input/$revision"
+            mkdir "$baseline"
+            git archive "$revision" go/go.mod go/go.sum | tar -x -C "$baseline"
+            go -C "$baseline/go" mod download
+            go -C "$baseline/go" mod verify
+            cmp "$baseline/go/go.mod" <(git show "$revision:go/go.mod")
+            cmp "$baseline/go/go.sum" <(git show "$revision:go/go.sum")
+          done
+
+      - name: Check upgrade and rollback with the original workbench baseline
+        working-directory: .
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GONOPROXY: 'none'
+          GOPRIVATE: ''
+          GOWORK: 'off'
+          GOTOOLCHAIN: 'local'
+        run: node scripts/verify-acceptance-compatibility.mjs "$(git rev-parse HEAD)"
 
       - name: Retain the two-version summary
         uses: actions/upload-artifact@v7
@@ -150,6 +176,13 @@ jobs:
 
       - name: Restore a prior workspace and read the upgraded image from both builds
         working-directory: .
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GONOPROXY: 'none'
+          GOPRIVATE: ''
+          GOWORK: 'off'
+          GOTOOLCHAIN: 'local'
         run: |
           set -euo pipefail
           base="$(mktemp -d "$RUNNER_TEMP/recovery.XXXXXX")"
@@ -167,6 +200,13 @@ jobs:
 
       - name: Verify approved offline workbench staging and rollback across builds
         working-directory: .
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GONOPROXY: 'none'
+          GOPRIVATE: ''
+          GOWORK: 'off'
+          GOTOOLCHAIN: 'local'
         run: |
           set -euo pipefail
           base=dist/platform-100/recovery-from-203
