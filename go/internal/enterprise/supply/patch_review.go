@@ -2,30 +2,19 @@ package supply
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/localreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
-type PatchCaptureRejection struct {
-	SourceID   string    `json:"source_id"`
-	ReceivedAt time.Time `json:"received_at,omitzero"`
-	Reason     string    `json:"reason_code"`
-}
-
-type PatchReceipt struct {
-	SourceID    string    `json:"source_id"`
-	SourceRun   string    `json:"source_run_ref"`
-	InputDigest string    `json:"input_digest"`
-	ReceivedAt  time.Time `json:"received_at"`
-}
+type PatchCaptureRejection = localreview.Rejection
+type PatchReceipt = localreview.Receipt
 
 type PatchFinding struct {
 	ingest.SupplySlot
@@ -69,18 +58,11 @@ type PatchReviewReport struct {
 	Checkpoints        []PatchPointReport      `json:"checkpoints"`
 }
 
-type acceptedCapture struct {
-	batch      ingest.Batch
-	receivedAt time.Time
-}
-
 type patchReview struct {
 	registration patchRegistration
 	input        patchInput
 	policy       ingest.Policy
-	now          time.Time
-	accepted     []acceptedCapture
-	rejected     []PatchCaptureRejection
+	session      localreview.Session
 }
 
 // EvaluatePatchReview reads only caller-supplied documents. Current local
@@ -104,15 +86,15 @@ func EvaluatePatchReview(registrationData, evidenceData []byte, now time.Time) (
 	if err != nil {
 		return PatchReviewReport{}, err
 	}
-	review := patchReview{registration: registration, input: in, policy: registration.policy(), now: now,
-		rejected: []PatchCaptureRejection{}}
-	if err := review.prepare(); err != nil {
+	session, err := localreview.Prepare(patchProfile, registration, in.Captures, now)
+	if err != nil {
 		return PatchReviewReport{}, err
 	}
+	review := patchReview{registration: registration, input: in, policy: session.Policy(), session: session}
 	out := PatchReviewReport{
 		Schema: PatchReportSchema, TenantID: registration.TenantID, Region: registration.Region, DataClass: registration.DataClass,
 		Scope: registration.Scope, ReviewedAt: now, AuthorizationRef: registration.AuthorizationRef, RegistrationDigest: registrationDigest,
-		EvidenceDigest: evidenceDigest, MaxAgeSeconds: in.MaxAgeSeconds, RejectedCaptures: review.rejected, Checkpoints: []PatchPointReport{},
+		EvidenceDigest: evidenceDigest, MaxAgeSeconds: in.MaxAgeSeconds, RejectedCaptures: session.Rejected, Checkpoints: []PatchPointReport{},
 	}
 	history := make(map[string]patchHistory)
 	totalFindings := 0
@@ -138,94 +120,24 @@ func EvaluatePatchReview(registrationData, evidenceData []byte, now time.Time) (
 	return out, nil
 }
 
-func (r *patchReview) prepare() error {
-	registered := map[string]patchSource{}
-	for _, s := range r.registration.Sources {
-		registered[s.ID] = s
-	}
-	totalRecords := 0
-	for _, c := range r.input.Captures {
-		source, exists := registered[c.SourceID]
-		if !exists {
-			if !ingest.EvidenceReference(c.SourceID) {
-				return fmt.Errorf("invalid capture source identity")
-			}
-			r.reject(c, "source_denied")
-			continue
-		}
-		if !source.active(r.now) || !source.active(c.ReceivedAt) || c.ReceivedAt.After(r.now) {
-			r.reject(c, "source_authorization_inactive")
-			continue
-		}
-		route, err := r.policy.AuthorizeSupplyReview(c.SourceID, r.registration.Region)
-		if err != nil {
-			r.reject(c, patchErrorCode(err))
-			continue
-		}
-		batch, err := ingest.NormalizeSupplyReview(route, c.Document, c.ReceivedAt)
-		if err != nil {
-			r.reject(c, patchErrorCode(err))
-			continue
-		}
-		if !source.covers(*batch.Run.StartedAt, *batch.Run.EndedAt) || !r.registration.covers(*batch.Run.StartedAt, c.ReceivedAt) {
-			r.reject(c, "source_collection_outside_authorization")
-			continue
-		}
-		totalRecords += len(batch.Observations)
-		if len(batch.Observations) > 4096 || totalRecords > 8192 {
-			return fmt.Errorf("supply review record limit exceeded")
-		}
-		r.accepted = append(r.accepted, acceptedCapture{batch, c.ReceivedAt.UTC()})
-	}
-	return nil
-}
-
-func (r *patchReview) reject(c patchCapture, reason string) {
-	r.rejected = append(r.rejected, PatchCaptureRejection{c.SourceID, c.ReceivedAt.UTC(), reason})
-}
-
-func patchErrorCode(err error) string {
-	var failure *ingest.Failure
-	if errors.As(err, &failure) {
-		return failure.Code
-	}
-	return "invalid_capture"
-}
-
 type patchViews struct {
 	inventory sourceview.Snapshot[ingest.SupplyDependency]
 	runtime   sourceview.Snapshot[ingest.SupplyRuntime]
 	vendor    sourceview.Coverage
 	notices   []reviewAdvisory
-	batches   []acceptedCapture
+	local     localreview.Point
 }
 
 func (r *patchReview) views(point PatchCheckpoint) (patchViews, error) {
 	var views patchViews
-	blocked := map[string]string{}
 	vendorSchema := ingest.SupplyAdvisoryV2Schema
 	for _, source := range r.registration.Sources {
 		if sourceRole(source.Schema) == "vendor" {
 			vendorSchema = source.Schema
 		}
-		if !source.active(r.now) || !source.covers(point.At, point.KnownAt) {
-			blocked[source.ID] = "authorization_inactive"
-		}
 	}
-	for _, rejection := range r.rejected {
-		if rejection.ReceivedAt.IsZero() || rejection.ReceivedAt.After(r.now) || !rejection.ReceivedAt.After(point.KnownAt) {
-			if blocked[rejection.SourceID] == "" {
-				blocked[rejection.SourceID] = "capture_rejected"
-			}
-		}
-	}
-	var batches []ingest.Batch
-	for _, capture := range r.accepted {
-		if !capture.receivedAt.After(point.KnownAt) && blocked[capture.batch.Run.SourceID] == "" {
-			views.batches = append(views.batches, capture)
-			batches = append(batches, capture.batch)
-		}
-	}
+	views.local = r.session.At(point)
+	batches := views.local.Batches
 	q := sourceview.Query{Query: inventory.Query{TenantID: r.registration.TenantID, Region: r.registration.Region,
 		Scope: r.registration.Scope, At: point.At}, KnownAt: point.KnownAt, MaxAge: time.Duration(r.input.MaxAgeSeconds) * time.Second}
 	var err error
@@ -251,9 +163,7 @@ func (r *patchReview) views(point PatchCheckpoint) (patchViews, error) {
 		views.vendor, views.notices = versioned.Coverage, versionedAdvisories(versioned)
 	}
 	for _, coverage := range []*sourceview.Coverage{&views.inventory.Coverage, &views.runtime.Coverage, &views.vendor} {
-		if state := blocked[coverage.SourceID]; state != "" {
-			coverage.State = state
-		}
+		views.local.ApplyCoverage(coverage)
 	}
 	return views, nil
 }
@@ -265,20 +175,7 @@ func (r *patchReview) point(point PatchCheckpoint) (PatchPointReport, error) {
 	}
 	report := PatchPointReport{PatchCheckpoint: point, Coverage: []sourceview.Coverage{views.inventory.Coverage, views.runtime.Coverage, views.vendor},
 		Receipts: []PatchReceipt{}, Findings: []PatchFinding{}}
-	for _, coverage := range report.Coverage {
-		var selected *acceptedCapture
-		for i := range views.batches {
-			c := &views.batches[i]
-			if coverage.SourceRun != "" && c.batch.Run.SourceID == coverage.SourceID && c.batch.Run.RunID == coverage.SourceRun &&
-				(selected == nil || c.receivedAt.Before(selected.receivedAt)) {
-				selected = c
-			}
-		}
-		if selected != nil {
-			report.Receipts = append(report.Receipts, PatchReceipt{coverage.SourceID, coverage.SourceRun,
-				selected.batch.Run.InputDigest, selected.receivedAt})
-		}
-	}
+	report.Receipts = views.local.Receipts(report.Coverage)
 	dependencies := groupRows(views.inventory.Rows, func(d ingest.SupplyDependency) ingest.SupplySlot { return d.SupplySlot })
 	runtimes := groupRows(views.runtime.Rows, func(d ingest.SupplyRuntime) ingest.SupplySlot { return d.SupplySlot })
 	notices := map[ingest.SupplyComponent][]reviewAdvisory{}
@@ -298,12 +195,7 @@ func (r *patchReview) point(point PatchCheckpoint) (PatchPointReport, error) {
 	slices.SortFunc(slots, func(a, b ingest.SupplySlot) int {
 		return cmp.Or(cmp.Compare(a.DeploymentID, b.DeploymentID), cmp.Compare(a.DependencyID, b.DependencyID))
 	})
-	independent := sourceview.Independent(report.Coverage)
-	for _, view := range report.Coverage {
-		if strings.EqualFold(view.AuthorityRef, r.registration.OperatorAuthorityRef) {
-			independent = false
-		}
-	}
+	independent := localreview.Independent(r.registration.OperatorAuthorityRef, report.Coverage)
 	for _, slot := range slots {
 		base := PatchFinding{SupplySlot: slot, AdvisoryID: r.input.AdvisoryID, Decision: "needs_evidence",
 			PatchState: "needs_evidence", Evidence: []sourceview.Citation{}}

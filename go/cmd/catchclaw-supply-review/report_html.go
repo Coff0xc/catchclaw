@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"html/template"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
@@ -85,7 +86,7 @@ func patchText(state string) string {
 
 var reportTemplate = template.Must(template.New("supply").Funcs(template.FuncMap{
 	"stamp": stamp, "selector": selector, "decision": decisionText, "patchState": patchText, "counts": countPoint,
-}).Parse(reportSource))
+}).Parse(strings.ReplaceAll(reportSource, "\r\n", "\n")))
 
 func renderHTML(output io.Writer, report supply.PatchReviewReport) error {
 	var page bytes.Buffer

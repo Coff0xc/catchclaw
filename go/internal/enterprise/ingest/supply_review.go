@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,9 +21,14 @@ const (
 // entry point separately checks the operator and producer authorization
 // windows; this does not authorize risk import, runtime intake or actions.
 func (p Policy) AuthorizeSupplyReview(sourceID, destinationRegion string) (Route, error) {
+	return p.authorizeLocalReview(sourceID, destinationRegion, SupplyReviewPurpose,
+		SupplyInventorySchema, SupplyRuntimeSchema, SupplyAdvisorySchema, SupplyAdvisoryV2Schema)
+}
+
+func (p Policy) authorizeLocalReview(sourceID, destinationRegion, purpose string, formats ...string) (Route, error) {
 	if p.Schema != PolicySchema || !EvidenceReference(p.TenantID) || !EvidenceReference(p.Region) ||
-		p.Purpose != SupplyReviewPurpose || (p.DataClass != "synthetic" && p.DataClass != "field") {
-		return Route{}, failure("use_denied", "local supply review registration required")
+		p.Purpose != purpose || (p.DataClass != "synthetic" && p.DataClass != "field") {
+		return Route{}, failure("use_denied", "local review registration required")
 	}
 	route, err := p.registeredRoute(sourceID, destinationRegion)
 	if err != nil {
@@ -31,30 +37,32 @@ func (p Policy) AuthorizeSupplyReview(sourceID, destinationRegion string) (Route
 	s := route.source
 	if !EvidenceReference(s.ID) || !EvidenceReference(s.Scope.Environment) || !EvidenceReference(s.Scope.Connector) ||
 		!EvidenceReference(s.AuthorityRef) {
-		return Route{}, failure("invalid_policy", "supply review requires explicit source identity and authority")
+		return Route{}, failure("invalid_policy", "local review requires explicit source identity and authority")
 	}
-	switch s.Schema {
-	case SupplyInventorySchema, SupplyRuntimeSchema, SupplyAdvisorySchema, SupplyAdvisoryV2Schema:
+	if slices.Contains(formats, s.Schema) {
 		return route, nil
-	default:
-		return Route{}, failure("source_denied", "format is outside the supply review")
 	}
+	return Route{}, failure("source_denied", "format is outside the local review")
 }
 
 func NormalizeSupplyReview(route Route, data []byte, receivedAt time.Time) (Batch, error) {
-	if route.purpose != SupplyReviewPurpose || receivedAt.IsZero() {
-		return Batch{}, failure("invalid_context", "authorized supply route and receipt clock required")
+	return normalizeLocalReview(route, data, receivedAt, SupplyReviewPurpose)
+}
+
+func normalizeLocalReview(route Route, data []byte, receivedAt time.Time, purpose string) (Batch, error) {
+	if route.purpose != purpose || receivedAt.IsZero() {
+		return Batch{}, failure("invalid_context", "authorized local route and receipt clock required")
 	}
 	var document map[string]any
 	if len(data) > MaxInputBytes || !utf8.Valid(data) || json.Unmarshal(data, &document) != nil || !runtimeShape(document, 0) {
-		return Batch{}, failure("invalid_export", "expected one bounded supply export with exact field names")
+		return Batch{}, failure("invalid_export", "expected one bounded local review export with exact field names")
 	}
 	batch, err := Normalize(route, data, receivedAt)
 	if err != nil {
 		return Batch{}, err
 	}
 	if batch.Run.StartedAt == nil || batch.Run.EndedAt == nil || batch.Run.EndedAt.After(receivedAt) {
-		return Batch{}, failure("invalid_time", "supply collection must end by receipt")
+		return Batch{}, failure("invalid_time", "local review collection must end by receipt")
 	}
 	return batch, nil
 }

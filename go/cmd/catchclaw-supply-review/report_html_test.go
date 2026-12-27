@@ -23,6 +23,9 @@ func TestReportFormats(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := html.String()
+	if strings.Contains(page, "\r\n") {
+		t.Fatal("HTML output depends on the checkout line endings")
+	}
 	for _, value := range []string{
 		"<!doctype html>", "Content-Security-Policy", "Supply patch review", "供应链补丁核对",
 		"deployment-main", "Effective version", "独立证据引用", "synthetic-patch-1-2-4",

@@ -9,10 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"time"
 
-	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/localreview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/supply"
 )
 
@@ -44,14 +43,14 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	now := clock().UTC()
 	if !*demo {
 		var err error
-		registration, err = readLocal(*registrationPath)
+		registration, err = localreview.ReadFile(*registrationPath)
 		if err != nil {
 			return err
 		}
 		if err := supply.ValidatePatchRegistration(registration, now); err != nil {
 			return err
 		}
-		evidence, err = readLocal(*evidencePath)
+		evidence, err = localreview.ReadFile(*evidencePath)
 		if err != nil {
 			return err
 		}
@@ -66,24 +65,4 @@ func run(args []string, output, diagnostics io.Writer, clock func() time.Time) e
 	encoder := json.NewEncoder(output)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(report)
-}
-
-func readLocal(path string) ([]byte, error) {
-	if strings.Contains(path, "://") || strings.HasPrefix(path, "//") || strings.HasPrefix(path, `\\`) {
-		return nil, errors.New("supply review requires local regular files")
-	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > ingest.MaxInputBytes {
-		return nil, errors.New("supply review file unavailable or exceeds size limit")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, errors.New("supply review file unavailable")
-	}
-	defer f.Close()
-	opened, err := f.Stat()
-	if err != nil || !os.SameFile(info, opened) {
-		return nil, errors.New("supply review file changed while opening")
-	}
-	return ingest.ReadBounded(f)
 }
