@@ -8,6 +8,8 @@ Die Oberfläche ist auf Englisch und vereinfachtem Chinesisch verfügbar. **Verw
 
 Der separate [Laufzeitdienst](docs/enterprise/runtime-service.md#english) empfängt autorisierte Ereignisse, prüft geplante Aktionen und ordnet belegte Aufrufe plattformübergreifend zu. Die Anleitung enthält eine lokale synthetische Übung.
 
+[Installation der Sicherheits-Suite](docs/enterprise/suite-release.md) · [Autorisierter lokaler Arbeitsbereich](docs/enterprise/field-workspace.md) · [Kontinuierlicher OTLP-Import](docs/enterprise/runtime-spool.md) · [Produktabnahme](docs/enterprise/production-readiness.md)
+
 ## Arbeitsbereich starten
 
 Die ZIP-Dateien beginnen mit `catchclaw-workbench-`. Darauf folgen `windows`, `darwin` (macOS) oder `linux` und die Prozessorarchitektur. Wählen Sie `amd64` für 64-Bit-Prozessoren von Intel oder AMD und `arm64` für ARM64-Geräte, etwa Macs mit Apple-Chip.

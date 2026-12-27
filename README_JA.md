@@ -8,6 +8,8 @@ MCP サービスのアクセス権を修正した 10 分後、ゲートウェイ
 
 独立した[ランタイムサービス](docs/enterprise/runtime-service.md#english)では、認可されたイベント受信、実行前の権限確認、複数プラットフォームの呼び出し関連付けを試せます。英語のガイドにローカル合成演習があります。
 
+[セキュリティスイートの導入](docs/enterprise/suite-release.md) · [認可されたローカル作業環境](docs/enterprise/field-workspace.md) · [継続的な OTLP 取り込み](docs/enterprise/runtime-spool.md) · [製品の受入基準](docs/enterprise/production-readiness.md)
+
 ## 起動する
 
 ZIP 名は `catchclaw-workbench-` で始まり、OS 名が `windows`、`darwin`（macOS）、`linux` のいずれかで続きます。64 ビットの Intel または AMD 製 CPU なら `amd64`、Apple シリコン搭載 Mac などの ARM64 端末なら `arm64` を選びます。

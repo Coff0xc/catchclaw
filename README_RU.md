@@ -8,6 +8,8 @@
 
 Отдельный [сервис мониторинга во время работы](docs/enterprise/runtime-service.md#english) принимает разрешённые события, проверяет предполагаемые действия и связывает подтверждённые вызовы на разных платформах. В руководстве есть локальное упражнение на синтетических данных.
 
+[Установка защитного комплекта](docs/enterprise/suite-release.md) · [Авторизованное локальное пространство](docs/enterprise/field-workspace.md) · [Непрерывный импорт OTLP](docs/enterprise/runtime-spool.md) · [Критерии приёмки](docs/enterprise/production-readiness.md)
+
 ## Запуск
 
 После префикса `catchclaw-workbench-` в имени архива указана система `windows`, `darwin` (macOS) или `linux`. Выберите `amd64` для 64-разрядных процессоров Intel и AMD или `arm64` для устройств ARM64, включая Mac с чипом Apple.
