@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 	bolt "go.etcd.io/bbolt"
 )
@@ -21,7 +22,7 @@ func seekBefore(cursor *bolt.Cursor, bound []byte) ([]byte, []byte) {
 	return cursor.Prev()
 }
 
-func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, page *AssetPage, budget *int) (assetgraph.Asset, int, bool, error) {
+func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, policy ingest.Policy, page *AssetPage, budget *int) (assetgraph.Asset, int, bool, error) {
 	cursor := versions.Cursor()
 	k, v := seekBefore(cursor, append(timeKey(page.At), 0xff))
 	for k != nil {
@@ -41,9 +42,15 @@ func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, pa
 		var a assetgraph.Asset
 		generation := binary.BigEndian.Uint64(k[24:32])
 		if json.Unmarshal(v[digestLen:], &a) != nil || a.AssetID != id || a.SourceID != source ||
-			a.Scope != page.Scope || !evidence.IsHash(a.ObservationID) || generation == 0 || generation > page.Generation ||
-			!bytes.Equal(assetVersionKey(a, generation), k) || a.ObservedAt.IsZero() || a.ReceivedAt.IsZero() ||
-			a.ObservedAt.After(page.At) || a.ObservedAt.After(a.ReceivedAt) || a.ReceivedAt.After(page.CapturedAt) {
+			a.TenantID != policy.TenantID || a.Region != policy.Region || a.Scope != page.Scope || a.NativeID == "" ||
+			a.Trust != "reported" || !evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
+			generation == 0 || generation > page.Generation || !bytes.Equal(assetVersionKey(a, generation), k) ||
+			a.ObservedAt.IsZero() || a.ReceivedAt.IsZero() || a.ObservedAt.After(page.At) ||
+			a.ObservedAt.After(a.ReceivedAt) || a.ReceivedAt.After(page.CapturedAt) {
+			return assetgraph.Asset{}, 0, true, errCorrupt
+		}
+		boundID, err := assetgraph.AssetIdentity(policy.TenantID, policy.Region, page.Scope, source, a.NativeID)
+		if err != nil || boundID != id {
 			return assetgraph.Asset{}, 0, true, errCorrupt
 		}
 		if !a.ReceivedAt.After(page.KnownAt) {
@@ -56,7 +63,7 @@ func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, pa
 	return assetgraph.Asset{}, 0, true, nil
 }
 
-func (i assetIndex) readPage(ctx context.Context, query AssetQuery, page *AssetPage) error {
+func (i assetIndex) readPage(ctx context.Context, policy ingest.Policy, query AssetQuery, page *AssetPage) error {
 	if i.bucket == nil {
 		return nil
 	}
@@ -129,7 +136,7 @@ func (i assetIndex) readPage(ctx context.Context, query AssetQuery, page *AssetP
 		if versions == nil {
 			return errCorrupt
 		}
-		asset, rowBytes, complete, err := versionAt(ctx, versions, id, current.source, page, &historyBudget)
+		asset, rowBytes, complete, err := versionAt(ctx, versions, id, current.source, policy, page, &historyBudget)
 		if err != nil {
 			return err
 		}

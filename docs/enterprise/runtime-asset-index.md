@@ -43,6 +43,12 @@ invalidates the derived index's transaction marker, after which queries
 rebuild in a fresh namespace from preserved original receipts. The
 classification rule digest is included in the namespace and response.
 Changing the projection rules rebuilds the index under their new digest.
+Both ordered pages and exact asset lookups also validate the selected derived
+row's checksum, current tenant, region, scope, registered source, source-local
+asset identity, and reported observation references before publication. An
+inconsistent derived row makes the page unavailable. Rebuilding in a fresh
+index namespace uses the original receipts and preserves the existing asset
+identity and observation times.
 
 The default page size is 50, with an upper limit of 200 assets and a 2 MiB
 asset payload budget per page. Results are ordered by source-local asset ID.
@@ -86,7 +92,11 @@ fixed-generation pagination, source-local identity, isolated scope access,
 interrupted sequences, source grant revocation and expiry, and rebuilding
 after an unaware writer. `TestAssetAndPreflightIndexesPreserveEachOther`
 verifies that both indexes retain their durable progress across each other's
-transactions. The regressions use locally synthesized, registered evidence.
+transactions. `TestAssetPagesRejectInconsistentDerivedIdentity` checks five
+checksum-valid but semantically inconsistent derived rows. Both query paths
+reject each invalid row. Fresh index replay restores the original typed and
+legacy directory assets after each tested transaction-marker invalidation.
+The regressions use locally synthesized, registered evidence.
 ## Same-store query measurement
 
 `TestAssetIndexQueryMeasurement` uses 1,000 separately accepted single-record

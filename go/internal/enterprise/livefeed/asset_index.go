@@ -460,7 +460,7 @@ func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQu
 				if err := index.readExact(ctx, policy, exact, &page); err != nil {
 					return err
 				}
-			} else if err := index.readPage(ctx, query, &page); err != nil {
+			} else if err := index.readPage(ctx, policy, query, &page); err != nil {
 				return err
 			}
 		}
