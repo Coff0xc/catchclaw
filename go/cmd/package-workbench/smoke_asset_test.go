@@ -22,7 +22,8 @@ func packagedCatalogFixture(t *testing.T) string {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json"} {
+	for _, file := range []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json",
+		"ollama-policy.json", "ollama.json", "ollama-registration.json", "mcp-policy.json", "vscode-mcp.json", "vscode-mcp-registration.json", "copilot-mcp.json", "copilot-mcp-registration.json"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "internal", "enterprise", "runtimeconnector", "testdata", "asset-catalog", file))
 		if err != nil {
 			t.Fatal(err)
@@ -38,7 +39,7 @@ func TestInstalledCatalogFieldBindingRetainsPackagedDigest(t *testing.T) {
 	root := packagedCatalogFixture(t)
 	now := time.Now().UTC()
 	policy, catalogs, err := installedCatalogs(root, now)
-	if err != nil || policy.DataClass != "field" || len(catalogs) != 2 {
+	if err != nil || policy.DataClass != "field" || len(catalogs) != 5 {
 		t.Fatalf("field catalog preparation failed: %v", err)
 	}
 	for _, c := range catalogs {
@@ -115,7 +116,7 @@ func TestInstalledCredentialIndexRequiresIndependentPaths(t *testing.T) {
 	}
 	write()
 	got, err := installedAssetCredentialPaths(workspace, catalogs)
-	if err != nil || got.consumer != path("consumers", assetSmokeConsumer) || len(got.producers) != 2 {
+	if err != nil || got.consumer != path("consumers", assetSmokeConsumer) || len(got.producers) != 5 {
 		t.Fatal("independent credential metadata rejected")
 	}
 	// Paths are checked before any actual credential file is opened.

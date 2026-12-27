@@ -71,6 +71,8 @@ go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 
 The [runtime workbench](docs/enterprise/runtime-workbench.md), including the [authorized AI asset center](docs/enterprise/runtime-assets.md), opens at `/runtime/` on a synthetic or explicitly enabled authorized field instance. Create a private [field workspace](docs/enterprise/field-workspace.md) with registered sources and consumers, deliver [continuous OTLP exports](docs/enterprise/runtime-spool.md), and track [background computation and readiness](docs/enterprise/runtime-operations.md). The [incremental preflight](docs/enterprise/preflight-incremental.md) resumes from committed checkpoints across restarts; the [one-shot admission boundary](docs/enterprise/runtime-admission.md) has a separate integration contract. The [durable cross-platform correlation](docs/enterprise/runtime-correlation-index.md) advances bounded checkpoints beyond the raw snapshot limit. Real field acceptance, broad history capacity and reservation reconciliation have separate gates in the [production acceptance matrix](docs/enterprise/production-readiness.md).
 
+Review [authorized deployed dependency versions and vendor patch evidence](docs/enterprise/supply-patch-review.md) using the local supply-review command. It produces a machine-readable or self-contained bilingual HTML report with applicable patch references, missing evidence, and observed recurrence.
+
 [Module guide](docs/enterprise/workbench-modules.md) · [Product analysis](docs/enterprise/product-direction.en.md) · [Engineering plan](docs/enterprise/README.en.md) · [Validation record](docs/enterprise/platform-acceptance.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [License](LICENSE)
 
 ## AI security acceptance

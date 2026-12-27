@@ -18,10 +18,11 @@ import (
 const runtimeProgram = "catchclaw-runtime"
 const connectorProgram = "catchclaw-runtime-connector"
 const qualityProgram = "catchclaw-quality"
+const supplyReviewProgram = "catchclaw-supply-review"
 
 // This fixed registry is deliberately separate from the general CLI. It
 // includes the supported local defensive tools, and never scans cmd/.
-var suitePrograms = []string{program, runtimeProgram, connectorProgram, qualityProgram}
+var suitePrograms = []string{program, runtimeProgram, connectorProgram, qualityProgram, supplyReviewProgram}
 
 type suiteBinary struct {
 	Command string `json:"command"`
@@ -125,8 +126,9 @@ func suiteExamples(files bundle) error {
 			"supply-mcp-repair.json", "supply-plugin-repair.json", "supply-recurrence.json",
 		}},
 		{"internal/enterprise/runtimeconnector/testdata", "examples/otlp", []string{"policy.json", "registration.json", "traces.otlp.json"}},
-		{"internal/enterprise/runtimeconnector/testdata/asset-catalog", "examples/asset-catalog", []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json"}},
+		{"internal/enterprise/runtimeconnector/testdata/asset-catalog", "examples/asset-catalog", []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json", "ollama-policy.json", "ollama.json", "ollama-registration.json", "mcp-policy.json", "vscode-mcp.json", "vscode-mcp-registration.json", "copilot-mcp.json", "copilot-mcp-registration.json"}},
 		{"internal/enterprise/detectionquality/testdata", "examples/quality", []string{"corpus.json", "labels.json", "review-corpus.json", "review-labels.json"}},
+		{"internal/enterprise/supply/testdata/patch-review", "examples/supply-review", []string{"registration.json", "evidence.json"}},
 	} {
 		for _, name := range sample.names {
 			data, err := os.ReadFile(filepath.Join(sample.source, name))
@@ -202,12 +204,16 @@ func smokeSuite(t target, root string, checked bundle) error {
 	if err != nil || !json.Valid(export) || json.Unmarshal(connectorResult, &stats) != nil || stats.Calls != 2 || stats.Duplicates != 1 || stats.Skipped != 1 || stats.Sampling != "unknown" {
 		return fmt.Errorf("packaged OTLP example returned unexpected results")
 	}
-	for _, profile := range []string{"kubernetes", "docker"} {
-		name := "asset-" + profile + ".json"
-		result, err := command(connectorProgram, "--asset-catalog", "--policy", "examples/asset-catalog/policy.json",
-			"--registration", "examples/asset-catalog/"+profile+"-registration.json", "--input", "examples/asset-catalog/"+profile+".json", "--output", name)
+	for _, profile := range []struct {
+		name, policy    string
+		assets, unknown int
+	}{{"kubernetes", "policy.json", 2, 1}, {"docker", "policy.json", 2, 1}, {"ollama", "ollama-policy.json", 3, 0},
+		{"vscode-mcp", "mcp-policy.json", 3, 0}, {"copilot-mcp", "mcp-policy.json", 3, 0}} {
+		name := "asset-" + profile.name + ".json"
+		result, err := command(connectorProgram, "--asset-catalog", "--policy", "examples/asset-catalog/"+profile.policy,
+			"--registration", "examples/asset-catalog/"+profile.name+"-registration.json", "--input", "examples/asset-catalog/"+profile.name+".json", "--output", name)
 		if err != nil {
-			return fmt.Errorf("packaged %s catalog exercise failed: %w", profile, err)
+			return fmt.Errorf("packaged %s catalog exercise failed: %w", profile.name, err)
 		}
 		var summary struct {
 			Assets      int `json:"assets"`
@@ -219,14 +225,17 @@ func smokeSuite(t target, root string, checked bundle) error {
 		}
 		export, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil || json.Unmarshal(result, &summary) != nil || json.Unmarshal(export, &catalog) != nil ||
-			summary.Assets != 2 || summary.UnknownKind != 1 || catalog.Schema != "catchclaw.ai-asset-inventory-export/v1" || len(catalog.Records) != 2 {
-			return fmt.Errorf("packaged %s catalog returned unexpected results", profile)
+			summary.Assets != profile.assets || summary.UnknownKind != profile.unknown || catalog.Schema != "catchclaw.ai-asset-inventory-export/v1" || len(catalog.Records) != profile.assets {
+			return fmt.Errorf("packaged %s catalog returned unexpected results", profile.name)
 		}
 	}
 	if err := smokeAssetInstall(ctx, t, root, command); err != nil {
 		return err
 	}
-	return smokeQuality(command)
+	if err := smokeQuality(command); err != nil {
+		return err
+	}
+	return smokeSupplyReview(root, command)
 }
 
 func smokeQuality(command func(string, ...string) ([]byte, error)) error {

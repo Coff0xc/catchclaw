@@ -2,7 +2,7 @@
 
 [中文主计划](README.md) · [Install the suite](suite-release.md) · [Authorized field workspace](field-workspace.md) · [Guided shift](guided-shift.md#en) · [Runtime service](runtime-service.md) · [Investigations](guided-exercise.md) · [Product research](product-direction.en.md) · [Production acceptance](production-readiness.md) · [Live roadmap](https://github.com/Coff0xc/catchclaw/issues/28)
 
-The [AI security platform master plan AP01–AP30](ai-security-platform-plan.en.md) defines the next-phase product and engineering acceptance contract, tracked in [#333](https://github.com/Coff0xc/catchclaw/issues/333). Existing capability history and #43/#80 field and scale acceptance remain applicable.
+The [AI security platform master plan AP01–AP30](ai-security-platform-plan.en.md) defines the next-phase product and engineering acceptance contract, tracked in [#333](https://github.com/Coff0xc/catchclaw/issues/333). The [implementation checkpoint](ai-security-platform-iteration-acceptance.md) records tested product workflows and remaining acceptance gates. Existing capability history and #43/#80 field and scale acceptance remain applicable.
 
 ## What a team can check today
 
