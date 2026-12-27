@@ -258,6 +258,13 @@ type export struct {
 // Normalize applies the registered adapter to one offline export. Replays of a
 // source batch and page have the same run ID and never advance a partial cursor.
 func Normalize(route Route, data []byte, now time.Time) (Batch, error) {
+	if route.source.Schema == AssetInventorySchema {
+		return Batch{}, failure("use_denied", "asset inventory requires runtime normalization")
+	}
+	return normalize(route, data, now)
+}
+
+func normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	if route.tenantID == "" || now.IsZero() {
 		return Batch{}, failure("invalid_context", "an authorized route and ingestion time are required")
 	}
@@ -277,6 +284,9 @@ func Normalize(route Route, data []byte, now time.Time) (Batch, error) {
 	}
 	if selected.schema != route.source.Schema {
 		return Batch{}, failure("format_denied", "format differs from the source registration")
+	}
+	if selected.schema == AssetInventorySchema && (route.purpose != RuntimePurpose || !EvidenceReference(route.source.AuthorityRef)) {
+		return Batch{}, failure("use_denied", "asset inventory requires a registered runtime authority")
 	}
 	var x export
 	if err := decodeCanonical(canonical, &x); err != nil {
