@@ -1,0 +1,29 @@
+{
+  // Synthetic editor-managed configuration. Never execute these declarations.
+  "servers": {
+    "开发工具": {
+      "type": "stdio",
+      "command": "C:\\PRIVATE-FIXTURE\\nonexistent.exe",
+      "args": ["private-package@1.2.3", "literal // PRIVATE-FIXTURE /* quoted */",],
+      "cwd": "${workspaceFolder}/PRIVATE-FIXTURE",
+      "env": {"PRIVATE_TOKEN": "${input:private-token}", "COUNT": 2, "UNSET": null},
+      "envFile": "${workspaceFolder}/PRIVATE-FIXTURE.env",
+      "sandboxEnabled": true,
+    },
+    "remoteAlias": {
+      "type": "http",
+      "url": "https://example.invalid/PRIVATE-FIXTURE/mcp",
+      "headers": {"Authorization": "Bearer PRIVATE-FIXTURE"},
+      "oauth": {"clientId": "PRIVATE-FIXTURE-OAUTH"},
+    },
+    "legacySSE": {
+      /* Native configuration can contain opaque socket or pipe declarations. */
+      "type": "sse",
+      "url": "unix:///PRIVATE-FIXTURE.sock#/mcp",
+    },
+  },
+  "inputs": [
+    {"type": "command", "id": "private-token", "command": "PRIVATE-FIXTURE-NONEXISTENT"},
+  ],
+  "sandbox": {"filesystem": {"denyRead": ["${userHome}/PRIVATE-FIXTURE"]}},
+}

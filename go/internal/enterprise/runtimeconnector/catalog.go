@@ -15,6 +15,8 @@ const (
 	KubernetesDeploymentList              = "kubernetes_deployment_list"
 	DockerContainerInspect                = "docker_container_inspect"
 	OllamaModelList                       = "ollama_model_list"
+	VSCodeMCPConfig                       = "vscode_mcp_config"
+	CopilotMCPConfig                      = "copilot_mcp_config"
 	errCatalogShape                reason = "invalid_asset_catalog"
 	errCatalogDigest               reason = "asset_catalog_digest_mismatch"
 	errCatalogIncomplete           reason = "asset_catalog_incomplete"
@@ -58,6 +60,7 @@ type CatalogBinding struct {
 	OwnerRef       string `json:"owner_ref,omitempty"`
 	Version        string `json:"version,omitempty"`
 	ExpectedDigest string `json:"expected_digest,omitempty"`
+	Transport      string `json:"transport,omitempty"`
 }
 
 type AssetCatalog struct {
@@ -123,6 +126,11 @@ func OpenAssetCatalog(policyJSON, registrationJSON []byte, now time.Time) (*Asse
 			if err != nil {
 				return nil, err
 			}
+		} else if mcpCatalogFormat(r.Format) {
+			b, err = prepareMCPBinding(b)
+			if err != nil {
+				return nil, err
+			}
 		} else if b.Kind == "" {
 			b.Kind = "unknown"
 		}
@@ -154,7 +162,7 @@ func catalogManifestFields(fields object, format string) bool {
 			return false
 		}
 		for key, field := range binding {
-			if field == nil || (key == "expected_digest" && format != OllamaModelList) {
+			if field == nil || (key == "expected_digest" && format != OllamaModelList) || (key == "transport" && !mcpCatalogFormat(format)) {
 				return false
 			}
 		}
@@ -170,7 +178,7 @@ func (r AssetCatalogRegistration) validTarget() bool {
 	switch r.Format {
 	case KubernetesDeploymentList:
 		return dnsLabel(r.Namespace) && resourceVersion(r.ListResourceVersion)
-	case DockerContainerInspect, OllamaModelList:
+	case DockerContainerInspect, OllamaModelList, VSCodeMCPConfig, CopilotMCPConfig:
 		return r.Namespace == "" && r.ListResourceVersion == ""
 	default:
 		return false
@@ -185,6 +193,8 @@ func (r AssetCatalogRegistration) validIdentity(uid, name string) bool {
 		return dockerID(uid) && dockerName(name)
 	case OllamaModelList:
 		return ingest.EvidenceReference(uid) && ollamaModelName(name)
+	case VSCodeMCPConfig, CopilotMCPConfig:
+		return ingest.EvidenceReference(uid) && mcpServerName(name)
 	}
 	return false
 }
@@ -228,7 +238,15 @@ func (c *AssetCatalog) Convert(raw []byte, now time.Time) (AssetCatalogResult, e
 	if evidence.HashBytes(raw) != c.registration.ExportDigest {
 		return AssetCatalogResult{}, errCatalogDigest
 	}
-	doc, ok := nativeCatalogDocument(raw)
+	parseRaw := raw
+	if c.registration.Format == VSCodeMCPConfig {
+		var ok bool
+		parseRaw, ok = editorJSONC(raw)
+		if !ok {
+			return AssetCatalogResult{}, errCatalogShape
+		}
+	}
+	doc, ok := nativeCatalogDocument(parseRaw)
 	if !ok {
 		return AssetCatalogResult{}, errCatalogShape
 	}
@@ -241,6 +259,8 @@ func (c *AssetCatalog) Convert(raw []byte, now time.Time) (AssetCatalogResult, e
 		rows, err = dockerRows(doc, c.registration)
 	case OllamaModelList:
 		rows, err = ollamaRows(doc, c.registration, c.bindings)
+	case VSCodeMCPConfig, CopilotMCPConfig:
+		rows, err = mcpConfigRows(doc, c.registration, c.bindings)
 	default:
 		return AssetCatalogResult{}, errCatalogShape
 	}
