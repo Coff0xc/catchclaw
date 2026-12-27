@@ -192,6 +192,9 @@ func smokeSuite(t target, root string, checked bundle) error {
 	if err := smokeFieldProvision(root, command); err != nil {
 		return err
 	}
+	if err := smokeSeededDesk(ctx, t, root); err != nil {
+		return err
+	}
 	connectorResult, err := command(connectorProgram, "--policy", "examples/otlp/policy.json", "--registration", "examples/otlp/registration.json", "--input", "examples/otlp/traces.otlp.json", "--output", "tool-call-export.json")
 	if err != nil {
 		return fmt.Errorf("packaged OTLP example failed: %w", err)

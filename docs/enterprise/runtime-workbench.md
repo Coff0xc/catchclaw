@@ -8,6 +8,18 @@ An operator with approved sources and independently registered consumers can ini
 
 ## 用现有演练开始 / Start with the existing exercise
 
+在包含 `--serve-demo` 的版本中，一条命令可初始化、填入并实际启动一份新合成工作区。命令默认选择随机本机回环端口，打印工作台地址及私有凭据文件位置。解压套件后运行，Windows 使用 `catchclaw-runtime.exe`。
+
+For versions with `--serve-demo`, one command provisions, seeds and serves a new private synthetic workspace on a randomly selected numeric loopback port. Open the printed desk URL and use the individual consumer token from the printed private file.
+
+```sh
+./catchclaw-runtime --serve-demo ../runtime-desk-demo
+```
+
+本机开发者也可直接运行 `go -C go run ./cmd/catchclaw-runtime --serve-demo ../runtime-desk-demo`。目录必须为新目录；按 Ctrl+C 正常停止。正式现场按[独立登记](field-workspace.md)初始化。
+
+## 分步演练 / Separate setup and serving
+
 在仓库根目录执行下列命令。演练目录应当是新的、受控的本机目录。下面的第一条命令使用临时回环服务，写入十份合成导出和四张核对回执，验证重启与重投后退出。第二条命令打开同一份持久状态。
 
 Run these commands from the repository root. Use a new private exercise directory. The first command starts a temporary loopback receiver, records ten synthetic exports and four reviews, verifies restart and replay, then exits. The second opens the same state.

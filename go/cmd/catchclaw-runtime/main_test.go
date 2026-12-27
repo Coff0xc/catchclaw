@@ -145,6 +145,74 @@ func TestLoopbackServeAndShutdown(t *testing.T) {
 	}
 }
 
+func TestSeededRuntimeDeskCommand(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "new desk")
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	reader, writer := io.Pipe()
+	defer reader.Close()
+	done := make(chan error, 1)
+	go func() {
+		err := run(ctx, []string{"--serve-demo", dir}, writer, io.Discard)
+		_ = writer.Close()
+		done <- err
+	}()
+	scanner := bufio.NewScanner(reader)
+	if !scanner.Scan() {
+		t.Fatal("seeded runtime did not start")
+	}
+	health, ok := strings.CutPrefix(scanner.Text(), "CatchClaw runtime: ")
+	if !ok || !strings.HasPrefix(health, "http://127.0.0.1:") || !strings.HasSuffix(health, "/healthz") {
+		t.Fatal("unexpected seeded runtime listener")
+	}
+	base := strings.TrimSuffix(health, "/healthz")
+	for _, expected := range []string{"Runtime desk / 实时工作台: " + base + "/runtime/", "Consumer / 消费者: reviewer-demo, generation / 代次: 1", "Private credential file / 私有凭据: " + filepath.Join(dir, "demo-credentials.json")} {
+		if !scanner.Scan() || scanner.Text() != expected {
+			t.Fatal("seeded desk did not print private onboarding instructions")
+		}
+	}
+	secretBytes, err := os.ReadFile(filepath.Join(dir, "demo-credentials.json"))
+	var secrets runtimeapi.DemoSecrets
+	if err != nil || json.Unmarshal(secretBytes, &secrets) != nil {
+		t.Fatal("seeded synthetic credential file missing")
+	}
+	client := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+runtimeapi.StatusPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+secrets.Consumers["reviewer-demo"])
+	req.Header.Set(runtimeapi.ConsumerHeader, "reviewer-demo")
+	req.Header.Set(runtimeapi.ConsumerGenerationHeader, "1")
+	response, err := client.Do(req)
+	if err != nil {
+		t.Fatal("seeded status unavailable")
+	}
+	var status struct {
+		Sources []struct {
+			LastSequence int `json:"last_sequence"`
+		} `json:"sources"`
+	}
+	decodeErr := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&status)
+	_ = response.Body.Close()
+	if decodeErr != nil || response.StatusCode != http.StatusOK || len(status.Sources) != 10 {
+		t.Fatal("seeded desk did not expose all authorized synthetic receipts")
+	}
+	for _, source := range status.Sources {
+		if source.LastSequence != 1 {
+			t.Fatal("seeded desk receipt was absent or duplicated")
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := run(t.Context(), []string{"--serve-demo", dir}, io.Discard, io.Discard); err == nil {
+		t.Fatal("seeded command accepted an existing workspace")
+	}
+}
+
 func TestInvalidArguments(t *testing.T) {
 	for _, args := range [][]string{
 		{}, {"--init-demo", "one", "--exercise-demo", "two"},
@@ -154,6 +222,9 @@ func TestInvalidArguments(t *testing.T) {
 		{"--init-field", "one", "--registration", "two", "--init-demo", "three"},
 		{"--init-field", "one", "--registration", "two", "--listen", "127.0.0.1:0"},
 		{"--init-field", "one", "--registration", "two", "--listen", "127.0.0.1:8080"},
+		{"--serve-demo", "one", "--init-demo", "two"},
+		{"--serve-demo", "one", "--config", "foo", "--state", "bar"},
+		{"--serve-demo", "one", "--listen", "0.0.0.0:0"},
 	} {
 		if err := run(context.Background(), args, io.Discard, io.Discard); err == nil {
 			t.Fatal("accepted invalid runtime arguments", args)

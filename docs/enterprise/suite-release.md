@@ -74,6 +74,14 @@ Use a trusted extractor that preserves executable permissions. GitHub artifact a
 | `catchclaw-quality` | 独立本机合成检测质量和资产补证规则基准 / Local synthetic classification and evidence-review quality evaluation |
 | `catchclaw-supply-review` | 已授权本地独立部署版本与厂商补丁核对，JSON 或双语 HTML / Authorized local deployed-version and vendor-patch review in JSON or bilingual HTML |
 
+One command starts a fully seeded private runtime exercise in a new folder and prints the browser desk URL and credential-file location. The default listener is a free local port.
+
+在新目录一键初始化、填充并启动本机合成工作台，默认分配空闲回环端口，输出浏览器地址和私有凭据文件位置。
+
+```sh
+./catchclaw-runtime --serve-demo ../runtime-desk-demo
+```
+
 Windows 程序名以 `.exe` 结尾；macOS/Linux 下在当前目录运行程序需要 `./`。启动器 `Start-CatchClaw.cmd`、`Start-CatchClaw.command` 或 `Start-CatchClaw.sh` 直接启动本机案件工作台。通过其界面的合成演练独立试用，无需客户材料。终端中可核对随包附带的真实格式合成报告。
 
 Use the platform launcher to open the local case workbench and start a guided synthetic exercise. For these terminal examples, use the unpacked suite directory as the current working directory. On Windows, replace `./name` with `.\name.exe`.
