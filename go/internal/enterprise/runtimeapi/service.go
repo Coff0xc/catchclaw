@@ -49,6 +49,7 @@ const (
 // independent transaction stores are owned by the local operator.
 type Service struct {
 	mu                      sync.Mutex
+	startedAt               time.Time
 	configPath              string
 	config                  Config
 	digest                  string
@@ -129,7 +130,7 @@ func Open(directory, configPath string) (*Service, error) {
 		_ = control.db.Close()
 		return nil, err
 	}
-	s := &Service{configPath: configPath, config: config, digest: digest, control: control, feed: feed}
+	s := &Service{startedAt: time.Now().UTC(), configPath: configPath, config: config, digest: digest, control: control, feed: feed}
 	s.startWorker()
 	return s, nil
 }

@@ -118,6 +118,8 @@ Example operations response shape with illustrative synthetic values:
 ```json
 {
   "schema": "catchclaw.runtime-operations/v1",
+  "config_revision": 3,
+  "runtime_started_at": "2026-01-01T11:55:00Z",
   "background_enabled": true,
   "interval_ms": 250,
   "batch_limit": 64,
@@ -153,8 +155,12 @@ counts and is not marked fresh. An idle worker can have no pending batches or
 be waiting for a source gap, unreceived batch, or current source authorization.
 Use `blocked_sources` and `pending_batches` to distinguish these conditions.
 The optional worker object reports the latest attempt and in-process counters
-(`advanced`, `idle` or `failed`). Its counters reset on restart or an accepted
-configuration revision. The durable checkpoint survives either event.
+(`advanced`, `idle` or `failed`). Each operations response also includes the
+accepted `config_revision` shared by its scoped results and the UTC
+`runtime_started_at` recorded when this local service opened. Use these fields
+to identify a configuration change or service restart when in-process worker
+counters reset. The durable checkpoint survives either event. The public
+health and readiness probes each return the single `status` field on success.
 
 The extended response also returns `asset_background_enabled`,
 `asset_interval_ms`, and a nested `asset` object per authorized scope. It
@@ -183,8 +189,9 @@ credentials out of shell history, logs and monitoring labels.
 ## Pause, recover and verify
 
 1. To pause background work set `background_preflight_interval_ms` to zero in a
-   new config revision. Confirm acceptance using the readiness probe. Scoped
-   review requests still use the existing bounded incremental path. Set
+   new config revision. Confirm service readiness with the readiness probe and
+   check the exact accepted `config_revision` using the authorized operations
+   endpoint. Scoped review requests use the bounded incremental path. Set
    `background_asset_interval_ms` to zero to pause asset index advancement;
    authorized asset queries can still advance the bounded index themselves.
    Set `background_correlation_interval_ms` to zero to pause background
@@ -279,7 +286,10 @@ checkpoint with full replay, resumes from three committed batches after
 restart, and tests gap/cancellation and repeated advancement. The HTTP-level
 `TestRuntimeBackgroundOperationAndRestart` verifies bounded worker progress
 without issuing review requests, shutdown and reopen, operations scope
-authorization, configuration failure and pause/resume. The field browser
+authorization with an operations-only consumer, configuration failure and
+pause/resume. The HTTP test checks that the accepted revision changes on
+reload, the service start time changes on reopen, durable progress survives,
+and both public probe bodies retain their existing shape. The field browser
 regression checks explicit opt-in, loopback origin, consumer scope and
 review-only access. These are local synthetic checks.
 

@@ -243,6 +243,8 @@ type correlationOperations struct {
 
 type operationsReport struct {
 	Schema                       string                  `json:"schema"`
+	ConfigRevision               uint64                  `json:"config_revision"`
+	RuntimeStartedAt             time.Time               `json:"runtime_started_at"`
 	BackgroundEnabled            bool                    `json:"background_enabled"`
 	IntervalMS                   int                     `json:"interval_ms"`
 	BatchLimit                   int                     `json:"batch_limit"`
@@ -357,6 +359,8 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 	}
 	report := operationsReport{
 		Schema:                 "catchclaw.runtime-operations/v1",
+		ConfigRevision:         c.config.Revision,
+		RuntimeStartedAt:       s.startedAt,
 		BackgroundEnabled:      c.config.BackgroundPreflightIntervalMS != 0,
 		IntervalMS:             c.config.BackgroundPreflightIntervalMS,
 		BatchLimit:             c.config.backgroundBatchLimit(),

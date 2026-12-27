@@ -84,7 +84,7 @@ try {
 | `GET /runtime/` | 本机实时工作台，现场配置需显式启用。Loopback desk, explicitly enabled for field workspaces. [Operator guide](runtime-workbench.md) |
 | `POST /v1/runtime/batches` | 来源凭据、代次和序号。首次 201，原样重投 200，缺号或冲突 409。Scoped producer credentials and durable intake. [Producer contract](live-feed.md) |
 | `GET /v1/runtime/status` | 授权范围内的来源状态、缺口、新鲜度、原始快照完整性与 `preflight_mode`。Consumer with `status`. Scoped source health and review mode. |
-| `GET /v1/runtime/operations` | Consumer with `operations`. 授权范围的积压、阻塞、进度、新鲜度及可选后台统计。Scoped backlog, blockers, progress, freshness and optional worker statistics. |
+| `GET /v1/runtime/operations` | Consumer with `operations`. 授权范围的积压、阻塞、进度、新鲜度、已接纳配置修订、本机服务启动时刻及可选后台统计。Scoped backlog, blockers, progress, freshness, accepted configuration revision, local service start time and optional worker statistics. |
 | `POST /v1/runtime/authorize` | Consumer with `preflight`. `allow`、`deny` 或 `hold`，附原因、证据、请求摘要及允许时的有效截止。[Decision contract](preflight.md) |
 | `POST /v1/runtime/correlate` | Consumer with `correlate` for every required scope. `linked` 或 `pending`，附实际调用、独立结果和来源引用。[Correlation contract](cross-platform-behavior.md) |
 | `POST /v1/runtime/admit` | Consumer with `preflight` and `admission`. 独立当前核对成功后提交一次性占用或返回待定、拒绝。[Admission contract](runtime-admission.md) |
