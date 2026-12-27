@@ -1,0 +1,407 @@
+{
+  "schema": "catchclaw.asset-quality-corpus/v1",
+  "corpus_id": "asset-evidence-review-synthetic",
+  "version": "2026.06-v1",
+  "owner": "catchclaw-review-benchmark",
+  "license": "MIT",
+  "as_of": "2026-06-02T12:00:00Z",
+  "policy": {
+    "schema": "catchclaw.import-policy/v1",
+    "tenant_id": "review-tenant",
+    "region": "review-region",
+    "purpose": "runtime_evidence",
+    "data_class": "synthetic",
+    "output_dir": "unused-in-memory",
+    "sources": [
+      {
+        "source_id": "review-inventory",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "authority_ref": "inventory-review-owner"
+      },
+      {
+        "source_id": "review-directory",
+        "schema": "catchclaw.agent-directory-export/v1",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "directory-review"
+        },
+        "authority_ref": "directory-review-owner"
+      },
+      {
+        "source_id": "review-withheld",
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "withheld-review"
+        },
+        "authority_ref": "withheld-review-owner"
+      }
+    ]
+  },
+  "submissions": [
+    {
+      "submission_id": "review-base",
+      "source_id": "review-inventory",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "review-inventory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "base-review",
+        "source_revision": "base-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "review-base-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unqualified-tool",
+            "kind": "tool",
+            "classification": "ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "review-base-2",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "classification-disagreement",
+            "kind": "agent",
+            "classification": "non_ai",
+            "lifecycle": "unknown"
+          },
+          {
+            "event_id": "review-base-3",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "reported-owner",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "owner_ref": "reported-owner",
+            "version": "1.0"
+          },
+          {
+            "event_id": "review-base-4",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "mcp-missing-version",
+            "kind": "mcp_server",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "review-base-5",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "ordinary-app",
+            "kind": "non_ai_application",
+            "classification": "non_ai",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "review-base-6",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "retired-ai",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "retired"
+          },
+          {
+            "event_id": "review-base-7",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "retired-conflict",
+            "kind": "agent",
+            "classification": "non_ai",
+            "lifecycle": "retired"
+          },
+          {
+            "event_id": "review-base-8",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unknown-lifecycle-model",
+            "kind": "model",
+            "classification": "ai",
+            "lifecycle": "unknown",
+            "owner_ref": "model-owner",
+            "version": "candidate-v1"
+          },
+          {
+            "event_id": "review-base-9",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "agent-tool-missing-version",
+            "kind": "agent_tool",
+            "classification": "supporting",
+            "lifecycle": "active"
+          },
+          {
+            "event_id": "review-base-10",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unknown-lifecycle-nonai",
+            "kind": "non_ai_application",
+            "classification": "unknown",
+            "lifecycle": "unknown"
+          },
+          {
+            "event_id": "review-base-11",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "retired-generic",
+            "kind": "gateway",
+            "classification": "unknown",
+            "lifecycle": "retired"
+          },
+          {
+            "event_id": "review-base-12",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "version-known-owner-unknown",
+            "kind": "agent",
+            "classification": "ai",
+            "lifecycle": "active",
+            "version": "1"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "registered-directory",
+      "source_id": "review-directory",
+      "document": {
+        "schema": "catchclaw.agent-directory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "review-directory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "directory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "directory-review",
+        "source_revision": "base-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "legacy-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "deployment_id": "confirmed-owner",
+            "asset_ref": "asset-confirmed-owner",
+            "owner_ref": "approved-owner",
+            "owner_status": "active",
+            "release": "2.0"
+          },
+          {
+            "event_id": "legacy-2",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "deployment_id": "missing-version-confirmed",
+            "asset_ref": "asset-missing-version-confirmed",
+            "owner_ref": "approved-owner",
+            "owner_status": "active"
+          },
+          {
+            "event_id": "legacy-3",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "deployment_id": "departed-owner",
+            "asset_ref": "asset-departed-owner",
+            "owner_ref": "former-owner",
+            "owner_status": "departed",
+            "release": "2"
+          },
+          {
+            "event_id": "legacy-4",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "deployment_id": "absent-owner",
+            "asset_ref": "asset-absent-owner",
+            "release": "2"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "recurrence-initial",
+      "source_id": "review-inventory",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "review-inventory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "recurrence-initial",
+        "source_revision": "revision-1",
+        "mode": "delta",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-02T11:10:00Z",
+        "ended_at": "2026-06-02T11:15:00Z",
+        "records": [
+          {
+            "event_id": "recurrence-initial-1",
+            "observed_at": "2026-06-02T11:10:00Z",
+            "native_id": "recurrence-tool",
+            "kind": "agent_tool",
+            "classification": "supporting",
+            "lifecycle": "active",
+            "owner_ref": "tool-owner"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "recurrence-repaired",
+      "source_id": "review-inventory",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "review-inventory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "recurrence-repaired",
+        "source_revision": "revision-2",
+        "mode": "delta",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-02T11:20:00Z",
+        "ended_at": "2026-06-02T11:25:00Z",
+        "records": [
+          {
+            "event_id": "recurrence-repaired-1",
+            "observed_at": "2026-06-02T11:20:00Z",
+            "native_id": "recurrence-tool",
+            "kind": "agent_tool",
+            "classification": "supporting",
+            "lifecycle": "active",
+            "owner_ref": "tool-owner",
+            "version": "1.5"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "recurrence-returned",
+      "source_id": "review-inventory",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "review-inventory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "recurrence-returned",
+        "source_revision": "revision-3",
+        "mode": "delta",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-02T11:30:00Z",
+        "ended_at": "2026-06-02T11:35:00Z",
+        "records": [
+          {
+            "event_id": "recurrence-returned-1",
+            "observed_at": "2026-06-02T11:30:00Z",
+            "native_id": "recurrence-tool",
+            "kind": "agent_tool",
+            "classification": "supporting",
+            "lifecycle": "active",
+            "owner_ref": "tool-owner"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "unregistered-review",
+      "source_id": "unknown-review-source",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "review-tenant",
+        "region": "review-region",
+        "source_id": "unknown-review-source",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "denied-review",
+        "source_revision": "base-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "review-base-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unqualified-tool",
+            "kind": "tool",
+            "classification": "ai",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    },
+    {
+      "submission_id": "cross-tenant-review",
+      "source_id": "review-inventory",
+      "document": {
+        "schema": "catchclaw.ai-asset-inventory-export/v1",
+        "tenant_id": "outside-tenant",
+        "region": "review-region",
+        "source_id": "review-inventory",
+        "scope": {
+          "environment": "review-sim",
+          "connector": "inventory-review"
+        },
+        "data_class": "synthetic",
+        "batch_id": "denied-tenant",
+        "source_revision": "base-v1",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:55:00Z",
+        "records": [
+          {
+            "event_id": "review-base-1",
+            "observed_at": "2026-06-01T11:50:00Z",
+            "native_id": "unqualified-tool",
+            "kind": "tool",
+            "classification": "ai",
+            "lifecycle": "active"
+          }
+        ]
+      }
+    }
+  ]
+}

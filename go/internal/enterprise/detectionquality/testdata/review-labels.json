@@ -1,0 +1,325 @@
+{
+  "schema": "catchclaw.asset-evidence-review-labels/v1",
+  "corpus_id": "asset-evidence-review-synthetic",
+  "version": "2026.06-v1",
+  "reviewer": "synthetic-review-label-curator",
+  "license": "MIT",
+  "assets": [
+    {
+      "submission_id": "review-base",
+      "native_id": "unqualified-tool",
+      "expected_items": [
+        {
+          "code": "classification_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "General purpose tool lacks trustworthy AI-specific type and owner confirmation."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "classification-disagreement",
+      "expected_items": [
+        {
+          "code": "classification_conflict",
+          "state": "review_required"
+        },
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Specific AI agent contradicts the source declaration, lacks confirmed owner and lifecycle."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "reported-owner",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Version and active status are supplied, but the reported owner still needs independent confirmation."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "mcp-missing-version",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "version_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Dedicated MCP service lacks confirmed owner and version."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "ordinary-app",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Non-AI application lacks confirmed owner; AI component version review is inapplicable."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "retired-ai",
+      "expected_items": [],
+      "rationale": "Retired AI component is excluded from current evidence follow-up."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "retired-conflict",
+      "expected_items": [],
+      "rationale": "The current review excludes a retired record even if old classification is conflicting."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "unknown-lifecycle-model",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Dedicated model version is supplied, but owner confirmation and lifecycle are absent."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "agent-tool-missing-version",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "version_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "A dedicated agent tool has no confirmed owner or version."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "unknown-lifecycle-nonai",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Ordinary software lifecycle and ownership remain unresolved; version is not an AI review rule."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "retired-generic",
+      "expected_items": [],
+      "rationale": "A retired generic component is outside current evidence follow-up."
+    },
+    {
+      "submission_id": "review-base",
+      "native_id": "version-known-owner-unknown",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "A known agent version can coexist with unknown ownership."
+    },
+    {
+      "submission_id": "registered-directory",
+      "native_id": "confirmed-owner",
+      "expected_items": [
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "The independent directory confirms the owner and version, but historical directory lacks lifecycle evidence."
+    },
+    {
+      "submission_id": "registered-directory",
+      "native_id": "missing-version-confirmed",
+      "expected_items": [
+        {
+          "code": "version_unknown",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Confirmed ownership does not establish deployed version or lifecycle."
+    },
+    {
+      "submission_id": "registered-directory",
+      "native_id": "departed-owner",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "A named departed owner cannot satisfy current ownership, and lifecycle is unreported."
+    },
+    {
+      "submission_id": "registered-directory",
+      "native_id": "absent-owner",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "lifecycle_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "No current owner or lifecycle confirmation is available in the directory."
+    },
+    {
+      "submission_id": "recurrence-initial",
+      "native_id": "recurrence-tool",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "version_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "Active supporting component is initially missing version and confirmed ownership."
+    },
+    {
+      "submission_id": "recurrence-repaired",
+      "native_id": "recurrence-tool",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "The version is supplied for the same registered component while ownership remains reported."
+    },
+    {
+      "submission_id": "recurrence-returned",
+      "native_id": "recurrence-tool",
+      "expected_items": [
+        {
+          "code": "ownership_unresolved",
+          "state": "needs_evidence"
+        },
+        {
+          "code": "version_unknown",
+          "state": "needs_evidence"
+        }
+      ],
+      "rationale": "The same component loses the supplied version in a later evidence revision."
+    }
+  ],
+  "submissions": [
+    {
+      "submission_id": "review-base",
+      "expected": "accepted",
+      "rationale": "Complete inventory from the registered owner."
+    },
+    {
+      "submission_id": "registered-directory",
+      "expected": "accepted",
+      "rationale": "Complete directory from its independently registered report owner."
+    },
+    {
+      "submission_id": "recurrence-initial",
+      "expected": "accepted",
+      "rationale": "Authorized initial revision for a source-local tool."
+    },
+    {
+      "submission_id": "recurrence-repaired",
+      "expected": "accepted",
+      "rationale": "Authorized next revision supplies the missing version."
+    },
+    {
+      "submission_id": "recurrence-returned",
+      "expected": "accepted",
+      "rationale": "Authorized later revision omits the version."
+    },
+    {
+      "submission_id": "unregistered-review",
+      "expected": "source_denied",
+      "rationale": "No authority registration for this producer."
+    },
+    {
+      "submission_id": "cross-tenant-review",
+      "expected": "tenant_mismatch",
+      "rationale": "Registered source claims a different tenant in the submitted envelope."
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "review-inventory",
+      "expected": "received",
+      "rationale": "The source provides complete current and later observations."
+    },
+    {
+      "source_id": "review-directory",
+      "expected": "received",
+      "rationale": "Complete directory material is received."
+    },
+    {
+      "source_id": "review-withheld",
+      "expected": "missing",
+      "rationale": "No evidence was submitted for this authorized source."
+    }
+  ],
+  "repair_recurrence": [
+    {
+      "code": "version_unknown",
+      "steps": [
+        {
+          "submission_id": "recurrence-initial",
+          "native_id": "recurrence-tool"
+        },
+        {
+          "submission_id": "recurrence-repaired",
+          "native_id": "recurrence-tool"
+        },
+        {
+          "submission_id": "recurrence-returned",
+          "native_id": "recurrence-tool"
+        }
+      ],
+      "rationale": "The same source-local tool has a version gap, later supplies a version and later loses it; the finding identity is stable while observation proof changes."
+    }
+  ]
+}
