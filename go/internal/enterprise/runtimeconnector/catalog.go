@@ -14,6 +14,7 @@ const (
 	AssetCatalogRegistrationSchema        = "catchclaw.asset-catalog-registration/v1"
 	KubernetesDeploymentList              = "kubernetes_deployment_list"
 	DockerContainerInspect                = "docker_container_inspect"
+	OllamaModelList                       = "ollama_model_list"
 	errCatalogShape                reason = "invalid_asset_catalog"
 	errCatalogDigest               reason = "asset_catalog_digest_mismatch"
 	errCatalogIncomplete           reason = "asset_catalog_incomplete"
@@ -23,7 +24,7 @@ const (
 )
 
 // AssetCatalogRegistration comes from an independent authorized operator.
-// The target is an opaque cluster or engine reference; it is not a network
+// The target is an opaque cluster, engine or model-server reference, not a network
 // destination. The digest pins the exact input bytes to this manifest.
 type AssetCatalogRegistration struct {
 	Schema              string           `json:"schema"`
@@ -45,9 +46,9 @@ type AssetCatalogRegistration struct {
 	Bindings            []CatalogBinding `json:"bindings"`
 }
 
-// CatalogBinding is one independently authorized workload identity. Type,
-// ownership and release claims come from the operator's supporting evidence,
-// never workload labels, image names, annotations or commands.
+// CatalogBinding is one independently authorized asset identity. Type,
+// ownership and release claims use independent operator evidence; model
+// catalogs additionally match an expected native content digest.
 type CatalogBinding struct {
 	UID            string `json:"uid"`
 	Name           string `json:"name"`
@@ -56,6 +57,7 @@ type CatalogBinding struct {
 	Classification string `json:"classification,omitempty"`
 	OwnerRef       string `json:"owner_ref,omitempty"`
 	Version        string `json:"version,omitempty"`
+	ExpectedDigest string `json:"expected_digest,omitempty"`
 }
 
 type AssetCatalog struct {
@@ -81,7 +83,7 @@ func OpenAssetCatalog(policyJSON, registrationJSON []byte, now time.Time) (*Asse
 	fields, ok := localDocument(registrationJSON, &r)
 	_, explicitRevocation := fields["revoked"].(bool)
 	_, explicitBindings := fields["bindings"].([]any)
-	if !ok || !explicitRevocation || !explicitBindings || !catalogManifestFields(fields) || r.Schema != AssetCatalogRegistrationSchema ||
+	if !ok || !explicitRevocation || !explicitBindings || !catalogManifestFields(fields, r.Format) || r.Schema != AssetCatalogRegistrationSchema ||
 		!refs(r.TargetRef, r.Revision, r.Source.AuthorityRef) || !evidence.IsHash(r.ExportDigest) ||
 		r.NotBefore.IsZero() || !r.ExpiresAt.After(r.NotBefore) || r.WindowStart.IsZero() ||
 		r.WindowStart.Before(r.NotBefore) || r.WindowEnd.Before(r.WindowStart) || !r.WindowEnd.Before(r.ExpiresAt) {
@@ -116,7 +118,12 @@ func OpenAssetCatalog(policyJSON, registrationJSON []byte, now time.Time) (*Asse
 	bindings := make(map[string]CatalogBinding, len(r.Bindings))
 	names := make(map[string]bool, len(r.Bindings))
 	for _, b := range r.Bindings {
-		if b.Kind == "" {
+		if r.Format == OllamaModelList {
+			b, err = prepareOllamaBinding(b)
+			if err != nil {
+				return nil, err
+			}
+		} else if b.Kind == "" {
 			b.Kind = "unknown"
 		}
 		if b.Classification == "" {
@@ -135,7 +142,7 @@ func OpenAssetCatalog(policyJSON, registrationJSON []byte, now time.Time) (*Asse
 	return &AssetCatalog{route: route, registration: r, bindings: bindings}, nil
 }
 
-func catalogManifestFields(fields object) bool {
+func catalogManifestFields(fields object, format string) bool {
 	for _, value := range fields {
 		if value == nil {
 			return false
@@ -146,8 +153,8 @@ func catalogManifestFields(fields object) bool {
 		if !ok {
 			return false
 		}
-		for _, field := range binding {
-			if field == nil {
+		for key, field := range binding {
+			if field == nil || (key == "expected_digest" && format != OllamaModelList) {
 				return false
 			}
 		}
@@ -163,7 +170,7 @@ func (r AssetCatalogRegistration) validTarget() bool {
 	switch r.Format {
 	case KubernetesDeploymentList:
 		return dnsLabel(r.Namespace) && resourceVersion(r.ListResourceVersion)
-	case DockerContainerInspect:
+	case DockerContainerInspect, OllamaModelList:
 		return r.Namespace == "" && r.ListResourceVersion == ""
 	default:
 		return false
@@ -171,10 +178,15 @@ func (r AssetCatalogRegistration) validTarget() bool {
 }
 
 func (r AssetCatalogRegistration) validIdentity(uid, name string) bool {
-	if r.Format == KubernetesDeploymentList {
+	switch r.Format {
+	case KubernetesDeploymentList:
 		return ingest.EvidenceReference(uid) && dnsName(name)
+	case DockerContainerInspect:
+		return dockerID(uid) && dockerName(name)
+	case OllamaModelList:
+		return ingest.EvidenceReference(uid) && ollamaModelName(name)
 	}
-	return dockerID(uid) && dockerName(name)
+	return false
 }
 
 type catalogRow struct {
@@ -222,10 +234,15 @@ func (c *AssetCatalog) Convert(raw []byte, now time.Time) (AssetCatalogResult, e
 	}
 	var rows []catalogRow
 	var err error
-	if c.registration.Format == KubernetesDeploymentList {
+	switch c.registration.Format {
+	case KubernetesDeploymentList:
 		rows, err = kubernetesRows(doc, c.registration)
-	} else {
+	case DockerContainerInspect:
 		rows, err = dockerRows(doc, c.registration)
+	case OllamaModelList:
+		rows, err = ollamaRows(doc, c.registration, c.bindings)
+	default:
+		return AssetCatalogResult{}, errCatalogShape
 	}
 	if err != nil {
 		return AssetCatalogResult{}, err

@@ -1,14 +1,14 @@
 # 持续资产目录接入 / Continuous asset catalog delivery
 
-CatchClaw 可常驻处理已经独立批准的本机 Kubernetes DeploymentList 与 Docker container inspect 导出。它复用运行时接收端的来源授权、序号、持久确认及恢复机制。原始目录及独立任务登记由获准运营方定期发布，程序不会从平台主动获取材料。
+CatchClaw 可常驻处理已经独立批准的本机 Kubernetes DeploymentList、Docker container inspect 与 [Ollama 模型目录](local-model-catalog.md) 导出。它复用运行时接收端的来源授权、序号、持久确认及恢复机制。原始目录及独立任务登记由获准运营方定期发布，程序不会从平台主动获取材料。
 
-CatchClaw can continuously deliver independently approved local Kubernetes DeploymentList and Docker container-inspect exports. It reuses the runtime receiver's source authorization, sequence, durable acknowledgement and recovery. The authorized operator publishes native catalogs and separate manifests. The worker does not query platforms for material.
+CatchClaw can continuously deliver independently approved local Kubernetes DeploymentList, Docker container-inspect and [Ollama model catalog](local-model-catalog.md) exports. It reuses the runtime receiver's source authorization, sequence, durable acknowledgement and recovery. The authorized operator publishes native catalogs and separate manifests. The worker does not query platforms for material.
 
 ## 工作区 / Workspace
 
-先完成[原生资产目录登记](local-asset-catalogs.md)及[本机运行时接收服务](runtime-service.md)配置，为同一来源准备当前授权、来源代次和独立凭据文件。以下为合成 Kubernetes 示例，Docker 使用 `catalog_format=docker_container_inspect` 并省略 `namespace`。
+先完成[原生资产目录登记](local-asset-catalogs.md)及[本机运行时接收服务](runtime-service.md)配置，为同一来源准备当前授权、来源代次和独立凭据文件。以下为合成 Kubernetes 示例，Docker 使用 `catalog_format=docker_container_inspect`，Ollama 使用 `catalog_format=ollama_model_list`，两者均省略 `namespace`。
 
-First complete the [native catalog registration](local-asset-catalogs.md) and [local runtime receiver](runtime-service.md) setup. Provision the same source's current grant, generation and credential file. The example uses a synthetic Kubernetes source. Docker sets `catalog_format=docker_container_inspect` and omits `namespace`.
+First complete the [native catalog registration](local-asset-catalogs.md) and [local runtime receiver](runtime-service.md) setup. Provision the same source's current grant, generation and credential file. The example uses a synthetic Kubernetes source. Docker sets `catalog_format=docker_container_inspect`, Ollama sets `catalog_format=ollama_model_list`, and both omit `namespace`.
 
 ```text
 asset-spool/

@@ -1,0 +1,28 @@
+{
+  "models": [
+    {
+      "name": "synthetic-team/catalog-model:release",
+      "model": "synthetic-team/catalog-model:release",
+      "modified_at": "2025-01-04T00:00:00.123456789Z",
+      "size": 9608350245,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "details": {"format": "gguf", "family": "PRIVATE-FIXTURE-MODEL", "families": ["PRIVATE-FIXTURE-FAMILY"], "parameter_size": "8.0B", "quantization_level": "Q4_K_M"}
+    },
+    {
+      "name": "synthetic-team/catalog-model:alias",
+      "model": "synthetic-team/catalog-model:alias",
+      "modified_at": "2025-01-04T00:00:00Z",
+      "size": 9608350245,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "details": {"format": "gguf", "family": "PRIVATE-FIXTURE-MODEL"}
+    },
+    {
+      "name": "synthetic-team/utility-model:latest",
+      "model": "synthetic-team/utility-model:latest",
+      "modified_at": "2025-01-04T00:00:00Z",
+      "size": 0,
+      "digest": "",
+      "details": {}
+    }
+  ]
+}
