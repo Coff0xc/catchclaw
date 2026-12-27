@@ -211,10 +211,10 @@ func TestPatchReviewNarrowFieldAuthorizationAndLegacyExact(t *testing.T) {
 	if report.DataClass != "field" || deployment(t, report.Checkpoints[0], "deployment-main").Recommendation == nil {
 		t.Fatal("approved local field-format review did not work")
 	}
-	if _, err := r.policy().Authorize("authorized-inventory", r.Region); err == nil {
+	if _, err := r.Policy(ingest.SupplyReviewPurpose).Authorize("authorized-inventory", r.Region); err == nil {
 		t.Fatal("review policy widened the old synthetic risk route")
 	}
-	if _, err := r.policy().AuthorizeRuntime("authorized-inventory", r.Region); err == nil {
+	if _, err := r.Policy(ingest.SupplyReviewPurpose).AuthorizeRuntime("authorized-inventory", r.Region); err == nil {
 		t.Fatal("review policy widened runtime intake")
 	}
 	r.Sources[2].Schema = ingest.SupplyAdvisorySchema

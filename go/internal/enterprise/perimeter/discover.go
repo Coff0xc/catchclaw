@@ -62,6 +62,14 @@ func Discover(q Query, policy ingest.Policy, batches []ingest.Batch) (Report, er
 	if err != nil {
 		return Report{}, err
 	}
+	return reconcile(q, assets, gateways, observers, true), nil
+}
+
+// reconcile applies the existing ingress posture semantics to three selected
+// snapshots. The local review route adds its current grant and operator
+// independence checks before calling the same assessment.
+func reconcile(q Query, assets sourceview.Snapshot[ingest.IngressAsset], gateways sourceview.Snapshot[ingest.IngressGateway],
+	observers sourceview.Snapshot[ingest.IngressObserver], separateOperator bool) Report {
 	coverage := []Coverage{assets.Coverage, gateways.Coverage, observers.Coverage}
 	report := Report{Schema: "catchclaw.ingress-risk/v1", TenantID: q.TenantID, Region: q.Region, Scope: q.Scope,
 		At: q.At, KnownAt: q.KnownAt, MaxAgeMS: q.MaxAge.Milliseconds(), Coverage: coverage, Findings: []Finding{}}
@@ -75,7 +83,7 @@ func Discover(q Query, policy ingest.Policy, batches []ingest.Batch) (Report, er
 		slices.Sort(ids)
 		ids = slices.Compact(ids)
 	}
-	separate := sourceview.Independent(coverage)
+	separate := separateOperator && sourceview.Independent(coverage)
 	for _, id := range ids {
 		f := Finding{EndpointID: id, Decision: "needs_evidence", Reasons: []string{}, Evidence: []Citation{}}
 		asset, why := byEndpoint(assets.Rows, id, func(v ingest.IngressAsset) ingest.IngressBinding { return v.IngressBinding })
@@ -96,7 +104,7 @@ func Discover(q Query, policy ingest.Policy, batches []ingest.Batch) (Report, er
 		}
 		report.Findings = append(report.Findings, f)
 	}
-	return report, nil
+	return report
 }
 
 func missing(coverage Coverage, why string) string {

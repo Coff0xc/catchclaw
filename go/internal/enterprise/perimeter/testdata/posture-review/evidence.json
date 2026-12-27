@@ -1,0 +1,1145 @@
+{
+  "schema": "catchclaw.perimeter-review-evidence/v1",
+  "tenant_id": "posture-demo",
+  "region": "eu-demo",
+  "data_class": "synthetic",
+  "scope": {
+    "environment": "prod-sim",
+    "connector": "posture-local-demo"
+  },
+  "max_age_seconds": 86400,
+  "checkpoints": [
+    {
+      "at": "2026-06-01T11:10:00Z",
+      "known_at": "2026-06-01T11:10:00Z"
+    },
+    {
+      "at": "2026-06-01T11:30:00Z",
+      "known_at": "2026-06-01T11:30:00Z"
+    },
+    {
+      "at": "2026-06-01T11:50:00Z",
+      "known_at": "2026-06-01T11:50:00Z"
+    },
+    {
+      "at": "2026-06-01T11:51:00Z",
+      "known_at": "2026-06-01T12:05:00Z"
+    },
+    {
+      "at": "2026-06-01T12:15:00Z",
+      "known_at": "2026-06-01T12:15:00Z"
+    },
+    {
+      "at": "2026-06-01T12:25:00Z",
+      "known_at": "2026-06-01T12:25:00Z"
+    }
+  ],
+  "captures": [
+    {
+      "source_id": "registered-asset-owner",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-assets-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-asset-owner",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "asset-initial",
+        "source_revision": "asset-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "event_id": "asset-initial-1",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-private-deployment",
+            "asset_ref": "api-private-asset",
+            "owner_ref": "api-private-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-initial-2",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-public-deployment",
+            "asset_ref": "mcp-public-asset",
+            "owner_ref": "mcp-public-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-initial-3",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-healthy-deployment",
+            "asset_ref": "api-healthy-asset",
+            "owner_ref": "api-healthy-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-initial-4",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-unknown-deployment",
+            "asset_ref": "mcp-unknown-asset",
+            "owner_ref": "mcp-unknown-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-initial-5",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-wrong-gateway-deployment",
+            "asset_ref": "api-wrong-gateway-asset",
+            "owner_ref": "api-wrong-gateway-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-initial-6",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "api-wrong-external-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-wrong-external-deployment",
+            "asset_ref": "api-wrong-external-asset",
+            "owner_ref": "api-wrong-external-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-initial-7",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-missing-external",
+            "binding_id": "mcp-missing-external-binding",
+            "route_ref": "mcp-missing-external-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-missing-external-deployment",
+            "asset_ref": "mcp-missing-external-asset",
+            "owner_ref": "mcp-missing-external-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-initial-8",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-intent-change-deployment",
+            "asset_ref": "api-intent-change-asset",
+            "owner_ref": "api-intent-change-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-initial-9",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-dual-risk-deployment",
+            "asset_ref": "mcp-dual-risk-asset",
+            "owner_ref": "mcp-dual-risk-owner",
+            "expected_visibility": "private"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-gateway-owner",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-gateway-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-gateway-owner",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "gateway-initial",
+        "source_revision": "gateway-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "event_id": "gateway-initial-1",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "effective_revision": "api-private-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-2",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "effective_revision": "mcp-public-revision",
+            "visibility": "public",
+            "authentication": "optional"
+          },
+          {
+            "event_id": "gateway-initial-3",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "effective_revision": "api-healthy-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-4",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "effective_revision": "mcp-unknown-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-5",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "different-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "effective_revision": "api-wrong-gateway-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-6",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "api-wrong-external-route",
+            "effective_revision": "api-wrong-external-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-7",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-missing-external",
+            "binding_id": "mcp-missing-external-binding",
+            "route_ref": "mcp-missing-external-route",
+            "effective_revision": "mcp-missing-external-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-8",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "effective_revision": "api-intent-change-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-initial-9",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "effective_revision": "mcp-dual-risk-revision",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "received_at": "2026-06-01T11:06:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-observer-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-independent-observer",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "external-initial",
+        "source_revision": "external-initial",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:00:00Z",
+        "ended_at": "2026-06-01T11:05:00Z",
+        "records": [
+          {
+            "event_id": "external-initial-1",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-initial-2",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "visibility": "public",
+            "authentication": "none"
+          },
+          {
+            "event_id": "external-initial-3",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-initial-4",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "visibility": "unknown",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-initial-5",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-initial-6",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "different-externally-observed-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-initial-7",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-initial-8",
+            "observed_at": "2026-06-01T11:03:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-asset-owner",
+      "received_at": "2026-06-01T11:26:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-assets-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-asset-owner",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "asset-intent-changed",
+        "source_revision": "asset-intent-changed",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:20:00Z",
+        "ended_at": "2026-06-01T11:24:00Z",
+        "records": [
+          {
+            "event_id": "asset-intent-changed-1",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-private-deployment",
+            "asset_ref": "api-private-asset",
+            "owner_ref": "api-private-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-intent-changed-2",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-public-deployment",
+            "asset_ref": "mcp-public-asset",
+            "owner_ref": "mcp-public-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-intent-changed-3",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-healthy-deployment",
+            "asset_ref": "api-healthy-asset",
+            "owner_ref": "api-healthy-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-intent-changed-4",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-unknown-deployment",
+            "asset_ref": "mcp-unknown-asset",
+            "owner_ref": "mcp-unknown-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-intent-changed-5",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-wrong-gateway-deployment",
+            "asset_ref": "api-wrong-gateway-asset",
+            "owner_ref": "api-wrong-gateway-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-intent-changed-6",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "api-wrong-external-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-wrong-external-deployment",
+            "asset_ref": "api-wrong-external-asset",
+            "owner_ref": "api-wrong-external-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-intent-changed-7",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-missing-external",
+            "binding_id": "mcp-missing-external-binding",
+            "route_ref": "mcp-missing-external-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-missing-external-deployment",
+            "asset_ref": "mcp-missing-external-asset",
+            "owner_ref": "mcp-missing-external-owner",
+            "expected_visibility": "private"
+          },
+          {
+            "event_id": "asset-intent-changed-8",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "protocol": "agent_api",
+            "deployment_id": "api-intent-change-deployment",
+            "asset_ref": "api-intent-change-asset",
+            "owner_ref": "api-intent-change-owner",
+            "expected_visibility": "public"
+          },
+          {
+            "event_id": "asset-intent-changed-9",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "protocol": "mcp",
+            "deployment_id": "mcp-dual-risk-deployment",
+            "asset_ref": "mcp-dual-risk-asset",
+            "owner_ref": "mcp-dual-risk-owner",
+            "expected_visibility": "private"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-gateway-owner",
+      "received_at": "2026-06-01T11:26:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-gateway-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-gateway-owner",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "gateway-fixed",
+        "source_revision": "gateway-fixed",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:20:00Z",
+        "ended_at": "2026-06-01T11:24:00Z",
+        "records": [
+          {
+            "event_id": "gateway-fixed-1",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "effective_revision": "api-private-fixed",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-2",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "effective_revision": "mcp-public-fixed",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-3",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "effective_revision": "api-healthy-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-4",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "effective_revision": "mcp-unknown-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-5",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "different-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "effective_revision": "api-wrong-gateway-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-6",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "api-wrong-external-route",
+            "effective_revision": "api-wrong-external-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-7",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-missing-external",
+            "binding_id": "mcp-missing-external-binding",
+            "route_ref": "mcp-missing-external-route",
+            "effective_revision": "mcp-missing-external-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-8",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "effective_revision": "api-intent-change-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-fixed-9",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "effective_revision": "mcp-dual-risk-revision",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "received_at": "2026-06-01T11:26:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-observer-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-independent-observer",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "external-fixed",
+        "source_revision": "external-fixed",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:20:00Z",
+        "ended_at": "2026-06-01T11:24:00Z",
+        "records": [
+          {
+            "event_id": "external-fixed-1",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "visibility": "private",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-fixed-2",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-fixed-3",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-fixed-4",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "visibility": "unknown",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-fixed-5",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-fixed-6",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "different-externally-observed-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-fixed-7",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-fixed-8",
+            "observed_at": "2026-06-01T11:22:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-gateway-owner",
+      "received_at": "2026-06-01T11:46:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-gateway-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-gateway-owner",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "gateway-returned",
+        "source_revision": "gateway-returned",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:45:00Z",
+        "records": [
+          {
+            "event_id": "gateway-returned-1",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "effective_revision": "api-private-returned",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-2",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "effective_revision": "mcp-public-fixed",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-3",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "effective_revision": "api-healthy-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-4",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "effective_revision": "mcp-unknown-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-5",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "different-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "effective_revision": "api-wrong-gateway-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-6",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "api-wrong-external-route",
+            "effective_revision": "api-wrong-external-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-7",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-missing-external",
+            "binding_id": "mcp-missing-external-binding",
+            "route_ref": "mcp-missing-external-route",
+            "effective_revision": "mcp-missing-external-revision",
+            "visibility": "private",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-8",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "effective_revision": "api-intent-change-revision",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "gateway-returned-9",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "effective_revision": "mcp-dual-risk-revision",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "received_at": "2026-06-01T12:00:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-observer-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-independent-observer",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "external-late",
+        "source_revision": "external-late",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T11:40:00Z",
+        "ended_at": "2026-06-01T11:45:00Z",
+        "records": [
+          {
+            "event_id": "external-late-1",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-late-2",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "visibility": "public",
+            "authentication": "optional"
+          },
+          {
+            "event_id": "external-late-3",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-late-4",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "visibility": "unknown",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-late-5",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-late-6",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "different-externally-observed-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-late-7",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-late-8",
+            "observed_at": "2026-06-01T11:42:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "received_at": "2026-06-01T12:12:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-observer-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-independent-observer",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "external-incomplete",
+        "source_revision": "external-incomplete",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 2
+        },
+        "started_at": "2026-06-01T12:10:00Z",
+        "ended_at": "2026-06-01T12:11:00Z",
+        "records": [
+          {
+            "event_id": "external-incomplete-1",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-incomplete-2",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "visibility": "public",
+            "authentication": "optional"
+          },
+          {
+            "event_id": "external-incomplete-3",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-incomplete-4",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "visibility": "unknown",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-incomplete-5",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-incomplete-6",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "different-externally-observed-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-incomplete-7",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-incomplete-8",
+            "observed_at": "2026-06-01T12:10:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    },
+    {
+      "source_id": "registered-independent-observer",
+      "received_at": "2026-06-01T12:22:00Z",
+      "document": {
+        "schema": "catchclaw.ingress-observer-export/v1",
+        "tenant_id": "posture-demo",
+        "region": "eu-demo",
+        "source_id": "registered-independent-observer",
+        "scope": {
+          "environment": "prod-sim",
+          "connector": "posture-local-demo"
+        },
+        "data_class": "synthetic",
+        "batch_id": "external-complete",
+        "source_revision": "external-complete",
+        "mode": "full",
+        "page": {
+          "number": 1,
+          "total": 1
+        },
+        "started_at": "2026-06-01T12:20:00Z",
+        "ended_at": "2026-06-01T12:21:00Z",
+        "records": [
+          {
+            "event_id": "external-complete-1",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "api-private",
+            "binding_id": "api-private-binding",
+            "route_ref": "api-private-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-complete-2",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "mcp-public",
+            "binding_id": "mcp-public-binding",
+            "route_ref": "mcp-public-route",
+            "visibility": "public",
+            "authentication": "optional"
+          },
+          {
+            "event_id": "external-complete-3",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "api-healthy",
+            "binding_id": "api-healthy-binding",
+            "route_ref": "api-healthy-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-complete-4",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "mcp-unknown",
+            "binding_id": "mcp-unknown-binding",
+            "route_ref": "mcp-unknown-route",
+            "visibility": "unknown",
+            "authentication": "unknown"
+          },
+          {
+            "event_id": "external-complete-5",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "api-wrong-gateway",
+            "binding_id": "api-wrong-gateway-binding",
+            "route_ref": "api-wrong-gateway-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-complete-6",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "api-wrong-external",
+            "binding_id": "api-wrong-external-binding",
+            "route_ref": "different-externally-observed-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-complete-7",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "api-intent-change",
+            "binding_id": "api-intent-change-binding",
+            "route_ref": "api-intent-change-route",
+            "visibility": "public",
+            "authentication": "required"
+          },
+          {
+            "event_id": "external-complete-8",
+            "observed_at": "2026-06-01T12:20:00Z",
+            "endpoint_id": "mcp-dual-risk",
+            "binding_id": "mcp-dual-risk-binding",
+            "route_ref": "mcp-dual-risk-route",
+            "visibility": "public",
+            "authentication": "none"
+          }
+        ]
+      }
+    }
+  ]
+}
