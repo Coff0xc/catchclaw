@@ -209,6 +209,62 @@ separate tenant/region instances with their own matching state and credentials.
 No shared-database replica or remote-network listener is introduced by the
 background worker.
 
+## Reconcile a restored copy before resuming / 恢复副本对账
+
+A healthy `/readyz` response confirms the configuration and local stores can
+be used. An older coordinated backup from the same instance can also be
+healthy. Keep the independent recovery references outside the backup directory
+so that the backup cannot replace its own acceptance criteria.
+
+1. At the agreed stop point, pause source delivery and new reviews. Resolve
+   in-flight acknowledgements, then retain the current authorized tenant,
+   region and configuration revision. Collect each authorized producer's last accepted
+   sequence and original received time from the producer's separate receipt
+   history. Record the review receipts already returned to the relevant
+   consumers, including the receipt ID, subject, decision, result reference
+   and snapshot generation. Record scope and stop time. Protect these
+   references with the same retention and access rules as the original
+   evidence.
+2. Shut down the runtime gracefully. Copy
+   `config.json`, `state/runtime-control.db` and `state/runtime-events.db`
+   from the same stopped instance to a private backup location. Keep the
+   original files and source history. Restore the backup into a fresh private
+   directory and use the matching supported runtime executable. The
+   operational backup remains protected and unmodified during the rehearsal.
+3. Start the restored copy on a separate numeric loopback listener with source
+   delivery and external control points disconnected. Check `/readyz`, then
+   apply current valid authorization and query `/v1/runtime/status` with each
+   necessary scoped consumer. Compare `tenant_id`, `region`, `config_revision`,
+   `generation`, each source's `last_sequence` and `last_received_at`, and
+   inspect `gap`, `active` and freshness against the independent source
+   history. Compare the available `/v1/runtime/audit` entries to the
+   independently retained review receipts. Audit visibility is personal,
+   scope-restricted and bounded to the most recent entries; a truncated or
+   inaccessible history needs separate approved evidence to reconcile.
+4. For the controlled rehearsal, retry a retained original producer payload
+   and sequence while its grant is current. Expect `replayed` with the
+   original `sequence` and `received_at`. Compare relevant scoped review
+   results in the isolated copy with the independently established current
+   facts, including a denied or held result after a withdrawal. Rereview adds
+   a receipt, so preserve the pre-rehearsal audit comparison separately.
+5. Hold the production switch if receipts are missing, a source is ahead of
+   its restored head, a review cannot be independently checked, or current
+   authorization cannot be applied. Reconcile authorized missing evidence
+   with its original sources before resuming. Record the measured outage,
+   unreconciled source/receipt count, restore and validation duration, and
+   operator decision. Release and deploy according to the applicable
+   environment's RPO/RTO and change-control process.
+
+`/readyz` 成功只确认配置和本地存储可用。同一实例的较旧整套备份也可能通过该检查。
+先暂停来源投递和新复核，确认在途回执后，从各来源及消费者的独立历史保留序号、接收时点、
+复核回执及租户、区域、配置修订和授权范围。停服后从同一实例备份配置及两份数据库。在新私有目录
+使用匹配版本启动副本，隔离来源投递及实际业务控制点。以当前授权逐范围核对
+`/v1/runtime/status` 的源序号、时点、缺口和代数，以及 `/v1/runtime/audit` 中原复核
+回执。审计接口有个人权限和可见条数限制，截断或缺项要用独立获准记录对账。
+复投同一已收原件时应保留原序号及接收时点；独立复算最新事实（包括撤权后应拒绝的情形）。
+对账不一致、当前授权缺失或仍有未接收的原件时，保持停用并记录待核项。实际复核只在隔离
+副本写入，原备份及来源回执继续保留。记录停机时长、待对账项、实际恢复及验证耗时和操作决定。
+
 ## Local regression verification
 
 Run from the repository's `go` directory:
@@ -239,3 +295,14 @@ The correlation worker regression verifies 275 task-source batches, two
 registered mappings sharing source positions, independently timed preflight,
 asset and correlation workers, restart, pause, resume, source withdrawal
 and consumer scope/capability boundaries.
+
+`TestRuntimeStoppedBackupRestoreReconcilesIndependentReceipts` runs the local
+HTTP service against ten synthetic sources, retains producer and review
+receipts outside the copied state and takes two stopped copies around a late
+withdrawal. Both copies reach readiness. The older copy fails independent
+source and review reconciliation, while the current copy preserves all source
+heads and both original review receipts, returns the original acknowledgement
+on exact replay, and independently recomputes the denied review. The original
+instance retains its earlier audit after the separate restore rehearsal. This
+is a single-host synthetic stopped-copy recovery test; field RPO/RTO, actual
+failover, multiple machines and independent customer data have separate gates.
