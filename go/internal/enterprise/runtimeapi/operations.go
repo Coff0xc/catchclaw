@@ -299,6 +299,36 @@ func assetOperationSourcesCurrent(config Config, progress []livefeed.AssetIndexP
 	return true
 }
 
+func preflightScopeSources(config Config, scope ingest.Scope) []string {
+	var ids []string
+	for _, source := range config.Feed.Policy.Sources {
+		if source.Scope == scope && livefeed.PreflightSource(source) {
+			ids = append(ids, source.ID)
+		}
+	}
+	return ids
+}
+
+func preflightWorkerVisible(config Config, scope ingest.Scope, at time.Time) bool {
+	for _, id := range preflightScopeSources(config, scope) {
+		if !sourceGrantActive(config, id, at) {
+			return false
+		}
+	}
+	return true
+}
+
+func preflightOperationSourcesCurrent(config Config, progress []livefeed.ScopeProgress, now time.Time) bool {
+	for _, p := range progress {
+		for _, id := range preflightScopeSources(config, p.Scope) {
+			if sourceGrantActive(config, id, p.CapturedAt) != sourceGrantActive(config, id, now) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func requiredCorrelationSources(set crossplatform.MappingSet) []string {
 	var ids []string
 	for _, endpoint := range set.Required {
@@ -378,7 +408,7 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 		item := scopeOperations{ScopeProgress: p, Asset: assetOperations{AssetIndexProgress: a}}
 		item.Fresh = operationFresh(p.CapturedAt, p.OldestActiveReceiptAt, p.RelevantSources, p.BlockedSources, maxAge)
 		item.Asset.Fresh = operationFresh(a.CapturedAt, a.OldestActiveReceiptAt, a.RelevantSources, a.BlockedSources, maxAge)
-		if worker, found := s.workerStatus[p.Scope]; found && report.BackgroundEnabled {
+		if worker, found := s.workerStatus[p.Scope]; found && report.BackgroundEnabled && preflightWorkerVisible(c.config, p.Scope, p.CapturedAt) {
 			item.Worker = &worker
 		}
 		if worker, found := s.assetWorkerStatus[p.Scope]; found && report.AssetBackgroundEnabled && assetWorkerVisible(c.config, p.Scope, a.CapturedAt) {
@@ -414,7 +444,8 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	now := time.Now().UTC()
-	if !assetOperationSourcesCurrent(c.config, assets, now) ||
+	if !preflightOperationSourcesCurrent(c.config, progress, now) ||
+		!assetOperationSourcesCurrent(c.config, assets, now) ||
 		!correlationOperationSourcesCurrent(c.config, report.Correlations, now) {
 		errorJSON(w, http.StatusConflict, "source_authority_changed")
 		return
