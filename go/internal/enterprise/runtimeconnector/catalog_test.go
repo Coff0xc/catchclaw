@@ -42,8 +42,11 @@ func catalog(t *testing.T, name string) catalogFixture {
 	f := catalogFixture{raw: catalogFile(t, name)}
 	var err error
 	policyName := "policy"
-	if name == "ollama" {
+	switch name {
+	case "ollama":
 		policyName = "ollama-policy"
+	case "vscode-mcp", "copilot-mcp":
+		policyName = "mcp-policy"
 	}
 	f.policy, err = ingest.ParsePolicy(catalogFile(t, policyName))
 	if err != nil || json.Unmarshal(catalogFile(t, name+"-registration"), &f.reg) != nil {

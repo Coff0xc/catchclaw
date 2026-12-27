@@ -18,6 +18,12 @@ go -C go build -mod=readonly -o ../dist/catchclaw-supply-review ./cmd/catchclaw-
 
 Windows 构建时输出文件尾缀为 .exe，PowerShell 使用对应路径。已构建程序接受 `--help`、`--demo` 或同时提供两个本机 JSON 文件。命令将 JSON 报告写到标准输出。有效报告即使包含受影响或待补证状态也以 0 退出；非法登记、文件或证据结构返回非零退出。建议由用户或具有审批权限的业务系统另行处置。
 
+如需同一份证据的双语本机可读报告，选择 HTML 格式并将标准输出保存到获准目录，在本机浏览器打开该文件。每个观察点均展示部署、运行版本、判断、适用补丁及引用、来源覆盖、原始回执、缺证、观察到的修复及复发。HTML 是只读自包含文件，使用自动转义，无网络资源和脚本。
+
+```sh
+go -C go run -mod=readonly ./cmd/catchclaw-supply-review --demo --format html > supply-patch-review.html
+```
+
 [登记文件示例](../../go/internal/enterprise/supply/testdata/patch-review/registration.json) · [证据文件示例](../../go/internal/enterprise/supply/testdata/patch-review/evidence.json)
 
 ### 授权、边界和时钟
@@ -75,6 +81,8 @@ v1 只使用原有精确版本状态。该格式没有明确可用的适用补�
 ## English
 
 The local command produces version-specific decisions and a reviewable patch recommendation from explicitly authorized inventory, distinct effective deployment evidence and a registered vendor statement. Use the commands above with the embedded synthetic exercise or two local JSON files. A valid report exits successfully even with affected or pending deployments. An invalid file, authorization or evidence envelope exits nonzero.
+
+Use `--format html` to save the same authorized review as a self-contained bilingual local report. It shows every checkpoint, deployment version, decision and patch basis, coverage, receipt and observation evidence, observed fixes and recurrence. It uses automatic HTML escaping, embedded static styles and no external content or scripts. JSON remains the default for machine consumers.
 
 The registration records the operator's scope, data class, identity, approval reference, current validity and explicit revocation. Each producer has its own registered format, authority and authorization window. Global current approval is checked before the evidence file is opened. Each captured export is normalized only through its registered local read-only route, with collection and receipt within authorization. A vendor issuer must exactly match the component publisher; inventory, runtime, vendor and operator identities must be independent. Actual authenticity, permitted data and approval independence require independent operator verification.
 
