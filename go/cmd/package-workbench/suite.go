@@ -137,12 +137,23 @@ func suiteExamples(files bundle) error {
 }
 
 func smokeSuite(t target, root string, checked bundle) error {
+	if err := os.Mkdir(root, 0o700); err != nil {
+		return err
+	}
+	workspace, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer workspace.Close()
 	for name, item := range checked {
-		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		path, err := filepath.Localize(name)
+		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, item.data, item.mode); err != nil {
+		if err := workspace.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := workspace.WriteFile(path, item.data, item.mode); err != nil {
 			return err
 		}
 	}

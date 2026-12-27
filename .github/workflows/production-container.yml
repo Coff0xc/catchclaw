@@ -42,6 +42,7 @@ jobs:
           container=""
           trap 'if [ -n "$container" ]; then docker stop "$container" >/dev/null 2>&1 || true; fi' EXIT
           for iteration in 1 2; do
+            echo "Checking persistent service start $iteration"
             container=$(docker run --rm -d --network host "${common[@]}" catchclaw-suite:ci \
               --config /workspace/demo/config.json --state /workspace/demo/state --listen 127.0.0.1:0)
             url=""
@@ -49,6 +50,10 @@ jobs:
               url=$(docker logs "$container" 2>/dev/null | sed -n 's/^CatchClaw runtime: \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\)\/healthz$/\1/p' | head -n 1)
               if [ -n "$url" ] && curl --noproxy '*' --fail --silent "$url/readyz" | jq -e '.status == "ready"'; then
                 break
+              fi
+              if [ "$attempt" = 30 ]; then
+                echo "Runtime failed to become ready" >&2
+                exit 1
               fi
               sleep 1
             done

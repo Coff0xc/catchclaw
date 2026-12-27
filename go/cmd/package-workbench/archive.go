@@ -89,9 +89,9 @@ func checkArchive(raw []byte, folder string, files bundle) (bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	expected := maps.Clone(files)
-	expected["SHA256SUMS"] = member{files.checksums(), 0o644}
-	checked := bundle{}
+	trusted := maps.Clone(files)
+	trusted["SHA256SUMS"] = member{files.checksums(), 0o644}
+	expected := maps.Clone(trusted)
 	for _, file := range reader.File {
 		name, ok := strings.CutPrefix(file.Name, folder+"/")
 		want, found := expected[name]
@@ -110,10 +110,11 @@ func checkArchive(raw []byte, folder string, files bundle) (bundle, error) {
 		if !bytes.Equal(data, want.data) {
 			return nil, fmt.Errorf("content mismatch for %s", name)
 		}
-		checked[name] = member{data, file.Mode()}
 	}
 	if len(expected) > 0 {
 		return nil, fmt.Errorf("incomplete archive")
 	}
-	return checked, nil
+	// The archive is completely verified. Use only the independently generated
+	// names and bytes for the smoke test, including its filesystem writes.
+	return trusted, nil
 }
