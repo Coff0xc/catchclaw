@@ -1,0 +1,84 @@
+# AI 安全平台阶段验收 / AI security platform implementation checkpoint
+
+[实施契约 / Master plan](ai-security-platform-plan.md) · [English master plan](ai-security-platform-plan.en.md) · [Program #333](https://github.com/Coff0xc/catchclaw/issues/333) · [Roadmap #28](https://github.com/Coff0xc/catchclaw/issues/28)
+
+## 2026-12-27 实施范围 / Delivery scope
+
+本轮让独立授权的本机原生资产目录进入实际运行时，构建可恢复的资产历史索引、Web 资产核对以及独立检测质量验收。同时将跨平台任务、调用和独立业务效果关联从原始快照上限扩展到持久来源时间索引，并提供持续文件接入和后台续算。交付包含合成及本机自主管理测试。客户来源完整性、长期容量和真实业务修复效果仍需各自验证。
+
+This iteration connects locally authorized native asset catalogs to the actual runtime, recoverable inventory history, the browser asset review and independent detection-quality gates. Cross-platform tasks, calls and independently reported business effects use a durable source-time index beyond the bounded raw snapshot, with continuous local file delivery and scheduled catch-up. Independent source completeness, actual field outcomes and capacity have separate acceptance criteria.
+
+## 可操作路径 / Operator workflows
+
+| User workflow | Entry and evidence |
+|---|---|
+| 已登记资产、类型与责任 / Inventory and ownership evidence | [Field workspace](field-workspace.md), [live asset center](runtime-assets.md), [native catalogs](local-asset-catalogs.md). Explicit sources and scope, distinct consumer credential, exact native identity, observed classification and provenance, known/unknown/conflict status. |
+| 连续接入 / Continuous intake | [Asset catalog spool](runtime-asset-spool.md), [OTLP spool](runtime-spool.md), [runtime operations](runtime-operations.md). Durable sequence, exact retry, gaps, rotation, revocation and restart. |
+| 运行中的 Agent 业务影响 / Agent behavior and business effects | [Runtime desk](runtime-workbench.md), [durable correlation](runtime-correlation-index.md). Registered task identity, delegation, tool calls, outcome citations and two cutoffs. The existing preflight and [admission](runtime-admission.md) require their separate permissions and coverage. |
+| 检测准确性 / Detection quality | [Independent quality benchmark](detection-quality.md), `catchclaw-quality` and `catchclaw-quality --review`. Independent synthetic labels, explicit unknown/conflict and source denominator, strict threshold exit, deterministic reports. |
+| 供应链补丁核对 / Vendor patch review | [Authorized supply patch review](supply-patch-review.md), `catchclaw-supply-review`. Independent registered component inventory, deployed version and vendor statements, exact or bounded numeric version claims, applicable patch evidence, observed version repair and recurrence; JSON and local bilingual HTML. |
+| 安装与升级 / Installation | [Suite guide](suite-release.md). Versioned archive, actual native program smoke, fixed executable registry, dependency and integrity checks, repeat-build equality. Earlier public candidate archives retain their own acceptance evidence. |
+
+## 实测 / Measured evidence
+
+| Capability | Acceptance evidence |
+|---|---|
+| Scoped asset domain | #340: old directory compatibility, typed AI inventory, strict record validation and stable source-scoped identity. #341: durable per-source two-clock histories, pagination, authorization/scope isolation, recovery and replay beyond 256 batches. |
+| Background asset indexing | #345: 400 batches, two sources, four bounded advances without a UI query, complete raw replay equality, cancellation/rotation/withdrawal. Actual runtime HTTP 270 directory receipts plus six preflight-source receipts, two independent interval orderings. |
+| Native infrastructure integration | #346: standard Kubernetes DeploymentList and Docker inspect documents, exact input/manifest matching, separate registered source tokens, two accepted batches and four assets; exact retries reproduce accepted receipts. #353 adds durable spool and actual loopback acknowledgement-loss recovery. |
+| Web | #345: thirteen real Chromium checkpoints across the synthetic desk and a separately provisioned field-mode workspace using synthetic data, exact scope, bilingual and narrow viewport behavior, credential clearing. |
+| Classification quality | #342: 39 labels, 20 adequate classifications, 16 unknown and 3 conflicting preserved, six rejected inputs, 3/5 source coverage. #347: 19 evidence-review labels, five executable rules, 28 true positive and 67 true negative decisions, no false decisions on this bounded corpus, 2/3 source coverage, correction/recurrence linked with stable finding identity. Both public support claims remain ineligible below the minimum independent sample floor. |
+| Asset query cost | #348: 1,000 small batches, 50 assets per page, five alternating trials of 50 reads per mode, same store and exact independent replay equality. Median 1.0659 ms indexed versus 72.019788 ms replay, about 67.6×; index catch-up 312.5762 ms across eight segments, first page after reopening 1.6109 ms. This is a warm, single reader asset workload. [Raw results](runtime-asset-index.md#same-store-query-measurement). |
+| Cross-platform behavior | #352: 306 original receipts independent replay, nine differential cases, late conflicts, source gaps, withdrawal, old-writer recovery and explicit budget holds. HTTP 270 task-source batches, 128/128/13 advancement across restart, complete independent business-effect counts, fixed time-window repeat equality, bounded compatibility and withdrawn citations excluded. #354: 275 batches, shared mapping checkpoints, three independent background schedules and authorization-filtered progress. |
+| AI-native model directory | #356: two native Ollama catalog snapshots, six observations, independently registered model slot and digest, unknown version, classification conflict and version-update identity preservation. Actual local receiver and durable restart/replay pass. |
+| Applicable patch evidence | #357: ten synthetic deployments, three independently registered sources, seven captures and six observation cutoffs. Exact and bounded numeric-triplet claims, unique available affected-to-fixed patch reference, withdrawal and later observation, version unknown, version conflict and recurrence. Actual binary with explicit two-file input and revoked registration refusal; existing CLI and workbench compatibility passes. |
+| Real installed workflow | Windows amd64 `TestNativeSuite` from the full reproducible ZIP: all five packaged connector profiles (Kubernetes, Docker, Ollama, VS Code MCP, Copilot MCP) with independent field-mode registrations using synthetic inputs, five scopes, 13 assets, background catch-up before a query, repeated spool start and runtime child-process restart on the same local port retaining evidence and receipt times. Five command manifest fingerprints, supply JSON/HTML and two independent quality modes verified. Native test 23.47 s. [Verification steps](native-asset-install-smoke.md). |
+
+The source tree's enterprise package and relevant command tests passed on the development machine. Native package integration and CI are verified at the corresponding PR heads. The runtime and asset index measurements do not establish independent field detection accuracy or the million-observation cold historical-query target.
+
+## AP 工作包覆盖 / Scope by work package
+
+The status below refers to this iteration's integrated portions, not a percentage of the product or completed work packages. M1 refers only to a listed integrated capability on its verified source revision. Broader M2–M4 require the independent gates in the master plan.
+
+| Package | Current integrated portion and remaining exit condition |
+|---|---|
+| AP01 | M1 asset schema, stable source-scoped identity, two clocks and compatibility. Unify remaining domain contracts and migrations. |
+| AP02 | M1 asset source and consumer grant separation, scope and publication checks. Independent source trust, enterprise identity lifecycle and evidence governance remain. |
+| AP03 | M1 asset and correlation indexes, replay and recovery. General event/case projection migrations and larger capacity remain. |
+| AP04 | M1 scoped runtime API and three bounded worker types. Wider platform API, fleet and operations acceptance remain. |
+| AP05 | M1 executable classification and evidence review quality gates. Independent per-class holdout and broader detector catalogue remain. |
+| AP06 | M1 continuous approved local catalog and OTLP intake. Additional platform lifecycle, SDK, management, upgrade and signing coverage remain. |
+| AP07 | M1 local Kubernetes DeploymentList and Docker inspect. Host/cloud catalog breadth, authoritative ownership and source denominator remain. |
+| AP08 | M1 native approved Ollama model-directory file and spool: #356, two delivered snapshots and six observations, stable model slots, independently matched digest, unknown version, explicit conflict, and replay. MCP VS Code editor and Copilot portable declarations added in #359 with strict input, twelve received observations, no endpoint contact, and unknown running state/version. Broader AI platform/framework inventory and customer source acceptance remain. |
+| AP09 | M1 asset center with scoped history, classifications and evidence review. Cross-source entity relations, ownership workflow, export and independent graph quality remain. |
+| AP10 | The earlier authorized posture scenario remains available. Integrate real registered independent outside observation and asset reconciliation; broaden explicit coverage with verified data. |
+| AP11 | M1 registered local dependency inventory and independent runtime version bindings for models, MCP and plugins. Complete multi-component BOM/relationship, origin and dependency coverage remain. |
+| AP12 | M1 independently registered vendor declarations, exact/bounded numeric versions, explicit patch references, observed fixed version and recurrence. Broader trusted persistent knowledge, standard providers, additional version dialects, VEX and lifecycle remain. |
+| AP13 | M1 five evidence review rules with versioned rule identity/quality. Wider detection SDK, limits, source and risk matrix, rule signing and incremental scheduling remain. |
+| AP14 | Existing case workbench and typed review items are available. A unified durable events-to-findings-to-cases workflow across both product views remains. |
+| AP15 | Existing independent repair checks and recurrence workflows remain available. Integrate deployed component patch recommendations, approvals, independent readback and the wider risk classes. |
+| AP16 | Existing synthetic and repository acceptance tooling remains. Independent platform detector/evaluation gates and actual developer workflow coverage remain. |
+| AP17 | M1 registered cross-platform durable source-time correlation, original citations, bounded catch-up and three worker integration. Larger entity-level projections, broad native sources and field reconciliation remain. |
+| AP18 | Existing refund behavior and independent effect verification remain; cross-platform durable correlation supports investigation. General continued behavior analysis, baselines, shifts, broader workflows and field signals remain. |
+| AP19 | Existing scoped incremental preflight and one-shot local reservation remain. Independently validated production enforcement and reservation reconciliation remain. |
+| AP20 | Existing knowledge, disclosure and residency domains remain available. Integrate data flow, memory and knowledge version/deletion effects with asset/task graph and real scope proof. |
+| AP21 | Existing investigation and response scenario tools remain. Unified impact-oriented incident lifecycle and customer-controlled reversible response acceptance remain. |
+| AP22 | 1,000-batch local asset first page measured. #80 million-event cold 20-reader P95 target, mixed writes and cross-platform capacity remain. |
+| AP23 | M1 bilingual asset view and correlation UI connected to actual Go runtime. Unified case/asset/risk/repair navigation and independently observed onboarding completion remain. |
+| AP24 | Existing local workspace separation and capability checks extend to asset and correlation. SSO, governed identity lifecycle, tenant operations and regulated retention remain. |
+| AP25 | Current network-local process, container, scoped readiness and recovery procedures. Multi-host deployment, independent backup/restore and enterprise resilience require separate acceptance. |
+| AP26 | M1 two-language runtime asset and correlation display, narrow viewport checks. Wider locale coverage and independently tested accessibility remain. |
+| AP27 | Existing authorized evidence and workflow integrations remain available. Independent enterprise receiver systems, acknowledgements, retry and conflict reconciliation remain. |
+| AP28 | Current source suite includes five commands, integrity/license checks and verified native smoke including native asset delivery and offline patch review. New public candidate and wider community maintenance have their own gates. |
+| AP29 | #43 open: required customer authorization, two independent sources, twenty paired field samples and thirty days observation remain outstanding. |
+| AP30 | Current operational documentation and local health/worker states. Stable support, maintenance, service-level evidence and incident recovery period remain. |
+
+## Reproduction and independent gates
+
+```sh
+go -C go test -mod=readonly ./internal/enterprise/... ./cmd/catchclaw-runtime ./cmd/catchclaw-runtime-connector ./cmd/catchclaw-quality ./cmd/catchclaw-supply-review ./cmd/package-workbench
+go -C go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./internal/enterprise/runtimeconnector ./internal/enterprise/crossplatform
+node --test go/internal/enterprise/runtimeweb/testdata/runtime-test.mjs
+```
+
+Use the environment switches documented in the [runtime browser guide](runtime-workbench.md), [asset measurement](runtime-asset-index.md), and [suite guide](suite-release.md) for actual-browser, paired timing and native install verification. Retain #43 customer-approved source evidence and #80 frozen historical tasks separately. No field record or independent holdout can be generated from these synthetic fixtures.

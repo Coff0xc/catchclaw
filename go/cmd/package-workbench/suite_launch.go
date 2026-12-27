@@ -13,7 +13,7 @@ func (t target) suiteGuide() []byte {
 		}
 		return prefix + t.suiteExecutable(command)
 	}
-	workbench, runtime, connector, quality := local(program), local(runtimeProgram), local(connectorProgram), local(qualityProgram)
+	workbench, runtime, connector, quality, supply := local(program), local(runtimeProgram), local(connectorProgram), local(qualityProgram), local(supplyReviewProgram)
 	text := fmt.Sprintf(`CatchClaw Defensive Suite | %s
 
 Extract the entire archive to a trusted version-specific directory. Open
@@ -39,6 +39,9 @@ Convert the packaged synthetic OTLP export offline:
 Convert the packaged synthetic infrastructure catalogs offline:
     %s --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/kubernetes-registration.json --input examples/asset-catalog/kubernetes.json --output asset-kubernetes.json
     %s --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/docker-registration.json --input examples/asset-catalog/docker.json --output asset-docker.json
+    %s --asset-catalog --policy examples/asset-catalog/ollama-policy.json --registration examples/asset-catalog/ollama-registration.json --input examples/asset-catalog/ollama.json --output asset-ollama.json
+    %s --asset-catalog --policy examples/asset-catalog/mcp-policy.json --registration examples/asset-catalog/vscode-mcp-registration.json --input examples/asset-catalog/vscode-mcp.json --output asset-vscode-mcp.json
+    %s --asset-catalog --policy examples/asset-catalog/mcp-policy.json --registration examples/asset-catalog/copilot-mcp-registration.json --input examples/asset-catalog/copilot-mcp.json --output asset-copilot-mcp.json
 The local runtime accepts the resulting typed inventory under its registered source.
 
 Run the two local, independently labeled synthetic quality exercises:
@@ -47,6 +50,12 @@ Run the two local, independently labeled synthetic quality exercises:
 The command prints a JSON candidate report and returns nonzero on failure.
 Separate benchmark evidence and labels are in examples/quality.
 These exercises provide bounded synthetic acceptance evidence.
+
+Review local supply inventory, independent deployment versions and vendor patch statements:
+    %s --demo
+    %s --registration examples/supply-review/registration.json --evidence examples/supply-review/evidence.json --format html > supply-review.html
+Open the generated HTML report locally to review the deployment and patch evidence.
+The examples are synthetic. For field use, obtain and retain actual authorized evidence.
 
 For an operator-authorized field workspace, obtain the approved registration
 JSON and choose a new dedicated data directory outside this installation:
@@ -75,13 +84,16 @@ CatchClaw 防御套件 | %s
     %s --exercise-demo runtime-exercise
 交互式演练使用 --init-demo，按照英文命令启动服务，
 在浏览器打开 http://127.0.0.1:8080/runtime/ 并使用本地合成凭证。
-使用英文的 --asset-catalog 命令转换 examples/asset-catalog 中两份合成目录，
+使用英文的 --asset-catalog 命令转换 examples/asset-catalog 中的合成基础设施、模型和 MCP 配置目录，
 获得类型化资产清单，再按运行时授权登记接入。
 独立的本地合成检测质量与资产补证规则验收：
     %s
     %s --review
 程序输出 JSON 验收报告，未通过则返回非零退出码。独立样例位于 examples/quality；
 本轮验收范围为合成标签。
+本地供应链版本及补丁核对：
+    %s --demo
+使用英文两文件命令生成双语 HTML，在本机浏览器查看部署版本、厂商补丁依据、缺证及复发。
 获得明确授权的现场登记文件后，使用 --init-field DIR --registration FILE
 创建现场工作区；不要使用合成凭证连接现场。
 保留终端才能维持服务运行，按 Ctrl+C 停止服务。把正式配置、凭证、
@@ -92,8 +104,8 @@ manifest.json记录各二进制指纹。依赖许可见 licenses/。
 
 Release and operations guide / 发行与操作说明：
 https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
-`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, connector, connector, quality, quality,
-		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality)
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, connector, connector, connector, connector, connector, quality, quality, supply, supply,
+		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality, supply)
 	if t.system == "windows" {
 		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")
 	}

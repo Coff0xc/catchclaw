@@ -72,6 +72,7 @@ Use a trusted extractor that preserves executable permissions. GitHub artifact a
 | `catchclaw-runtime` | 持久证据接收、执行前核对和跨平台关联 / Governed runtime intake, preflight and correlation |
 | `catchclaw-runtime-connector` | 本机已登记 OTLP 工具调用导出的转换 / Conversion of registered local OTLP tool-call exports |
 | `catchclaw-quality` | 独立本机合成检测质量和资产补证规则基准 / Local synthetic classification and evidence-review quality evaluation |
+| `catchclaw-supply-review` | 已授权本地独立部署版本与厂商补丁核对，JSON 或双语 HTML / Authorized local deployed-version and vendor-patch review in JSON or bilingual HTML |
 
 Windows 程序名以 `.exe` 结尾；macOS/Linux 下在当前目录运行程序需要 `./`。启动器 `Start-CatchClaw.cmd`、`Start-CatchClaw.command` 或 `Start-CatchClaw.sh` 直接启动本机案件工作台。通过其界面的合成演练独立试用，无需客户材料。终端中可核对随包附带的真实格式合成报告。
 
@@ -95,13 +96,16 @@ Start both runtime demonstrations in new directories. The first runtime command 
 ./catchclaw-runtime-connector --policy examples/otlp/policy.json --registration examples/otlp/registration.json --input examples/otlp/traces.otlp.json --output tool-call-export.json
 ```
 
-包含资产目录适配器的发行包也可直接转换两份合成原生导出。安装包中的登记及原件摘要相互匹配。使用[资产目录接入指南](local-asset-catalogs.md)将结果按授权来源交付运行时。
+包含资产目录适配器的发行包也可直接转换五份合成原生导出。安装包中的登记及原件摘要相互匹配。使用[资产目录接入指南](local-asset-catalogs.md)将结果按授权来源交付运行时。
 
-Suites containing the asset-catalog adapters include two complete native-format synthetic exports and their exact byte-bound registrations. Follow the [asset catalog guide](local-asset-catalogs.md) for authorized runtime intake.
+Suites containing the asset-catalog adapters include five complete native-format synthetic exports and their exact byte-bound registrations. Follow the [asset catalog guide](local-asset-catalogs.md) for authorized runtime intake.
 
 ```sh
 ./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/kubernetes-registration.json --input examples/asset-catalog/kubernetes.json --output asset-kubernetes.json
 ./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/docker-registration.json --input examples/asset-catalog/docker.json --output asset-docker.json
+./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/ollama-policy.json --registration examples/asset-catalog/ollama-registration.json --input examples/asset-catalog/ollama.json --output asset-ollama.json
+./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/mcp-policy.json --registration examples/asset-catalog/vscode-mcp-registration.json --input examples/asset-catalog/vscode-mcp.json --output asset-vscode-mcp.json
+./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/mcp-policy.json --registration examples/asset-catalog/copilot-mcp-registration.json --input examples/asset-catalog/copilot-mcp.json --output asset-copilot-mcp.json
 ```
 
 合法的合成输出为两次工具调用、一个重复项和一个跳过项，采样范围未知。样例登记在 2031-01-01 UTC 到期。重试需要新输出文件名。登记、输入和输出必须在获准工作目录内。
@@ -115,6 +119,13 @@ In suites that include the quality command, both exercises use embedded syntheti
 ```sh
 ./catchclaw-quality
 ./catchclaw-quality --review
+```
+
+在包含供应链核对入口的发行包，执行虚构公告、部署版本和补丁路径的独立验收。正式使用时提供已获授权的登记和证据，并独立核对修复。The [supply patch review](supply-patch-review.md) exercises the approved inventory, independent version and vendor evidence path using synthetic data. An HTML report can be opened locally.
+
+```sh
+./catchclaw-supply-review --demo
+./catchclaw-supply-review --registration examples/supply-review/registration.json --evidence examples/supply-review/evidence.json --format html > supply-review.html
 ```
 
 ## 获准现场部署 / Authorized field deployment
@@ -150,8 +161,8 @@ go -C go vet -mod=readonly ./cmd/package-workbench
 go -C go run -mod=readonly ./cmd/package-workbench suite --target all --out ../dist/suite --check-repeat --smoke
 ```
 
-当前源码构建逐项检查四个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、两种质量核对（内置与显式文件输入结果一致，并验证门禁失败退出）。六目标交叉编译与本机运行是不同验收层级。
+当前源码构建逐项检查五个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、原生目录持续接入到实际运行时资产页（重启核对）、两种质量核对与供应链补丁 JSON/HTML 报告（内置与显式文件输入语义一致，并验证门禁失败退出和撤权拒收）。六目标交叉编译与本机运行是不同验收层级。
 
-The current packager checks actual dependency closures, binary entry points, target settings and license files for all four programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, and both quality modes including explicit fixtures and nonzero failure exits. Cross-platform compilation and native execution have separate acceptance evidence.
+The current packager checks actual dependency closures, binary entry points, target settings and license files for all five programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, continuous native asset catalog delivery and runtime restart, both quality modes, and supply patch JSON/HTML review including explicit fixtures, nonzero gate exits and revoked registration rejection. Cross-platform compilation and native execution have separate acceptance evidence.
 
 The release workflow builds all six targets twice and executes the Linux amd64 archive on its runner. Pull-request packaging CI executes the native suite on Linux, Windows and macOS runners with `CATCHCLAW_SUITE_INTEGRATION=1`. Existing CLI and short-lived [workbench archives](workbench-packages.md) retain their established formats. No version tag or Release is implied by a pull-request build.

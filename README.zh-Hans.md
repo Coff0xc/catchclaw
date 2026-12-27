@@ -71,6 +71,8 @@ go -C go run ./cmd/catchclaw-runtime --exercise-demo ../runtime-exercise
 
 本机合成实例和显式启用的获准现场实例可在 `/runtime/` 打开[实时工作台](docs/enterprise/runtime-workbench.md)（含[授权 AI 资产中心](docs/enterprise/runtime-assets.md)）。先按[现场工作区](docs/enterprise/field-workspace.md)登记来源与消费者，使用[持续 OTLP 接入](docs/enterprise/runtime-spool.md)提交导出，并从[运行状态](docs/enterprise/runtime-operations.md)查看后台计算与就绪情况。[增量执行前核对](docs/enterprise/preflight-incremental.md)可在重启后从已提交检查点继续。[单次准入](docs/enterprise/runtime-admission.md)提供独立的控制接入契约。[持久跨平台关联索引](docs/enterprise/runtime-correlation-index.md)可在原始快照上限之外有界续算。真实现场、宽历史窗口容量及占用核销仍需按[产品验收矩阵](docs/enterprise/production-readiness.md)逐项验收。
 
+使用[获授权供应链版本与厂商补丁核对](docs/enterprise/supply-patch-review.md)读取独立登记的组件清单、实际部署版本及厂商公告，生成可机读 JSON 或本机双语 HTML 报告，查看适用补丁依据、缺证及修复后复发。
+
 运维团队可查[人员与组同步](docs/enterprise/directory-sync.md)、[受控工作区](docs/enterprise/local-workspace.md)和[备份与区域限制](docs/enterprise/residency.md)。发布审核请使用[独立复核](docs/enterprise/profile-review.md)与[最小披露副本](docs/enterprise/review-copy.md)。完整版 CLI 和独立工作台的[入口与依赖](go/README.md)分别维护。
 
 [工作台模块](docs/enterprise/workbench-modules.md) · [产品调研](docs/enterprise/product-direction.md) · [技术计划](docs/enterprise/README.md) · [逐项验收](docs/enterprise/platform-acceptance.md) · [发布安全验收](examples/acceptance/README.md) · [安全](SECURITY.md) · [法律](LEGAL.md) · [许可](LICENSE)

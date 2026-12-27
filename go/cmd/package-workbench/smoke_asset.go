@@ -53,8 +53,23 @@ func installedCatalogs(root string, now time.Time) (ingest.Policy, []installedCa
 	if err != nil || policy.DataClass != "synthetic" || len(policy.Sources) != 2 {
 		return ingest.Policy{}, nil, errors.New("invalid packaged synthetic catalog policy")
 	}
+	for _, input := range []struct {
+		file  string
+		count int
+	}{{"ollama-policy.json", 1}, {"mcp-policy.json", 2}} {
+		raw, err = os.ReadFile(filepath.Join(dir, input.file))
+		if err != nil {
+			return ingest.Policy{}, nil, errors.New("packaged AI catalog policy missing")
+		}
+		additional, err := ingest.ParsePolicy(raw)
+		if err != nil || additional.DataClass != policy.DataClass || additional.Purpose != policy.Purpose ||
+			additional.TenantID != policy.TenantID || additional.Region != policy.Region || len(additional.Sources) != input.count {
+			return ingest.Policy{}, nil, errors.New("invalid packaged AI catalog policy")
+		}
+		policy.Sources = append(policy.Sources, additional.Sources...)
+	}
 	var catalogs []installedCatalog
-	for _, profile := range []string{"kubernetes", "docker"} {
+	for _, profile := range []string{"kubernetes", "docker", "ollama", "vscode-mcp", "copilot-mcp"} {
 		var registration runtimeconnector.AssetCatalogRegistration
 		manifest, err := os.ReadFile(filepath.Join(dir, profile+"-registration.json"))
 		if err != nil || json.Unmarshal(manifest, &registration) != nil || registration.DataClass != "synthetic" ||
@@ -73,12 +88,17 @@ func installedCatalogs(root string, now time.Time) (ingest.Policy, []installedCa
 		registration.ExpiresAt = now.Add(time.Hour)
 		catalogs = append(catalogs, installedCatalog{profile, native, registration})
 	}
-	if catalogs[0].registration.Source.ID == catalogs[1].registration.Source.ID ||
-		catalogs[0].registration.Source.Scope == catalogs[1].registration.Source.Scope {
-		return ingest.Policy{}, nil, errors.New("packaged catalogs lack separate registered sources")
-	}
 	policy.DataClass = "field"
-	policy.Sources = []ingest.Source{catalogs[0].registration.Source, catalogs[1].registration.Source}
+	policy.Sources = nil
+	ids, scopes := map[string]bool{}, map[ingest.Scope]bool{}
+	for _, c := range catalogs {
+		source := c.registration.Source
+		if ids[source.ID] || scopes[source.Scope] {
+			return ingest.Policy{}, nil, errors.New("packaged catalogs lack separate registered sources")
+		}
+		ids[source.ID], scopes[source.Scope] = true, true
+		policy.Sources = append(policy.Sources, source)
+	}
 	return policy, catalogs, nil
 }
 
@@ -399,10 +419,16 @@ func installedAssetSnapshot(ctx context.Context, client *http.Client, endpoint s
 		if err := installedAssetRequest(ctx, client, endpoint, http.MethodPost, runtimeapi.AssetsPath, query, workspace, consumer, &response); err != nil {
 			return nil, err
 		}
+		count := 2
+		model := c.profile == "ollama"
+		mcp := c.profile == "vscode-mcp" || c.profile == "copilot-mcp"
+		if model || mcp {
+			count = 3
+		}
 		if response.Schema != livefeed.AssetPageSchema || response.DataClass != "field" || response.TenantID != policy.TenantID ||
 			response.Region != policy.Region || response.Scope != source.Scope || !response.Complete || !response.IndexReady ||
 			!response.CoverageFresh || response.QueryBudgetExceeded || response.PendingBatches != 0 || response.NextAfter != "" ||
-			!evidence.IsHash(response.ResultDigest) || len(response.Assets) != 2 || len(response.Sources) != 1 {
+			!evidence.IsHash(response.ResultDigest) || len(response.Assets) != count || len(response.Sources) != 1 {
 			return nil, errors.New("packaged asset page lacks authorized complete coverage")
 		}
 		p := response.Sources[0]
@@ -410,7 +436,7 @@ func installedAssetSnapshot(ctx context.Context, client *http.Client, endpoint s
 			!p.LastReceivedAt.Equal(receipts[source.ID]) {
 			return nil, errors.New("packaged asset page receipt position changed")
 		}
-		var known, unknown int
+		var known, unknown, conflicting int
 		knownKind, knownClass := "agent_deployment", "ai"
 		if c.profile == "docker" {
 			knownKind, knownClass = "agent_runtime", "supporting"
@@ -421,6 +447,31 @@ func installedAssetSnapshot(ctx context.Context, client *http.Client, endpoint s
 				return nil, errors.New("packaged asset evidence identity mismatch")
 			}
 			identities[a.AssetID] = true
+			if model {
+				if a.Kind != "model" || a.Classification != "ai" && a.Classification != "conflicting" {
+					return nil, errors.New("packaged model catalog classification unexpected")
+				}
+				if a.Classification == "conflicting" {
+					conflicting++
+				}
+				if a.Version == "" {
+					unknown++
+				} else if a.Version == "sha256:"+strings.Repeat("a", 64) {
+					known++
+				}
+				continue
+			}
+			if mcp {
+				if a.Kind != "mcp_server" || a.Version != "" || a.Lifecycle != "unknown" ||
+					a.Classification != "supporting" && a.Classification != "conflicting" {
+					return nil, errors.New("packaged MCP declaration inferred unsupported runtime facts")
+				}
+				if a.Classification == "conflicting" {
+					conflicting++
+				}
+				unknown++
+				continue
+			}
 			if a.Kind == "unknown" && a.Classification == "unknown" && a.OwnerRef == "" && a.Version == "" {
 				unknown++
 			} else if a.Kind == knownKind && a.Classification == knownClass && slices.ContainsFunc(c.registration.Bindings, func(b runtimeconnector.CatalogBinding) bool {
@@ -429,7 +480,9 @@ func installedAssetSnapshot(ctx context.Context, client *http.Client, endpoint s
 				known++
 			}
 		}
-		if known != 1 || unknown != 1 {
+		if model && (known != 2 || unknown != 1 || conflicting != 1) ||
+			mcp && (unknown != 3 || conflicting != 1) ||
+			!model && !mcp && (known != 1 || unknown != 1) {
 			return nil, errors.New("packaged catalog classification or unknown boundary changed")
 		}
 		result[source.ID] = response.Assets
