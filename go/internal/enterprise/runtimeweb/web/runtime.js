@@ -534,6 +534,34 @@ function renderAudit(page, error) {
   }
 }
 
+// Keep the table structure in the accessibility tree when the narrow layout
+// changes the CSS display of rows and cells. Label the tables by their headings.
+function evidenceTable(heading, labels) {
+  const table=element("table");
+  table.setAttribute("role","table");
+  table.setAttribute("aria-labelledby",heading);
+  const thead=table.createTHead(), body=table.createTBody(), head=thead.insertRow();
+  thead.setAttribute("role","rowgroup");
+  body.setAttribute("role","rowgroup");
+  head.setAttribute("role","row");
+  for (const label of labels) {
+    const th=element("th",label);
+    th.scope="col";
+    th.setAttribute("role","columnheader");
+    head.append(th);
+  }
+  return {table,body};
+}
+
+function evidenceCell(row,label,content) {
+  row.setAttribute("role","row");
+  const cell=row.insertCell();
+  cell.setAttribute("role","cell");
+  const mobileLabel=element("span",label,"cell-label");
+  mobileLabel.setAttribute("aria-hidden","true");
+  cell.append(mobileLabel,content);
+}
+
 function renderSources(report) {
   const sources=report.sources;
   const fresh=sources.filter(s=>sourceState(s)==="fresh").length;
@@ -545,23 +573,14 @@ function renderSources(report) {
     $("metrics").append(card);
   }
   const visible=sources.filter(s=>!$("attention").checked || sourceState(s)!=="fresh");
-  const table=element("table"), head=table.createTHead().insertRow(), body=table.createTBody();
   const labels=[tr("Source","来源"),tr("Scope","范围"),tr("State","状态"),tr("Sequence","序号"),tr("Received (UTC)","接收时间（UTC）")];
-  for (const label of labels) {
-    const th=element("th",label);
-    th.scope="col";
-    head.append(th);
-  }
+  const {table,body}=evidenceTable("source-heading",labels);
   for (const s of visible) {
     const row=body.insertRow();
     const name=element("span",s.source_id);
     name.append(element("small",s.format));
     [name,element("span",scopeName(s.scope)),badge(sourceState(s)),element("span",s.last_sequence),
-      element("span",s.last_received_at||"—")].forEach((value,i)=>{
-      const cell=row.insertCell();
-      cell.dataset.label=labels[i];
-      cell.append(value);
-    });
+      element("span",s.last_received_at||"—")].forEach((value,i)=>evidenceCell(row,labels[i],value));
   }
   $("source-list").replaceChildren(visible.length?table:element("p",sources.length?tr("All visible sources have recent receipts.","可见来源均有近期接收记录。"):tr("No visible sources.","当前没有可见来源。"),"muted"));
 }
@@ -574,12 +593,6 @@ const assetCheckLabels={
   classification_unresolved:["Confirm asset type","补充资产类型依据"],classification_conflict:["Resolve classification conflict","核对类型冲突"],
   ownership_unresolved:["Confirm accountable owner","核实责任归属"],version_unknown:["Confirm running version","补充运行版本"],lifecycle_unknown:["Confirm lifecycle","核实生命周期"]
 };
-
-function assetCell(row,label,content) {
-  const cell=row.insertCell();
-  cell.dataset.label=label;
-  cell.append(content);
-}
 
 function renderAssets(page,error,historyLength) {
   const summary=$("asset-summary"), notice=$("asset-notice"), coverage=$("asset-coverage"), list=$("asset-list");
@@ -618,14 +631,15 @@ function renderAssets(page,error,historyLength) {
   if (!reports) {
     list.append(element("p",page.index_ready&&!page.query_budget_exceeded?tr("No assets in the visible result. Check source coverage.","当前结果中未包含资产，请核对来源覆盖。"):tr("Wait for the index or adjust the time window.","请等待索引补齐或调整时间窗。"),"muted"));
   } else {
-    const table=element("table"), head=table.createTHead().insertRow(), body=table.createTBody();
     const labels=[tr("Asset and source","资产及来源"),tr("Type","分类"),tr("Owner and version","责任人与版本"),tr("Lifecycle","生命周期"),tr("Review needs","证据待核")];
-    for (const label of labels) { const th=element("th",label); th.scope="col"; head.append(th); }
+    const {table,body}=evidenceTable("asset-heading",labels);
     for (const asset of page.assets) {
       const row=body.insertRow(), identity=element("div");
       identity.append(element("strong",asset.native_id),element("p",asset.source_id,"muted"));
       const detail=element("details");
-      detail.append(element("summary",tr("Evidence references","证据引用")));
+      const disclosure=element("summary",tr("Evidence references","证据引用"));
+      disclosure.setAttribute("aria-label",disclosure.textContent+" · "+asset.native_id+" · "+asset.source_id);
+      detail.append(disclosure);
       for (const [label,value] of [[tr("Asset ID","资产 ID"),asset.asset_id],[tr("Observation","观测"),asset.observation_id],
         [tr("Source run","来源批次"),asset.source_run_id],[tr("Observed","观测时间"),asset.observed_at],[tr("Received","接收时间"),asset.received_at],
         [tr("Source revision","来源版本"),asset.revision],[tr("Classification reason","分类依据"),asset.reason]]) detail.append(element("p",label+" · "+value));
@@ -639,7 +653,7 @@ function renderAssets(page,error,historyLength) {
       const items=page.review_items.filter(item=>item.asset_id===asset.asset_id);
       for (const item of items) review.append(element("span",tr(...assetCheckLabels[item.code]),"pill warn asset-check"));
       if (!items.length) review.append(element("span",tr("No listed evidence gap on this row","本条未列出证据缺口"),"muted"));
-      [identity,type,version,element("span",lifecycle,"pill"),review].forEach((cell,i)=>assetCell(row,labels[i],cell));
+      [identity,type,version,element("span",lifecycle,"pill"),review].forEach((cell,i)=>evidenceCell(row,labels[i],cell));
     }
     list.append(table);
   }
@@ -668,14 +682,15 @@ function renderAssetRelations(page,error) {
     list.append(element("p",tr("No registered relation is visible in both authorized scopes.","双方获准范围内暂无可见的登记关系。"),"muted"));
     return;
   }
-  const table=element("table"), head=table.createTHead().insertRow(), body=table.createTBody();
   const labels=[tr("Relation","关系"),tr("From","起点"),tr("To","终点"),tr("Evidence","证据")];
-  for (const label of labels) { const th=element("th",label); th.scope="col"; head.append(th); }
-  const witness=asset=>{
+  const {table,body}=evidenceTable("relation-heading",labels);
+  const witness=(asset,relation,direction)=>{
     const item=element("div");
     item.append(element("strong",asset.native_id),element("p",asset.kind+" · "+asset.source_id,"muted"),element("p",scopeName(asset.scope),"muted"));
     const detail=element("details");
-    detail.append(element("summary",tr("Asset evidence","资产证据")),element("p",asset.asset_id),element("p",asset.observation_id),
+    const disclosure=element("summary",tr("Asset evidence","资产证据"));
+    disclosure.setAttribute("aria-label",disclosure.textContent+" · "+relation.relation_id+" · "+direction+" · "+asset.native_id+" · "+asset.source_id);
+    detail.append(disclosure,element("p",asset.asset_id),element("p",asset.observation_id),
       element("p",tr("Observed ","观测 ")+asset.observed_at),element("p",tr("Received ","接收 ")+asset.received_at));
     item.append(detail);
     return item;
@@ -685,12 +700,12 @@ function renderAssetRelations(page,error) {
     title.append(element("strong",tr(...relationKindLabels[relation.kind])),element("p",relation.relation_id+" · "+tr("Revision ","版本 ")+relation.revision,"muted"));
     let from=element("span","—"), to=element("span","—"), evidence=element("div");
     if (relation.state==="linked") {
-      from=witness(relation.from); to=witness(relation.to);
+      from=witness(relation.from,relation,labels[1]); to=witness(relation.to,relation,labels[2]);
       evidence.append(element("span",tr("Linked (reported)","已关联（来源报告）"),"pill"),element("p",relation.proof_ref,"muted"));
     } else {
       evidence.append(element("span",tr("Pending","待核"),"pill warn"),element("p",tr(...relationReasonLabels[relation.reason]),"muted"));
     }
-    [title,from,to,evidence].forEach((cell,i)=>assetCell(row,labels[i],cell));
+    [title,from,to,evidence].forEach((cell,i)=>evidenceCell(row,labels[i],cell));
   }
   list.append(table);
 }

@@ -106,3 +106,9 @@ CATCHCLAW_RUNTIME_BROWSER=1 CATCHCLAW_RUNTIME_CHROME="$chrome" \
 本机 Windows 走查覆盖中英文、320 和 1,366 像素宽度、键盘登录、十个来源从空库到达、两种账户、同一请求内容冲突、重复点击、回执、关联、HTTP 403、401 及断开重连。故意跳过第 2 批并以新批次标识送第 3 批，验证断流和旧结论清除。另模拟一次状态读取失败并恢复。这些检查仅针对合成演练。
 
 The local Windows exercise covers English and Simplified Chinese, 320 and 1,366 pixel widths, keyboard sign-in, ten arrivals into an empty receiver, two consumers, conflicting proposals, duplicate clicks, receipts, correlation, HTTP 403, HTTP 401 and reconnect. Sending a distinct third batch while skipping the second verifies a gap and clears the previous decision. One failed status read tests recovery. All checks use synthetic data.
+
+### 表格无障碍 / Accessible evidence tables
+
+窄屏下来源、资产和关系表格以逐行卡片展示，同时在浏览器无障碍树中保留表格、列标题与单元格结构。表格以对应的中英文标题命名，卡片视觉列名不会在单元格中重复朗读。证据折叠项的无障碍名称包含来源、资产及适用的关系和端点。使用 Tab、Enter 可从跳转链接进入主内容并打开证据折叠项。上方 Chromium 测试直接核对 320 和 1,366 像素宽度的无障碍树、两语言名称和键盘焦点。现场模式测试采用独立登记的本机合成来源。真实辅助技术与独立用户试用仍需单独验收。
+
+On narrow screens, the source, asset and relation tables display as row cards while retaining table, column header and cell roles in the browser accessibility tree. Localized headings identify the tables. The visual card headings are excluded from each cell's accessible content. Evidence disclosures identify the source, asset and applicable relation and endpoint. Tab and Enter exercise the skip link and evidence disclosure. The Chromium test above inspects the accessibility tree at 320 and 1,366 pixels, localized names and keyboard focus using synthetic data, including separately registered sources in field mode. Actual assistive technology and independent user trials require separate acceptance.
