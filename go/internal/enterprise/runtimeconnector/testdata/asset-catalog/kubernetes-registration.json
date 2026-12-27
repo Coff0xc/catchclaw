@@ -1,0 +1,22 @@
+{
+  "schema": "catchclaw.asset-catalog-registration/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "data_class": "synthetic",
+  "source": {"source_id": "k8s-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "owned-kubernetes"}, "authority_ref": "catalog-operator"},
+  "format": "kubernetes_deployment_list",
+  "target_ref": "cluster-demo",
+  "namespace": "demo-ai",
+  "list_resource_version": "882992",
+  "export_digest": "sha256:9a186a32ba957f44d53eea4020fe8eb708130abd8e48af66125a89c7cab3f6a7",
+  "source_revision": "catalog-r1",
+  "not_before": "2025-01-01T00:00:00Z",
+  "expires_at": "2031-01-01T00:00:00Z",
+  "revoked": false,
+  "window_start": "2025-01-05T00:00:00Z",
+  "window_end": "2025-01-05T00:05:00Z",
+  "bindings": [
+    {"uid": "405e9f01-52e9-45d6-8583-d6f0d9724158", "name": "orders-agent", "proof_ref": "inventory-record-1", "kind": "agent_deployment", "classification": "ai", "owner_ref": "orders-team", "version": "1.2.3+build.5"},
+    {"uid": "a334ba83-a84c-44cc-80d3-1aa94c6e4d78", "name": "utility", "proof_ref": "inventory-record-2"}
+  ]
+}

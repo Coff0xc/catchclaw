@@ -1,4 +1,4 @@
-// Command catchclaw-runtime-connector reads operator-approved local OTLP exports.
+// Command catchclaw-runtime-connector reads operator-approved local exports.
 // Offline conversion writes a new file; watch mode delivers to a local intake.
 package main
 
@@ -19,7 +19,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector"
 )
 
-const usage = "catchclaw-runtime-connector --policy FILE --registration FILE --input OTLP.json --output NEW.json\ncatchclaw-runtime-connector --watch WORKSPACE [--once]\nUse local paths relative to the current directory. Watch mode requires an operator-bound loopback intake."
+const usage = "catchclaw-runtime-connector --policy FILE --registration FILE --input OTLP.json --output NEW.json\ncatchclaw-runtime-connector --asset-catalog --policy FILE --registration FILE --input CATALOG.json --output NEW.json\ncatchclaw-runtime-connector --watch WORKSPACE [--once]\nUse local paths relative to the current directory. Watch mode requires an operator-bound loopback intake."
 
 var (
 	errOptions = errors.New("invalid_options (use --help)")
@@ -135,6 +135,14 @@ func run(root *os.Root, args []string, out io.Writer, clock func() time.Time) er
 	// Flag and filesystem diagnostics can echo supplied names or values.
 	flags.SetOutput(io.Discard)
 	var names [4]string
+	var assetCatalog bool
+	flags.BoolFunc("asset-catalog", "", func(value string) error {
+		if assetCatalog || value != "true" {
+			return errOptions
+		}
+		assetCatalog = true
+		return nil
+	})
 	for i, name := range []string{"policy", "registration", "input", "output"} {
 		flags.Func(name, "", func(value string) error {
 			if names[i] != "" || value == "" {
@@ -151,7 +159,11 @@ func run(root *os.Root, args []string, out io.Writer, clock func() time.Time) er
 		}
 		return errOptions
 	}
-	if flags.NArg() != 0 || flags.NFlag() != len(names) {
+	flagCount := len(names)
+	if assetCatalog {
+		flagCount++
+	}
+	if flags.NArg() != 0 || flags.NFlag() != flagCount {
 		return errOptions
 	}
 	for _, name := range names {
@@ -166,6 +178,9 @@ func run(root *os.Root, args []string, out io.Writer, clock func() time.Time) er
 	registration, err := read(root, names[1])
 	if err != nil {
 		return err
+	}
+	if assetCatalog {
+		return convertAssetCatalog(root, names, policy, registration, out, clock)
 	}
 	c, err := runtimeconnector.Open(policy, registration, clock())
 	if err != nil {

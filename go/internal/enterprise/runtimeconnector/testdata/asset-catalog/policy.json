@@ -1,0 +1,12 @@
+{
+  "schema": "catchclaw.import-policy/v1",
+  "tenant_id": "demo-eu",
+  "region": "eu-west-1",
+  "purpose": "runtime_evidence",
+  "data_class": "synthetic",
+  "output_dir": ".",
+  "sources": [
+    {"source_id": "k8s-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "owned-kubernetes"}, "authority_ref": "catalog-operator"},
+    {"source_id": "docker-inventory", "schema": "catchclaw.ai-asset-inventory-export/v1", "scope": {"environment": "test", "connector": "owned-docker"}, "authority_ref": "catalog-operator"}
+  ]
+}
