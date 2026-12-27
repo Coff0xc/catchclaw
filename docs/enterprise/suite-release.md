@@ -12,13 +12,9 @@ Candidates use a dedicated `suite-v<version>-rc.<number>` tag and a GitHub pre-r
 
 Builds that include the detection-quality command also run separate classification and evidence-review quality gates. Earlier candidate archives retain their original manifests and acceptance evidence.
 
-候选资产的证明使用候选工作流路径。For a candidate ZIP, verify its external checksum first, then verify provenance against the candidate workflow, for example:
+[已发布的 rc.1](https://github.com/Coff0xc/catchclaw/releases/tag/suite-v7.4.0-rc.1) 对应提交 `b540353e6e41eb26fc170ed2c725da03ad5cec32`，其六个目标各包含三个程序（工作台、运行时、接入）。当前源码套件包含下方列出的六个程序。新候选需要独立标签及制品验收；同一程序版本不代表不同候选的 ZIP 字节相同。
 
-```sh
-gh attestation verify catchclaw-suite-7.4.0-linux-amd64.zip --repo Coff0xc/catchclaw --signer-workflow Coff0xc/catchclaw/.github/workflows/suite-candidate.yml
-```
-
-正式发行使用下面独立的稳定版本工作流。Stable release assets use the separate version-tagged release workflow described below.
+The [published rc.1](https://github.com/Coff0xc/catchclaw/releases/tag/suite-v7.4.0-rc.1) binds commit `b540353e6e41eb26fc170ed2c725da03ad5cec32` and contains three programs per target (workbench, runtime and connector). The current source suite contains the six programs listed below. Each subsequent candidate needs its own tag and artifact acceptance, even when its program version is unchanged. See the [independent rc.1 record](https://github.com/Coff0xc/catchclaw/issues/332#issuecomment-8117547163).
 
 ## 下载、验证与安装 / Download, verify and install
 
@@ -35,30 +31,111 @@ The version-tagged release workflow builds six ZIP archives using the version de
 | macOS Intel | `catchclaw-suite-<version>-darwin-amd64.zip` |
 | macOS Apple Silicon | `catchclaw-suite-<version>-darwin-arm64.zip` |
 
-检查下载文件的 SHA-256 是否与该 Release 的 `SHA256SUMS.txt` 中同名行一致。外部清单覆盖完整 ZIP，包内 `SHA256SUMS` 覆盖所有其他包内文件。`manifest.json` 记录发行版本、目标平台、Go 工具链、包内各程序的相对路径、大小与 SHA-256。Release 同时提供项目 SPDX SBOM 与 GitHub Actions 构建证明。后者可约束到本仓库的发布工作流。以下命令中的文件名需换成实际下载的文件。
+从同一 Release 下载所选 ZIP、`SHA256SUMS.txt` 和 SPDX SBOM。参照该标签的独立验收记录，取得预期 Git 提交，并使用支持来源约束的 [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)。下面以已发布的 rc.1 为例。先对三个文件分别验签，确认仓库、工作流、标签及源提交，再核对签名清单的同名行。任一检查失败时停止安装。验证其他候选应使用其实际标签和源提交；验证稳定版时工作流改为 `release.yml`，标签改为实际 `v<version>`，SBOM 名为 `catchclaw.spdx.json`。
 
-Compare the ZIP digest with its corresponding line in the same release's `SHA256SUMS.txt`. The internal `SHA256SUMS` covers every other packaged member. The internal `manifest.json` identifies the version, platform, toolchain, binary paths, sizes and SHA-256 fingerprints. The release includes the project SPDX SBOM and GitHub build provenance. Use the actual downloaded asset name in these examples.
+Download the selected ZIP, `SHA256SUMS.txt` and SPDX SBOM from the same release. Obtain its expected Git commit from the corresponding release acceptance record. Use a recent [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) supporting source-ref and source-digest checks. The examples verify the published rc.1. Check all three attestations against the repository, workflow, tag and expected source commit, then compare the selected files to the signed checksum list. Stop installation on any failure. For another candidate, replace the tag and commit. For a stable release use `release.yml`, the actual `v<version>` tag, and `catchclaw.spdx.json` as the SBOM filename.
 
-Windows PowerShell:
+Windows PowerShell (run in the download directory):
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\catchclaw-suite-7.4.0-windows-amd64.zip
-gh attestation verify .\catchclaw-suite-7.4.0-windows-amd64.zip --repo Coff0xc/catchclaw --signer-workflow Coff0xc/catchclaw/.github/workflows/release.yml
+$repository = 'Coff0xc/catchclaw'
+$tag = 'suite-v7.4.0-rc.1'
+$sourceCommit = 'b540353e6e41eb26fc170ed2c725da03ad5cec32'
+$workflow = "$repository/.github/workflows/suite-candidate.yml"
+$archive = 'catchclaw-suite-7.4.0-windows-amd64.zip'
+$sbom = 'catchclaw-suite.spdx.json'
+
+gh attestation trusted-root > trusted_root.jsonl
+if ($LASTEXITCODE -ne 0) { throw 'Trusted root retrieval failed' }
+foreach ($artifact in @('SHA256SUMS.txt', $archive, $sbom)) {
+    gh attestation verify $artifact --repo $repository --signer-workflow $workflow --source-ref "refs/tags/$tag" --source-digest $sourceCommit --custom-trusted-root trusted_root.jsonl --format json > "$artifact.verification.json"
+    if ($LASTEXITCODE -ne 0) { throw "Provenance verification failed: $artifact" }
+}
+foreach ($artifact in @($archive, $sbom)) {
+    $rows = @(Get-Content -LiteralPath SHA256SUMS.txt | Where-Object { ($_ -split '  ', 2)[1] -ceq $artifact })
+    if ($rows.Count -ne 1) { throw "Expected one checksum for $artifact" }
+    $expected = ($rows[0] -split '  ', 2)[0]
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifact -ErrorAction Stop).Hash
+    if ($actual -ne $expected) { throw "Checksum mismatch: $artifact" }
+}
 ```
 
-Linux:
+Linux / macOS (change `archive` to the downloaded target):
 
 ```sh
-sha256sum catchclaw-suite-7.4.0-linux-amd64.zip
-gh attestation verify catchclaw-suite-7.4.0-linux-amd64.zip --repo Coff0xc/catchclaw --signer-workflow Coff0xc/catchclaw/.github/workflows/release.yml
+set -e
+repository=Coff0xc/catchclaw
+tag=suite-v7.4.0-rc.1
+source_commit=b540353e6e41eb26fc170ed2c725da03ad5cec32
+workflow="$repository/.github/workflows/suite-candidate.yml"
+archive=catchclaw-suite-7.4.0-linux-amd64.zip
+sbom=catchclaw-suite.spdx.json
+
+gh attestation trusted-root > trusted_root.jsonl
+for artifact in SHA256SUMS.txt "$archive" "$sbom"; do
+    gh attestation verify "$artifact" --repo "$repository" --signer-workflow "$workflow" --source-ref "refs/tags/$tag" --source-digest "$source_commit" --custom-trusted-root trusted_root.jsonl --format json > "$artifact.verification.json"
+done
+for artifact in "$archive" "$sbom"; do
+    expected=$(awk -v name="$artifact" '$2 == name { print $1; n++ } END { if (n != 1) exit 1 }' SHA256SUMS.txt)
+    if command -v sha256sum >/dev/null; then
+        actual=$(sha256sum "$artifact" | awk '{print $1}')
+    else
+        actual=$(shasum -a 256 "$artifact" | awk '{print $1}')
+    fi
+    test "$actual" = "$expected"
+done
 ```
 
-macOS:
+离线复核前，在联网的受信机器获取三个制品各自的证明包与新鲜信任根，将它们与下载材料一同经批准转移。按 [GitHub 离线验证指南](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline) 使用 `--bundle` 和 `--custom-trusted-root`，同时保留上述工作流、标签、源提交约束及预期库 ID。`*.verification.json` 记录各制品的可复查验证结果。
+
+For isolated offline review, retrieve the attestation bundles and fresh trusted roots for the three artifacts on a trusted online machine. Transfer them with the release files through the approved channel. Follow the [GitHub offline verification procedure](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/verify-attestations-offline), retaining the workflow, tag, source commit and expected repository identity checks with `--bundle` and `--custom-trusted-root`. Keep the `*.verification.json` results for audit.
+
+通过外部检查后解压到新目录，逐项核对内层 `SHA256SUMS`；查看 `manifest.json` 的版本、架构、工具链、程序名、大小及 SHA-256 与该发行契约是否匹配。After the external checks, extract to a new directory, check every inner `SHA256SUMS` entry, and compare the manifest version, target, toolchain, program paths, sizes and digests with the chosen release's acceptance record.
+
+Windows PowerShell (continue with the verified `$archive`):
+
+```powershell
+New-Item -ItemType Directory -Path verified-suite -ErrorAction Stop | Out-Null
+Expand-Archive -LiteralPath $archive -DestinationPath verified-suite -ErrorAction Stop
+Push-Location (Join-Path verified-suite ([System.IO.Path]::GetFileNameWithoutExtension($archive))) -ErrorAction Stop
+try {
+    foreach ($row in (Get-Content -LiteralPath SHA256SUMS -ErrorAction Stop)) {
+        $expected, $relativePath = $row -split '  ', 2
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $relativePath -ErrorAction Stop).Hash -ne $expected) {
+            throw "Package checksum mismatch: $relativePath"
+        }
+    }
+    $manifest = Get-Content -Raw -LiteralPath manifest.json -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($manifest.schema -cne 'catchclaw.suite-release/v1' -or @($manifest.binaries).Count -eq 0 -or
+        "catchclaw-suite-$($manifest.version)-$($manifest.target).zip" -cne $archive) { throw 'Manifest identity mismatch' }
+    foreach ($binary in $manifest.binaries) {
+        $file = Get-Item -LiteralPath $binary.path -ErrorAction Stop
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $binary.path -ErrorAction Stop).Hash
+        if ($actual -ne $binary.sha256 -or $file.Length -ne $binary.bytes) { throw "Manifest mismatch: $($binary.path)" }
+    }
+    $manifest | ConvertTo-Json -Depth 4
+} finally { Pop-Location }
+```
+
+Linux / macOS (continue with the verified `$archive`):
 
 ```sh
-shasum -a 256 catchclaw-suite-7.4.0-darwin-arm64.zip
-gh attestation verify catchclaw-suite-7.4.0-darwin-arm64.zip --repo Coff0xc/catchclaw --signer-workflow Coff0xc/catchclaw/.github/workflows/release.yml
+mkdir verified-suite
+unzip -q "$archive" -d verified-suite
+cd "verified-suite/${archive%.zip}"
+if command -v sha256sum >/dev/null; then
+    sha256sum -c SHA256SUMS
+else
+    shasum -a 256 -c SHA256SUMS
+fi
+cat manifest.json
 ```
+
+rc.1 Windows x64 独立复查：外部 ZIP 与 SBOM 的 SHA-256 分别为 `fa09740cde2d4883b5789a5b3e0a8d6ae0f6c7c746eb1bcefaac63371c387767` 和 `5727194a2723fde8f61caaf98742c074b107d2164ae2d1811e4d8dd289c39205`。清单、ZIP、SBOM 的证明各成功验证一次；31 条包内校验、三个程序的清单大小及摘要均匹配，SBOM 为 SPDX-2.3（115 个 package）。这次验收对应历史 rc.1，而后续六程序候选需要其独立制品结果。
+
+Independent rc.1 Windows x64 recheck matched the ZIP and SBOM digests above, verified one attestation for each of the checksum list, ZIP and SBOM against the exact tag and revision, matched all 31 internal checksums and all three binary manifest sizes and digests, and read an SPDX-2.3 SBOM with 115 packages. The POSIX commands also passed in Git Bash against the historical Linux x64 ZIP (`e0249abdc9a39f5ee9f30405f10ece6976b0a749a242d8865acf69f7a402d503`), including 31 internal checksums and separate checks of its three manifest sizes and digests. These were file-verification checks; Linux native execution has the [candidate workflow evidence](https://github.com/Coff0xc/catchclaw/actions/runs/52091101733). Verification rejected a mismatching expected source revision. A later six-program candidate needs its own artifact verification.
+
+同一份 POSIX 验证说明在 Git Bash 下核验历史 Linux x64 ZIP 的证明和文件（摘要见上），31 条内部校验及三个程序的清单大小/摘要均匹配。Linux 原生执行见[候选流水线记录](https://github.com/Coff0xc/catchclaw/actions/runs/52091101733)。错误的预期源提交被验证器拒绝。
 
 使用可信的解压工具并保留程序权限。发布证明用于制品来源验证。组织的桌面签名、公证、软件白名单和无人值守注册仍按其分发要求另行办理。
 
@@ -180,5 +257,9 @@ go -C go run -mod=readonly ./cmd/package-workbench suite --target all --out ../d
 当前源码构建逐项检查六个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、原生目录持续接入到实际运行时资产页（重启核对）、两种质量核对与供应链补丁与外部姿态 JSON/HTML 报告（内置与显式文件输入语义一致，并验证门禁失败退出和撤权拒收）。六目标交叉编译与本机运行是不同验收层级。
 
 The current packager checks actual dependency closures, binary entry points, target settings and license files for all six programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, continuous native asset catalog delivery and runtime restart, both quality modes, and supply patch and ingress posture JSON/HTML review including explicit fixtures, nonzero gate exits and revoked registration rejection. Cross-platform compilation and native execution have separate acceptance evidence.
+
+源码基线 `d675fd15267146b2c04a60b82576f206c43c785d` 的本机 Windows x64 双构建与原生 smoke 已通过。Go 1.27.3 下构建的 ZIP SHA-256 为 `055aea287469bb7fba668567a360f4e8672cf3649eacfb837d8396c4540914bc`，解压复核 55 项文件摘要以及六个程序的清单大小和摘要均匹配。该记录对应本机源码制品。
+
+At source commit `d675fd15267146b2c04a60b82576f206c43c785d`, the Windows x64 repeat build and native smoke passed. Using Go 1.27.3, the local ZIP has SHA-256 `055aea287469bb7fba668567a360f4e8672cf3649eacfb837d8396c4540914bc`. Re-extraction matched 55 internal file checksums and all six manifest binary sizes and digests. This records the local source artifact; release provenance and other native platforms remain separate acceptance gates.
 
 The release workflow builds all six targets twice and executes the Linux amd64 archive on its runner. Pull-request packaging CI executes the native suite on Linux, Windows and macOS runners with `CATCHCLAW_SUITE_INTEGRATION=1`. Existing CLI and short-lived [workbench archives](workbench-packages.md) retain their established formats. No version tag or Release is implied by a pull-request build.

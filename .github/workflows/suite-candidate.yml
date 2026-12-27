@@ -148,13 +148,13 @@ jobs:
           make_latest: false
           fail_on_unmatched_files: true
           body: |
-            Installable defensive suite candidate for independent evaluation. Contains the local case workbench, governed evidence runtime and continuous authorized export connector.
+            Installable defensive suite candidate for independent evaluation. Contains the local case workbench, governed evidence runtime, continuous authorized export connector, synthetic quality evaluator, supply patch review and ingress posture review.
 
-            Six native platforms are built twice and exercised on their matching CI runners. Each archive contains its version manifest, SHA-256 checksums, licenses and synthetic examples. Verify the external SHA256SUMS.txt file and the candidate workflow's build attestation before extraction.
+            Six native platforms are built twice and exercised on their matching CI runners. Each archive contains its version manifest, SHA-256 checksums, licenses and synthetic examples. Verify attestations for SHA256SUMS.txt, the selected ZIP and the SPDX SBOM against the candidate workflow, tag and source commit ${{ github.sha }} before extraction.
 
             [Installation and upgrade guide](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/suite-release.md) · [Field workspace](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/field-workspace.md) · [Acceptance criteria](https://github.com/Coff0xc/catchclaw/blob/${{ github.sha }}/docs/enterprise/production-readiness.md)
 
-            Candidate scope is the three defensive suite programs. Customer field verification, cold million-event capacity, additional platform integrations and multi-host operation remain individually tracked in #28, #43 and #80.
+            Candidate scope is the six local defensive suite programs listed in the version manifest. Customer field verification, cold million-event capacity, additional platform integrations and multi-host operation remain individually tracked in #28, #43 and #80.
           files: |
             dist/catchclaw-suite-*.zip
             dist/catchclaw-suite.spdx.json
