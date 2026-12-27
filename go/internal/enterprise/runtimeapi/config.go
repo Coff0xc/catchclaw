@@ -43,18 +43,19 @@ const (
 // Config comes from an operator-controlled file. It is never supplied by an
 // event producer or a proposed action. Revision guards every file change.
 type Config struct {
-	Schema                        string                     `json:"schema"`
-	Revision                      uint64                     `json:"revision"`
-	Feed                          livefeed.Config            `json:"feed"`
-	Consumers                     []ConsumerGrant            `json:"consumers"`
-	Mappings                      []crossplatform.MappingSet `json:"mappings"`
-	MaxSourceAgeSeconds           int                        `json:"max_source_age_seconds"`
-	SnapshotLimit                 int                        `json:"snapshot_limit"`
-	MaxAuditEntries               uint64                     `json:"max_audit_entries"`
-	EnableFieldWorkspace          bool                       `json:"enable_field_workspace,omitempty"`
-	BackgroundPreflightIntervalMS int                        `json:"background_preflight_interval_ms,omitempty"`
-	BackgroundPreflightBatchLimit int                        `json:"background_preflight_batch_limit,omitempty"`
-	BackgroundAssetIntervalMS     int                        `json:"background_asset_interval_ms,omitempty"`
+	Schema                          string                     `json:"schema"`
+	Revision                        uint64                     `json:"revision"`
+	Feed                            livefeed.Config            `json:"feed"`
+	Consumers                       []ConsumerGrant            `json:"consumers"`
+	Mappings                        []crossplatform.MappingSet `json:"mappings"`
+	MaxSourceAgeSeconds             int                        `json:"max_source_age_seconds"`
+	SnapshotLimit                   int                        `json:"snapshot_limit"`
+	MaxAuditEntries                 uint64                     `json:"max_audit_entries"`
+	EnableFieldWorkspace            bool                       `json:"enable_field_workspace,omitempty"`
+	BackgroundPreflightIntervalMS   int                        `json:"background_preflight_interval_ms,omitempty"`
+	BackgroundPreflightBatchLimit   int                        `json:"background_preflight_batch_limit,omitempty"`
+	BackgroundAssetIntervalMS       int                        `json:"background_asset_interval_ms,omitempty"`
+	BackgroundCorrelationIntervalMS int                        `json:"background_correlation_interval_ms,omitempty"`
 }
 
 type ConsumerGrant struct {
@@ -187,6 +188,10 @@ func (c Config) Validate() error {
 	}
 	if c.BackgroundAssetIntervalMS != 0 && (c.BackgroundAssetIntervalMS < 100 || c.BackgroundAssetIntervalMS > 600000) {
 		return errors.New("invalid background asset interval")
+	}
+	if c.BackgroundCorrelationIntervalMS != 0 && (c.BackgroundCorrelationIntervalMS < 100 ||
+		c.BackgroundCorrelationIntervalMS > 600000 || c.SnapshotLimit != 0) {
+		return errors.New("invalid background correlation interval or snapshot mode")
 	}
 	scopes := make(map[ingest.Scope]bool, len(policy.Sources))
 	for _, source := range policy.Sources {

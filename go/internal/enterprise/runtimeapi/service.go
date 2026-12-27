@@ -47,23 +47,25 @@ const (
 // Service hosts a local HTTP boundary. The configuration and its two
 // independent transaction stores are owned by the local operator.
 type Service struct {
-	mu                sync.Mutex
-	configPath        string
-	config            Config
-	digest            string
-	control           *controlStore
-	feed              *livefeed.Store
-	closed            bool
-	needsRecovery     bool
-	workerCancel      context.CancelFunc
-	workerDone        chan struct{}
-	workerWake        chan struct{}
-	workerNext        int
-	workerStatus      map[ingest.Scope]workerResult
-	assetWorkerNext   int
-	assetWorkerStatus map[ingest.Scope]workerResult
-	closeOnce         sync.Once
-	closeErr          error
+	mu                      sync.Mutex
+	configPath              string
+	config                  Config
+	digest                  string
+	control                 *controlStore
+	feed                    *livefeed.Store
+	closed                  bool
+	needsRecovery           bool
+	workerCancel            context.CancelFunc
+	workerDone              chan struct{}
+	workerWake              chan struct{}
+	workerNext              int
+	workerStatus            map[ingest.Scope]workerResult
+	assetWorkerNext         int
+	assetWorkerStatus       map[ingest.Scope]workerResult
+	correlationWorkerNext   int
+	correlationWorkerStatus map[string]workerResult
+	closeOnce               sync.Once
+	closeErr                error
 }
 
 func regularIfPresent(path string) error {

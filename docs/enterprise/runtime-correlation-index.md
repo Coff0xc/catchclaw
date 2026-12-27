@@ -70,6 +70,11 @@ the same two cutoffs. A history-budget hold calls for narrower evidence
 cutoffs. The full raw scope snapshot reported by the source status page can
 remain incomplete while a specific indexed correlation is complete.
 
+Enable `background_correlation_interval_ms` in the runtime or field workspace
+configuration to advance registered mapping checkpoints without browser
+reviews. The interval is independently scheduled and supports pause, restore
+and authorized metadata-only progress. See [runtime operations](runtime-operations.md).
+
 ## Verification
 
 From the repository's `go` directory:
