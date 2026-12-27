@@ -41,6 +41,7 @@ var localAdapters = []adapter{
 	{SupplyInventorySchema, supplyInventoryRecords},
 	{SupplyRuntimeSchema, supplyRuntimeRecords},
 	{SupplyAdvisorySchema, supplyAdvisoryRecords},
+	{SupplyAdvisoryV2Schema, supplyAdvisoryV2Records},
 	{SupplyBusinessSchema, supplyBusinessRecords},
 }
 
