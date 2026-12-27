@@ -74,3 +74,31 @@ go -C go vet -mod=readonly ./internal/enterprise/detectionquality ./cmd/catchcla
 ```
 
 回归测试包含原始报告的确定性复跑、独立标签更改不影响预测、明确标签被错误挂起时计漏检、未知类型被输出为确定类别时硬失败、缺失或未标注的预测、来源比例/授权预期、元数据不符、非法语料、非法参数及门禁失败退出。The tests exercise deterministic replay, labels independent of predictions, false negatives due to abstention, unsafe classification of unknown evidence, missing or extra labels, authorization and source coverage, metadata contradictions, malformed input and the CLI failure path.
+
+## 资产证据缺口规则验收 / Evidence review quality
+
+运行时资产工作台的补证项使用共享的 `assetreview.Evaluate`，质量程序调用同一实现。运行以下命令验证独立的证据语料和标签。本轮只验证当前来源证据状态，所有输出为 `needs_evidence` 或 `review_required`。
+
+The asset workspace and the quality command both call the shared `assetreview.Evaluate` rules. Use the following commands to run the independent review benchmark. All review items are evidence-status work items, with state `needs_evidence` or `review_required`.
+
+```sh
+go -C go run -mod=readonly ./cmd/catchclaw-quality --review
+go -C go run -mod=readonly ./cmd/catchclaw-quality --review --corpus internal/enterprise/detectionquality/testdata/review-corpus.json --labels internal/enterprise/detectionquality/testdata/review-labels.json
+```
+
+| 规则 / Rule | TP | TN | FP | FN |
+| --- | ---: | ---: | ---: | ---: |
+| `classification_unresolved`（类型未知 / Unknown classification） | 1 | 18 | 0 | 0 |
+| `classification_conflict`（类型矛盾 / Conflicting classification） | 1 | 18 | 0 | 0 |
+| `ownership_unresolved`（未确认所有者 / Unconfirmed ownership） | 14 | 5 | 0 | 0 |
+| `version_unknown`（明确 AI 或支撑组件缺少版本 / Missing AI or supporting component version） | 5 | 14 | 0 | 0 |
+| `lifecycle_unknown`（未知生命周期 / Unknown lifecycle） | 7 | 12 | 0 | 0 |
+| Micro 合计 / Total | 28 | 67 | 0 | 0 |
+
+19 条合成观测中每项规则均有正反标签。已退役组件跳过本轮检查，旧来源未提供生命周期时保持未知，只有有效确认的所有者满足归属要求。两个注册来源收到完整材料、一个缺源，覆盖为 2/3，未登记来源和跨租户提交均拒绝。对于同一资产的三次连续观测，第一次缺版本、第二次提供版本、第三次再次缺失。中间规则项消失，复发沿用同一 finding ID，三次观测时间及证据引用各不相同。门禁硬性检查修复/复发、证据引用、遗漏的未知/矛盾补证项、授权和缺失资源。
+
+Nineteen labeled synthetic observations include a positive and negative for every review rule. Retired assets are skipped for current review, older directories retain an unknown lifecycle, and only explicitly active confirmed ownership satisfies the owner check. Two of three registered sources delivered evidence; unregistered and wrong-tenant submissions were rejected. Across three consecutive observations of one asset, a missing-version item disappears when version evidence arrives and returns with its original finding ID on recurrence, with distinct ordered observation evidence. Repair/recurrence, lineage, missing unknown/conflicting review items, authorization and missing or unlabeled assets remain hard gates.
+
+机器报告额外绑定补证规则及所依赖的资产分类规则的实际摘要，按 Code 计算二元矩阵。Code 存在但状态错误有独立硬失败，未知/矛盾应补证却缺少对应项时即使降低数值阈值也失败。默认参数与原分类入口相同。正反样例数量远不足每项 100+100 的独立留出目标，机器报告保持限定支持。复发三条共享同一资产身份且具有逻辑关联，不是三份独立现场样本。
+
+The report binds the actual review-rule digest and its upstream classification-rule digest. The binary matrices measure rule-code presence, and a wrong state is a separate hard failure. Omitting the expected unknown/conflict item cannot be waived with lower numeric thresholds. The existing candidate threshold flags apply. The sample remains well below the 100+100 independent holdout floor for each rule and cannot substantiate a public or field quality claim. The three recurrence observations share an asset and are correlated.

@@ -31,6 +31,15 @@ jobs:
             --cap-drop ALL --security-opt no-new-privileges \
             catchclaw-suite:ci --exercise-demo /tmp/exercise > "$RUNNER_TEMP/suite-exercise.json"
           jq -e '.allowed.result.decision == "allow" and .denied.result.decision == "deny" and .redelivery_after_restart.code == "replayed"' "$RUNNER_TEMP/suite-exercise.json"
+      - name: Exercise the two packaged synthetic quality gates
+        run: |
+          set -euo pipefail
+          options=(--rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges
+            --entrypoint /opt/catchclaw/catchclaw-quality)
+          docker run "${options[@]}" catchclaw-suite:ci > "$RUNNER_TEMP/quality-classification.json"
+          docker run "${options[@]}" catchclaw-suite:ci --review > "$RUNNER_TEMP/quality-review.json"
+          jq -e '.schema == "catchclaw.asset-quality-report/v1" and .passed and .micro_total.tp == 20 and (.support_claim.public_claim_eligible == false)' "$RUNNER_TEMP/quality-classification.json"
+          jq -e '.schema == "catchclaw.asset-evidence-review-quality/v1" and .passed and .micro_total.tp == 28 and .repair_recurrence[0].stable_finding_id and .repair_recurrence[0].repaired_item_absent and .repair_recurrence[0].distinct_observation_evidence and (.support_claim.public_claim_eligible == false)' "$RUNNER_TEMP/quality-review.json"
       - name: Restart persistent local service and verify readiness and workbench
         run: |
           set -euo pipefail

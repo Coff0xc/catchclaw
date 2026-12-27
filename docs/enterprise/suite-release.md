@@ -8,6 +8,10 @@
 
 Candidates use a dedicated `suite-v<version>-rc.<number>` tag and a GitHub pre-release. A candidate contains the six defensive suite ZIPs, the SPDX SBOM and external checksums. Five successful master acceptance workflows are required for the tagged commit. Candidate jobs build twice and exercise the actual suite on all six native runner targets, with synthetic runtime, field provisioning and OTLP export smoke checks. The publication job re-verifies the internal checksums and SBOM and provides build attestations.
 
+后续包含检测质量入口的源码构建还会执行分类及补证规则两组独立合成验收。旧候选包仍以其内部 `manifest.json` 和发布时的验收记录为准。
+
+Builds that include the detection-quality command also run separate classification and evidence-review quality gates. Earlier candidate archives retain their original manifests and acceptance evidence.
+
 候选资产的证明使用候选工作流路径。For a candidate ZIP, verify its external checksum first, then verify provenance against the candidate workflow, for example:
 
 ```sh
@@ -31,7 +35,7 @@ The version-tagged release workflow builds six ZIP archives using the version de
 | macOS Intel | `catchclaw-suite-<version>-darwin-amd64.zip` |
 | macOS Apple Silicon | `catchclaw-suite-<version>-darwin-arm64.zip` |
 
-检查下载文件的 SHA-256 是否与该 Release 的 `SHA256SUMS.txt` 中同名行一致。外部清单覆盖完整 ZIP，包内 `SHA256SUMS` 覆盖所有其他包内文件。`manifest.json` 记录发行版本、目标平台、Go 工具链、三个程序的相对路径、大小与 SHA-256。Release 同时提供项目 SPDX SBOM 与 GitHub Actions 构建证明。后者可约束到本仓库的发布工作流。以下命令中的文件名需换成实际下载的文件。
+检查下载文件的 SHA-256 是否与该 Release 的 `SHA256SUMS.txt` 中同名行一致。外部清单覆盖完整 ZIP，包内 `SHA256SUMS` 覆盖所有其他包内文件。`manifest.json` 记录发行版本、目标平台、Go 工具链、包内各程序的相对路径、大小与 SHA-256。Release 同时提供项目 SPDX SBOM 与 GitHub Actions 构建证明。后者可约束到本仓库的发布工作流。以下命令中的文件名需换成实际下载的文件。
 
 Compare the ZIP digest with its corresponding line in the same release's `SHA256SUMS.txt`. The internal `SHA256SUMS` covers every other packaged member. The internal `manifest.json` identifies the version, platform, toolchain, binary paths, sizes and SHA-256 fingerprints. The release includes the project SPDX SBOM and GitHub build provenance. Use the actual downloaded asset name in these examples.
 
@@ -67,6 +71,7 @@ Use a trusted extractor that preserves executable permissions. GitHub artifact a
 | `catchclaw-workbench` | 浏览器案件管理、报告核对和修复复核 / Local case workbench, report validation and repair review |
 | `catchclaw-runtime` | 持久证据接收、执行前核对和跨平台关联 / Governed runtime intake, preflight and correlation |
 | `catchclaw-runtime-connector` | 本机已登记 OTLP 工具调用导出的转换 / Conversion of registered local OTLP tool-call exports |
+| `catchclaw-quality` | 独立本机合成检测质量和资产补证规则基准 / Local synthetic classification and evidence-review quality evaluation |
 
 Windows 程序名以 `.exe` 结尾；macOS/Linux 下在当前目录运行程序需要 `./`。启动器 `Start-CatchClaw.cmd`、`Start-CatchClaw.command` 或 `Start-CatchClaw.sh` 直接启动本机案件工作台。通过其界面的合成演练独立试用，无需客户材料。终端中可核对随包附带的真实格式合成报告。
 
@@ -93,6 +98,15 @@ Start both runtime demonstrations in new directories. The first runtime command 
 合法的合成输出为两次工具调用、一个重复项和一个跳过项，采样范围未知。样例登记在 2031-01-01 UTC 到期。重试需要新输出文件名。登记、输入和输出必须在获准工作目录内。
 
 Expected synthetic counts are two calls, one duplicate, one skipped span and unknown sampling. The sample registration expires on 2031-01-01 UTC. Use a new output file on subsequent runs. Keep the policy, registration, input and new output under the approved working directory.
+
+在包含质量入口的发行包中，以下两个独立演练使用内置合成语料，输出机器可读 JSON 和验收退出状态。可编辑的证据及独立标签也位于 `examples/quality`。实际结论的样本数和支持范围参见 [检测质量及独立标注契约](detection-quality.md)。
+
+In suites that include the quality command, both exercises use embedded synthetic materials and return a machine-readable JSON report, with nonzero exit on a failed candidate gate. Editable corpus and label files are in `examples/quality`. See the [quality benchmark](detection-quality.md) for sample size and support limits.
+
+```sh
+./catchclaw-quality
+./catchclaw-quality --review
+```
 
 ## 获准现场部署 / Authorized field deployment
 
@@ -127,8 +141,8 @@ go -C go vet -mod=readonly ./cmd/package-workbench
 go -C go run -mod=readonly ./cmd/package-workbench suite --target all --out ../dist/suite --check-repeat --smoke
 ```
 
-每个目标检查三个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送，并核对 OTLP 转换结果。六目标交叉编译与本机运行是不同验收层级。
+当前源码构建逐项检查四个 Go 程序的实际依赖闭包、入口、构建目标和许可材料。构建固定 CPU 基线、禁用 CGO 和 VCS 时间戳，并重新读取归档校对全部字节、文件权限与时间。两次构建在不同临时目录进行。复现依赖相同源码、工具链和依赖字节。Native smoke 从已验证 ZIP 回读各程序，执行工作台的检查和本机 HTTP、运行时合成判定和重启重送、OTLP 转换、两种质量核对（内置与显式文件输入结果一致，并验证门禁失败退出）。六目标交叉编译与本机运行是不同验收层级。
 
-The packager checks actual dependency closures, binary entry points, target settings and license files for the three programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, and packaged OTLP conversion. Cross-platform compilation and native execution have separate acceptance evidence.
+The current packager checks actual dependency closures, binary entry points, target settings and license files for all four programs. It fixes CPU baselines, disables CGO and VCS stamping, and validates bytes, modes and timestamps from the completed archive. Repeat builds use separate temporary directories. Reproducibility assumes identical source, dependency and toolchain bytes. Native smoke checks the workbench report input and loopback HTTP, runtime synthetic decisions and post-restart replay, OTLP conversion, and both quality modes including explicit fixtures and nonzero failure exits. Cross-platform compilation and native execution have separate acceptance evidence.
 
 The release workflow builds all six targets twice and executes the Linux amd64 archive on its runner. Pull-request packaging CI executes the native suite on Linux, Windows and macOS runners with `CATCHCLAW_SUITE_INTEGRATION=1`. Existing CLI and short-lived [workbench archives](workbench-packages.md) retain their established formats. No version tag or Release is implied by a pull-request build.

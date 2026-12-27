@@ -13,7 +13,7 @@ func (t target) suiteGuide() []byte {
 		}
 		return prefix + t.suiteExecutable(command)
 	}
-	workbench, runtime, connector := local(program), local(runtimeProgram), local(connectorProgram)
+	workbench, runtime, connector, quality := local(program), local(runtimeProgram), local(connectorProgram), local(qualityProgram)
 	text := fmt.Sprintf(`CatchClaw Defensive Suite | %s
 
 Extract the entire archive to a trusted version-specific directory. Open
@@ -35,6 +35,13 @@ Treat the entire demo directory as private.
 
 Convert the packaged synthetic OTLP export offline:
     %s --policy examples/otlp/policy.json --registration examples/otlp/registration.json --input examples/otlp/traces.otlp.json --output tool-call-export.json
+
+Run the two local, independently labeled synthetic quality exercises:
+    %s
+    %s --review
+The command prints a JSON candidate report and returns nonzero on failure.
+Separate benchmark evidence and labels are in examples/quality.
+These exercises provide bounded synthetic acceptance evidence.
 
 For an operator-authorized field workspace, obtain the approved registration
 JSON and choose a new dedicated data directory outside this installation:
@@ -63,6 +70,11 @@ CatchClaw 防御套件 | %s
     %s --exercise-demo runtime-exercise
 交互式演练使用 --init-demo，按照英文命令启动服务，
 在浏览器打开 http://127.0.0.1:8080/runtime/ 并使用本地合成凭证。
+独立的本地合成检测质量与资产补证规则验收：
+    %s
+    %s --review
+程序输出 JSON 验收报告，未通过则返回非零退出码。独立样例位于 examples/quality；
+本轮验收范围为合成标签。
 获得明确授权的现场登记文件后，使用 --init-field DIR --registration FILE
 创建现场工作区；不要使用合成凭证连接现场。
 保留终端才能维持服务运行，按 Ctrl+C 停止服务。把正式配置、凭证、
@@ -73,8 +85,8 @@ manifest.json记录各二进制指纹。依赖许可见 licenses/。
 
 Release and operations guide / 发行与操作说明：
 https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
-`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector,
-		runtime, runtime, t.label(), t.launcher(), runtime)
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, quality, quality,
+		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality)
 	if t.system == "windows" {
 		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")
 	}

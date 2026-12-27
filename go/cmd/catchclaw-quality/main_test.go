@@ -63,3 +63,33 @@ func TestCLIInvalidInputAndHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIReviewMode(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"--review"}, &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var report detectionquality.ReviewReport
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil || !report.Passed || report.Total.TP != 28 {
+		t.Fatal("review report failed", err)
+	}
+	embedded := bytes.Clone(out.Bytes())
+	corpus, labels := detectionquality.BuiltInReviewCorpus()
+	root := t.TempDir()
+	corpusPath, labelsPath := filepath.Join(root, "review-corpus.json"), filepath.Join(root, "review-labels.json")
+	for path, content := range map[string][]byte{corpusPath: corpus, labelsPath: labels} {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if err := run([]string{"--review", "--corpus", corpusPath, "--labels", labelsPath}, &out, io.Discard); err != nil ||
+		!bytes.Equal(embedded, out.Bytes()) {
+		t.Fatal("review files differ from embedded benchmark", err)
+	}
+	out.Reset()
+	err := run([]string{"--review", "--min-source-coverage", "0.67"}, &out, io.Discard)
+	if !errors.Is(err, errGateFailed) || json.Unmarshal(out.Bytes(), &report) != nil || report.Passed {
+		t.Fatal("failed review candidate did not emit its report")
+	}
+}

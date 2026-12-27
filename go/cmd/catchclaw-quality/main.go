@@ -29,6 +29,7 @@ func run(args []string, output, diagnostics io.Writer) error {
 	flags.SetOutput(diagnostics)
 	corpusPath := flags.String("corpus", "", "local synthetic corpus JSON (default embedded benchmark)")
 	labelsPath := flags.String("labels", "", "local independently labeled JSON (default embedded benchmark)")
+	review := flags.Bool("review", false, "evaluate versioned inventory evidence-review items")
 	limits := detectionquality.DefaultThresholds()
 	flags.Float64Var(&limits.MinPrecision, "min-precision", limits.MinPrecision, "minimum precision for each sufficient class")
 	flags.Float64Var(&limits.MinRecall, "min-recall", limits.MinRecall, "minimum recall for each sufficient class")
@@ -41,6 +42,9 @@ func run(args []string, output, diagnostics io.Writer) error {
 		return errors.New("provide both --corpus and --labels, or use the embedded synthetic benchmark")
 	}
 	corpus, labels := detectionquality.BuiltInCorpus()
+	if *review {
+		corpus, labels = detectionquality.BuiltInReviewCorpus()
+	}
 	if *corpusPath != "" {
 		var err error
 		corpus, err = readLocal(*corpusPath)
@@ -52,7 +56,15 @@ func run(args []string, output, diagnostics io.Writer) error {
 			return err
 		}
 	}
+	if *review {
+		report, err := detectionquality.EvaluateReview(corpus, labels, limits)
+		return writeReport(output, report, report.Passed, err)
+	}
 	report, err := detectionquality.Evaluate(corpus, labels, limits)
+	return writeReport(output, report, report.Passed, err)
+}
+
+func writeReport(output io.Writer, report any, passed bool, err error) error {
 	if err != nil {
 		return err
 	}
@@ -61,7 +73,7 @@ func run(args []string, output, diagnostics io.Writer) error {
 	if err := encoder.Encode(report); err != nil {
 		return err
 	}
-	if !report.Passed {
+	if !passed {
 		return errGateFailed
 	}
 	return nil

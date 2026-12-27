@@ -131,6 +131,7 @@ func moduleDirectoriesFor(list, expectedEntry string) (map[string]string, error)
 		case pkg == expectedEntry:
 			found = true
 		case strings.HasPrefix(pkg, module+"/internal/enterprise/"):
+		case pkg == module+"/internal/buildinfo" && expectedEntry == module+"/cmd/"+qualityProgram:
 		case pkg == module+"/pkg/catchclaw/acceptance", pkg == module+"/pkg/catchclaw/attestation", pkg == module+"/pkg/catchclaw/evidence":
 		case pkg == module+"/pkg/catchclaw/statistics": // Wilson intervals for paired workflow reviews.
 		default:
