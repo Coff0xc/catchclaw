@@ -12,6 +12,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeapi"
 )
 
 func TestInitAndExerciseCommands(t *testing.T) {
@@ -55,6 +58,51 @@ func TestInitAndExerciseCommands(t *testing.T) {
 	if json.Unmarshal(stdout.Bytes(), &exercised) != nil || exercised.Schema != "catchclaw.runtime-demo-result/v1" ||
 		exercised.Allowed.Result.Decision != "allow" || exercised.Replay.Code != "replayed" {
 		t.Fatal("unexpected exercise result")
+	}
+}
+
+func TestFieldInitializationCommand(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "field")
+	registration := filepath.Join(base, "registration.json")
+	now := time.Now().UTC()
+	scope := ingest.Scope{Environment: "developer", Connector: "local"}
+	raw, err := json.Marshal(runtimeapi.FieldRegistration{
+		Schema: runtimeapi.FieldRegistrationSchema, AuthorizationRef: "fixture-approval", TenantID: "local-test", Region: "local",
+		Sources: []runtimeapi.RegisteredProducer{{
+			Source:    ingest.Source{ID: "local-directory", Schema: ingest.DirectorySchema, Scope: scope, AuthorityRef: "operator"},
+			NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+		}},
+		Consumers: []runtimeapi.RegisteredConsumer{{
+			ID: "local-reviewer", Scopes: []ingest.Scope{scope}, Capabilities: []string{runtimeapi.CapabilityStatus, runtimeapi.CapabilityOperations},
+			NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+		}},
+		MaxSourceAgeSeconds: 60, MaxAuditEntries: 100, EnableFieldWorkspace: true,
+		BackgroundPreflightIntervalMS: 100, BackgroundPreflightBatchLimit: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(registration, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"--init-field", dir, "--registration", registration}, &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var workspace runtimeapi.ProvisionedWorkspace
+	if json.Unmarshal(out.Bytes(), &workspace) != nil || workspace.Mode != "field" ||
+		workspace.Config != filepath.Join(dir, "config.json") || workspace.State != filepath.Join(dir, "state") {
+		t.Fatal("invalid field initialization paths")
+	}
+	cfg, err := runtimeapi.ReadConfig(workspace.Config)
+	if err != nil || !cfg.EnableFieldWorkspace || cfg.BackgroundPreflightIntervalMS != 100 || cfg.BackgroundPreflightBatchLimit != 2 {
+		t.Fatal("field runtime configuration was not provisioned")
+	}
+	for _, path := range []string{filepath.Join(workspace.State, "runtime-events.db"), filepath.Join(workspace.State, "runtime-control.db"), workspace.CredentialsIndex} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -102,6 +150,10 @@ func TestInvalidArguments(t *testing.T) {
 		{}, {"--init-demo", "one", "--exercise-demo", "two"},
 		{"--config", "file", "--state", "dir", "--listen", "0.0.0.0:0"},
 		{"--state", "one"}, {"--init-demo", "one", "extra"},
+		{"--init-field", "one"}, {"--registration", "one"},
+		{"--init-field", "one", "--registration", "two", "--init-demo", "three"},
+		{"--init-field", "one", "--registration", "two", "--listen", "127.0.0.1:0"},
+		{"--init-field", "one", "--registration", "two", "--listen", "127.0.0.1:8080"},
 	} {
 		if err := run(context.Background(), args, io.Discard, io.Discard); err == nil {
 			t.Fatal("accepted invalid runtime arguments", args)

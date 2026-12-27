@@ -33,6 +33,8 @@ const (
 	AuditPath                = "/v1/runtime/audit"
 	AdmissionPath            = "/v1/runtime/admit"
 	HealthPath               = "/healthz"
+	ReadyPath                = "/readyz"
+	OperationsPath           = "/v1/runtime/operations"
 	ConsumerHeader           = "X-CatchClaw-Consumer"
 	ConsumerGenerationHeader = "X-CatchClaw-Consumer-Generation"
 
@@ -52,6 +54,13 @@ type Service struct {
 	feed          *livefeed.Store
 	closed        bool
 	needsRecovery bool
+	workerCancel  context.CancelFunc
+	workerDone    chan struct{}
+	workerWake    chan struct{}
+	workerNext    int
+	workerStatus  map[ingest.Scope]workerResult
+	closeOnce     sync.Once
+	closeErr      error
 }
 
 func regularIfPresent(path string) error {
@@ -114,17 +123,23 @@ func Open(directory, configPath string) (*Service, error) {
 		_ = control.db.Close()
 		return nil, err
 	}
-	return &Service{configPath: configPath, config: config, digest: digest, control: control, feed: feed}, nil
+	s := &Service{configPath: configPath, config: config, digest: digest, control: control, feed: feed}
+	s.startWorker()
+	return s, nil
 }
 
 func (s *Service) Close() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return nil
-	}
-	s.closed = true
-	return errors.Join(s.feed.Close(), s.control.db.Close())
+	s.closeOnce.Do(func() {
+		s.workerCancel()
+		s.mu.Lock()
+		s.closed = true
+		s.mu.Unlock()
+		<-s.workerDone
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.closeErr = errors.Join(s.feed.Close(), s.control.db.Close())
+	})
+	return s.closeErr
 }
 
 // Refresh under the publication lock. A malformed or rolled-back file holds
@@ -158,6 +173,7 @@ func (s *Service) refreshLocked() error {
 		return err
 	}
 	s.config, s.digest, s.needsRecovery = config, digest, false
+	s.resetWorkerLocked()
 	return nil
 }
 
@@ -242,34 +258,41 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	if strings.HasPrefix(req.URL.Path, "/runtime/") {
-		if !s.syntheticWorkspace(w) {
+		if !s.browserWorkspace(w, req) {
 			return
 		}
 		runtimeweb.Handler().ServeHTTP(w, req)
 		return
 	}
 	switch req.URL.Path {
-	case HealthPath:
+	case HealthPath, ReadyPath:
 		if req.Method != http.MethodGet {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
 		}
-		s.health(w)
+		if req.URL.Path == ReadyPath {
+			s.ready(w, req)
+		} else {
+			s.health(w)
+		}
 	case livefeed.PushPath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
 		}
 		s.accept(w, req)
-	case StatusPath, AuditPath:
+	case StatusPath, AuditPath, OperationsPath:
 		if req.Method != http.MethodGet {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
 		}
-		if req.URL.Path == StatusPath {
+		switch req.URL.Path {
+		case StatusPath:
 			s.status(w, req)
-		} else {
+		case AuditPath:
 			s.audit(w, req)
+		case OperationsPath:
+			s.operations(w, req)
 		}
 	case DecisionPath, CorrelationPath, AdmissionPath:
 		if req.Method != http.MethodPost {
@@ -328,9 +351,14 @@ func (s *Service) accept(w http.ResponseWriter, req *http.Request) {
 	s.mu.Lock()
 	err := s.refreshLocked()
 	authed := err == nil && authorizeProducer(s.config, req, time.Now().UTC())
+	browserDenied := browserRequest(req) && s.config.Feed.Policy.DataClass == "field"
 	s.mu.Unlock()
 	if err != nil {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+		return
+	}
+	if browserDenied {
+		errorJSON(w, http.StatusForbidden, "browser_review_only")
 		return
 	}
 	if !authed {
@@ -345,6 +373,10 @@ func (s *Service) accept(w http.ResponseWriter, req *http.Request) {
 	defer s.mu.Unlock()
 	if err := s.refreshLocked(); err != nil {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+		return
+	}
+	if browserRequest(req) && s.config.Feed.Policy.DataClass == "field" {
+		errorJSON(w, http.StatusForbidden, "browser_review_only")
 		return
 	}
 	if !authorizeProducer(s.config, req, time.Now().UTC()) {
@@ -368,8 +400,12 @@ func (s *Service) begin(w http.ResponseWriter, req *http.Request, capability str
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 		return consumerContext{}, false
 	}
-	if browserRequest(req) && s.config.Feed.Policy.DataClass != "synthetic" {
+	if browserRequest(req) && !s.config.browserWorkspaceEnabled() {
 		errorJSON(w, http.StatusForbidden, "browser_workspace_unavailable")
+		return consumerContext{}, false
+	}
+	if browserRequest(req) && s.config.Feed.Policy.DataClass == "field" && capability == CapabilityAdmission {
+		errorJSON(w, http.StatusForbidden, "browser_review_only")
 		return consumerContext{}, false
 	}
 	grant, ok := authenticateConsumer(s.config, req, time.Now().UTC())
@@ -447,6 +483,7 @@ type sourceStatus struct {
 
 type statusReport struct {
 	Schema        string         `json:"schema"`
+	DataClass     string         `json:"data_class"`
 	TenantID      string         `json:"tenant_id"`
 	Region        string         `json:"region"`
 	CapturedAt    time.Time      `json:"captured_at"`
@@ -466,8 +503,9 @@ func (s *Service) status(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	report := statusReport{
-		Schema:   "catchclaw.runtime-source-status/v1",
-		TenantID: snapshot.TenantID, Region: snapshot.Region,
+		Schema:    "catchclaw.runtime-source-status/v1",
+		DataClass: c.config.Feed.Policy.DataClass,
+		TenantID:  snapshot.TenantID, Region: snapshot.Region,
 		CapturedAt: snapshot.CapturedAt, Generation: snapshot.Generation,
 		Complete: snapshot.Complete, Sources: []sourceStatus{},
 		PreflightMode: "bounded_snapshot",

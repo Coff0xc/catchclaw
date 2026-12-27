@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,canUseDemoExamples,checkStatus,correlation,decode,proposal,receiptValid,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -80,6 +80,16 @@ test("Freshness, gap, scope heads and raw completeness are separate",()=>{
   for (const changes of [{active:false},{gap:true},{fresh:false},{last_sequence:2}]) {
     assert.notEqual(sourceHeads({...report,sources:[{...row,...changes}]},[scope]),before);
   }
+});
+
+test("Field workspaces never get synthetic defaults, including matching tenant names",()=>{
+  const synthetic={...report,data_class:"synthetic"};
+  const field={...report,data_class:"field"};
+  assert.equal(canUseDemoExamples(checkStatus(synthetic)),true);
+  assert.equal(canUseDemoExamples(checkStatus(field)),false);
+  assert.equal(canUseDemoExamples(checkStatus(report)),false);
+  assert.throws(()=>checkStatus({...report,data_class:"unrecognized"}));
+  assert.notEqual(sourceHeads(synthetic,[scope]),sourceHeads(field,[scope]));
 });
 
 test("A personal receipt cannot stand in for a different review, scope or permission",()=>{
