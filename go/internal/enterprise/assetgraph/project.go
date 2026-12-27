@@ -106,19 +106,26 @@ func ProjectBatch(batch ingest.Batch) ([]Asset, error) {
 			return nil, ErrInvalidObservation
 		}
 		var err error
-		asset.AssetID, err = evidence.HashValue(struct {
-			TenantID string       `json:"tenant_id"`
-			Region   string       `json:"region"`
-			Scope    ingest.Scope `json:"scope"`
-			SourceID string       `json:"source_id"`
-			NativeID string       `json:"native_id"`
-		}{asset.TenantID, asset.Region, asset.Scope, asset.SourceID, asset.NativeID})
+		asset.AssetID, err = AssetIdentity(asset.TenantID, asset.Region, asset.Scope, asset.SourceID, asset.NativeID)
 		if err != nil {
 			return nil, ErrInvalidObservation
 		}
 		assets = append(assets, asset)
 	}
 	return assets, nil
+}
+
+// AssetIdentity binds the same exact source-local identity used by the asset
+// projection and the durable asset index. It makes no equivalence claim across
+// sources and does not authorize a caller to retrieve an asset.
+func AssetIdentity(tenant, region string, scope ingest.Scope, source, nativeID string) (string, error) {
+	return evidence.HashValue(struct {
+		TenantID string       `json:"tenant_id"`
+		Region   string       `json:"region"`
+		Scope    ingest.Scope `json:"scope"`
+		SourceID string       `json:"source_id"`
+		NativeID string       `json:"native_id"`
+	}{tenant, region, scope, source, nativeID})
 }
 
 func validRun(run ingest.SourceRun) bool {

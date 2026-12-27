@@ -36,6 +36,7 @@ const (
 	ReadyPath                = "/readyz"
 	OperationsPath           = "/v1/runtime/operations"
 	AssetsPath               = "/v1/runtime/assets"
+	AssetRelationsPath       = "/v1/runtime/relations"
 	ConsumerHeader           = "X-CatchClaw-Consumer"
 	ConsumerGenerationHeader = "X-CatchClaw-Consumer-Generation"
 
@@ -299,7 +300,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		case OperationsPath:
 			s.operations(w, req)
 		}
-	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath:
+	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath, AssetRelationsPath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
@@ -313,6 +314,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			s.correlate(w, req)
 		case AssetsPath:
 			s.assets(w, req)
+		case AssetRelationsPath:
+			s.assetRelations(w, req)
 		}
 	default:
 		errorJSON(w, http.StatusNotFound, "unknown_runtime_endpoint")

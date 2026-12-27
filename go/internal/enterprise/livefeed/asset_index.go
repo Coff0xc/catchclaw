@@ -401,6 +401,10 @@ func (s *Store) AssetPage(ctx context.Context, scope ingest.Scope, query AssetQu
 	if query.Limit == 0 {
 		query.Limit = 50
 	}
+	return s.assetView(ctx, scope, query, nil)
+}
+
+func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQuery, exact []assetgraph.RelationEndpoint) (AssetPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -413,6 +417,9 @@ func (s *Store) AssetPage(ctx context.Context, scope ingest.Scope, query AssetQu
 	policy, err := (selection{scopes: []ingest.Scope{scope}}).policy(s.reg.policy)
 	if err != nil {
 		return AssetPage{}, publicError(err)
+	}
+	if exact != nil && !validExactAssetReferences(policy, scope, exact) {
+		return AssetPage{}, ErrAssetQuery
 	}
 	page := AssetPage{Schema: AssetPageSchema, Scope: scope, CapturedAt: at, At: query.At.UTC(), KnownAt: query.KnownAt.UTC(), Assets: []assetgraph.Asset{},
 		ClassificationRuleDigest: assetgraph.ClassificationRuleDigest()}
@@ -449,7 +456,11 @@ func (s *Store) AssetPage(ctx context.Context, scope ingest.Scope, query AssetQu
 			return err
 		}
 		if page.IndexReady {
-			if err := index.readPage(ctx, query, &page); err != nil {
+			if exact != nil {
+				if err := index.readExact(ctx, policy, exact, &page); err != nil {
+					return err
+				}
+			} else if err := index.readPage(ctx, query, &page); err != nil {
 				return err
 			}
 		}
