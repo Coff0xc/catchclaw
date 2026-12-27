@@ -34,6 +34,8 @@ CatchClaw has three supported defensive entry points in the source tree. The off
 
 The new local intake and computation path is continuously runnable. The file connector consumes independently registered OTLP batches in strict sequence and recovers a lost acknowledgement with the original projection (#325). The preflight worker shares its transactional checkpoints with preflight requests. Its configuration and operational metrics are bounded and scoped. Field initialization and the explicitly enabled browser desk use separate producer and consumer roles (#326). These establish concrete local operating workflows and do not establish provider coverage or any customer outcome by themselves.
 
+The synthetic integration test `TestProvisionedFieldWorkspaceConsumesRegisteredSpool` links actual field-mode provisioning, independently registered OTLP intake, the real runtime receiver, authenticated consumer status and reopening both the producer and receiver stores. The second process-level open sees the original source head and waits for the next source sequence. This verifies interoperability of the three code paths without live customer material.
+
 | Gate / 验收项 | Required evidence / 需要的验收材料 |
 | --- | --- |
 | End-to-end correctness | Test ordered, duplicate, delayed, conflicting, missing, revoked and resumed events. Retain the original receipts and compare each incremental result and coverage with full replay. Missing/unknown or expired evidence must hold wherever required. |
