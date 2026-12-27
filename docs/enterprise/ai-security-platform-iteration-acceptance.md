@@ -36,11 +36,34 @@ This iteration connects locally authorized native asset catalogs to the actual r
 | Real installed workflow | Windows amd64 `TestNativeSuite` from the full reproducible ZIP: all five packaged connector profiles (Kubernetes, Docker, Ollama, VS Code MCP, Copilot MCP) with independent field-mode registrations using synthetic inputs, five scopes, 13 assets, background catch-up before a query, repeated spool start and runtime child-process restart on the same local port retaining evidence and receipt times. Five command manifest fingerprints, supply JSON/HTML and two independent quality modes verified. Native test 23.47 s. [Verification steps](native-asset-install-smoke.md). |
 | Beginner runtime desk | #364: one-step `--serve-demo` in a new private directory, actual authenticated ten-source seeded state with sequence one and local browser page, no credential values printed, existing-directory and invalid listener rejection, graceful shutdown. Actual archived executable verified in repeat-build native package smoke (35.80 s). |
 | External posture | #365: nine synthetic API/MCP endpoints from three independently registered sources across six cutoffs. Confirmed private exposure/public weak authentication, independently observed restored gateway and external posture, late observation visible only after receipt, recurrence, incomplete external coverage and changed-intent identity. Actual independent two-file input equals embedded report modulo current authorization check time. Revoked registration refused, old supply/runtime/CRM purpose boundaries preserved, existing workbench and general CLI regression passed. |
-| Historical query compute | #367: first same-machine 428/3,007 packet trials reduce checked first-page median 20.4% and 13.6%, about 62% fewer allocations; typed fact decode same-process 19.126→6.323 μs. 51,368 differential fuzz evaluations, 12 compare-full first pages across independent original and updated executables with identical digests. [Measurements and noisy reverse-order trial](refund-canonical-read.md). No new million-event run for this targeted change. |
+| Historical query compute | #367: first same-machine 428/3,007 packet trials reduce checked first-page median 20.4% and 13.6%, about 62% fewer allocations; typed fact decode same-process 19.126→6.323 μs. 51,368 differential fuzz evaluations, 12 compare-full first pages across independent original and updated executables with identical digests. [Measurements and noisy reverse-order trial](refund-canonical-read.md). A supplemental sequential-copy million-event pair was attempted; the available source was generation 403 without the required task blocks instead of the frozen generation-428 index, so the baseline harness stopped, the temporary copy was cleaned, and no accepted timing sample was produced. |
 | Installed six-program suite | Windows amd64 native ZIP repeat-build and extracted execution now cover six installed commands, five native asset profiles, one-step seeded desk, both quality modes, supply and ingress JSON/HTML output, independent two-file fixture parity, reviewed posture restoration/recurrence and revoked-registration refusal. Actual native package integration 37.79 s, Go tests/vet/lint passed. |
 | Explicit asset relationship evidence | #369: versioned operator mappings with independent proof and exact source/asset identity, direct point lookup against 300-asset raw replay, persisted mapping history, cross-scope permissions, historic corrections/withdrawal and currently withdrawn source redaction. Real browser: two independent field-mode synthetic sources, explicit Agent→model relationship, linked original observation references, then revoked model source causing pending with both endpoint identities and proof cleared. 13 real Chrome checkpoints and nine JS contract tests. [Relation registration](runtime-asset-relations.md). |
 
 The source tree's enterprise package and relevant command tests passed on the development machine. Native package integration and CI are verified at the corresponding PR heads. The runtime and asset index measurements do not establish independent field detection accuracy or the million-observation cold historical-query target.
+
+### Integrated code and local distribution
+
+All twenty implementation PRs (#340, #341, #342, #345, #346, #347,
+#348, #352, #353, #354, #356, #357, #359, #360, #364, #365, #367, #368,
+#369 and #370) completed their seventeen applicable remote checks before
+merge. The tested integrated source head `99c1c24` has the same tree as
+the resulting master merge `ab55b750422921de63cb3bb9f51709dcaeec5863`.
+The initial browser job in #340 was rerun after a zero-checkpoint startup
+failure. The initial #369 secret-scanning result identified two synthetic
+fixed credential-shaped test strings; the corrected tested commit derives
+fresh test credentials with the existing generator. Both final PR check
+sets passed.
+
+The final local Windows amd64 archive from `99c1c24` was built twice with
+native installed smoke and matched byte-for-byte. It is a source-built
+local candidate of 20,975,030 bytes, with six actual binaries and the five
+Native asset input profiles. SHA-256:
+`b852932c6cd9d1b839d6b3624611aeb45398f2044917de87a46e578d576beebb`.
+Both installed offline review commands also generated their local HTML
+reports from the packaged examples, and the final actual Chromium journey
+passed 13 checkpoints in 9.42 s. The existing public candidate release tag
+retains its separate earlier archive and independent acceptance record.
 
 ## AP 工作包覆盖 / Scope by work package
 
