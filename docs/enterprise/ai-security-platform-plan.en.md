@@ -20,6 +20,21 @@ Success is measured by timely asset enrollment, correct identification of affect
 
 Deployment profiles are L (local developer/researcher), T (single-organization team service), and E (enterprise multi-tenant service). Offline/self-hosted operation is a first-class requirement. The candidate suite establishes L's local foundation. T, E and remote connectivity require distinct validation. Hosted service delivery is optional future work. Register sources with the owner's permitted assets, identities, purpose, region, time window and field scope. External observations come from authorized inventories, gateways, existing security systems or independently provided observation records. Read-only intake is the default. Enforcement is enabled only at an approved, explicitly scoped business control point with an accepted change workflow.
 
+### 1.1 Competitive utility and open-source contribution
+
+Asset and vulnerability management, BOM and evaluation, agent observability, policy enforcement and security operations each have established standards and tools. CatchClaw's proposition is to connect these inputs through independently verifiable evidence to the effective state of AI assets, authorized agent behavior, business consequences and repair. Evaluate incremental utility against the customer's actual existing tools and manual workflow on comparable authorized tasks, retaining the tested product version/date and avoiding unsupported competitive claims.
+
+| Comparison | Measurable utility |
+|---|---|
+| Asset understanding | Correct AI/non-AI type, actual deployed revision, shared dependency completeness, erroneous merge and ownership effort |
+| Risk recognition | Per-deployment applicability, disclosure of unknown/conflict, duplicate alert volume and verified precision/recall |
+| Business correlation | Tasks with independent outcomes, time to identify affected agents/processes, elimination of double counting |
+| Repair effectiveness | Applicable advice, owner delivery, verified fix rate, missed recurrence and legitimate workflow breakage |
+| Operating effort | Install/onboard duration, marginal connector maintenance, mean investigation/repair time, collection effort and resources |
+| Community extensibility | Independent contributor tests for connector/rule atoms, time to first integration, upstream compatibility, license and reproducible measurements |
+
+Feed approved user feedback, opt-in minimized quality measurements, public benchmarks and version maintenance history into prioritization. Maintain offline-capable openly licensed foundations, independently installable candidates/stable releases, documentation and repeatable tests. The maintainer may determine enterprise support or commercial delivery models, while evidence and rule contracts remain available to contributors, with support states matched to actual releases.
+
 ## 2. Repository baseline and gaps
 
 | Existing packages | Reuse | Required depth |
@@ -85,6 +100,20 @@ Start with a modular Go service using independently testable domain interfaces a
 Separate the immutable receipt journal and protected original evidence, relationship/time indexes, risk states, tasks and audit/configuration. Coordinate with transactions, idempotent events and replayable outbox records. Evaluate bbolt/other existing storage for L. Validate relational storage such as PostgreSQL and durable stream projections for T/E, with rebuildable search and adjacency indexes. Evaluate specialized search, stream or graph stores only against observed same-data/same-host limitations. Measure read/write mix, recovery, resource and maintenance costs and licensing. Preserve portable migrations and independent restoration.
 
 The receiver and actual control point own source identity, current authority, receipt time and independent outcome. Treat source text, model output, Web content, advisory text and third-party packages as data. Detection rules have typed inputs and restricted deterministic evaluation. Unreviewed rules or model output may not launch arbitrary commands or network actions. Model-assisted classification, summaries and advice require verifiable references, reasons and review. Critical policy judgments use explicit trusted policy and facts. Remote/team access requires accepted identity, TLS, tenant and resource authorization. Business writes use authorized, constrained external control points with approval, idempotency, expiry, reversibility, compensation and independent receipts.
+
+### 3.1 Platform threat model and consistency
+
+| Trust surface and failure | Architectural control and acceptance |
+|---|---|
+| Spoofed, expired/revoked, duplicate/conflicting or incomplete source | Registration and lease, independent receipt, strict scope, source sequence and receiver clock, explicit coverage/gap/conflict, reproducible duplicate/late-event handling |
+| Incorrect asset merge or cross-tenant disclosure | Tenant-isolated identity, trusted binding, independent observation, human review, API/index scope and negative tests, auditable correction and replay |
+| Untrusted advisory, rule, adapter or evaluation suggestion | Content/version signature and provenance, license/review, typed input, restricted evaluation, isolation, rollback and audited results |
+| Write load, backpressure, exhaustion or corruption | Bounded transaction/work queues and retry budgets, original evidence and outbox, visible backlog, replayable projection, backup and independent receipt reconciliation |
+| Incorrect authorization, concurrent reservation or missing reconciliation | Current policy/request digest/expiry and independent facts, atomic reservation, retryable effect/cancel/compensation receipts, explicit unresolved reconciliation |
+| Missing-evidence closure, obsolete repair or permanent exception | Separate persistent finding and repair/evidence, bound approval, independent readback, closure conditions, exception expiry and recurrence |
+| Exposed management, credentials or sensitive evidence | Least privilege, audit, TLS & federation where applicable, private storage/keys/retention, redacted logs, dependency and artifact integrity |
+
+For each trust surface, identify responsible modules, failure inputs, expected controls and negative tests. Customer data and third-party content cannot enlarge their own authority. Real external execution is performed by explicitly approved constrained business endpoints with independent effect receipts.
 
 ## 4. Unified AI asset and evidence model
 
@@ -164,6 +193,16 @@ Deduplicate the same asset/control/time-window finding while preserving distinct
 ## 6. User workflows and complete product interfaces
 
 The unified navigation includes risk/posture and source health, asset discovery/claim/graph/detail, findings/advisories, events/agent timeline, policy and authorization, cases/remediation, verification/follow-up, evaluation/reports/audit, connectors/operations, and organization/permissions/region/language. Provide bidirectional links among assets, events, findings, cases and receipts, scoped filters/sorting/pagination, freshness display, guided source onboarding, and explicit empty, gap, conflict and permission states. Keep synthetic and field workspaces apart. Assets with different running versions remain independently visible.
+
+The workflow engine and domain states maintain the following independent state chains. Persist authorized transitions, acting identity, version, deadline, approval, idempotency key, retry/expiry budget, failure state and audit event. Reconcile duplicate, delayed and conflicting input. On timeout, revocation or failed execution display the unresolved state; on restart resume from the last committed task.
+
+| State chain | Invariants |
+|---|---|
+| Source and asset | `registered → active → stale/revoked`. Asset remains unconfirmed, confirmed, missing, retired or recurring; missing source coverage does not establish retirement |
+| Finding | `suspected / confirmed / unknown / disputed → corrected/superseded`. Confirmation/exclusion/pending binds rule and observation versions/evidence and persists independently of case task completion |
+| Case and remediation | `open → triaged → assigned → in_progress → verification_pending → verified_closed → reopened`. Hold on missing facts, expired authority or incomplete required follow-up; independently approved scoped exception has expiry and recheck |
+| Scheduling and delivery | `pending → leased → running → succeeded/failed/held/cancelled`. Lease-based takeover, independent acknowledgement and idempotency, explicit owner and next step on failure |
+| Business control point | `proposed → deny/hold/authorized → reservation → executed/cancelled/expired → reconciled`. Reservation only at approved control point; independent receipt reconciles effect, conflict holds further authority |
 
 | Workflow | Trigger and workflow | End-to-end acceptance |
 |---|---|---|
