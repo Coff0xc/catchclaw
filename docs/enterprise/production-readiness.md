@@ -4,7 +4,9 @@
 
 The [next-generation engineering master plan](ai-security-platform-plan.en.md) ([中文](ai-security-platform-plan.md)) expands future implementation and quality gates under [#333](https://github.com/Coff0xc/catchclaw/issues/333). This matrix preserves the candidate release's measured baseline and field acceptance boundaries.
 
-CatchClaw has three supported defensive entry points in the source tree. The offline workbench handles cases and repair reviews; the runtime accepts registered evidence, evaluates preflight and correlates tasks; the export connector feeds the receiver from authorized OTLP files. The broader Go CLI remains available for its documented workflows. The release and pilot of each entry point are evaluated separately.
+The published [suite-v7.4.0-rc.1](https://github.com/Coff0xc/catchclaw/releases/tag/suite-v7.4.0-rc.1) contains three defensive programs: the offline workbench, governed runtime and export connector. The current source suite additionally contains local synthetic detection-quality, supply patch review and ingress posture review commands, bringing the source manifest to six programs. The broader Go CLI remains available for its documented workflows. Release and pilot acceptance of each entry point are evaluated separately.
+
+已发布的 `suite-v7.4.0-rc.1` 候选包包含工作台、运行时、接入三个入口。当前源码套件另含合成质量、补丁核对、入口姿态核对三个入口，共六个程序。后续公开候选依据对应标签与制品单独验收。
 
 产品验收按照是否可安装、是否能接入获准真实环境、是否能对风险给出可信结论、是否能被客户操作和恢复、是否能持续升级维护逐项进行。判断等级由可复查的验收材料决定。Issue 关闭数量只用于记录工作进度。
 
@@ -12,7 +14,7 @@ CatchClaw has three supported defensive entry points in the source tree. The off
 
 | Gate / 验收项 | Deliverable or acceptance / 交付和证据 |
 | --- | --- |
-| Versioned installation | Six ZIP targets, three fixed programs, dependencies/license notices, internal hashes, versioned manifest, external checksums and build provenance in the release workflow (#323). The candidate workflow (#332) verifies the accepted master commit and native smoke on all six targets before publishing a defensive pre-release. A published tag and its artifact URLs are required for release acceptance. |
+| Versioned installation | Six ZIP targets, dependency/license notices, internal hashes, versioned manifest, external checksums and build provenance in the release workflow (#323). Published rc.1 has three programs per target and [independent verification evidence](https://github.com/Coff0xc/catchclaw/issues/332#issuecomment-8117547163). The current six-program source suite requires a new candidate workflow (#332) run and separately verified downloadable artifacts. |
 | Container and service | Build the same suite into a non-root Linux image with read-only root and private persistent mount. CI builds, exercises and restarts the image; server remains numeric loopback. The [operator guide](../../deploy/README.md) gives exact install and recovery steps. |
 | Durable local deployment | Explicit [registration](field-workspace.md) creates per-source/consumer credentials and a new local state directory (#326). Current grants, scope and data class checked. Separate runtime and case workspace data paths. |
 | Upgrade and rollback | Extract versions to independent directories. Stop the service, back up configuration and matching event/control databases, independently reconcile source receipt heads, restore and verify in a new directory; tests exercise restart and format compatibility. A supported-version migration map and published upgrade/rollback matrix still need to be maintained for successive releases. |
@@ -49,6 +51,16 @@ The synthetic integration test `TestProvisionedFieldWorkspaceConsumesRegisteredS
 | Research and developer usability | Repeat installation on a fresh OS, run a synthetic exercise without live credentials, import reports, create an authorized local workspace, attach owned evidence, explain missing facts and reproduce conclusions. Preserve stable documented command/API behavior. |
 | Field trial and repair effectiveness | [#43](https://github.com/Coff0xc/catchclaw/issues/43) requires customer authorization covering named source and receiving identities, two independent source exports, 20 customer paired checks and the 30-day recurrence observation. Retain the paired inputs/results, clocks, deployment versions, discrepancy resolution and approvals. Synthetic paired results remain development evidence. |
 
+### Standards and acceptance evidence / 标准与验收证据
+
+| Reference / 参考 | Acceptance use / 验收用途 |
+| --- | --- |
+| [SLSA v1.2 Build Track](https://slsa.dev/spec/v1.2/build-track-basics) · [SPDX 2.3 specification](https://spdx.github.io/spdx-spec/v2.3/) | AP28: verify the artifact, SBOM and checksum manifest against the expected source revision and build workflow. Track the evidence required for any claimed SLSA level separately. 核对制品、物料及清单的来源，按构建等级另行评估。 |
+| [NIST AI Agent Standards Initiative](https://www.nist.gov/news-events/news/2026/02/announcing-ai-agent-standards-initiative-interoperable-and-secure) | AP19/AP24: track developing identity, authentication and interoperability contracts. Real delegation, revocation and effect reconciliation need independent platform evidence. 记录协议版本，独立核对实际身份、委托、撤权及结果。 |
+| [ISO/IEC 42001:2023](https://www.iso.org/standard/42001) · [ISO/IEC 23894:2023](https://www.iso.org/standard/77304.html) · [ISO/IEC 42006:2025](https://www.iso.org/standard/42006) | AP14/AP15/AP29/AP30: record organizational responsibilities, risk treatment, independent review and monitoring evidence across lifecycle. Applicable conformity or certification needs its own assessment. 组织风险治理、处置、独立复核和持续观测的材料可供相应独立评估。 |
+| [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | AP23/AP26: retain independently observed keyboard navigation, visible focus, reflow, assistive technology and accessible authentication results for key workbench tasks. 按真实工作流验证键盘、焦点、重排、辅助技术和身份操作。 |
+| [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) | AP06/AP17: the upstream specification is now maintained in its own repository. Record the version actually emitted by each source, supported fields, sampling, compatibility and replay evidence. 逐源登记实际语义版本、字段可见性、采样与重放覆盖。 |
+
 ## 4. Release decision / 发行与验收证据
 
 New increments require reviewed source, a named commit, applicable tests, dependency/security checks and exact issue-specific acceptance before merge. A release adds an immutable tag, downloadable artifacts, integrity and provenance verification, install/restart/upgrade tests and any supported-platform limitations. Field acceptance adds independently authorized real evidence and reproducible measurements. Each record should identify its commit, artifact hash or run ID, environment, fixtures/evidence class, actual result, known limits and remaining issue.
@@ -57,7 +69,7 @@ At the start of this increment the latest published release was `v6.2.0`, while 
 
 ### What remains for a broadly deployable enterprise product / 后续完整产品门槛
 
-1. Release the validated three-program suite; maintain upgrade and support policies for actual published versions.
+1. Release and independently verify the current six-program source suite on all six target platforms; maintain upgrade and support policies for actual published versions.
 2. Extend provider-native input coverage, unified asset identity, cross-platform mappings and durable analytical state using real independent exports, with documented field and schema version contracts.
 3. Meet #80 and independently measure latency, throughput and resource use for continuous intake, background processing and correlation. Provide durable retention, export and recovery at the accepted scale.
 4. Integrate enterprise identity, data protection, local and multi-host operations and auditable approvals. Provide verified admission reconciliation and safe customer enforcement integration before representing preflight as automated execution control.
