@@ -36,6 +36,11 @@ Treat the entire demo directory as private.
 Convert the packaged synthetic OTLP export offline:
     %s --policy examples/otlp/policy.json --registration examples/otlp/registration.json --input examples/otlp/traces.otlp.json --output tool-call-export.json
 
+Convert the packaged synthetic infrastructure catalogs offline:
+    %s --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/kubernetes-registration.json --input examples/asset-catalog/kubernetes.json --output asset-kubernetes.json
+    %s --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/docker-registration.json --input examples/asset-catalog/docker.json --output asset-docker.json
+The local runtime accepts the resulting typed inventory under its registered source.
+
 Run the two local, independently labeled synthetic quality exercises:
     %s
     %s --review
@@ -70,6 +75,8 @@ CatchClaw 防御套件 | %s
     %s --exercise-demo runtime-exercise
 交互式演练使用 --init-demo，按照英文命令启动服务，
 在浏览器打开 http://127.0.0.1:8080/runtime/ 并使用本地合成凭证。
+使用英文的 --asset-catalog 命令转换 examples/asset-catalog 中两份合成目录，
+获得类型化资产清单，再按运行时授权登记接入。
 独立的本地合成检测质量与资产补证规则验收：
     %s
     %s --review
@@ -85,7 +92,7 @@ manifest.json记录各二进制指纹。依赖许可见 licenses/。
 
 Release and operations guide / 发行与操作说明：
 https://github.com/Coff0xc/catchclaw/blob/master/docs/enterprise/suite-release.md
-`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, quality, quality,
+`, t.label(), t.launcher(), workbench, workbench, runtime, runtime, runtime, connector, connector, connector, quality, quality,
 		runtime, runtime, t.label(), t.launcher(), runtime, quality, quality)
 	if t.system == "windows" {
 		text = "\ufeff" + strings.ReplaceAll(text, "\n", "\r\n")

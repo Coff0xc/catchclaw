@@ -87,3 +87,42 @@ interrupted sequences, source grant revocation and expiry, and rebuilding
 after an unaware writer. `TestAssetAndPreflightIndexesPreserveEachOther`
 verifies that both indexes retain their durable progress across each other's
 transactions. The regressions use locally synthesized, registered evidence.
+## Same-store query measurement
+
+`TestAssetIndexQueryMeasurement` uses 1,000 separately accepted single-record
+batches across two registered inventory sources, one durable store and stable
+effective/knowledge cutoffs. It compares the first 50 assets against an
+independent oracle that re-reads and projects each original receipt, verifying
+row equality for every query. Intake and eight bounded catch-up segments are
+timed separately. Each trial performs 50 reads in each mode; execution order
+alternates to reduce ordering effects.
+
+Windows amd64, Intel Core i7-11800H (8 cores, 16 logical processors), Go 1.27.3.
+Measurements taken 2026-12-27 on the development machine, in the presence of
+other development activity. Times are average per read within each trial.
+
+| Trial | Indexed first page | Replay first page |
+|---|---:|---:|
+| 1 | 1.218738 ms | 76.152302 ms |
+| 2 | 1.061072 ms | 108.698436 ms |
+| 3 | 1.100986 ms | 72.019788 ms |
+| 4 | 1.065900 ms | 63.160732 ms |
+| 5 | 0.926450 ms | 60.346154 ms |
+| Median | 1.065900 ms | 72.019788 ms |
+
+The indexed median is approximately 67.6 times faster in this workload.
+Intake took 5.518271 s and index catch-up 312.5762 ms across eight segments.
+The first indexed page after reopening the database took 1.6109 ms.
+All 250 read pairs returned the same expected 50 rows. The result applies
+to the asset catalog, one local reader, warm OS caches and 1,000 receipts.
+The million-event cold-query, 20 concurrent reader gate in #80 remains
+independent and open.
+
+Reproduce from `go` on a privately controlled development machine:
+
+```sh
+CATCHCLAW_ASSET_BENCH=1 go test -count=1 -v -run '^TestAssetIndexQueryMeasurement$' ./internal/enterprise/livefeed
+```
+
+On Windows PowerShell set `$env:CATCHCLAW_ASSET_BENCH='1'` before running the
+same Go command. The test creates its own temporary synthetic database.
