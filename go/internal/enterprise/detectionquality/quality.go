@@ -14,16 +14,20 @@ import (
 )
 
 type AssetResult struct {
-	SubmissionID string           `json:"submission_id"`
-	NativeID     string           `json:"native_id"`
-	AssetID      string           `json:"asset_id,omitempty"`
-	SourceID     string           `json:"source_id,omitempty"`
-	Scope        *ingest.Scope    `json:"scope,omitempty"`
-	Kind         string           `json:"kind,omitempty"`
-	Expected     string           `json:"expected,omitempty"`
-	Actual       string           `json:"actual"`
-	Reason       string           `json:"reason,omitempty"`
-	Metadata     []MetadataResult `json:"metadata_checks,omitempty"`
+	SubmissionID  string           `json:"submission_id"`
+	NativeID      string           `json:"native_id"`
+	AssetID       string           `json:"asset_id,omitempty"`
+	SourceID      string           `json:"source_id,omitempty"`
+	Scope         *ingest.Scope    `json:"scope,omitempty"`
+	SourceRunID   string           `json:"source_run_id,omitempty"`
+	ObservationID string           `json:"observation_id,omitempty"`
+	ObservedAt    time.Time        `json:"observed_at,omitzero"`
+	ReceivedAt    time.Time        `json:"received_at,omitzero"`
+	Kind          string           `json:"kind,omitempty"`
+	Expected      string           `json:"expected,omitempty"`
+	Actual        string           `json:"actual"`
+	Reason        string           `json:"reason,omitempty"`
+	Metadata      []MetadataResult `json:"metadata_checks,omitempty"`
 }
 
 type MetadataResult struct {
@@ -164,6 +168,9 @@ func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, err
 				asset.TenantID != policy.TenantID || asset.Region != policy.Region {
 				r.Failures = append(r.Failures, "prediction_source_mismatch")
 			}
+			if !validAssetEvidence(asset, c.AsOf) {
+				r.Failures = append(r.Failures, "invalid_asset_lineage")
+			}
 			identity := sourceAssetKey{asset.SourceID, asset.NativeID, asset.Scope}
 			seenIdentity, seenID := byID[asset.AssetID]
 			seenAssetID, seenSource := bySource[identity]
@@ -182,7 +189,9 @@ func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, err
 			}
 			predictions[key] = prediction{
 				result: AssetResult{SubmissionID: s.ID, NativeID: asset.NativeID, AssetID: asset.AssetID,
-					SourceID: asset.SourceID, Scope: &asset.Scope, Kind: asset.Kind, Actual: actual, Reason: asset.Reason},
+					SourceID: asset.SourceID, Scope: &asset.Scope, SourceRunID: asset.SourceRunID,
+					ObservationID: asset.ObservationID, ObservedAt: asset.ObservedAt, ReceivedAt: asset.ReceivedAt,
+					Kind: asset.Kind, Actual: actual, Reason: asset.Reason},
 				metadata: metadataLabel{asset.OwnerStatus, version, asset.Lifecycle},
 			}
 		}
@@ -217,6 +226,13 @@ func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, err
 	}
 	r.checkGate()
 	return r, nil
+}
+
+// A quality result must cite the actual normalized observation and its run,
+// preserving the source's observation clock and the evaluator's fixed receipt.
+func validAssetEvidence(asset assetgraph.Asset, asOf time.Time) bool {
+	return evidence.IsHash(asset.SourceRunID) && evidence.IsHash(asset.ObservationID) &&
+		!asset.ObservedAt.IsZero() && asset.ReceivedAt.Equal(asOf) && !asset.ObservedAt.After(asset.ReceivedAt)
 }
 
 func metadataChecks(expected, actual metadataLabel) []MetadataResult {

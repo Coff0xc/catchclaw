@@ -6,7 +6,10 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -17,6 +20,33 @@ func evaluate(t *testing.T, data, labels []byte, thresholds Thresholds) Report {
 		t.Fatal(err)
 	}
 	return r
+}
+
+func normalizedAssets(t *testing.T, data []byte) map[assetKey]assetgraph.Asset {
+	t.Helper()
+	c, policy, err := readEvidenceCorpus(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := make(map[assetKey]assetgraph.Asset)
+	for _, s := range c.Submissions {
+		route, err := policy.AuthorizeRuntime(s.SourceID, policy.Region)
+		if err != nil {
+			continue
+		}
+		batch, err := ingest.NormalizeRuntime(route, s.Document, c.AsOf)
+		if err != nil {
+			continue
+		}
+		projected, err := assetgraph.ProjectBatch(batch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, asset := range projected {
+			assets[assetKey{s.ID, asset.NativeID}] = asset
+		}
+	}
+	return assets
 }
 
 func TestEmbeddedClassificationAndCoverage(t *testing.T) {
@@ -48,7 +78,18 @@ func TestEmbeddedClassificationAndCoverage(t *testing.T) {
 		}
 	}
 	shared := map[string]AssetResult{}
+	assets := normalizedAssets(t, data)
+	if len(assets) != len(r.Assets) {
+		t.Fatal("report does not cite every normalized asset")
+	}
 	for _, a := range r.Assets {
+		want, exists := assets[assetKey{a.SubmissionID, a.NativeID}]
+		if !exists || a.AssetID != want.AssetID || a.SourceID != want.SourceID || a.Scope == nil || *a.Scope != want.Scope ||
+			a.SourceRunID != want.SourceRunID || a.ObservationID != want.ObservationID ||
+			!evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
+			!a.ObservedAt.Equal(want.ObservedAt) || !a.ObservedAt.Before(a.ReceivedAt) || !a.ReceivedAt.Equal(r.AsOf) {
+			t.Fatal("report did not preserve observation evidence", a)
+		}
 		if a.NativeID == "shared-id" {
 			shared[a.SubmissionID] = a
 		}
@@ -67,6 +108,35 @@ func TestEmbeddedClassificationAndCoverage(t *testing.T) {
 		if err != nil || !bytes.Equal(first, next) {
 			t.Fatal("report was not reproducible", err)
 		}
+	}
+}
+
+func TestQualityObservationLineageMustUseReceiverClock(t *testing.T) {
+	clock := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	valid := assetgraph.Asset{
+		SourceRunID: evidence.HashBytes([]byte("run")), ObservationID: evidence.HashBytes([]byte("observation")),
+		ObservedAt: clock.Add(-time.Minute), ReceivedAt: clock,
+	}
+	if !validAssetEvidence(valid, clock) {
+		t.Fatal("valid normalized evidence rejected")
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*assetgraph.Asset)
+	}{
+		{"missing run", func(a *assetgraph.Asset) { a.SourceRunID = "" }},
+		{"invalid observation", func(a *assetgraph.Asset) { a.ObservationID = "unknown" }},
+		{"missing source clock", func(a *assetgraph.Asset) { a.ObservedAt = time.Time{} }},
+		{"wrong receiver clock", func(a *assetgraph.Asset) { a.ReceivedAt = clock.Add(time.Minute) }},
+		{"observation after receipt", func(a *assetgraph.Asset) { a.ObservedAt = clock.Add(time.Minute) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invalid := valid
+			tc.change(&invalid)
+			if validAssetEvidence(invalid, clock) {
+				t.Fatal("invalid normalized evidence accepted")
+			}
+		})
 	}
 }
 
@@ -124,6 +194,15 @@ func TestUnknownUnsafeConcreteAndMissingLabelsAreHardFailures(t *testing.T) {
 	if r.Passed || r.Summary.Missing != 1 || r.Summary.Unexpected != 1 || r.Total.FN != 1 ||
 		!slices.Contains(r.Failures, "asset_label_coverage_mismatch") {
 		t.Fatal("missing/unlabeled predictions were not detected", r.Summary, r.Failures)
+	}
+	for _, asset := range r.Assets {
+		if asset.Actual == "missing" && (asset.SourceRunID != "" || asset.ObservationID != "" ||
+			!asset.ObservedAt.IsZero() || !asset.ReceivedAt.IsZero()) {
+			t.Fatal("missing prediction acquired fabricated observation evidence", asset)
+		}
+		if asset.Expected == "" && (!evidence.IsHash(asset.SourceRunID) || !evidence.IsHash(asset.ObservationID)) {
+			t.Fatal("unlabeled prediction lost its actual observation evidence", asset)
+		}
 	}
 }
 
