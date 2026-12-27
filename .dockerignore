@@ -1,0 +1,17 @@
+**
+!LICENSE
+!LEGAL.md
+!go/
+!go/go.mod
+!go/go.sum
+!go/cmd/
+!go/cmd/**
+!go/internal/
+!go/internal/**
+!go/pkg/
+!go/pkg/**
+**/*.db
+**/*.token
+**/demo-credentials.json
+**/credentials/
+**/state/

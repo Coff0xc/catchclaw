@@ -108,9 +108,53 @@ jobs:
           path: go/${{ matrix.archive }}
           if-no-files-found: error
 
+  suite:
+    name: suite-${{ matrix.target }}
+    if: github.repository == 'Coff0xc/catchclaw'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        target:
+          - linux-amd64
+          - linux-arm64
+          - darwin-amd64
+          - darwin-arm64
+          - windows-amd64
+          - windows-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Build reproducible defensive suite
+        working-directory: go
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          options=()
+          if [ "$TARGET" = linux-amd64 ]; then
+            options+=(--smoke)
+          fi
+          go run ./cmd/package-workbench suite --target "$TARGET" --out "$RUNNER_TEMP/suite" --check-repeat "${options[@]}"
+      - name: Upload suite
+        uses: actions/upload-artifact@v7
+        with:
+          name: suite-${{ matrix.target }}
+          path: ${{ runner.temp }}/suite/*.zip
+          if-no-files-found: error
+
   release:
     name: github-release
-    needs: build
+    needs: [build, suite]
     if: github.repository == 'Coff0xc/catchclaw'
     runs-on: ubuntu-latest
     permissions:

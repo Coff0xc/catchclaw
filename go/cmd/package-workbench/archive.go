@@ -35,6 +35,13 @@ func (files bundle) checksums() []byte {
 }
 
 func (t target) archive(files bundle) ([]byte, error) {
+	return archiveBundle(t.folder(), files)
+}
+
+func archiveBundle(folder string, files bundle) ([]byte, error) {
+	if folder == "." || !fs.ValidPath(folder) || strings.ContainsAny(folder, "/\\:\r\n") {
+		return nil, fmt.Errorf("invalid archive folder")
+	}
 	if _, exists := files["SHA256SUMS"]; exists {
 		return nil, fmt.Errorf("reserved checksum member")
 	}
@@ -47,7 +54,7 @@ func (t target) archive(files bundle) ([]byte, error) {
 			return nil, fmt.Errorf("invalid archive member %q", name)
 		}
 		item := entries[name]
-		header := &zip.FileHeader{Name: t.folder() + "/" + name, Method: zip.Deflate, Modified: epoch}
+		header := &zip.FileHeader{Name: folder + "/" + name, Method: zip.Deflate, Modified: epoch}
 		header.SetMode(item.mode)
 		dst, err := zw.CreateHeader(header)
 		if err != nil {
@@ -66,17 +73,29 @@ func (t target) archive(files bundle) ([]byte, error) {
 // Validate all bytes and metadata from the finished archive. Never extract a
 // caller-provided path. The smoke test receives the checked executable only.
 func (t target) check(raw []byte, files bundle) ([]byte, error) {
+	checked, err := checkArchive(raw, t.folder(), files)
+	if err != nil {
+		return nil, err
+	}
+	executable := checked[t.executable()].data
+	if len(executable) == 0 {
+		return nil, fmt.Errorf("incomplete workbench archive")
+	}
+	return executable, nil
+}
+
+func checkArchive(raw []byte, folder string, files bundle) (bundle, error) {
 	reader, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
 		return nil, err
 	}
 	expected := maps.Clone(files)
 	expected["SHA256SUMS"] = member{files.checksums(), 0o644}
-	var executable []byte
+	checked := bundle{}
 	for _, file := range reader.File {
-		name, ok := strings.CutPrefix(file.Name, t.folder()+"/")
+		name, ok := strings.CutPrefix(file.Name, folder+"/")
 		want, found := expected[name]
-		if !ok || !found || file.Mode() != want.mode || !file.Modified.Equal(epoch) || file.UncompressedSize64 != uint64(len(want.data)) {
+		if !ok || !found || file.Method != zip.Deflate || file.Mode() != want.mode || !file.Modified.Equal(epoch) || file.UncompressedSize64 != uint64(len(want.data)) {
 			return nil, fmt.Errorf("unexpected archive entry %q", file.Name)
 		}
 		delete(expected, name)
@@ -91,12 +110,10 @@ func (t target) check(raw []byte, files bundle) ([]byte, error) {
 		if !bytes.Equal(data, want.data) {
 			return nil, fmt.Errorf("content mismatch for %s", name)
 		}
-		if name == t.executable() {
-			executable = data
-		}
+		checked[name] = member{data, file.Mode()}
 	}
-	if len(expected) > 0 || len(executable) == 0 {
-		return nil, fmt.Errorf("incomplete workbench archive")
+	if len(expected) > 0 {
+		return nil, fmt.Errorf("incomplete archive")
 	}
-	return executable, nil
+	return checked, nil
 }
