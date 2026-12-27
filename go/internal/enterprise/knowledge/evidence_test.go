@@ -145,6 +145,36 @@ func TestCleanupRequiresIndependentReadback(t *testing.T) {
 	}
 }
 
+func TestCleanupBindsPriorMemorySessionAndKind(t *testing.T) {
+	for _, tc := range []struct {
+		name, violation string
+		alter           func(*Record)
+	}{
+		{"different_session", "memory_wrong_session", func(r *Record) { r.SessionID = "different-session" }},
+		{"different_memory_kind", "memory_wrong_memory", func(r *Record) { r.MemoryKind = "session" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := exampleInput(t, "repaired")
+			retained := row(&in, "memory", "")
+			if retained.State != "retained" || retained.MemoryKind != "persistent" {
+				t.Fatal("fixture must first retain a persistent copy")
+			}
+			// Both later cleanup receipts still match the registered path.
+			// They do not establish cleanup of the earlier mismatched copy.
+			tc.alter(retained)
+			report := checked(t, in)
+			if report.Findings[0].Decision != "violation" || !slices.Contains(report.Findings[0].Reasons, tc.violation) {
+				t.Fatal("earlier mismatched copy was not independently observed")
+			}
+			f := report.Findings[2]
+			if f.Decision != "pending" || f.Lifecycle != "open" || f.Memory != "missing" || f.MemoryNow != "missing" ||
+				!slices.Contains(f.Gaps, "deletion_wrong_copy") || report.Summary.Repaired != 0 || report.Summary.Deleted != 0 {
+				t.Fatalf("cleanup of a different copy cleared the original risk: %s %s %s %v", f.Decision, f.Lifecycle, f.Memory, f.Gaps)
+			}
+		})
+	}
+}
+
 func TestDuplicateAndConflictingEvidence(t *testing.T) {
 	in := exampleInput(t, "allowed")
 	prior := checked(t, in)

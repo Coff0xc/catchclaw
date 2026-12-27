@@ -55,7 +55,7 @@ go vet ./internal/enterprise/knowledge
 | 来源角色 | 本地检查 |
 | --- | --- |
 | `acl`、`index` | 分开取最新有效的源权限与索引快照。有效区间左闭右开，过期或冲突时不回退旧授权 |
-| `memory`、`purge` | 核对 `session` / `persistent` 归属、保存时刻和期限。删除要求不同来源的完成记录与后续回读，匹配清除编号、记忆、主体和版本 |
+| `memory`、`purge` | 核对 `session` / `persistent` 归属、保存时刻和期限。删除要求不同来源的完成记录与后续回读，匹配清除编号、记忆、主体和版本。此前留存副本也必须绑定同一主体、团队、会话、记忆编号及类型；对另一会话或记忆类型的副本缺少清除证据时，原风险继续开放 |
 | `retrieval` | 按调用匹配检索来源、实际读取或拒绝结果。读取过期记忆独立判定 |
 | `route`、`transfer` | 用调用、主备分支、传输编号、文档版本及主体匹配。备用发送还要查验主路失败和当时已知的未送达凭据。接收方显示错区时保留真实接收位置和两方差异 |
 
@@ -69,4 +69,4 @@ go vet ./internal/enterprise/knowledge
 
 ## English quick guide
 
-Start with `recurrence`. The four rows show an authorized read, a later read after an effective revocation, a verified removal and denial, and a recurrence on the same path. Compare `before-revocation` with `after-revocation` to isolate late knowledge without changing effective time. Read `event_decision` before checking current exposure. Independent destination receipts establish delivery. Missing or conflicting observations require follow-up. This offline exercise uses synthetic scoped identifiers and makes no changes to live access, storage or model routing.
+Start with `recurrence`. The four rows show an authorized read, a later read after an effective revocation, a verified removal and denial, and a recurrence on the same path. Compare `before-revocation` with `after-revocation` to isolate late knowledge without changing effective time. Read `event_decision` before checking current exposure. Independent destination receipts establish delivery. A purge and readback must also bind to the previously retained copy's subject, team, session, memory identity and kind. `TestCleanupBindsPriorMemorySessionAndKind` checks that a mismatched retained copy prevents deletion confirmation and leaves the prior risk open. Missing or conflicting observations require follow-up. This offline exercise uses synthetic scoped identifiers and makes no changes to live access, storage or model routing.

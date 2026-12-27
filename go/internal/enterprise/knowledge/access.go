@@ -97,8 +97,7 @@ func (v *review) deletion(memory Record) bool {
 		}
 		for _, r := range g.rows {
 			if r.State == "retained" {
-				if !r.At.Before(purge.At) || r.Version != memory.Version || r.MemoryID != memory.MemoryID ||
-					r.SubjectID != memory.SubjectID || r.TeamID != memory.TeamID || g.conflict {
+				if !r.At.Before(purge.At) || r.Version != memory.Version || !v.identity(r) || g.conflict {
 					v.gap("deletion_wrong_copy")
 					return false
 				}
