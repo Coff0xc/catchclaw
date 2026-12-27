@@ -53,15 +53,16 @@ type ScopeProgress struct {
 	OldestActiveReceiptAt *time.Time   `json:"oldest_active_receipt_at,omitempty"`
 }
 
-func inspectProgress(m *manifest, c preflight.Checkpoint, policy ingest.Policy, scope ingest.Scope, at time.Time) (ScopeProgress, error) {
+func inspectProgress(m *manifest, c preflight.Checkpoint, policy ingest.Policy, scope ingest.Scope, at time.Time, activeOnly bool) (ScopeProgress, error) {
 	progress := ScopeProgress{Scope: scope, CapturedAt: at}
 	for _, src := range policy.Sources {
-		if !reviewSource(src) {
+		if !PreflightSource(src) {
 			continue
 		}
 		p := m.Sources[src.ID]
+		active := p.active(at)
 		progress.RelevantSources++
-		if !p.active(at) || p.GapThrough > p.Sequence || p.Sequence == 0 {
+		if !active || p.GapThrough > p.Sequence || p.Sequence == 0 {
 			progress.BlockedSources++
 		} else if progress.OldestActiveReceiptAt == nil || p.ReceivedAt.Before(*progress.OldestActiveReceiptAt) {
 			received := p.ReceivedAt
@@ -73,14 +74,20 @@ func inspectProgress(m *manifest, c preflight.Checkpoint, policy ingest.Policy, 
 			(point.ReceiptGeneration != p.LastReceipt || !point.LastReceivedAt.Equal(p.ReceivedAt)) {
 			return ScopeProgress{}, errCorrupt
 		}
+		// A revoked or expired source still blocks coverage. The authorized
+		// operations view only includes active source batch positions.
+		if activeOnly && !active {
+			continue
+		}
 		progress.CheckpointedBatches += point.ThroughSequence
 		progress.PendingBatches += p.Sequence - point.ThroughSequence
 	}
 	return progress, nil
 }
 
-// PreflightProgress reads only positions from the durable checkpoint and
-// receiver manifest for the requested scopes.
+// PreflightProgress reads authorized positions from the durable checkpoint and
+// receiver manifest for the requested scopes. Inactive sources are included in
+// relevant and blocked source totals, mirroring asset and correlation progress.
 func (s *Store) PreflightProgress(ctx context.Context, scopes []ingest.Scope) ([]ScopeProgress, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -113,7 +120,7 @@ func (s *Store) PreflightProgress(ctx context.Context, scopes []ingest.Scope) ([
 			if err != nil {
 				return err
 			}
-			progress, err := inspectProgress(m, checkpoint, policy, scope, at)
+			progress, err := inspectProgress(m, checkpoint, policy, scope, at, true)
 			if err != nil {
 				return err
 			}
@@ -178,7 +185,7 @@ func (s *Store) AdvancePreflight(ctx context.Context, scope ingest.Scope, batchL
 		if err != nil {
 			return err
 		}
-		progress, err = inspectProgress(m, c, policy, scope, at)
+		progress, err = inspectProgress(m, c, policy, scope, at, false)
 		return err
 	})
 	if err != nil {
@@ -260,7 +267,7 @@ func (s *Store) reviewStep(ctx context.Context, q *review) (bool, error) {
 				until = p.ExpiresAt
 			}
 		}
-		progress, readErr := inspectProgress(m, c, policy, q.req.Scope, at)
+		progress, readErr := inspectProgress(m, c, policy, q.req.Scope, at, false)
 		if readErr != nil {
 			return readErr
 		}
@@ -335,7 +342,9 @@ func (s *Store) commitCheckpoint(ctx context.Context, q *review, m *manifest, c 
 	return nil
 }
 
-func reviewSource(src ingest.Source) bool {
+// PreflightSource identifies source schemas that contribute to the preflight
+// checkpoint. The operational view uses the same selection for grant checks.
+func PreflightSource(src ingest.Source) bool {
 	// Tool spans and business outcomes belong to the separate correlation view.
 	return src.Schema != ingest.ToolCallsSchema && src.Schema != ingest.BusinessSchema && src.Schema != ingest.AssetInventorySchema
 }
@@ -379,7 +388,7 @@ func (q *review) advance(ctx context.Context, tx *bolt.Tx, m *manifest, c *prefl
 		limit = MaxPreflightSegmentBatches
 	}
 	for _, src := range policy.Sources {
-		if !reviewSource(src) {
+		if !PreflightSource(src) {
 			continue
 		}
 		p := m.Sources[src.ID]

@@ -146,7 +146,9 @@ Example operations response shape with illustrative synthetic values:
 ```
 
 Treat `checkpointed_batches` and `pending_batches` as durable receiver counts
-for the preflight projection. Freshness is true only when every relevant source
+for the preflight projection from currently active registered sources. An
+inactive source counts toward `blocked_sources` and its prior receipt
+positions are withheld. Freshness is true only when every relevant source
 is active, sequence coverage has no gap, and the oldest relevant received
 batch meets the age bound. A scope with no preflight-relevant sources has zero
 counts and is not marked fresh. An idle worker can have no pending batches or
@@ -173,6 +175,13 @@ required and blocked source counts, index progress and freshness with the
 optional worker statistics. Inactive-source positions are excluded and
 statistics that could expose a previous grant window are withheld. Readiness
 checks mapping checkpoint metadata in incremental mode.
+
+When a required preflight source authority is inactive, the worker
+statistics for its scope are withheld. A new same-scope source grant permits
+the durable positions to be reported again. The response rechecks relevant
+source grant windows immediately before publication. An expiry or activation
+after the progress capture returns HTTP 409 with `source_authority_changed`;
+the operator can request a fresh capture.
 
 If the config file is malformed, rolled back, or cannot be jointly accepted by
 the two stores, the worker holds and protected endpoints return an unavailable
@@ -306,3 +315,12 @@ on exact replay, and independently recomputes the denied review. The original
 instance retains its earlier audit after the separate restore rehearsal. This
 is a single-host synthetic stopped-copy recovery test; field RPO/RTO, actual
 failover, multiple machines and independent customer data have separate gates.
+
+`TestPreflightOperationsSourceWithdrawal` uses a real local synthetic HTTP
+service and an operations-only consumer. It confirms active checkpoint and
+pending counts, withdrawal redaction after another worker attempt, reopen
+and same-scope source renewal. `TestPreflightProgressSourceExpiry` covers
+the exact expiry boundary, preserved durable historical work accounting and
+the review hold without evidence reads. `TestPreflightOperationAuthorityWindow`
+checks expiry and activation between capture and publication, including
+unrelated source scopes.

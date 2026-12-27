@@ -2,6 +2,7 @@ package livefeed
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,6 +70,51 @@ func TestBackgroundPreflightCheckpointRecovery(t *testing.T) {
 		t.Fatalf("recovered review repeated checkpoint work %+v", work)
 	}
 	compareReplay(t, d, f.replay(t))
+}
+
+// Expiry hides public operational counts without changing historical work
+// accounting or committing a new checkpoint through an inactive source.
+func TestPreflightProgressSourceExpiry(t *testing.T) {
+	f := billing(t)
+	if applied, err := f.s.AdvancePreflight(t.Context(), f.req.Scope, MaxPreflightSegmentBatches); err != nil || applied != 7 {
+		t.Fatalf("advance failed: %d %v", applied, err)
+	}
+	f.send(t, "ledger", 2, 201, "accepted")
+	index := slices.IndexFunc(f.cfg.Grants, func(grant Grant) bool { return grant.SourceID == "ledger" })
+	if index < 0 {
+		t.Fatal("missing ledger grant")
+	}
+	grant := &f.cfg.Grants[index]
+	grant.Generation++
+	grant.TokenSHA256 = digest(token("expiring-ledger"))
+	grant.ExpiresAt = f.now.Add(time.Second)
+	if err := f.s.Reload(f.cfg); err != nil {
+		t.Fatal(err)
+	}
+	check := func(wantCovered, wantPending uint64, wantBlocked int) {
+		t.Helper()
+		progress, err := f.s.PreflightProgress(t.Context(), []ingest.Scope{f.req.Scope})
+		if err != nil || len(progress) != 1 {
+			t.Fatalf("progress unavailable: %v", err)
+		}
+		report := progress[0]
+		if report.CheckpointedBatches != wantCovered || report.PendingBatches != wantPending ||
+			report.BlockedSources != wantBlocked || report.RelevantSources != 7 {
+			t.Fatalf("unexpected progress: %+v", report)
+		}
+	}
+	check(7, 1, 0)
+	f.now = grant.ExpiresAt
+	check(6, 0, 1)
+	if applied, err := f.s.AdvancePreflight(t.Context(), f.req.Scope, MaxPreflightSegmentBatches); err != nil || applied != 0 {
+		t.Fatalf("inactive source advanced checkpoint: %d %v", applied, err)
+	}
+	held, stats := f.check(t, preflight.Hold, "source_inactive")
+	if len(held.Evidence) != 0 || stats.ReadBatches != 0 || stats.Reused != 7 || stats.Pending != 1 {
+		t.Fatalf("inactive review leaked evidence or lost historical checkpoint accounting: %+v", stats)
+	}
+	f.restart(t)
+	check(6, 0, 1)
 }
 
 func TestBackgroundAndRequestShareCheckpoint(t *testing.T) {
