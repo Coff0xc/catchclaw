@@ -143,7 +143,7 @@ inspection timed out at two minutes; no whole-file equality claim is made.
 No index was rebuilt or written to the original source. The prepared
 generation-428 matching reference is required for the comparable pair, or a
 separately approved preparation plan that retains the validated reference and
-still uses one working copy at a time.
+still uses one working copy at a time. Use the [metadata preflight and new synthetic reference preparation](refund-query-phases.md#fixture-preflight) on the closed reference before creating a timed copy.
 
 The following small [attempt record](benchmarks/refund-canonical-read-million-attempt.txt)
 retains the binary fingerprints, copy time, failed path assertion and metadata
