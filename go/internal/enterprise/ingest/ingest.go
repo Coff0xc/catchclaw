@@ -451,6 +451,9 @@ func checkedJSON(data []byte) ([]byte, error) {
 
 // DecodeDocument reads one bounded, unambiguous local JSON document.
 func DecodeDocument(data []byte, target any) error {
+	if plainCanonicalJSON(data) {
+		return decodeCanonical(data, target)
+	}
 	if !json.Valid(data) {
 		return failure("invalid_export", "expected one JSON document")
 	}
