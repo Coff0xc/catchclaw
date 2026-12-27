@@ -98,6 +98,7 @@ th,td { vertical-align:top; text-align:left; padding:.82rem .5rem; }
 th { font-weight:600; font-size:.8rem; background:#f2f7f7; color:var(--muted); }
 td { border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
 td small { display:block; margin-top:.12rem; font-size:.8rem; color:var(--muted); }
+.cell-label { display:none; }
 th:first-child { width:28%; }
 th:nth-last-child(2) { width:12%; }
 .pill { display:inline-block; padding:.18rem .62rem; background:#edf0f5; color:#3d5062; border-radius:30px; font-size:.81rem; font-weight:650; }
@@ -154,7 +155,7 @@ dd { font-variant-numeric:tabular-nums; }
   thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   tr { padding:.8rem 0; border-top:1px solid var(--line); }
   td { display:grid; grid-template-columns:minmax(5.5rem,34%) minmax(0,1fr); border:0; padding:.21rem 0; }
-  td::before { content:attr(data-label); color:var(--muted); font-size:.8rem; }
+  td > .cell-label { display:block; color:var(--muted); font-size:.8rem; }
   td span { justify-self:start; }
   dl { grid-template-columns:1fr; gap:.15rem; }
   dd+dt { margin-top:.4rem; }
