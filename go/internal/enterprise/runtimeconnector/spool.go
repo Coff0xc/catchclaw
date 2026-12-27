@@ -20,7 +20,7 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-// Spool continuously delivers operator-bound, minimized telemetry to an
+// Spool continuously delivers operator-bound, minimized evidence to an
 // explicitly configured numeric-loopback receiver. Each Step addresses only
 // the exact next pair of files; it does not walk the filesystem or fetch URLs.
 type Spool struct {
@@ -35,16 +35,18 @@ type Spool struct {
 	client        *http.Client
 	clock         func() time.Time
 	interval      time.Duration
+	catalogFormat string
 }
 
 // SpoolProgress is intentionally small. It contains no credential, path,
 // native identifier, raw payload, arbitrary server response or diagnostics.
 type SpoolProgress struct {
-	Code         string    `json:"code"`
-	NextSequence uint64    `json:"next_sequence"`
-	Pending      bool      `json:"pending"`
-	Sequence     uint64    `json:"sequence,omitempty"`
-	ReceivedAt   time.Time `json:"received_at,omitzero"`
+	Code          string             `json:"code"`
+	NextSequence  uint64             `json:"next_sequence"`
+	Pending       bool               `json:"pending"`
+	Sequence      uint64             `json:"sequence,omitempty"`
+	ReceivedAt    time.Time          `json:"received_at,omitzero"`
+	CatalogHealth CatalogSpoolHealth `json:"catalog_health,omitzero"`
 }
 
 // OpenSpool takes an already established operator workspace. The caller owns
@@ -57,7 +59,7 @@ func OpenSpool(root *os.Root, clock func() time.Time) (*Spool, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	s := &Spool{root: root, clock: clock, interval: config.interval(), client: receiverClient(config.Endpoint)}
+	s := &Spool{root: root, clock: clock, interval: config.interval(), client: receiverClient(config.Endpoint), catalogFormat: config.CatalogFormat}
 	for _, entry := range []struct {
 		name string
 		dst  **os.Root
@@ -102,7 +104,11 @@ func (s *Spool) Close() error {
 }
 
 func (s *Spool) progress(code string) SpoolProgress {
-	return SpoolProgress{Code: code, NextSequence: s.cursor.Next, Pending: s.cursor.Pending != ""}
+	result := SpoolProgress{Code: code, NextSequence: s.cursor.Next, Pending: s.cursor.Pending != ""}
+	if s.catalogFormat != "" {
+		result.CatalogHealth = CatalogSpoolHealth{CatalogFormat: s.catalogFormat, ConfirmedBatches: s.cursor.Next - 1, LastConfirmedAt: s.cursor.LastReceipt}
+	}
+	return result
 }
 
 func fixedCode(err error) string {
@@ -149,12 +155,9 @@ func (s *Spool) Step(ctx context.Context) (SpoolProgress, error) {
 	if err != nil {
 		return s.progress(fixedCode(err)), nil
 	}
-	connector, err := Open(config.policy, registration, s.clock())
+	projector, err := config.projector(registration, s.clock())
 	if err != nil {
 		return s.progress(fixedCode(err)), nil
-	}
-	if connector.registration.Source.ID != config.SourceID {
-		return s.progress(string(errDenied)), nil
 	}
 	input, err := spoolRead(s.exports, name, MaxDocumentBytes, false)
 	if errors.Is(err, errSpoolMissing) {
@@ -163,11 +166,11 @@ func (s *Spool) Step(ctx context.Context) (SpoolProgress, error) {
 	if err != nil {
 		return s.progress(fixedCode(err)), nil
 	}
-	result, err := connector.Convert(input, s.clock())
+	data, err := projector.convert(input, s.clock())
 	if err != nil {
 		return s.progress(fixedCode(err)), nil
 	}
-	digest := evidence.HashBytes(result.Data)
+	digest := evidence.HashBytes(data)
 	if s.cursor.Pending != "" && s.cursor.Pending != digest {
 		return s.progress("pending_projection_changed"), nil
 	}
@@ -180,10 +183,18 @@ func (s *Spool) Step(ctx context.Context) (SpoolProgress, error) {
 	if err = s.save(out); err != nil {
 		return SpoolProgress{}, err
 	}
-	if !connector.registration.active(s.clock()) {
+	if !projector.active(s.clock()) {
 		return s.progress(string(errInactive)), nil
 	}
-	receipt, code := s.deliver(ctx, config, token, result.Data)
+	if config.Schema == AssetSpoolSchema {
+		if err := s.recheckCatalog(config, name, registration); err != nil {
+			return s.progress(fixedCode(err)), nil
+		}
+		if !projector.active(s.clock()) {
+			return s.progress(string(errInactive)), nil
+		}
+	}
+	receipt, code := s.deliver(ctx, config, token, data)
 	if code != "accepted" && code != "replayed" {
 		return s.progress(code), nil
 	}

@@ -17,7 +17,10 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
-const SpoolSchema = "catchclaw.otlp-spool/v1"
+const (
+	SpoolSchema      = "catchclaw.otlp-spool/v1"
+	AssetSpoolSchema = "catchclaw.asset-catalog-spool/v1"
+)
 
 const (
 	errSpoolConfig    reason = "invalid_spool_configuration"
@@ -31,12 +34,15 @@ const (
 // Delivery is an operator-maintained registration for one receiver source.
 // Sequence identity comes from the cursor, not from the telemetry document.
 type Delivery struct {
-	Schema     string `json:"schema"`
-	Endpoint   string `json:"endpoint"`
-	SourceID   string `json:"source_id"`
-	Generation uint64 `json:"generation"`
-	TokenFile  string `json:"token_file"`
-	PollMillis int    `json:"poll_millis"`
+	Schema        string `json:"schema"`
+	Endpoint      string `json:"endpoint"`
+	SourceID      string `json:"source_id"`
+	Generation    uint64 `json:"generation"`
+	TokenFile     string `json:"token_file"`
+	PollMillis    int    `json:"poll_millis"`
+	CatalogFormat string `json:"catalog_format,omitempty"`
+	TargetRef     string `json:"target_ref,omitempty"`
+	Namespace     string `json:"namespace,omitempty"`
 }
 
 type deliveryConfig struct {
@@ -51,7 +57,8 @@ func readDelivery(root *os.Root) (deliveryConfig, error) {
 	if err != nil {
 		return c, errSpoolConfig
 	}
-	if _, ok := localDocument(data, &c.Delivery); !ok || c.Schema != SpoolSchema ||
+	fields, ok := localDocument(data, &c.Delivery)
+	if !ok || !c.validProfile(fields) ||
 		!ingest.EvidenceReference(c.SourceID) || c.Generation == 0 || !validTokenFile(c.TokenFile) ||
 		c.PollMillis < 100 || c.PollMillis > 60000 {
 		return c, errSpoolConfig
@@ -83,21 +90,65 @@ func readDelivery(root *os.Root) (deliveryConfig, error) {
 		return c, errDenied
 	}
 	for _, source := range p.Sources {
-		if source.ID == c.SourceID && (source.Schema != ingest.ToolCallsSchema || !refs(source.AuthorityRef)) {
+		if source.ID == c.SourceID && (source.Schema != c.sourceSchema() || !refs(source.AuthorityRef)) {
 			return c, errDenied
 		}
 	}
 	// The complete normalized policy, receiver endpoint and source are held
 	// fixed for the lifetime of this sequence stream. Credentials may rotate.
-	c.binding, err = evidence.HashValue(struct {
+	identity := struct {
 		Policy   ingest.Policy
 		Endpoint string
 		Source   string
-	}{p, c.Endpoint, c.SourceID})
+	}{p, c.Endpoint, c.SourceID}
+	if c.Schema == SpoolSchema {
+		// Preserve the original OTLP cursor binding byte-for-byte.
+		c.binding, err = evidence.HashValue(identity)
+	} else {
+		c.binding, err = evidence.HashValue(struct {
+			Policy                                      ingest.Policy
+			Endpoint                                    string
+			Source                                      string
+			Schema, CatalogFormat, TargetRef, Namespace string
+		}{p, c.Endpoint, c.SourceID, c.Schema, c.CatalogFormat, c.TargetRef, c.Namespace})
+	}
 	if err != nil {
 		return c, errSpoolConfig
 	}
 	return c, nil
+}
+
+func (c deliveryConfig) validProfile(fields object) bool {
+	switch c.Schema {
+	case SpoolSchema:
+		for _, name := range []string{"catalog_format", "target_ref", "namespace"} {
+			if _, present := fields[name]; present {
+				return false
+			}
+		}
+		return true
+	case AssetSpoolSchema:
+		if !ingest.EvidenceReference(c.TargetRef) {
+			return false
+		}
+		if namespace, present := fields["namespace"]; present && namespace == nil {
+			return false
+		}
+		switch c.CatalogFormat {
+		case KubernetesDeploymentList:
+			return dnsLabel(c.Namespace)
+		case DockerContainerInspect:
+			return c.Namespace == ""
+		}
+	}
+	return false
+}
+
+func (c deliveryConfig) sourceSchema() string {
+	if c.Schema == AssetSpoolSchema {
+		return ingest.AssetInventorySchema
+	}
+	return ingest.ToolCallsSchema
 }
 
 func (c deliveryConfig) interval() time.Duration {
