@@ -125,6 +125,7 @@ func suiteExamples(files bundle) error {
 			"supply-mcp-repair.json", "supply-plugin-repair.json", "supply-recurrence.json",
 		}},
 		{"internal/enterprise/runtimeconnector/testdata", "examples/otlp", []string{"policy.json", "registration.json", "traces.otlp.json"}},
+		{"internal/enterprise/runtimeconnector/testdata/asset-catalog", "examples/asset-catalog", []string{"policy.json", "kubernetes.json", "kubernetes-registration.json", "docker.json", "docker-registration.json"}},
 		{"internal/enterprise/detectionquality/testdata", "examples/quality", []string{"corpus.json", "labels.json", "review-corpus.json", "review-labels.json"}},
 	} {
 		for _, name := range sample.names {
@@ -200,6 +201,27 @@ func smokeSuite(t target, root string, checked bundle) error {
 	export, err := os.ReadFile(filepath.Join(root, "tool-call-export.json"))
 	if err != nil || !json.Valid(export) || json.Unmarshal(connectorResult, &stats) != nil || stats.Calls != 2 || stats.Duplicates != 1 || stats.Skipped != 1 || stats.Sampling != "unknown" {
 		return fmt.Errorf("packaged OTLP example returned unexpected results")
+	}
+	for _, profile := range []string{"kubernetes", "docker"} {
+		name := "asset-" + profile + ".json"
+		result, err := command(connectorProgram, "--asset-catalog", "--policy", "examples/asset-catalog/policy.json",
+			"--registration", "examples/asset-catalog/"+profile+"-registration.json", "--input", "examples/asset-catalog/"+profile+".json", "--output", name)
+		if err != nil {
+			return fmt.Errorf("packaged %s catalog exercise failed: %w", profile, err)
+		}
+		var summary struct {
+			Assets      int `json:"assets"`
+			UnknownKind int `json:"unknown_kind"`
+		}
+		var catalog struct {
+			Schema  string            `json:"schema"`
+			Records []json.RawMessage `json:"records"`
+		}
+		export, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || json.Unmarshal(result, &summary) != nil || json.Unmarshal(export, &catalog) != nil ||
+			summary.Assets != 2 || summary.UnknownKind != 1 || catalog.Schema != "catchclaw.ai-asset-inventory-export/v1" || len(catalog.Records) != 2 {
+			return fmt.Errorf("packaged %s catalog returned unexpected results", profile)
+		}
 	}
 	return smokeQuality(command)
 }

@@ -95,6 +95,15 @@ Start both runtime demonstrations in new directories. The first runtime command 
 ./catchclaw-runtime-connector --policy examples/otlp/policy.json --registration examples/otlp/registration.json --input examples/otlp/traces.otlp.json --output tool-call-export.json
 ```
 
+包含资产目录适配器的发行包也可直接转换两份合成原生导出。安装包中的登记及原件摘要相互匹配。使用[资产目录接入指南](local-asset-catalogs.md)将结果按授权来源交付运行时。
+
+Suites containing the asset-catalog adapters include two complete native-format synthetic exports and their exact byte-bound registrations. Follow the [asset catalog guide](local-asset-catalogs.md) for authorized runtime intake.
+
+```sh
+./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/kubernetes-registration.json --input examples/asset-catalog/kubernetes.json --output asset-kubernetes.json
+./catchclaw-runtime-connector --asset-catalog --policy examples/asset-catalog/policy.json --registration examples/asset-catalog/docker-registration.json --input examples/asset-catalog/docker.json --output asset-docker.json
+```
+
 合法的合成输出为两次工具调用、一个重复项和一个跳过项，采样范围未知。样例登记在 2031-01-01 UTC 到期。重试需要新输出文件名。登记、输入和输出必须在获准工作目录内。
 
 Expected synthetic counts are two calls, one duplicate, one skipped span and unknown sampling. The sample registration expires on 2031-01-01 UTC. Use a new output file on subsequent runs. Keep the policy, registration, input and new output under the approved working directory.
