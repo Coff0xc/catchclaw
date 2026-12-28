@@ -82,6 +82,27 @@ $result
 
 `prior_matched=true` means the current replay still contains the independently retained delivery evidence. Preserve the original output as a candidate for the next comparison. The check binds the workspace backup and destination, current administrator and directory generation, site policy, queue registration, approvals, all three deployment reviews, ordered events, original requests and receipts on both sides. A changed grant set or registration requires a fresh independent review.
 
+## 带独立送达核对的恢复 / Restore with independent delivery continuity
+
+核实送达证据后，如要在发布恢复工作区时继续强制执行该核对，由保管人提供同一备份、拟恢复目录和范围的最新独立保留摘要与完整原始 JSON。恢复命令支持同时提供 `--ticket-queue`、`--delivery-reference` 和 `--expect-delivery` 三项；缺少任一项都拒绝命令。保留相同的 `$common`、独立摘要及访问策略。保持两个队列进程和工作台停止。
+
+To enforce the delivery check through publication of the restored workspace, obtain the latest independently retained digest and complete original JSON for the same backup, intended destination and scope. Restore accepts `--ticket-queue`, `--delivery-reference` and `--expect-delivery` together. Incomplete option sets fail. Keep the same `$common`, independent digest and access policy. Keep the workspace and both queue processes stopped.
+
+```powershell
+$restored = & .\workbench.exe --recovery restore @common `
+  --delivery-reference .\private\retained.json --expect-delivery $prior
+if ($LASTEXITCODE -ne 0) { throw 'Recovery held; verify independently retained records' }
+($restored | ConvertFrom-Json).delivery_anchor_matched
+```
+
+成功报告中的 `delivery_anchor_matched=true` 表示恢复时重放了两端送达证据，且保留的独立记录通过复核。发布前会重新读取并核对两库和实时授权；参考文件缺失、记录回退、撤销授权或队列不可用时，恢复停止并保持目标目录未创建。该选项也可与普通 `--expect-preview` 一同使用。普通恢复仍保持原有参数和报告格式。
+
+`delivery_anchor_matched=true` in the successful restore report confirms that the delivery evidence was replayed and the independent retained record matched. Immediately before publication, the queue stores and live authorization are checked again. Missing reference material, regression, withdrawn authorization or unavailable stores stop publication and leave the intended directory absent. The option can be combined with the ordinary `--expect-preview`. Existing restore requests retain their original report format.
+
+恢复只发布已验证的工作台数据库；两端队列和备份原件保持原样。工作台、接收端与发件箱的跨库原子恢复及独立保管渠道仍需单独建立并验收。
+
+Restore publishes the verified workspace database and preserves the original queue and backup files. Atomic recovery across the workspace, receiver and outbox, and independent custody still require separately established procedures and acceptance.
+
 ## 如何处理结果 / Interpret the result
 
 | 字段 / Field | 处理 / Interpretation |
@@ -96,10 +117,10 @@ $result
 
 `counts` describes current deployments. `position` retains synthetic queue time, event count and delivery stages in reservation order. A backup recipient can add a historical receipt for the same deployment. Workspace access uses the live host clock. Synthetic approvals use recorded queue time. The recovery command accepts no clock override. Later progress is protected only once independently recorded.
 
-Windows 本机演练启动 25 个命令行子进程。接收端记录数和本地确认数依次为 `0/0`、`1/0`、`1/1`，原请求重试后仍为 `1/1`。保留 8 条队列事件，4 次回退均拒绝。另一个双部署用例在后备接手后保留 3 条历史送达，当前确认的部署仍为 2 个。
+Windows 本机演练启动 28 个命令行子进程。接收端记录数和本地确认数依次为 `0/0`、`1/0`、`1/1`，原请求重试后仍为 `1/1`。保留 8 条队列事件，4 次回退均拒绝，撤销授权后的恢复亦被拒绝；可信锚点下恢复成功，重新打开工作区得到相同备份摘要。另一个双部署用例在后备接手后保留 3 条历史送达，当前确认的部署仍为 2 个。发布前回退用例和六种不完整参数组合均拒绝，原始队列与备份保持完整。
 
-The Windows exercise ran 25 CLI processes. Receiver and local acknowledgement counts progressed from `0/0` to `1/0` and `1/1`, remaining `1/1` after retry. Eight queue events remained and all four rollback attempts were refused. A separate two-deployment example retained three transfers after rerouting and two currently confirmed deployments.
+The Windows exercise ran 28 CLI processes. Receiver and local acknowledgement counts progressed from `0/0` to `1/0` and `1/1`, remaining `1/1` after retry. Eight queue events remained and all four rollback attempts were refused. Restore after withdrawal was refused. Restoring with the retained anchor succeeded and reopening produced the same backup digest. A separate two-deployment example retained three transfers after rerouting and two currently confirmed deployments. The final-publication rollback and all six incomplete option combinations were refused, with the original queue and backup intact.
 
-[普通恢复预检](recovery-preview.md)与恢复命令不变。两种摘要不能互换。交接检查无需发布恢复目标，不能批准恢复或替代人工签收。缺失独立材料、独立记录也一起回退，或记录之后尚未外存的变更，都无法靠本机三库单独证明。这里没有跨库原子恢复、真实投递、外部审计接收确认或生产可用性承诺。
+[普通恢复预检](recovery-preview.md)与不附带送达核对的恢复命令继续可用。各摘要必须对应各自的独立证据。交接检查无需发布恢复目标，恢复授权与人工签收仍需独立保留。缺失独立材料、独立记录也一起回退，或记录之后尚未外存的变更，都无法靠本机三库单独证明。跨库原子恢复、真实投递、外部审计接收确认和生产可用性承诺需要独立验收。
 
-[Ordinary preview](recovery-preview.md) and restore are unchanged. The two kinds of comparison digest are not interchangeable. Delivery checks leave the intended destination absent and cannot approve recovery or sign for a person. Three local stores alone cannot establish continuity if external material is missing, the independent record also rolled back or later changes were never retained externally. This exercise provides no atomic multi-store restore, live delivery, external audit acknowledgement or production availability guarantee.
+[Ordinary preview](recovery-preview.md) and restore without the delivery option remain available. Each comparison digest must identify its own independent evidence. Delivery inspection leaves the target absent; recovery authorization and human acknowledgement need their own records. Three local stores alone cannot establish continuity if external material is missing, the independent record also rolled back or later changes were never retained externally. Atomic multi-store restore, live delivery, external audit acknowledgement and production availability require separate acceptance.

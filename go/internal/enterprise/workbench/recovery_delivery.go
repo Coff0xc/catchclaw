@@ -16,7 +16,7 @@ const (
 	deliveryReference = "delivery-reference"
 	inspectDelivery   = "inspect-delivery"
 	deliverySchema    = "catchclaw.recovery-delivery/v1"
-	deliveryGuide     = "Both delivery actions require --expect and --ticket-queue. Delivery-reference records a baseline only. Inspect-delivery also requires a private --delivery-reference file and its independently retained --expect-delivery digest."
+	deliveryGuide     = "Both delivery actions require --expect and --ticket-queue. Delivery-reference records a baseline only. Inspect-delivery also requires a private --delivery-reference file and its independently retained --expect-delivery digest. Restore accepts these three delivery options together for a delivery continuity check before publication."
 )
 
 var errDeliveryProof = errors.New("missing, stale or inconsistent independent delivery evidence")

@@ -139,11 +139,23 @@ func TestRecoveryDeliveryStandalone(t *testing.T) {
 	}
 	run("revoke", 15, "--approval-id", "secondary-fix-1")
 	recoverCall(f.deliveryArgs(last.Digest), false)
+	anchored := f.deliveryArgs(last.Digest)
+	anchored[0] = "restore"
+	recoverCall(anchored, false)
 	noRecoveryTarget(t, f.target)
+	f.setPair(t, latest)
+	loaded := parseAudit[recoveryReport](t, recoverCall(anchored, true))
+	if !loaded.DeliveryAnchorMatched || loaded.Head != f.original.head || loaded.Sequence != f.original.sequence || loaded.SchedulerStarted {
+		t.Fatal("native restore did not require the independent delivery anchor")
+	}
+	replayed := parseAudit[recoveryReport](t, recoverCall(f.args("backup", f.target, filepath.Join(root, "reopened"), ""), true))
+	if replayed.DeliveryAnchorMatched || replayed.Digest != f.digest || !reflect.DeepEqual(latest, f.pair(t)) {
+		t.Fatal("native restore changed durable delivery or workspace state")
+	}
 	if !bytes.Equal(original, loadRecoveryBytes(t, f.source, localJournalFile)) ||
 		!bytes.Equal(backup, loadRecoveryBytes(t, f.backup, recoveryFile)) {
 		t.Fatal("original workspace or snapshot changed")
 	}
-	t.Logf("native processes=%d, receiver/local=0/0 1/0 1/1 1/1, rollback rejections=4, retained events=%d, elapsed=%s",
+	t.Logf("native processes=%d, receiver/local=0/0 1/0 1/1 1/1, rollback rejections=4, withdrawn anchor rejected, restore and reopen matched, retained events=%d, elapsed=%s",
 		calls, last.Position.Events, time.Since(start))
 }

@@ -79,6 +79,7 @@ type recoveryReport struct {
 	SchedulerStarted    bool              `json:"scheduler_started"`
 
 	DirectoryAnchorMatched bool `json:"directory_anchor_matched,omitempty"`
+	DeliveryAnchorMatched  bool `json:"delivery_anchor_matched,omitempty"`
 }
 
 func parseRecovery(args []string) (recoveryRequest, error) {
@@ -99,9 +100,9 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	if r.Action == recoveryInspect || r.Action == residency.Restore {
 		options["--expect-directory"] = &r.ExpectedDirectory
 	}
-	if r.deliveryMode() {
+	if r.deliveryMode() || r.Action == residency.Restore {
 		options["--ticket-queue"] = &r.TicketQueue
-		if r.Action == inspectDelivery {
+		if r.Action == inspectDelivery || r.Action == residency.Restore {
 			options["--delivery-reference"] = &r.DeliveryReference
 			options["--expect-delivery"] = &r.ExpectedDelivery
 		}
@@ -123,6 +124,11 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	}
 	delete(options, "--expect-preview")
 	delete(options, "--expect-directory")
+	if r.Action == residency.Restore && r.TicketQueue == "" && r.DeliveryReference == "" && r.ExpectedDelivery == "" {
+		delete(options, "--ticket-queue")
+		delete(options, "--delivery-reference")
+		delete(options, "--expect-delivery")
+	}
 	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) ||
 		r.ExpectedDirectory != "" && (!evidence.IsHash(r.ExpectedDirectory) || strings.TrimSpace(r.ExpectedDirectory) != r.ExpectedDirectory) ||
 		r.ExpectedPreview != "" && !evidence.IsHash(r.ExpectedPreview) || r.ExpectedDelivery != "" && !evidence.IsHash(r.ExpectedDelivery) {
@@ -216,7 +222,7 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	if !guard.current() {
 		return result, errRecoveryAccess
 	}
-	if inspect || r.ExpectedPreview != "" {
+	if inspect || r.ExpectedPreview != "" || r.ExpectedDelivery != "" {
 		guard.preview, err = newRecoveryComparison(r, source, clock)
 		if err != nil {
 			return result, err
@@ -276,6 +282,7 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	result.Schema, result.Mode, result.Action = "catchclaw.workbench-recovery/v1", "synthetic", r.Action
 	result.Scope, result.Bytes, result.Digest, result.Verified = r.Scope, len(raw), digest, true
 	result.DirectoryAnchorMatched = r.ExpectedDirectory != ""
+	result.DeliveryAnchorMatched = guard.preview != nil && guard.preview.delivery != nil && guard.preview.delivery.result.PriorMatched
 	return result, nil
 }
 
