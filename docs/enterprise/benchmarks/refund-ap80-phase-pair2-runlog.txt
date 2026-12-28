@@ -1,0 +1,23 @@
+reference=D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db length=3221225472 mtime=2026-12-27T17:09:07.5019002Z reference_documented_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c
+method=read-shared source, exclusive CreateNew copy, flush destination, one copy per arm; no cache flush/preread or preparatory warmup
+arm=sort seed=857089304 binary_sha256=cf5ef6faa1feca21534e4d66ddfad2562856d9a9bc305bbe2be53c80bc0f43e4
+before_copy utc=2026-12-28T04:10:03.6867414Z queue=0 read_bps=0 write_bps=0
+copy_seconds=74.1865033 bytes=3221225472
+after_copy utc=2026-12-28T04:11:18.5831675Z queue=0 read_bps=0 write_bps=162623
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=26.717 ready_ms=0.000 preloaded_bytes=0 slot0_ms=35.513 p95_ms=83.121 max_ms=120.053 wall_ms=1114.261 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (1.19s)
+PASS
+after_query utc=2026-12-28T04:11:21.0643023Z queue=0 read_bps=0 write_bps=0
+arm=sort cleanup_confirmed=True reference_metadata_unchanged=true
+arm=base seed=857089304 binary_sha256=bc5cd17ecf97949240f2a4c2f8bb5f19431c2c9cc26ed288c0ea521fa96aeb97
+before_copy utc=2026-12-28T04:11:21.9428247Z queue=0 read_bps=39990 write_bps=0
+copy_seconds=84.3346933 bytes=3221225472
+after_copy utc=2026-12-28T04:12:46.9921824Z queue=0 read_bps=98797 write_bps=258082
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=25.293 ready_ms=0.000 preloaded_bytes=0 slot0_ms=610.170 p95_ms=576.368 max_ms=3840.778 wall_ms=6768.474 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (7.07s)
+PASS
+after_query utc=2026-12-28T04:12:56.1260618Z queue=2 read_bps=1411964 write_bps=0
+arm=base cleanup_confirmed=True reference_metadata_unchanged=true
+pair_complete=true

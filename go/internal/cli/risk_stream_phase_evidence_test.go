@@ -142,3 +142,49 @@ func TestRefundCanonicalScaleEvidence(t *testing.T) {
 		verifyRefundPhaseDetails(t, s, "checked")
 	})
 }
+
+// Both arms use the same instrumented reader and the historical ordered
+// witnesses. The sort arm changes only the density threshold in a separate
+// experiment build; its unsuccessful timing is preserved as measured.
+func TestRefundAP80PhaseBreakdownEvidence(t *testing.T) {
+	type expectedRun struct {
+		p95  time.Duration
+		slow int
+	}
+	expected := map[string][]expectedRun{
+		"base": {{787375000, 261}, {576367800, 330}, {341875000, 180}},
+		"sort": {{398732300, 106}, {83121200, 5}, {2030653600, 436}},
+	}
+	for n := 1; n <= 3; n++ {
+		witness := readRefundPhaseSample(t, fmt.Sprintf("phases-checked%d-fresh", n))
+		for _, arm := range []string{"base", "sort"} {
+			name := fmt.Sprintf("ap80-phase-%s%d-fresh", arm, n)
+			t.Run(name, func(t *testing.T) {
+				s := readRefundPhaseSample(t, name)
+				checkCanonicalScaleSample(t, s, witness, 16)
+				slow := verifyRefundPhaseDetails(t, s, "checked")
+				var delta, lookup, inflate, rows, extend time.Duration
+				for slot, q := range s.Details {
+					if q.TaskDelta+q.TaskLookup != q.TaskDirectory {
+						t.Fatalf("incomplete task-directory breakdown at slot %d", slot)
+					}
+					delta += q.TaskDelta
+					lookup += q.TaskLookup
+					inflate += q.TaskInflate
+					rows += q.TaskRows
+					extend += q.TaskExtend
+				}
+				if delta <= 0 || lookup <= 0 || inflate <= 0 || rows <= 0 || extend <= 0 {
+					t.Fatal("recorded task phases are absent")
+				}
+				all := slices.Clone(s.Total)
+				slices.Sort(all)
+				want := expected[arm][n-1]
+				if all[474] != want.p95 || slow != want.slow {
+					t.Fatalf("timing record differs from report: p95=%s slow=%d", all[474], slow)
+				}
+				t.Logf("p95_ms=%.4f over_100=%d", ms(all[474]), slow)
+			})
+		}
+	}
+}

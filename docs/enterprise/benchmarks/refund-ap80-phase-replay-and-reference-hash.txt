@@ -1,0 +1,9 @@
+independent replay on original read-only after all timed pairs, utc=2026-12-28T04:17:14.6994127Z candidate_sha256=CF5EF6FAA1FECA21534E4D66DDFAD2562856D9A9BC305BBE2BE53C80BC0F43E4
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:122: mode=phase-replay seed=1582236524 slot=0 task=scale-task-00513
+    risk_stream_checkpoint_scale_test.go:123: task=scale-task-00513 generation=428 path=block selected=100 replayed=1000109 reference_ms=1285.4571 checked_ms=5.0563 event_and_full_replay_ms=141942.5927
+    risk_stream_checkpoint_scale_test.go:123: reference_sha256=61054a5002308599bbd272fb313f7cbad259c4b6c0b39707457f519aed2f14bc checked_sha256=61054a5002308599bbd272fb313f7cbad259c4b6c0b39707457f519aed2f14bc event_sha256=0f10b539867b2e8a2da1afca91146860b27a84306b75bc95dc1639d53b51857c normalized_event_sha256=61054a5002308599bbd272fb313f7cbad259c4b6c0b39707457f519aed2f14bc report_digest=sha256:0bea7767481c3fcc0d855071f20b89ee0eda355e153c3bba69d0da5208565460
+--- PASS: TestMeasureRefundCheckpoint (143.61s)
+PASS
+reference_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c hash_seconds=35.1887025 size=3221225472 mtime=2026-12-27T17:09:07.5019002Z
+reference_identity_verified=true
