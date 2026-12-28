@@ -22,6 +22,8 @@ const (
 	assetIndexByteLimit   = 4 << 20
 	assetIndexRecordLimit = 2048
 	assetRowLimit         = 64 << 10
+	assetRowDigestLen     = len(evidence.HashPrefix) + 64
+	assetRowSequenceLen   = 8
 	assetPageBytes        = 2 << 20
 	assetPageScanLimit    = 4096
 	assetHistoryScanLimit = 8192
@@ -33,7 +35,9 @@ const (
 )
 
 var (
-	assetRoot       = []byte("livefeed/assets/v1")
+	// v2 adds the original receipt sequence to each checksummed version.
+	// Leave v1 derived rows and all original receipts intact for old readers.
+	assetRoot       = []byte("livefeed/assets/v2")
 	assetWriter     = []byte("writer")
 	assetEpoch      = []byte("epoch")
 	assetRows       = []byte("assets")
@@ -194,7 +198,7 @@ func assetVersionKey(a assetgraph.Asset, generation uint64) []byte {
 
 func (i assetIndex) put(a assetgraph.Asset, r record, scope ingest.Scope) error {
 	if !evidence.IsHash(a.AssetID) || !evidence.IsHash(a.ObservationID) || a.SourceID != r.SourceID ||
-		a.Scope != scope || a.SourceRunID != r.RunID || !a.ReceivedAt.Equal(r.ReceivedAt) || a.ObservedAt.IsZero() {
+		a.Scope != scope || a.SourceRunID != r.RunID || !a.ReceivedAt.Equal(r.ReceivedAt) || a.ObservedAt.IsZero() || r.Sequence == 0 {
 		return errCorrupt
 	}
 	identities := i.bucket.Bucket(assetIdentities)
@@ -233,8 +237,9 @@ func (i assetIndex) put(a assetgraph.Asset, r record, scope ingest.Scope) error 
 	if versions.Get(key) != nil {
 		return errCorrupt
 	}
-	digest := evidence.HashBytes(append(bytes.Clone(key), data...))
-	if err := versions.Put(key, append([]byte(digest), data...)); err != nil {
+	value := append(binary.BigEndian.AppendUint64(nil, r.Sequence), data...)
+	digest := evidence.HashBytes(append(bytes.Clone(key), value...))
+	if err := versions.Put(key, append([]byte(digest), value...)); err != nil {
 		return err
 	}
 	return identities.Put(identity, []byte(a.AssetID))

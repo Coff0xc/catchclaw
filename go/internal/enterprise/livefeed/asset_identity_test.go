@@ -2,6 +2,7 @@ package livefeed
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -32,6 +33,18 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 		assetItem("asset-event", "native-a", "v1", now.Add(-time.Minute)))), 201, "accepted")
 	invoke(t, s, request("beta", 1, inventoryWire(t, c, "beta", 1, "legacy", now,
 		item{"event_id": "legacy-event", "observed_at": now.Add(-time.Minute), "deployment_id": "native-b", "asset_ref": "agent:sample"})), 201, "accepted")
+	beforeCorrection := now
+	now = now.Add(time.Minute)
+	invoke(t, s, request(source.ID, 2, inventoryWire(t, c, source.ID, 2, "r2", now,
+		assetItem("asset-correction", "native-a", "v2", beforeCorrection.Add(-30*time.Second)))), 201, "accepted")
+	var previousReceipt record
+	if err := s.db.View(func(tx *bolt.Tx) error {
+		var err error
+		previousReceipt, err = readRecord(tx, source.ID, 1)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	query := AssetQuery{At: now, KnownAt: now}
 	ref := assetgraph.RelationEndpoint{SourceID: source.ID, Scope: source.Scope, NativeID: "native-a"}
 	references := []assetgraph.RelationEndpoint{ref, {SourceID: "beta", Scope: source.Scope, NativeID: "native-b"}}
@@ -61,13 +74,18 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name  string
-		alter func(*assetgraph.Asset)
+		alter func(*assetgraph.Asset, *uint64, *uint64)
 	}{
-		{"tenant", func(a *assetgraph.Asset) { a.TenantID = "unrelated-tenant" }},
-		{"region", func(a *assetgraph.Asset) { a.Region = "unrelated-region" }},
-		{"native-identity", func(a *assetgraph.Asset) { a.NativeID = "different-native" }},
-		{"source-run-reference", func(a *assetgraph.Asset) { a.SourceRunID = "invalid-reference" }},
-		{"reported-lineage", func(a *assetgraph.Asset) { a.Trust = "verified" }},
+		{"tenant", func(a *assetgraph.Asset, _, _ *uint64) { a.TenantID = "unrelated-tenant" }},
+		{"region", func(a *assetgraph.Asset, _, _ *uint64) { a.Region = "unrelated-region" }},
+		{"native-identity", func(a *assetgraph.Asset, _, _ *uint64) { a.NativeID = "different-native" }},
+		{"source-run-reference", func(a *assetgraph.Asset, _, _ *uint64) { a.SourceRunID = "invalid-reference" }},
+		{"reported-lineage", func(a *assetgraph.Asset, _, _ *uint64) { a.Trust = "verified" }},
+		{"original-source-run", func(a *assetgraph.Asset, _, _ *uint64) { a.SourceRunID = previousReceipt.RunID }},
+		{"wrong-receipt-sequence", func(_ *assetgraph.Asset, seq, _ *uint64) { *seq = 1 }},
+		{"nonexistent-receipt-sequence", func(_ *assetgraph.Asset, seq, _ *uint64) { *seq = 42 }},
+		{"wrong-receipt-generation", func(_ *assetgraph.Asset, _, generation *uint64) { *generation = previousReceipt.Generation }},
+		{"wrong-receipt-time", func(a *assetgraph.Asset, _, _ *uint64) { a.ReceivedAt = a.ReceivedAt.Add(-time.Second) }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := s.db.Update(func(tx *bolt.Tx) error {
@@ -82,18 +100,25 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 				versions := index.bucket.Bucket(assetRows).Bucket([]byte(source.ID)).Bucket([]byte(id)).Bucket(assetVersions)
 				key, value := versions.Cursor().Last()
 				key = bytes.Clone(key)
-				const digestLen = len(evidence.HashPrefix) + 64
+				const valuePrefixLen = assetRowDigestLen + assetRowSequenceLen
+				sequence := binary.BigEndian.Uint64(value[assetRowDigestLen:valuePrefixLen])
+				generation := binary.BigEndian.Uint64(key[24:32])
 				var asset assetgraph.Asset
-				if err := json.Unmarshal(value[digestLen:], &asset); err != nil {
+				if err := json.Unmarshal(value[valuePrefixLen:], &asset); err != nil {
 					return err
 				}
-				test.alter(&asset)
+				test.alter(&asset, &sequence, &generation)
 				raw, err := json.Marshal(asset)
 				if err != nil {
 					return err
 				}
-				checksum := evidence.HashBytes(append(bytes.Clone(key), raw...))
-				return versions.Put(key, append([]byte(checksum), raw...))
+				payload := append(binary.BigEndian.AppendUint64(nil, sequence), raw...)
+				alteredKey := assetVersionKey(asset, generation)
+				checksum := evidence.HashBytes(append(bytes.Clone(alteredKey), payload...))
+				if err := versions.Delete(key); err != nil {
+					return err
+				}
+				return versions.Put(alteredKey, append([]byte(checksum), payload...))
 			}); err != nil {
 				t.Fatal(err)
 			}
