@@ -144,6 +144,7 @@ async function login(id,token) {
 }
 async function cleared() {
   await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
+    "!document.querySelector('#local-time').checked && !document.querySelector('#desk').classList.contains('show-local-time') && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
     "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
     "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
@@ -247,6 +248,7 @@ async function journey() {
   await send("Runtime.enable");
   await send("Page.enable");
   await send("Accessibility.enable");
+  await send("Emulation.setTimezoneOverride",{timezoneId:"America/New_York"});
   await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
   await send("Page.navigate",{url:origin+"/runtime/"});
   await wait("document.readyState==='complete' && document.querySelector('#p-request_id')");
@@ -285,6 +287,15 @@ async function journey() {
   ensure(counts.get("/v1/runtime/status")>before);
   await wait("!document.querySelector('#authorize-result').dataset.decision && !document.querySelector('#correlate-result').dataset.decision");
   await click("#poll");
+  await idle();
+  const local="#source-list .local-time", raw="#source-list time";
+  await wait(field(raw)+"?.dateTime==="+field(raw)+"?.textContent && getComputedStyle("+field(local)+").display==='none'");
+  const original=await evaluate(field(raw)+".dateTime");
+  const priorRequests=[...counts.values()].reduce((sum,count)=>sum+count,0);
+  await click("#local-time");
+  await wait("getComputedStyle("+field(local)+").display!=='none' && "+text(local,"America/New_York")+" && "+field(raw)+".textContent==="+JSON.stringify(original));
+  ensure([...counts.values()].reduce((sum,count)=>sum+count,0)===priorRequests);
+  await size(320);
   await view("assets");
   await wait(text("#asset-list","deployment-a")+" && "+text("#asset-list","Confirm running version"));
   await wait(text("#asset-list","AI asset"));
@@ -293,12 +304,16 @@ async function journey() {
   await size(1366);
   await click("#asset-list summary");
   await wait("document.querySelector('#asset-list details').open");
+  await wait("document.querySelector('#asset-list time').dateTime===document.querySelector('#asset-list time').textContent && "+text("#asset-list .local-time","America/New_York"));
   await view("authorize");
   await review("authorize","allow");
   await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));
   await size(320);
   await click("#language");
   await wait(text("#authorize-result","增量覆盖")+" && "+text("#authorize-result","核对时允许"));
+  await wait(text("#authorize-result .local-time","本地时间")+" && "+text("#authorize-result .local-time","America/New_York")+" && document.querySelector('#authorize-result time').dateTime===document.querySelector('#authorize-result time').textContent");
+  await click("#local-time");
+  await wait("getComputedStyle(document.querySelector('#authorize-result .local-time')).display==='none' && document.querySelector('#authorize-result time').getClientRects().length>0");
   await size(320);
   emit("review");
 

@@ -59,13 +59,13 @@ Demo consumer and source credentials last one hour. The exercise uses a 1,200-se
 
 ## 如何理解结果 / Reading the results
 
-- 来源页每 5 秒轮询。可暂停、手动刷新或仅看待处理。切换到后台暂停定时轮询，回到页面重新读取。时间均按服务端 UTC 显示。近期收到的旧批次仍可能无法支持核对。原始快照的 `complete` 仅指本次有界提取没有被截断。增量核对的 `coverage` 另外列出各来源已提交的连续收据序号、所选业务窗口序号、接收时间和摘要。两种覆盖都不能证明上游已报送所有事实。旧服务没有该字段时不推断增量覆盖。
+- 来源页每 5 秒轮询。可暂停、手动刷新或仅看待处理。切换到后台暂停定时轮询，回到页面重新读取。默认显示服务器原始 UTC 时间。连接后可选择「同时显示本地时间」，在来源、资产、关系、授权核对、关联与回执的原始时间旁附加浏览器时区名称和该历史时点的 UTC 偏移；原始时间（含小数秒精度）和 UTC 查询输入保留。此显示选项仅在当前连接有效，无额外请求。近期收到的旧批次仍可能无法支持核对。原始快照的 `complete` 仅指本次有界提取没有被截断。增量核对的 `coverage` 另外列出各来源已提交的连续收据序号、所选业务窗口序号、接收时间和摘要。两种覆盖都不能证明上游已报送所有事实。旧服务没有该字段时不推断增量覆盖。
 - 授权核对只提交提议，金额用正整数最小单位。改动内容应使用新请求 ID，原 ID 绑定其他提议时会出现冲突。重复提交同一提议会重新核对并产生新回执。用量未知时不会显示为零。`deny` 和 `hold` 都应停止。`allow` 仅表示核对时的结果，截止时间不含端点。页面不会执行操作、调用准入端点或预留额度。历史准入回执只说明当时的记录。
 - 关联只接受已登记根任务及覆盖全部所需范围的权限。可选填两个 UTC 截止时间，分别回答业务何时发生和接收方何时知道。获知时间不得早于业务截止，二者不得晚于服务快照。工具成功和独立业务结果分开计数。`pending` 的零值无法证明没有影响，`linked` 仍需单独判断授权、损失和修复。
 - 只列出当前消费者在当前授权范围内最近至多 100 张回执。达到接口读取上限时页面会提示。网络错误时先核对个人回执，避免误判上次请求是否完成。页面不会自动重试提交。无权限的操作单独提示，401 会清除页面会话。服务无法读取时暂停核对。关联范围内来源状态变化或放行窗口到期后应重新提交。
 - 页面的凭据只保存在当前页面内存，通过同源 HTTP 请求头提交，不放入 URL 或浏览器存储。断开、重新载入或离开页面清除会话。请勿让浏览器或扩展代存。服务端的演练文件、来源事实和回执独立持久化。停止后可用同一配置和状态目录重启。关闭页面即可退回原有 API 客户端，无需迁移或清理历史。
 
-The desk polls every five seconds after a read finishes while visible. Pause it, refresh manually or filter for sources needing attention. Returning to the tab refreshes the status. Timestamps use UTC. Recent receipt of old evidence does not make the evidence current. Raw `complete` reports whether bounded extraction fit. Incremental coverage, when supplied, separately lists each committed receipt prefix, selected business sequence, receipt time and digest. Neither proves producer completeness. Older results without `coverage` do not establish incremental coverage.
+The desk polls every five seconds after a read finishes while visible. Pause it, refresh manually or filter for sources needing attention. Returning to the tab refreshes the status. The desk shows the original server UTC timestamps by default. After connecting, choose **Also show local time** to append the browser time zone and historical UTC offset in source, asset, relation, authorization, correlation and receipt views. The original precision and UTC query inputs are retained. The preference lasts for the connection and uses no additional requests. Recent receipt of old evidence does not make the evidence current. Raw `complete` reports whether bounded extraction fit. Incremental coverage, when supplied, separately lists each committed receipt prefix, selected business sequence, receipt time and digest. Neither proves producer completeness. Older results without `coverage` do not establish incremental coverage.
 
 Use positive integer minor units for money. Changing the proposal requires a new request ID. Reusing an ID with changed content produces a conflict. Checking the same proposal again recomputes it and creates another receipt. Unknown usage stays unknown. Stop on `deny` or `hold`. An `allow` describes the review instant, with an exclusive expiry. This desk does not execute a tool, request admission or reserve funds. Past admission receipts are historical metadata.
 
@@ -114,6 +114,10 @@ The local Windows exercise covers English and Simplified Chinese, 320 and 1,366 
 On narrow screens, the source, asset and relation tables display as row cards while retaining table, column header and cell roles in the browser accessibility tree. Localized headings identify the tables. The visual card headings are excluded from each cell's accessible content. Evidence disclosures identify the source, asset and applicable relation and endpoint. Tab and Enter exercise the skip link and evidence disclosure. The Chromium test above inspects the accessibility tree at 320 and 1,366 pixels, localized names and keyboard focus using synthetic data, including separately registered sources in field mode. Actual assistive technology and independent user trials require separate acceptance.
 
 现场资产浏览器走查在启用自动刷新时，等待资产名称、分类、生命周期补证及登记关系同时出现在同一个已结束请求的页面快照中。随后使用页面的自动刷新开关等待进行中的请求结束，手动刷新并再次核对完整快照，再检查两个屏宽的无障碍树、双语标签和键盘。两次快照核对均有明确的时间上限，避免自动刷新重建表格时将不同页面状态混用于验收。已经启动的走查失败仍为失败。
+
+本地时间的 JS 契约测试使用 `America/New_York` 冬季、夏季与跨日的固定时点，验证偏移、日期和不可用时区回退。Chromium 合成走查使用相同时区，验证原始 `time` 元素、无额外请求的显示开关、320 像素重排、两语言显示以及断开后重置。独立用户的本地时区及辅助技术体验仍为单独验收条件。
+
+The local-time contract checks fixed winter, summer and cross-date instants in `America/New_York` plus unavailable-zone fallback. The Chromium synthetic journey overrides the browser to that zone and checks the original `time` elements, request-free toggle, 320-pixel reflow, bilingual display and reset on disconnect. Independent local-time and assistive-technology trials remain separate gates.
 
 The field asset journey waits for all asset names, classification and lifecycle-review labels, and the registered relation in one idle browser snapshot while automatic polling is enabled. It pauses polling using the desk control, lets in-flight work settle and explicitly refreshes before requiring the same complete snapshot for accessibility at both widths, localization and keyboard assertions. The readiness checks are bounded. A started journey still fails on any unmet assertion.
 

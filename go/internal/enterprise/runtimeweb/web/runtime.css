@@ -68,6 +68,9 @@ details>p { color:var(--muted); font-size:.87rem; margin-top:.6rem; }
 .headline { margin-bottom:1.45rem; }
 .right { text-align:right; }
 .right .row { justify-content:flex-end; }
+.local-time-option { justify-content:flex-end; margin-top:.5rem; }
+.local-time { display:none; }
+#desk.show-local-time .local-time { display:inline; }
 #views { display:flex; border-bottom:1px solid #baced0; margin-bottom:1.4rem; gap:1.2rem; }
 #views button { border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; color:var(--muted); padding:.65rem .3rem; }
 #views [aria-current=page] { color:var(--accent); border-color:var(--accent); }
