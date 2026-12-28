@@ -154,6 +154,6 @@ func TestRuntimeAuditContinuationAcrossFilteredHistory(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, _, err := f.server.service.control.scanAuditContinuation(ctx, grant, ^uint64(0), 1); err == nil {
-		t.Fatal("cancelled audit scan completed")
+		t.Fatal("canceled audit scan completed")
 	}
 }

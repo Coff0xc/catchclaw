@@ -121,7 +121,8 @@ func (s *controlStore) scanAuditContinuation(ctx context.Context, grant Consumer
 		}
 		prefix := append([]byte(grant.ID), 0)
 		cursor := bucket.Cursor()
-		key, value := cursor.Seek(auditKey(grant.ID, before))
+		key, _ := cursor.Seek(auditKey(grant.ID, before))
+		var value []byte
 		if key == nil {
 			key, value = cursor.Last()
 		} else {
