@@ -35,6 +35,7 @@ go vet ./internal/enterprise/knowledge
 - `event_decision` 单独表示调用时的核对结果。当前仍存在的索引与记忆风险只计入每条路径最后一行。早期行保留各自的实际回执，最新行附带当前观测依据。`decision` 为 `verified`、`pending` 或 `violation`。已证实的违规优先保留，同时列出 `gaps`。
 - `lifecycle` 表示同一路径的连续复核进展。尚未证明风险的缺证行显示 `pending`，既有风险缺复核证据时保持 `open`。只有独立清除、索引排除、拒绝访问、主路阻止和两路未送达都成立，才标记该次复测 `repaired`。该标签不会关闭客户案件。
 - 按 `owner_ref` 分配复核，查看双语 `headline` 和 `action`，通过 `reasons`、`gaps`、`evidence` 与 `trace` 逐一定位来源、失败条件、生效及获知时刻。路径身份与证据引用均为合成标识。
+- 删除核对实际采用的此前留存快照也进入该次调用的 `trace` 和 `evidence`，包含同一事实的竞争观测。核对人员可逐一比对此前副本、清除完成凭据及后续存储回读。该引用只保留校验使用的最近留存事实；未获知的记录、无关路径、未参与校验的更早留存及后续生效的事实不进入该历史调用。重复引用及报告总引用上限继续适用。
 
 默认样例含 12 条路径、15 次调用。按调用计，13 次可达、13 次读取、5 次留存、11 次至少有一路确认送达。5 次通过、7 次违规、3 次待补证。删除、修复、复发各 1 次，有 1 处冲突。各事实计数可以重叠，不能相加当作独立事故数。
 
@@ -70,3 +71,7 @@ go vet ./internal/enterprise/knowledge
 ## English quick guide
 
 Start with `recurrence`. The four rows show an authorized read, a later read after an effective revocation, a verified removal and denial, and a recurrence on the same path. Compare `before-revocation` with `after-revocation` to isolate late knowledge without changing effective time. Read `event_decision` before checking current exposure. Independent destination receipts establish delivery. A purge and readback must also bind to the previously retained copy's subject, team, session, memory identity and kind. `TestCleanupBindsPriorMemorySessionAndKind` checks that a mismatched retained copy prevents deletion confirmation and leaves the prior risk open. Missing or conflicting observations require follow-up. This offline exercise uses synthetic scoped identifiers and makes no changes to live access, storage or model routing.
+
+The cleanup finding's existing `trace` and `evidence` include the prior retained snapshot actually used to confirm or withhold deletion, with every competing observation from that selected fact. This allows the operator to compare the retained copy directly with the completed purge and subsequent store readback. The latest applicable retained fact is cited even if it was never selected by an earlier call. Unseen evidence, other paths, unused older retained observations and later-effective observations outside the historical call do not enter that finding. Duplicate citations and the existing total citation limit remain enforced.
+
+The cleanup-trace regressions exercise an intermediate retained observation between calls, a duplicate receipt, late evidence, an independent path, competing retained observations, an unconfirmed purge and recurrence. The existing wrong-session and wrong-memory-kind regressions also check the exact prior citation. The workbench scenario verifies that the repaired finding exposes the same prior receipt without changing its lifecycle or triage count. All the materials are synthetic.
