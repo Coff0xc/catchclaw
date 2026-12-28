@@ -407,9 +407,10 @@ basis.
 
 The [persisted compact directory comparison](refund-ap80-compact-directory.md)
 and [sequential-tail comparison](refund-ap80-packed-tail-scale.md) each
-have three predeclared fresh-HDD pairs, 20 readers × 25 tasks per arm,
-for 6,000 new checked pages with exactly matching independent ordered
-witness digests. Each physical comparison uses its own exact single
+have three predeclared fresh-HDD pairs, 20 readers × 25 tasks per arm
+and 3,000 checked pages per comparison. Across both comparisons, all
+6,000 new checked pages have exactly matching independent ordered witness
+digests. Each physical comparison uses its own exact single
 binary for both arms and frozen historical cutoffs. All samples and adverse
 host conditions are retained. No corpus or timed source was modified;
 the explicit maintenance ran on separately verified reference copies.
