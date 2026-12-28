@@ -18,7 +18,9 @@ risk stream --policy <policy.json> --db <synthetic-copy.db> --region <region> --
 The first command creates the packed index and optional compact references
 in the same transaction. The second creates only the compact references from
 the current existing index, with no new task payloads or source observations.
-A missing or stale index, malformed reference rows, an unverified
+A missing or stale index, malformed reference rows, absent or oversized
+referenced segments, a wrong segment or chunk checksum, an out-of-range
+reference, an unverified
 incremental run summary, a materialized checkpoint or cancellation rejects
 this second operation. Either explicit layout operation rolls back when its
 reference bound is exceeded. Opening a nonexistent or foreign database for
@@ -51,6 +53,43 @@ closed files remained 3,221,225,472 bytes. The migrated reference SHA-256 was
 `8bac5987f6cc5651c3a734e366ff613ab772b50149464805bc84b23532f73797`
 (131.3850 s). See the [preparation log](benchmarks/refund-ap80-compact-prepare-runlog.txt)
 and [prepared reference manifest](benchmarks/refund-ap80-compact-prepared-reference.json).
+
+### Final maintenance validation / 最终维护入口核对
+
+Independent review found that preparation of an existing index should reject
+damaged original reference targets even when their reference shape is valid.
+The final entrance at `5c1168e77c21f06a302a9eab6c8e8ac31f1a6fe2` verifies
+every referenced segment's existence, bounded size and complete SHA-256 once
+in the same maintenance transaction, plus each referenced chunk's range and
+own digest before committing the layout. Cancellation is checked during
+segment hashing. Real temporary-store tests reject dangling references,
+invalid extents, incorrect chunk hashes and damaged segment content, roll
+back the attempted migration, and compare the ordinary fallback with full
+replay. The normal reader and its per-request verification are unchanged.
+
+A separately copied, closed original was verified again (original SHA read
+35.4565 s, copy 82.8599 s, copied pre-maintenance SHA read 41.7679 s). The
+final entrance took **864.549 ms** on this independent copy, with 20,000
+references, 1,481,128 bytes, base 403 and generation 428. Its completed
+whole-file SHA-256 was exactly the prior experimental B hash
+`8bac5987f6cc5651c3a734e366ff613ab772b50149464805bc84b23532f73797`
+(12.1164 s). This establishes equality of the prepared data bytes while
+keeping the preparation cost records separate. Different device/cache
+conditions do not establish a causal speed difference between preparation
+entrances. The final test binary SHA-256 was
+`4834500502f0273dc9f62bdd1799682394193cf7a491f07f1246d4fc140c81c4`.
+
+The final binary then directly read the closed validated reference at seed
+1582236524, reproduced all 500 ordered witnesses, and selected the optional
+directory once with 499 subsequent reuses. The direct P95 was 107.0094 ms;
+this is a compatibility readback outside the cold fresh-file comparisons.
+Both whole-file hashes and original lengths/modification times were
+rechecked after that read (validated reference 17.5039 s, original 32.3608 s).
+The [final preparation log](benchmarks/refund-ap80-compact-validated-prepare-runlog.txt),
+[final reference manifest](benchmarks/refund-ap80-compact-validated-reference.json),
+[direct readback](benchmarks/refund-ap80-compact-validated-compat.json) and
+[readback hash log](benchmarks/refund-ap80-compact-validated-readback.txt)
+are separate from all six prior fresh-copy samples.
 
 Both arms ran the **same** Windows amd64 Go 1.27.3 test binary
 (SHA-256 `5f95b9871f294174eb739df76b08d4b5432520a63335e54f35428c57bab8cd5e`)

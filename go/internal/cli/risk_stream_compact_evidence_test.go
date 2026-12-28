@@ -72,4 +72,35 @@ func TestRefundAP80CompactEvidence(t *testing.T) {
 			})
 		}
 	}
+	t.Run("validated-maintenance-direct-readback", func(t *testing.T) {
+		// The final maintenance entrance validates every original target and
+		// reproduced the exact previously migrated whole-file hash. This is
+		// a direct read of that closed reference, outside the timed pairs.
+		s := readRefundPhaseSample(t, "ap80-compact-validated-compat")
+		witness := readRefundPhaseSample(t, "phases-checked1-fresh")
+		checkCanonicalScaleSample(t, s, witness, 16)
+		slow := verifyRefundPhaseDetails(t, s, "checked")
+		loads, reuses := 0, 0
+		for slot, q := range s.Details {
+			if q.TaskDelta+q.TaskLookup != q.TaskDirectory || q.TailState != "" {
+				t.Fatalf("invalid readback phase at slot %d", slot)
+			}
+			switch q.TaskCompactState {
+			case "load":
+				loads++
+				if slot >= 20 || q.TaskLookup != 2081800 {
+					t.Fatal("unexpected validated layout load")
+				}
+			case "reuse":
+				reuses++
+			default:
+				t.Fatal("readback missed the compact layout", slot)
+			}
+		}
+		all := slices.Clone(s.Total)
+		slices.Sort(all)
+		if loads != 1 || reuses != 499 || all[474] != 107009400 || slow != 26 {
+			t.Fatal("validated direct readback differs from the retained record")
+		}
+	})
 }

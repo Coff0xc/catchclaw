@@ -1,0 +1,7 @@
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1582236524 open_ms=1.076 ready_ms=0.000 preloaded_bytes=0 slot0_ms=761.999 p95_ms=107.009 max_ms=777.329 wall_ms=1283.939 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (1.31s)
+PASS
+direct_read_only=true fresh_timing=false loaded=1 reused=499 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+readback_sha256=8bac5987f6cc5651c3a734e366ff613ab772b50149464805bc84b23532f73797 path=D:\Project\Github\catchclaw\dist\swarm-next-ap80-validated-evidence\compact-reference-428.db bytes=3221225472 mtime=2026-12-28T09:44:18.1375706Z seconds=17.5039129
+readback_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c path=D:/Project/Github/catchclaw/dist/ap80-verified-reference-20261227/reference-428.db bytes=3221225472 mtime=2026-12-27T17:09:07.5019002Z seconds=32.3607559
