@@ -254,9 +254,12 @@ so that the backup cannot replace its own acceptance criteria.
    `generation`, each source's `last_sequence` and `last_received_at`, and
    inspect `gap`, `active` and freshness against the independent source
    history. Compare the available `/v1/runtime/audit` entries to the
-   independently retained review receipts. Audit visibility is personal,
-   scope-restricted and bounded to the most recent entries; a truncated or
-   inaccessible history needs separate approved evidence to reconcile.
+   independently retained review receipts. If the recent page is truncated,
+   follow `/v1/runtime/audit/page` continuations until the walk ends (see the
+   [audit paging contract](runtime-service.md#审计历史分页--audit-history-pagination)).
+   Audit visibility is personal and scope-restricted. Inaccessible history
+   requires separate approved evidence to reconcile. If configuration or the
+   process changes, repeat the walk with current authorization.
 4. For the controlled rehearsal, retry a retained original producer payload
    and sequence while its grant is current. Expect `replayed` with the
    original `sequence` and `received_at`. Compare relevant scoped review
@@ -276,7 +279,7 @@ so that the backup cannot replace its own acceptance criteria.
 复核回执及租户、区域、配置修订和授权范围。停服后从同一实例备份配置及两份数据库。在新私有目录
 使用匹配版本启动副本，隔离来源投递及实际业务控制点。以当前授权逐范围核对
 `/v1/runtime/status` 的源序号、时点、缺口和代数，以及 `/v1/runtime/audit` 中原复核
-回执。审计接口有个人权限和可见条数限制，截断或缺项要用独立获准记录对账。
+回执。最近回执截断时可用 `/v1/runtime/audit/page` 逐页核对；不可见记录仍要用独立获准记录对账。
 复投同一已收原件时应保留原序号及接收时点；独立复算最新事实（包括撤权后应拒绝的情形）。
 对账不一致、当前授权缺失或仍有未接收的原件时，保持停用并记录待核项。实际复核只在隔离
 副本写入，原备份及来源回执继续保留。记录停机时长、待对账项、实际恢复及验证耗时和操作决定。

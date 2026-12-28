@@ -3,6 +3,7 @@ package runtimeapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
@@ -31,6 +32,7 @@ const (
 	DecisionPath             = "/v1/runtime/authorize"
 	CorrelationPath          = "/v1/runtime/correlate"
 	AuditPath                = "/v1/runtime/audit"
+	AuditPagePath            = "/v1/runtime/audit/page"
 	AdmissionPath            = "/v1/runtime/admit"
 	HealthPath               = "/healthz"
 	ReadyPath                = "/readyz"
@@ -54,6 +56,7 @@ type Service struct {
 	config                  Config
 	digest                  string
 	control                 *controlStore
+	auditPageKey            [32]byte
 	feed                    *livefeed.Store
 	closed                  bool
 	needsRecovery           bool
@@ -82,6 +85,10 @@ func regularIfPresent(path string) error {
 }
 
 func Open(directory, configPath string) (*Service, error) {
+	var auditPageKey [32]byte
+	if _, err := rand.Read(auditPageKey[:]); err != nil {
+		return nil, errors.New("runtime audit continuation unavailable")
+	}
 	info, err := os.Stat(directory)
 	if err != nil || !info.IsDir() {
 		return nil, errors.New("an existing private runtime state directory is required")
@@ -130,7 +137,7 @@ func Open(directory, configPath string) (*Service, error) {
 		_ = control.db.Close()
 		return nil, err
 	}
-	s := &Service{startedAt: time.Now().UTC(), configPath: configPath, config: config, digest: digest, control: control, feed: feed}
+	s := &Service{startedAt: time.Now().UTC(), configPath: configPath, config: config, digest: digest, control: control, auditPageKey: auditPageKey, feed: feed}
 	s.startWorker()
 	return s, nil
 }
@@ -301,7 +308,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		case OperationsPath:
 			s.operations(w, req)
 		}
-	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath, AssetRelationsPath:
+	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath, AssetRelationsPath, AuditPagePath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
@@ -317,6 +324,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			s.assets(w, req)
 		case AssetRelationsPath:
 			s.assetRelations(w, req)
+		case AuditPagePath:
+			s.auditContinuation(w, req)
 		}
 	default:
 		errorJSON(w, http.StatusNotFound, "unknown_runtime_endpoint")
