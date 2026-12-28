@@ -1,6 +1,6 @@
 # 退款查询分段复测 / Refund query phase breakdown
 
-[#80](https://github.com/Coff0xc/catchclaw/issues/80) · [原始分段方法](refund-query-phases.md) · [上一轮百万观测复测](refund-canonical-read.md#canonical-scale-follow-up)
+[#80](https://github.com/Coff0xc/catchclaw/issues/80) · [原始分段方法](refund-query-phases.md) · [上一轮百万观测复测](refund-canonical-read.md#canonical-scale-follow-up) · [任务引用目录试验 / Task-reference catalog experiment](refund-ap80-directory-experiment.md)
 
 **100 ms 门槛仍未通过。** 第 428 代百万事件参考库的三组新副本配对，共 3,000 项首屏均与冻结的原始有序摘要一致。试验中的来源头排序阈值调整在两组更快，在第三组明显变慢；候选仅第二组达到 P95 目标。本次保留细分计时和全部原始记录，生产排序阈值继续采用 1,024 个可见来源。后续应优先测试实际任务目录的随机读取成本。
 

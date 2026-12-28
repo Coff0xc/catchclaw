@@ -1,0 +1,6 @@
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	13.651s
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	51.926s
+
+Algorithm : SHA256
+Hash      : DF19B899D461B842DE4B1A490452771F8FFBB62367843B3564B7A299D21D94B6
+Path      : D:\Project\Github\catchclaw\dist\swarm-20261228\ap80-directory-evidence\catalog-test.exe

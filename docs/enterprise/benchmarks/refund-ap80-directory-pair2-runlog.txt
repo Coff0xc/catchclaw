@@ -1,0 +1,25 @@
+reference=D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db length=3221225472 mtime=2026-12-27T17:09:07.5019002Z reference_documented_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c
+method=read-shared source, exclusive CreateNew copy, flush destination, one copy per arm; no cache flush/preread or preparatory warmup
+arm=catalog seed=857089304 binary_sha256=df19b899d461b842de4b1a490452771f8ffbb62367843b3564b7a299d21d94b6
+before_copy utc=2026-12-28T04:38:46.2408934Z queue=0 read_bps=321754 write_bps=0
+copy_seconds=81.1775012 bytes=3221225472
+after_copy utc=2026-12-28T04:40:07.7768756Z queue=0 read_bps=666496 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=22.620 ready_ms=0.000 preloaded_bytes=0 slot0_ms=51.004 p95_ms=82.548 max_ms=153.849 wall_ms=1256.894 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (1.30s)
+PASS
+catalog_states=load=1,reuse=499
+after_query utc=2026-12-28T04:40:10.6220100Z queue=0 read_bps=6122 write_bps=0
+arm=catalog cleanup_confirmed=True reference_metadata_unchanged=true
+arm=base seed=857089304 binary_sha256=01a23999b2a68d2938ebc34a1f91696795442ea8373d2b89b7476873ee30100d
+before_copy utc=2026-12-28T04:40:11.5469327Z queue=0 read_bps=0 write_bps=0
+copy_seconds=62.0839253 bytes=3221225472
+after_copy utc=2026-12-28T04:41:14.0039126Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=23.050 ready_ms=0.000 preloaded_bytes=0 slot0_ms=49.327 p95_ms=188.193 max_ms=283.421 wall_ms=2328.420 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (2.47s)
+PASS
+catalog_states==500
+after_query utc=2026-12-28T04:41:17.7464395Z queue=0 read_bps=0 write_bps=0
+arm=base cleanup_confirmed=True reference_metadata_unchanged=true
+pair_complete=true
