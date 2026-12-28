@@ -1,0 +1,28 @@
+mode=Pair binary_sha256=9a09d67ce39e389ee496be94083c1c3843767a69035fa6c92a10d3e5336907ba
+frozen=D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db bytes=3221225472 mtime=2026-12-27T17:09:07.5019002Z archived_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c
+baseline=D:\Project\Github\catchclaw\dist\swarm-next-ap80-validated-evidence\compact-reference-428.db bytes=3221225472 mtime=2026-12-28T09:44:18.1375706Z archived_sha256=8bac5987f6cc5651c3a734e366ff613ab772b50149464805bc84b23532f73797
+prepared_reference=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\tail-reference-428.db bytes=3221225472 mtime=2026-12-28T10:15:14.2139319Z sha256=714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3
+method=same binary, validated compact-only A, compact plus sequential tail B; one new flushed destination per arm, no preread/load/prep/reuse/cache flush; fixed historical dual cutoffs and checked complete digest
+arm=base seed=1064129939 source=D:\Project\Github\catchclaw\dist\swarm-next-ap80-validated-evidence\compact-reference-428.db
+before_copy utc=2026-12-28T10:25:04.4533366Z queue=1 read_bps=2236838 write_bps=64311
+copy_seconds=129.780819 bytes=3221225472 destination=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\working-copy.db
+after_copy utc=2026-12-28T10:27:15.2321152Z queue=3 read_bps=3196183 write_bps=16020
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1064129939 open_ms=667.519 ready_ms=0.000 preloaded_bytes=0 slot0_ms=3034.296 p95_ms=1703.296 max_ms=7006.156 wall_ms=14552.357 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (15.81s)
+PASS
+compact_loaded=1 compact_reused=499 tail_paths=4 packed_tail_reads=0 shared_tail_reuse=0 ordered_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+after_query utc=2026-12-28T10:27:34.0773613Z queue=3 read_bps=1669440 write_bps=0
+arm=base cleanup_confirmed=True source_metadata_unchanged=true
+arm=packed seed=1064129939 source=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\tail-reference-428.db
+before_copy utc=2026-12-28T10:27:34.9131864Z queue=29 read_bps=2380493 write_bps=0
+copy_seconds=116.9252947 bytes=3221225472 destination=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\working-copy.db
+after_copy utc=2026-12-28T10:29:32.7180619Z queue=1 read_bps=1308053 write_bps=453614
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1064129939 open_ms=149.144 ready_ms=0.000 preloaded_bytes=0 slot0_ms=413.774 p95_ms=349.437 max_ms=707.039 wall_ms=2752.942 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (2.97s)
+PASS
+compact_loaded=1 compact_reused=499 tail_paths=4 packed_tail_reads=4 shared_tail_reuse=0 ordered_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+after_query utc=2026-12-28T10:29:37.2564769Z queue=0 read_bps=0 write_bps=0
+arm=packed cleanup_confirmed=True source_metadata_unchanged=true
+pair_complete=true

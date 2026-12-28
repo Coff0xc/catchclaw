@@ -91,6 +91,28 @@ type tailFact struct {
 	refs []relationKey
 }
 
+// The ordinary and optional physical readers share the same checks. A nil
+// relation list with a true result is an observation after the event cutoff.
+func (d *taskDelta) decodeTailFact(raw []byte, expected string, pos int, at *time.Time) (tailFact, bool) {
+	var fact ingest.Observation
+	if json.Unmarshal(raw, &fact) != nil || fact.SourceRunID != expected {
+		return tailFact{}, false
+	}
+	if at != nil && fact.ObservedAt != nil && fact.ObservedAt.After(*at) {
+		return tailFact{}, true
+	}
+	refs, err := relationships(fact)
+	if err != nil || len(refs) == 0 {
+		return tailFact{}, false
+	}
+	for _, ref := range refs {
+		if _, ok := d.keys[ref]; !ok {
+			return tailFact{}, false
+		}
+	}
+	return tailFact{fact, pos, refs}, true
+}
+
 func (v *runSnapshot) verifiedTail(ctx context.Context, tx *bolt.Tx, d *taskDelta, timing *QueryTiming) *tailSnapshot {
 	if ctx.Err() != nil || d == nil || v.transaction != tx.ID() || v.generation != d.through {
 		return nil
@@ -155,23 +177,13 @@ func (d *taskDelta) scanTail(ctx context.Context, tx *bolt.Tx, positions map[run
 			size += len(raw)
 			count++
 			_, _ = h.Write(raw)
-			var fact ingest.Observation
-			if json.Unmarshal(raw, &fact) != nil || fact.SourceRunID != expected {
+			item, ok := d.decodeTailFact(raw, expected, pos, at)
+			if !ok {
 				return nil
 			}
-			if at != nil && fact.ObservedAt != nil && fact.ObservedAt.After(*at) {
-				continue
+			if len(item.refs) != 0 {
+				add(item)
 			}
-			refs, err := relationships(fact)
-			if err != nil || len(refs) == 0 {
-				return nil
-			}
-			for _, ref := range refs {
-				if _, ok := d.keys[ref]; !ok {
-					return nil
-				}
-			}
-			add(tailFact{fact, pos, refs})
 		}
 		if !bytes.Equal(h.Sum(nil), run.hash[:]) {
 			return nil
@@ -207,8 +219,27 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 		added = append(added, candidateRow{fact: item.fact, pos: item.pos})
 	}
 	var known map[runKey]bool
+	packedRead := false
 	if tail == nil {
-		known = d.scanTail(ctx, tx, visible.positions, &at, add)
+		start := timing.start()
+		// Verification is complete before the first packed row can reach the
+		// graph. A rejected pack therefore cannot contaminate the original scan.
+		var packed []tailFact
+		packed, known = d.readPackedTail(ctx, tx, visible.positions, &at)
+		if known != nil {
+			packedRead = true
+			for _, item := range packed {
+				if ctx.Err() != nil {
+					return nil, false
+				}
+				add(item)
+			}
+		} else {
+			known = d.scanTail(ctx, tx, visible.positions, &at, add)
+		}
+		if timing != nil {
+			timing.TailScan = time.Since(start)
+		}
 		if known == nil {
 			return nil, false
 		}
@@ -222,6 +253,10 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 				add(item)
 			}
 		}
+	}
+	if !reuse && timing != nil {
+		start := time.Now()
+		defer func() { timing.TailBoundary = time.Since(start) }()
 	}
 	main := graph.root(0)
 	index := tx.Bucket(joinBucket).Cursor()
@@ -243,6 +278,11 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 		if graph.root(i+1) == main {
 			rows = append(rows, row)
 		}
+	}
+	// Record a successful packed path only after both independent content
+	// verification and the original graph boundary proof have passed.
+	if packedRead && timing != nil {
+		timing.TailPackState = "read"
 	}
 	return rows, true
 }
