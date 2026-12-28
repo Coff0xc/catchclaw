@@ -1,0 +1,62 @@
+1 base first 6809.3858 p50 28.5499 p95 1103.2169 p99 6808.8343 max 6809.3858 over 183 later 704.2265 later_over 163 wall 11992.6382 alloc 2212708
+  sourceRead 3613.0902 first_sourceWait 3730.7137 load_lookup 69.6131
+  tails Counter({'block': 494, 'tail': 6}) scan_sum 12421.4857 boundary_sum 763.5646 extend_sum 13296.4786
+  later_phase_p95 sources=61.0554 source_wait=0.0000 source_read=0.0000 coverage=0.0000 configuration=0.9995 relationships=213.8383 task_delta=0.0000 task_lookup=0.0000 task_payload=0.0000 selection=213.8383 task_inflate=1.0102 task_rows=171.1261 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=278.8836 report_digest=204.7652 json=0.9990
+  exact 1103216900 6809385800 704226500 183 12421485700 763564600
+1 packed first 6765.8905 p50 25.7079 p95 229.5583 p99 6765.3604 max 6765.8905 over 64 later 185.5285 later_over 44 wall 7875.5999 alloc 2140702
+  sourceRead 4175.1116 first_sourceWait 4232.1573 load_lookup 138.8517
+  tails Counter({'block': 494, 'tail': 6}) scan_sum 28.3270 boundary_sum 236.1604 extend_sum 355.2589
+  later_phase_p95 sources=8.7795 source_wait=0.0000 source_read=0.0000 coverage=0.5242 configuration=1.9438 relationships=59.4974 task_delta=0.0000 task_lookup=0.0000 task_payload=0.5239 selection=59.4974 task_inflate=4.9520 task_rows=37.4227 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=47.0248 report_digest=38.9434 json=2.5250
+  exact 229558300 6765890500 185528500 64 28327000 236160400
+2 base first 260.7721 p50 11.7402 p95 786.0837 p99 1629.2247 max 4431.7026 over 140 later 786.0837 later_over 120 wall 4940.2087 alloc 2204355
+  sourceRead 3.1677 first_sourceWait 4.2467 load_lookup 2.8554
+  tails Counter({'block': 496, 'tail': 4}) scan_sum 7806.2849 boundary_sum 147.9368 extend_sum 7954.9847
+  later_phase_p95 sources=3.0791 source_wait=0.0000 source_read=0.0000 coverage=0.0000 configuration=1.0719 relationships=456.3749 task_delta=0.0000 task_lookup=0.0000 task_payload=0.0000 selection=297.6462 task_inflate=1.5887 task_rows=246.4159 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=456.3749 report_digest=160.2774 json=0.6265
+  exact 786083700 260772100 786083700 140 7806284900 147936800
+2 packed first 58.4328 p50 21.8319 p95 109.5549 p99 128.4338 max 147.9543 over 36 later 109.9130 later_over 36 wall 891.0460 alloc 2139539
+  sourceRead 3.0573 first_sourceWait 4.6662 load_lookup 3.5196
+  tails Counter({'block': 496, 'tail': 4}) scan_sum 18.6644 boundary_sum 267.7891 extend_sum 286.4535
+  later_phase_p95 sources=5.5550 source_wait=0.0000 source_read=0.0000 coverage=0.5405 configuration=2.5885 relationships=41.6375 task_delta=0.0000 task_lookup=0.0000 task_payload=0.0000 selection=40.0693 task_inflate=5.4495 task_rows=22.8760 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=68.1661 report_digest=23.3233 json=2.1887
+  exact 109554900 58432800 109913000 36 18664400 267789100
+3 base first 3845.7321 p50 269.3079 p95 1703.2959 p99 3834.2212 max 7006.1561 over 336 later 1087.6764 later_over 316 wall 14552.3573 alloc 2188660
+  sourceRead 3.9496 first_sourceWait 0.0000 load_lookup 209.6308
+  tails Counter({'block': 496, 'tail': 4}) scan_sum 18746.2056 boundary_sum 2926.6022 extend_sum 21701.2619
+  later_phase_p95 sources=15.3170 source_wait=0.0000 source_read=0.0000 coverage=0.0000 configuration=1.5157 relationships=711.0062 task_delta=0.0000 task_lookup=0.0000 task_payload=169.2454 selection=613.1448 task_inflate=518.2065 task_rows=182.4184 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=356.4540 report_digest=311.1817 json=0.5564
+  exact 1703295900 3845732100 1087676400 336 18746205600 2926602200
+3 packed first 608.6353 p50 68.8683 p95 349.4369 p99 537.3040 max 707.0386 over 196 later 251.1426 later_over 176 wall 2752.9423 alloc 2127508
+  sourceRead 16.2688 first_sourceWait 13.9926 load_lookup 7.7392
+  tails Counter({'block': 496, 'tail': 4}) scan_sum 353.5384 boundary_sum 427.6864 extend_sum 781.2248
+  later_phase_p95 sources=25.4741 source_wait=0.0000 source_read=0.0000 coverage=0.0000 configuration=3.7695 relationships=133.9378 task_delta=0.0000 task_lookup=0.0000 task_payload=31.5012 selection=121.5942 task_inflate=42.6550 task_rows=93.7916 task_extend=0.0000 tail_scan=0.0000 tail_boundary=0.0000 evaluation=139.8131 report_digest=65.4490 json=4.8611
+  exact 349436900 608635300 251142600 196 353538400 427686400
+base later sum ms 332068.3773 total shares sources=4.675% (15525.477ms) source_wait=0.000% (0.000ms) source_read=0.000% (0.000ms) coverage=0.781% (2593.632ms) configuration=2.077% (6897.644ms) relationships=50.168% (166591.883ms) task_delta=0.006% (20.004ms) task_lookup=0.236% (783.442ms) task_payload=8.770% (29123.569ms) selection=40.993% (136123.958ms) task_inflate=13.407% (44519.732ms) task_rows=12.461% (41379.808ms) task_extend=12.935% (42952.725ms) tail_scan=11.737% (38973.976ms) tail_boundary=1.156% (3838.104ms) evaluation=22.890% (76010.184ms) report_digest=16.846% (55941.231ms) json=0.772% (2564.915ms)
+base tail sums all 38973.9762 3838.1036
+  pair=1 slot=30 task=2700 total=4696.7725 scan=4330.1277 boundary=211.8627 extend=4541.9904 state=
+  pair=1 slot=118 task=6400 total=2510.0863 scan=2293.8667 boundary=113.5873 extend=2407.4540 state=
+  pair=1 slot=133 task=1000 total=2258.9355 scan=2179.3012 boundary=75.0603 extend=2254.3615 state=
+  pair=1 slot=140 task=6300 total=2539.4024 scan=2180.4628 boundary=139.5739 extend=2430.9078 state=
+  pair=1 slot=297 task=9800 total=1568.7117 scan=1436.7218 boundary=85.8809 extend=1523.1599 state=
+  pair=1 slot=478 task=9900 total=158.1588 scan=1.0055 boundary=137.5995 extend=138.6050 state=
+  pair=2 slot=146 task=8400 total=4431.7026 scan=4397.2031 boundary=29.7030 extend=4427.6691 state=
+  pair=2 slot=343 task=5600 total=1775.5911 scan=1711.0233 boundary=58.8278 extend=1769.8511 state=
+  pair=2 slot=402 task=1800 total=1604.8867 scan=1430.6437 boundary=29.7030 extend=1460.3467 state=
+  pair=2 slot=452 task=7200 total=299.8987 scan=267.4148 boundary=29.7030 extend=297.1178 state=
+  pair=3 slot=156 task=3800 total=5844.5736 scan=5114.8490 boundary=693.5243 extend=5808.3733 state=
+  pair=3 slot=157 task=700 total=6169.5577 scan=4846.9649 boundary=689.6964 extend=5536.6613 state=
+  pair=3 slot=192 task=5900 total=7006.1561 scan=6224.6995 boundary=711.9202 extend=6965.0738 state=
+  pair=3 slot=351 task=4200 total=3475.1888 scan=2559.6922 boundary=831.4613 extend=3391.1535 state=
+packed later sum ms 82159.433 total shares sources=5.058% (4155.766ms) source_wait=0.000% (0.000ms) source_read=0.000% (0.000ms) coverage=0.235% (193.123ms) configuration=2.433% (1998.900ms) relationships=36.253% (29785.546ms) task_delta=0.107% (87.881ms) task_lookup=0.118% (96.863ms) task_payload=2.880% (2366.231ms) selection=33.144% (27230.550ms) task_inflate=5.469% (4493.197ms) task_rows=22.245% (18276.576ms) task_extend=1.732% (1422.937ms) tail_scan=0.488% (400.530ms) tail_boundary=1.134% (931.636ms) evaluation=34.722% (28527.726ms) report_digest=19.065% (15663.409ms) json=2.078% (1707.379ms)
+packed tail sums all 400.5298 931.6359
+  pair=1 slot=30 task=2700 total=77.1780 scan=5.2958 boundary=26.4522 extend=31.7480 state=read
+  pair=1 slot=118 task=6400 total=378.2229 scan=5.2180 boundary=0.0000 extend=95.9895 state=read
+  pair=1 slot=133 task=1000 total=223.3374 scan=4.2305 boundary=0.0000 extend=4.2305 state=read
+  pair=1 slot=140 task=6300 total=224.4536 scan=3.1855 boundary=209.1759 extend=212.3614 state=read
+  pair=1 slot=297 task=9800 total=26.0653 scan=9.8676 boundary=0.5323 extend=10.3999 state=read
+  pair=1 slot=478 task=9900 total=6.4970 scan=0.5296 boundary=0.0000 extend=0.5296 state=read
+  pair=2 slot=146 task=8400 total=124.5981 scan=3.0580 boundary=99.5715 extend=102.6295 state=read
+  pair=2 slot=343 task=5600 total=101.8234 scan=4.3793 boundary=77.5687 extend=81.9480 state=read
+  pair=2 slot=402 task=1800 total=117.8791 scan=6.8685 boundary=54.3447 extend=61.2132 state=read
+  pair=2 slot=452 task=7200 total=51.9368 scan=4.3586 boundary=36.3042 extend=40.6628 state=read
+  pair=3 slot=156 task=3800 total=538.8756 scan=114.1278 boundary=227.6324 extend=341.7602 state=read
+  pair=3 slot=157 task=700 total=485.2871 scan=55.3734 boundary=154.8210 extend=210.1944 state=read
+  pair=3 slot=192 task=5900 total=143.2041 scan=72.9335 boundary=12.3580 extend=85.2915 state=read
+  pair=3 slot=351 task=4200 total=156.8997 scan=111.1037 boundary=32.8750 extend=143.9787 state=read

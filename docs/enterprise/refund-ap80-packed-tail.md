@@ -2,9 +2,10 @@
 
 [#80](https://github.com/Coff0xc/catchclaw/issues/80) · [紧凑任务目录](refund-ap80-compact-directory.md) · [规范读取](refund-canonical-read.md)
 
-本切片仅在本机合成小型数据库验证。它增加单独授权的尾部维护入口，普通索引构建和
-原来的冻结读取口径继续适用。百万事件机械盘对照需要使用独立的新物理副本并另外归档。
-100 ms 稳定 P95 退出条件仍开放。
+本切片增加单独授权的尾部维护入口，普通索引构建和原来的冻结读取口径继续适用。
+已完成[独立物理布局的三组机械盘新副本对照](refund-ap80-packed-tail-scale.md)，3,000 页冻结摘要全部一致。
+候选三组 P95 均改善，仍分别为 229.5583、109.5549、349.4369 ms。
+**100 ms 稳定 P95 退出条件仍开放。**
 
 ## 产品入口 / Product entry point
 
@@ -61,7 +62,7 @@ retains the independent mixed-write and cold-file performance gates.
 诊断量 `tail_pack_state=read` 表示当次完整顺序读取、图边界证明及尾部选择均成功，`tail_scan_ns` 与
 `tail_boundary_ns` 分别反映普通尾部读取及后续边界检查时间。
 
-## 小型实测及下一步 / Small-store evidence and next measurement
+## 小型实测及验证入口 / Small-store evidence and verification entry point
 
 The focused tests compare checked ordinary pages to original full-event
 replay across three business and four knowledge cutoffs, including the
@@ -109,7 +110,7 @@ read-only, explicitly checks packed-tail selection on task 3800, and performs
 the ordinary, checked and independent complete event replay against the
 428-generation witness (1,000,109 observations, 101 selected). Retain both
 source hashes before and after the experiment. This gated large-store helper
-has been provided but has yet to run as part of this small-store slice.
+was exercised separately after the [complete fresh-file pairs](refund-ap80-packed-tail-scale.md).
 
 Tail physical locality can reduce scattered fact-tree reads, but the
 remaining base-block I/O, join-boundary seeks, CPU work and concurrent
