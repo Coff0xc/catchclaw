@@ -7,7 +7,7 @@ function shortUTC(value) {
 function homePage() {
   const o = workspace.overview;
   const empty = !workspace.cases.length && !Object.keys(o.analyses).length && !o.checks?.round;
-  const {wrap,head} = page(empty ? copy("Start an investigation","从一条风险开始") : copy("Risk overview","风险概览"));
+  const {wrap,head} = page(empty ? copy("Your workspace","开始使用工作区") : copy("Risk overview","风险概览"));
   wrap.classList.add("home");
   const refresh = button(copy("Refresh","刷新"), () => render());
   refresh.prepend(glyph("reload"));
@@ -22,12 +22,17 @@ function homePage() {
     "Temporary analyses have expired. Reload their inputs to use them again. ",
     "部分临时核对已失效。请重新加载相关材料。")+expired.map(triageDomain).join(" · "),"notice"));
   if (empty) {
-    head.append(make("p",copy("Explore a synthetic incident or open your own local Go reports. The exercises run locally.",
-      "用内置演练了解风险如何发生和复发，也可以打开自己的本地 Go 合成报告。演练在本机运行。")));
-    if (o.exercises?.length) wrap.append(guidedStart(o.exercises));
-    if (permitted("operate")) importPanel(wrap);
-    else wrap.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
+    head.append(make("p",copy("Start with a guided local exercise or open your synthetic Go reports.",
+      "通过本地引导演练开始使用，或打开自己的 Go 合成报告。")));
+    const onboarding=make("div",undefined,"home-onboarding");
+    if (o.exercises?.length) onboarding.append(guidedStart(o.exercises));
+    const imports=make("section",undefined,"home-import");
+    imports.append(make("h2",copy("Report workspace","报告工作区")));
+    if (permitted("operate")) importPanel(imports);
+    else imports.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
       "当前工作区还没有报告。处置人员导入材料或启动检查后，你可以在这里查看结果。"),"notice"));
+    onboarding.append(imports);
+    wrap.append(onboarding);
     wrap.append(startPaths());
     return wrap;
   }
@@ -57,9 +62,11 @@ function homePage() {
     const list = inboxPanel(rows,inspections);
     if (o.case_coverage?.recheck && permitted("operate")) wrap.append(restoreCaseLinks(o.case_coverage));
     wrap.append(list.indicators);
-    if (inspections) wrap.append(inspections.panel);
     importReceipt(wrap);
     const columns=make("div",undefined,"overview-columns");
+    const main=make("div",undefined,"overview-main");
+    main.append(list.panel);
+    if (inspections) main.append(inspections.panel);
     const side=make("div",undefined,"overview-side");
     if (o.checks) side.append(checkCoverage(o.checks));
     if (o.exception_count) {
@@ -71,7 +78,7 @@ function homePage() {
     }
     if (o.delivery?.rows?.length || o.delivery?.uncertain) side.append(deliveryProgress(o.delivery));
     side.append(homeSources(o));
-    columns.append(list.panel,side);
+    columns.append(main,side);
     wrap.append(columns);
   } else {
     if (inspections) wrap.append(inspections.panel);
@@ -551,6 +558,8 @@ function guidedStart(plans) {
   };
   const card=make("section",undefined,"guided");
   const area=make("div",undefined,"guided-copy");
+  const heading=make("div",undefined,"guided-heading");
+  heading.append(glyph("home"),make("span",copy("Guided local exercise","本地引导演练")));
   const choices=make("div",undefined,"actions");
   const title=make("h2");
   const note=make("p");
@@ -564,7 +573,7 @@ function guidedStart(plans) {
   let selected=plans[0];
   const actions=make("div",undefined,"actions");
   actions.append(start,message);
-  area.append(choices,title,note,actions);
+  area.append(heading,title,note,choices,actions);
   const side=make("div",undefined,"guided-breakdown");
   side.append(stats,more);
   card.append(area,side);
