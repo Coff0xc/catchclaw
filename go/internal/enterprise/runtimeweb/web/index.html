@@ -22,6 +22,7 @@
       </div>
     </div>
   </header>
+  <p id="request-state" class="sr-only" role="status" aria-atomic="true"></p>
   <main id="main" tabindex="-1">
     <noscript>Enable JavaScript for this local workbench. 请为本机工作台启用 JavaScript。</noscript>
     <section id="welcome" class="login">
@@ -67,6 +68,7 @@
         <div><h1 id="desk-heading">Live sources</h1><p id="context" class="muted"></p></div>
         <div class="right">
           <div class="row"><button type="button" id="poll" class="quiet" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div>
+          <div class="request-progress" aria-hidden="true"></div>
           <p id="as-of" class="muted"></p>
           <label class="check local-time-option"><input id="local-time" type="checkbox"><span data-zh="同时显示本地时间">Also show local time</span></label>
         </div>

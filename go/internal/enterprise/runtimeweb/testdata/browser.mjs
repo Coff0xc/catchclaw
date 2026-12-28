@@ -25,6 +25,7 @@ const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
 ],{stdio:"ignore",windowsHide:true});
 const exited=once(chrome,"exit");
 let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false, browserConnected=false;
+let holdRoute="", heldRequest="";
 const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
@@ -78,9 +79,22 @@ function intercept(msg) {
   counts.set(url.pathname,(counts.get(url.pathname)||0)+1);
   const fail=failStatus && url.pathname==="/v1/runtime/status";
   if (fail) failStatus=false;
+  if (ok && !fail && url.pathname===holdRoute) {
+    holdRoute="";
+    heldRequest=requestId;
+    return;
+  }
   const action=ok && !fail?send("Fetch.continueRequest",{requestId}):
     send("Fetch.failRequest",{requestId,errorReason:"Failed"});
   action.catch(()=>{unsafe=true;});
+}
+
+async function releaseHeldRequest() {
+  const stop=Date.now()+5000;
+  while (!heldRequest && Date.now()<stop) await sleep(30);
+  ensure(heldRequest);
+  await send("Fetch.continueRequest",{requestId:heldRequest});
+  heldRequest="";
 }
 
 async function evaluate(expression) {
@@ -105,7 +119,8 @@ async function click(selector) {
 }
 async function view(name) {
   const selector='[data-view="'+name+'"]';
-  await click(selector);
+  await wait(field(selector)+"?.getClientRects().length && !"+field(selector)+".disabled");
+  ensure(await evaluate("(()=>{const button="+field(selector)+";const changed=button.getAttribute('aria-current')!=='page';button.click();return !changed || getComputedStyle("+field("#"+name)+").animationName==='runtime-enter';})()"));
   await wait(field(selector)+".getAttribute('aria-current')==='page' && "+
     field("#desk-heading")+".textContent==="+field(selector)+".textContent.trim()");
 }
@@ -146,23 +161,35 @@ async function login(id,token) {
   await key("Tab",9);
   await wait("document.activeElement.id==='token'");
   await send("Input.insertText",{text:token});
+  if (fieldMode) await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  holdRoute="/v1/runtime/status";
   await key("Enter",13);
+  await wait("document.querySelector('#connect').disabled && document.querySelector('#connect').getAttribute('aria-busy')==='true' && document.querySelector('#request-state').textContent && document.querySelector('#login-error').classList.contains('info') && getComputedStyle(document.querySelector('#connect'),'::before').visibility==='visible'");
+  ensure(await evaluate("getComputedStyle(document.querySelector('#connect'),'::before').animationName==="+JSON.stringify(fieldMode?"none":"runtime-spin")));
+  await releaseHeldRequest();
+  if (fieldMode) await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
 }
 async function cleared() {
   await wait("!document.querySelector('#welcome').hidden && document.querySelector('#desk').hidden && "+
     "!document.querySelector('#local-time').checked && !document.querySelector('#desk').classList.contains('show-local-time') && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
-    "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && "+
+    "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && !document.querySelector('#request-state').textContent && !document.querySelector('[aria-busy=true]') && "+
     "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
 }
 async function review(kind,decision) {
   const result=field("#"+kind+"-result");
   const button=field("#run-"+kind);
   await idle();
+  const tone=["allow","linked"].includes(decision)?"success":decision==="deny"?"danger":"warning";
+  await evaluate("var feedbackObserved=false;var feedbackWatch=new MutationObserver(()=>{if ("+result+".dataset.feedback==="+JSON.stringify(tone)+" && getComputedStyle("+result+").animationName==='runtime-feedback') feedbackObserved=true;});feedbackWatch.observe("+result+",{attributes:true,attributeFilter:['data-feedback']})");
+  holdRoute="/v1/runtime/"+kind;
   await evaluate(button+".click();"+button+".click()");
+  await wait(button+".disabled && "+button+".getAttribute('aria-busy')==='true' && getComputedStyle("+button+",'::before').animationName==='runtime-spin' && getComputedStyle(document.querySelector('.request-progress'),'::before').animationName==='runtime-progress'");
+  await releaseHeldRequest();
   await wait(result+".dataset.decision==="+JSON.stringify(decision));
+  ensure(await evaluate("feedbackWatch.disconnect();feedbackObserved"));
   await idle();
-  await wait("document.activeElement==="+result);
+  await wait("document.activeElement==="+result+" && "+button+".getAttribute('aria-busy')==='false' && !document.querySelector('#request-state').textContent");
 }
 const text=(selector,literal)=>field(selector)+".textContent.includes("+JSON.stringify(literal)+")";
 

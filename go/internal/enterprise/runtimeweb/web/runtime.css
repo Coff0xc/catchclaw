@@ -17,6 +17,13 @@ button {
 }
 button:hover:not(:disabled) { border-color: var(--cc-accent); background: var(--cc-accent-soft); }
 button:disabled { opacity: .58; cursor: default; }
+button[aria-busy] { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+button[aria-busy]::before {
+  content: ""; width: .85rem; height: .85rem; border-radius: 50%; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent; visibility: hidden;
+}
+button[aria-busy="true"] { opacity: .85; cursor: progress; }
+button[aria-busy="true"]::before { visibility: visible; }
 button.primary {
   background: var(--cc-accent); color: var(--cc-on-accent);
   border-color: var(--cc-accent); min-height: 40px; font-weight: 650;
@@ -36,6 +43,7 @@ label { display: block; font-weight: 600; font-size: .92rem; min-width: 0; }
 .check { display: flex; align-items: center; gap: .5rem; font-weight: 450; color: var(--cc-secondary); }
 .skip { position: fixed; left: -200%; top: .5rem; }
 .skip:focus { left: 1rem; color: var(--cc-ink); background: var(--cc-surface); padding: .8rem; z-index: 5; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .between, .row, .brand { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
 .between { justify-content: space-between; }
 .top { position: sticky; top: 0; z-index: 3; background: var(--cc-surface); border-bottom: 1px solid var(--cc-line); }
@@ -102,6 +110,9 @@ details > p { color: var(--cc-muted); font-size: .86rem; margin-top: .6rem; }
 .headline > div { min-width: 0; }
 .right { text-align: right; }
 .right .row { justify-content: flex-end; }
+.request-progress { margin-top: .4rem; height: 3px; position: relative; border-radius: 2px; overflow: hidden; }
+#desk[aria-busy="true"] .request-progress { background: var(--cc-accent-fill); }
+#desk[aria-busy="true"] .request-progress::before { content: ""; position: absolute; inset: 0; background: var(--cc-accent); }
 .local-time-option { justify-content: flex-end; margin-top: .45rem; }
 .local-time { display: none; }
 #desk.show-local-time .local-time { display: inline; }
@@ -163,15 +174,32 @@ dd { font-variant-numeric: tabular-nums; }
 #receipts > .warning { margin-top: 1rem; }
 #source-list > p, #receipts > p { margin-top: 1rem; }
 :lang(zh-Hans) h1, :lang(zh-Hans) h2 { letter-spacing: .005em; }
+[data-feedback="success"] { --feedback-tone: var(--cc-success); }
+[data-feedback="warning"] { --feedback-tone: var(--cc-warning); }
+[data-feedback="danger"] { --feedback-tone: var(--cc-danger); }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color var(--cc-speed) var(--cc-ease,ease), border-color var(--cc-speed) var(--cc-ease,ease), color var(--cc-speed) var(--cc-ease,ease), transform var(--cc-speed) var(--cc-ease,ease); }
   button:active:not(:disabled) { transform: translateY(1px); }
   .login-box details[open] > p, .theme-toggle[aria-pressed="true"] .theme-sun {
     animation: runtime-reveal var(--cc-speed) var(--cc-ease,ease-out) both;
   }
+  button[aria-busy="true"]::before { animation: runtime-spin .8s linear infinite; }
+  #desk[aria-busy="true"] .request-progress::before { inset: 0 auto 0 0; width: 35%; animation: runtime-progress 1.2s ease-in-out infinite; }
+  .view[data-enter] { animation: runtime-enter var(--cc-enter,220ms) var(--cc-ease,ease-out) both; }
+  [data-feedback] { animation: runtime-feedback .55s var(--cc-ease,ease-out); }
   @keyframes runtime-reveal {
     from { opacity: 0; transform: translateY(-3px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes runtime-spin { to { transform: rotate(360deg); } }
+  @keyframes runtime-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  @keyframes runtime-enter {
+    from { opacity: .86; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes runtime-feedback {
+    from { box-shadow: 0 0 0 2px color-mix(in srgb,var(--feedback-tone) 40%,transparent); }
+    to { box-shadow: 0 0 0 0 transparent; }
   }
 }
 @media (max-width: 1000px) {
