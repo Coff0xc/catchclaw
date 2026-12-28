@@ -3,8 +3,12 @@ package stream
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"encoding"
+	"encoding/hex"
 	"encoding/json"
+	"hash"
+	"io"
 	"reflect"
 	"slices"
 	"strconv"
@@ -160,6 +164,20 @@ func canonicalReport(r verification.BehaviorReport) ([]byte, error) {
 	return encodeReport(r, nil)
 }
 
+func writeProjectedReport(r verification.BehaviorReport, layout *reportLayout, output io.Writer) error {
+	value := reflect.New(layout.typ).Elem()
+	layout.project(value, reflect.ValueOf(r))
+	enc := json.NewEncoder(output)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(value.Interface())
+}
+
+func needsCanonicalReport(raw []byte) bool {
+	// encoding/json may escape Unicode line separators and invalid UTF-8.
+	// The canonicalizer defines the receipt bytes in those cases.
+	return bytes.Contains(raw, []byte(`\u2028`)) || bytes.Contains(raw, []byte(`\u2029`)) || bytes.Contains(raw, []byte(`\ufffd`))
+}
+
 func encodeReport(r verification.BehaviorReport, timing *QueryTiming) ([]byte, error) {
 	if timing != nil {
 		timing.DigestPath = "fallback"
@@ -168,18 +186,12 @@ func encodeReport(r verification.BehaviorReport, timing *QueryTiming) ([]byte, e
 	if layout == nil {
 		return evidence.CanonicalValue(r)
 	}
-	value := reflect.New(layout.typ).Elem()
-	layout.project(value, reflect.ValueOf(r))
 	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(value.Interface()); err != nil {
+	if err := writeProjectedReport(r, layout, &buf); err != nil {
 		return evidence.CanonicalValue(r)
 	}
-	// encoding/json may escape Unicode line separators and invalid UTF-8.
-	// The canonicalizer defines the receipt bytes in those cases.
 	raw := buf.Bytes()
-	if bytes.Contains(raw, []byte(`\u2028`)) || bytes.Contains(raw, []byte(`\u2029`)) || bytes.Contains(raw, []byte(`\ufffd`)) {
+	if needsCanonicalReport(raw) {
 		return evidence.CanonicalValue(r)
 	}
 	if timing != nil {
@@ -188,10 +200,71 @@ func encodeReport(r verification.BehaviorReport, timing *QueryTiming) ([]byte, e
 	return bytes.TrimSuffix(raw, []byte{'\n'}), nil
 }
 
-func reportDigest(r verification.BehaviorReport, timing *QueryTiming) (string, error) {
-	raw, err := encodeReport(r, timing)
-	if err != nil {
-		return "", err
+// Keep the five-byte suffix needed to detect a six-byte escape spanning
+// writes. The suffix also lets us omit the encoder's one final newline.
+// Hash only verified bytes and retain no full-report output buffer.
+type reportHashWriter struct {
+	hash     hash.Hash
+	tail     [5]byte
+	used     int
+	fallback bool
+}
+
+func (w *reportHashWriter) Write(p []byte) (int, error) {
+	if len(p) == 0 || w.fallback {
+		return len(p), nil
 	}
-	return evidence.HashBytes(raw), nil
+	previous := w.tail[:w.used]
+	if needsCanonicalReport(p) {
+		w.fallback = true
+		return len(p), nil
+	}
+	if w.used != 0 {
+		var edge [2 * len(w.tail)]byte
+		left := copy(edge[:], previous)
+		right := copy(edge[left:], p[:min(len(p), len(w.tail))])
+		if needsCanonicalReport(edge[:left+right]) {
+			w.fallback = true
+			return len(p), nil
+		}
+	}
+	if len(p) >= len(w.tail) {
+		_, _ = w.hash.Write(previous)
+		boundary := len(p) - len(w.tail)
+		_, _ = w.hash.Write(p[:boundary])
+		w.used = copy(w.tail[:], p[boundary:])
+	} else {
+		flush := max(0, w.used+len(p)-len(w.tail))
+		_, _ = w.hash.Write(previous[:flush])
+		w.used = copy(w.tail[:], previous[flush:])
+		w.used += copy(w.tail[w.used:], p)
+	}
+	return len(p), nil
+}
+
+func (w *reportHashWriter) digest() (string, bool) {
+	if w.fallback || w.used == 0 || w.tail[w.used-1] != '\n' {
+		return "", false
+	}
+	_, _ = w.hash.Write(w.tail[:w.used-1])
+	var sum [sha256.Size]byte
+	return evidence.HashPrefix + hex.EncodeToString(w.hash.Sum(sum[:0])), true
+}
+
+func reportDigest(r verification.BehaviorReport, timing *QueryTiming) (string, error) {
+	if timing != nil {
+		timing.DigestPath = "fallback"
+	}
+	if layout := reportFields(); layout != nil {
+		writer := reportHashWriter{hash: sha256.New()}
+		if err := writeProjectedReport(r, layout, &writer); err == nil {
+			if digest, ok := writer.digest(); ok {
+				if timing != nil {
+					timing.DigestPath = "checked"
+				}
+				return digest, nil
+			}
+		}
+	}
+	return evidence.HashValue(r)
 }

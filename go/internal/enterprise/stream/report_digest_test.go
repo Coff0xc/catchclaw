@@ -2,6 +2,8 @@ package stream
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -110,5 +112,95 @@ func TestRefundReportDigestMatchesCanonicalValue(t *testing.T) {
 	}
 	if _, err := (Snapshot{Report: verification.BehaviorReport{At: time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)}}).firstPage(nil, true); err == nil {
 		t.Fatal("accepted invalid time")
+	}
+}
+
+func TestRefundReportStreamingHashBoundaries(t *testing.T) {
+	for _, fixture := range []struct {
+		data string
+		ok   bool
+	}{
+		{"\n", true},
+		{"{}\n", true},
+		{"{\"name\":\"案件 <key>&\\n\"}\n", true},
+		{"{\"name\":\"\\\\u2028\"}\n", false},
+		{"{\"name\":\"\\u2029\"}\n", false},
+		{"{\"name\":\"\\ufffd\"}\n", false},
+		{"{}", false},
+		{"", false},
+	} {
+		// Test every chunk width, including writes splitting the detection
+		// needle at all offsets and sending each byte separately.
+		for width := 1; width <= len(fixture.data)+1; width++ {
+			writer := reportHashWriter{hash: sha256.New()}
+			for i := 0; i < len(fixture.data); i += width {
+				part := []byte(fixture.data[i:min(i+width, len(fixture.data))])
+				if n, err := writer.Write(part); err != nil || n != len(part) {
+					t.Fatalf("write=%d/%v for width %d", n, err, width)
+				}
+				if n, err := writer.Write(nil); n != 0 || err != nil {
+					t.Fatal("empty write changed stream", n, err)
+				}
+			}
+			got, ok := writer.digest()
+			if ok != fixture.ok || ok && got != evidence.HashBytes([]byte(fixture.data[:len(fixture.data)-1])) {
+				t.Fatalf("incorrect streaming digest for %q at width %d: %q %t", fixture.data, width, got, ok)
+			}
+		}
+	}
+}
+
+func BenchmarkRefundReportDigestTransport(b *testing.B) {
+	for _, count := range []int{100, 1000} {
+		b.Run(fmt.Sprint(count), func(b *testing.B) {
+			at := time.Date(2026, 12, 28, 0, 0, 0, 123456789, time.UTC)
+			r := verification.BehaviorReport{Schema: verification.BehaviorReportSchema, Rules: verification.BehaviorRuleRevision,
+				RootTaskID: "synthetic-refund", At: at, KnownAt: at, TransactionCount: 32, Decision: "unknown",
+				ReasonCodes: []string{"review_required"}}
+			for i := range count {
+				observation := fmt.Sprintf("sha256:%064x", i)
+				citation := verification.BehaviorCitation{ObservationRef: observation, SourceRunRef: fmt.Sprintf("sha256:%064x", i/5), Revision: "1"}
+				r.Timeline = append(r.Timeline, verification.BehaviorTimelineItem{Kind: "operation", ID: fmt.Sprint(i), At: &at,
+					TaskID: r.RootTaskID, OperationID: fmt.Sprintf("operation-%d", i), ActorRef: "synthetic-agent", Citations: []verification.BehaviorCitation{citation}})
+				if i%4 == 0 {
+					r.Findings = append(r.Findings, verification.BehaviorFinding{Control: "authorization", Subject: r.RootTaskID,
+						Conclusion: "unknown", Evidence: "reported", Reason: "review_required", Citations: []verification.BehaviorCitation{citation}})
+				}
+			}
+			want, err := evidence.HashValue(r)
+			if err != nil {
+				b.Fatal(err)
+			}
+			for _, order := range []string{"AB", "BA"} {
+				for _, arm := range order {
+					name := "buffered"
+					if arm == 'B' {
+						name = "streamed"
+					}
+					b.Run(order+"/"+name, func(b *testing.B) {
+						b.ReportAllocs()
+						for b.Loop() {
+							var digest string
+							if arm == 'A' {
+								raw, err := canonicalReport(r)
+								if err != nil {
+									b.Fatal(err)
+								}
+								digest = evidence.HashBytes(raw)
+							} else {
+								got, err := reportDigest(r, nil)
+								if err != nil {
+									b.Fatal(err)
+								}
+								digest = got
+							}
+							if digest != want {
+								b.Fatal("report digest differs from independent canonical value")
+							}
+						}
+					})
+				}
+			}
+		})
 	}
 }

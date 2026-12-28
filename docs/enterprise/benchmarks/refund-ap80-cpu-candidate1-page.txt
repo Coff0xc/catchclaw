@@ -1,0 +1,8 @@
+round=1 arm=candidate sha256=15996bb59335537e3afbead9075e420da3a8f68bdd9db8498ece0789f930e348
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-16         	     200	   2832681 ns/op	    714945 digest-ns/op	    913832 evaluation-ns/op	    738014 page-ns/op	   1058799 relationship-ns/op	 2250930 B/op	    5741 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-16        	     200	   4135896 ns/op	   1339034 digest-ns/op	   1598920 evaluation-ns/op	   1345177 page-ns/op	    772952 relationship-ns/op	 4304772 B/op	    5733 allocs/op
+PASS
