@@ -47,9 +47,9 @@ type WatchResult struct {
 }
 
 type closedRoot struct {
-	version   string
-	changedAt time.Time
-	original  *PriorClosure
+	version    string
+	earliestAt time.Time
+	original   *PriorClosure
 }
 
 func (w FieldWatch) measure(closed map[string]closedRoot, now time.Time) ([]WatchResult, Recurrence, error) {
@@ -90,7 +90,7 @@ func (w FieldWatch) measure(closed map[string]closedRoot, now time.Time) ([]Watc
 }
 
 func (w WatchRoot) valid(root closedRoot, now time.Time) bool {
-	if !present(w.CloseRef) || w.Version != root.version || w.ClosedAt.Before(root.changedAt) || w.ClosedAt.After(now) ||
+	if !present(w.CloseRef) || w.Version != root.version || w.ClosedAt.Before(root.earliestAt) || w.ClosedAt.After(now) ||
 		w.Coverage == nil {
 		return false
 	}

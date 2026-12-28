@@ -68,6 +68,8 @@ For the CatchClaw arm, copy the receipt's `observation` and add the independent 
 
 Add one `watch.json` entry per actually closed root, including roots closed through the existing process. Use the stable root ID, the actual first closure timestamp, its receipt and its effective version. Record continuous dual-source coverage intervals starting at closure. Days 7, 14, 21 and 30 are convenient collection points. For every interval include `from`, `through` and a distinct control and ledger evidence reference. Record the earliest confirmed reopening with timestamp, version and evidence reference, and retain the prior closure evidence. [Full record example](README.zh-Hans.md#填写-30-天复发记录)
 
+For a root newly closed during the paired exercise, `closed_at` must be at or after the earliest `confirmed_at` of an arm marked `closed`. A full coverage window starting before that arm received the case is invalid. For a previously closed root, supply its original timestamp, version and receipt as `prior_closure` when freezing the cohort; follow-up remains anchored to that original closure. The customer's independent closure receipt substantiates the actual time and version.
+
 The report distinguishes a pending window, a coverage gap and a missing record. Confirmed recurrence is counted even if the window has a gap. A recurrence at the 30-day boundary falls within the window.
 
 ## Assess and rehearse

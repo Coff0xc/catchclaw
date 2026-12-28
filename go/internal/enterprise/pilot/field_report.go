@@ -184,7 +184,17 @@ func (e FieldEvidence) auditPairs(matched map[string]matchedPair, receipts map[s
 		if original := pair.PriorClosure; original != nil {
 			closed[pair.root] = closedRoot{version: original.Version, original: original}
 		} else if existing.Closed || product.Closed {
-			closed[pair.root] = closedRoot{version: pair.Version, changedAt: pair.changedAt}
+			// A newly closed root cannot have closed before an arm that
+			// records the actual closure received the confirmed case.
+			// Both arms may record it. Use their earliest receipt time.
+			var firstConfirmedAt time.Time
+			if existing.Closed {
+				firstConfirmedAt = *existing.ConfirmedAt
+			}
+			if product.Closed && (firstConfirmedAt.IsZero() || product.ConfirmedAt.Before(firstConfirmedAt)) {
+				firstConfirmedAt = *product.ConfirmedAt
+			}
+			closed[pair.root] = closedRoot{version: pair.Version, earliestAt: firstConfirmedAt}
 		}
 		audit = append(audit, PairAudit{p, pair.root, pair.control.EvidenceRef, pair.ledger.EvidenceRef,
 			existing.ReceiptRef, existing.ReviewerRef, product.ReceiptRef, product.ReviewerRef})
