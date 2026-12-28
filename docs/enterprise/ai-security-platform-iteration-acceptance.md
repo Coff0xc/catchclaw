@@ -314,12 +314,246 @@ AP29 customer evidence remain separate release and field acceptance gates.
 优先顺序依据既有 AP 依赖和本轮实测。上述工程可进一步缩小为独立实现与合成回归；
 每个真实来源、企业运行条件、独立审阅和现场效果均继续采用原计划的逐项退出口径。
 
+## 2026-12-28 第二轮 Swarm 基础工程与性能验收 / Second Swarm product checkpoint
+
+本轮从远端 `c8ec475ceba83602c01e9ac93ec2446b0e8a3278` 继续。
+第一优先级为 #80 的持久化物理引用、磁盘尾部读取和报告 CPU 开销，
+并行完成领域资产、评测一致性、工作台及受控运维的基础产品入口。
+之前全部验收记录保留。当前各父工作包没有仅以一个合并实现认定退出。
+
+The eight earlier integrated slices passed all five applicable push
+workflows at `1faa810c22c21f0ad0182e2bcf93ccdece3a6bea` ([CI](https://github.com/Coff0xc/catchclaw/actions/runs/52273267371),
+[CodeQL](https://github.com/Coff0xc/catchclaw/actions/runs/52273267351),
+[offline review](https://github.com/Coff0xc/catchclaw/actions/runs/52273267420),
+[packages](https://github.com/Coff0xc/catchclaw/actions/runs/52273267416),
+[container](https://github.com/Coff0xc/catchclaw/actions/runs/52273267406)).
+The final implementation master `75f85e1d454ecf7bf9096d73057ea70661a84ccb`
+passed all five applicable push workflows ([CI](https://github.com/Coff0xc/catchclaw/actions/runs/52281311386),
+[CodeQL](https://github.com/Coff0xc/catchclaw/actions/runs/52281311220),
+[offline review](https://github.com/Coff0xc/catchclaw/actions/runs/52281311120),
+[packages](https://github.com/Coff0xc/catchclaw/actions/runs/52281311147),
+[container](https://github.com/Coff0xc/catchclaw/actions/runs/52281311148)).
+The acceptance-only revision has its own applicable push-workflow checks.
+
+### 本轮产品切片与校验 / Delivered slices and verification
+
+Each of the nine merged product slices passed 17/17 applicable final-head checks.
+Independent Swarm reviews checked the code and records; the automated
+Copilot review reported insufficient quota on the checked pull requests.
+The reviews reproduced and corrected a local time-zone reconnect flaw,
+an explicit compact-directory target-integrity gap and a tail adoption
+diagnostic fallback flaw. Their corrected local negative controls and
+regressions are retained. Intermediate master runs superseded by the
+existing workflow concurrency policy may be canceled.
+
+| AP / PR | Exact final PR head | Merge commit | Local product evidence |
+| --- | --- | --- | --- |
+| AP23/AP26 [#428](https://github.com/Coff0xc/catchclaw/pull/428) | `43330ebba6808c338010d9784c4d426b966e9413` | `869ef2dc5897df87f911d324c15cdbe3eb9d12a3` | Optional local evidence display with original UTC, historical offset and two languages; 10 JS contracts and two actual full Chromium journeys 13/13 (14.41 and 14.46s). |
+| AP01/AP03 [#432](https://github.com/Coff0xc/catchclaw/pull/432) | `5b0531df05f15f5b995bf4baf6042a875fd19367` | `5e949f26a2fa5758efb82a7467c1853bfe6d8e5d` | Receipt-bound v2 historical assets; five new incorrect publications reproduced with the check disabled, all ten mismatch regressions rejected; two-clock typed/legacy replay, two restarts, old writer fallback, original logical byte preservation, four packages and vet. |
+| AP25/AP27/AP30 [#431](https://github.com/Coff0xc/catchclaw/pull/431) | `361c1a518b44639df4310649c573e771f210f82c` | `4248ce9815df8bfe569318f40c5c67fbe842305b` | Actual restore optionally binds independent retained sender/receiver delivery anchor. Eight top-level tests, 28 native subprocesses (15.350s), six incomplete argument combinations, two rollback timings, eight retained queue events and matching reopened workspace digest; workbench/ticket full packages and vet. |
+| AP23/AP26 [#435](https://github.com/Coff0xc/catchclaw/pull/435) | `e728fb48c5d854acca9d8af9873733b49e8ea185` | `8a670bdecfedc5fb122ebbdceb029c820d047932` | Independent review found stale locale formatter cache across reconnect. Chromium negative control exit 125, fixed 13/13 (14.25s); same connection pinned zone and renewed Shanghai zone across reconnect, exact evidence, ten JS contracts. |
+| AP05 [#439](https://github.com/Coff0xc/catchclaw/pull/439) | `8f1b00ec38f1c7497ecd8547711da72c6162a685` | `6116fea7a74285b76b231d90e4d6ea129191d465` | Cross-submission immutable normalized observation digest shared with live intake; six incorrect acceptances reproduced, final 10/10 plus four scope checks, eight full packages and native Windows both quality modes, conflicting reports projected=0, support unchanged. |
+| AP24/AP30 [#440](https://github.com/Coff0xc/catchclaw/pull/440) | `64e528976fd0de97bd18825f03c590c2fb21238c` | `335af4b8af93a0e0f12a5c9404636baf361a4097` | Authorized coarse review_writes_ready, fail closed at capacity, keep read readiness, bounded metadata faults 503; negative control five fails, five repeated final regressions, retained two original receipts and restart/legitimate capacity change. |
+| AP22/#80 [#438](https://github.com/Coff0xc/catchclaw/pull/438) | `c8e569afe7ad9f1c66b48aaa2f3e36917ada44ec` | `754e306d395ceb216702457fa0b4c25fc62932f5` | Opt-in compact directory with explicit original target validation, four error rollback tests. 3,000 fresh-HDD witnesses exact, candidate 1/3 P95 target, independent full replay and frozen source SHA match. Corrected new preparation physical SHA matches prior B; 500 direct readback separate. |
+| AP22/#80 [#442](https://github.com/Coff0xc/catchclaw/pull/442) | `7336cbdad9f2b797cfeb57ac584528d299a780e0` | `1faa810c22c21f0ad0182e2bcf93ccdece3a6bea` | Streaming report digest, 4,800 independent canonical transport matches, 2,400 complete warm checked page matches, median total 6.6%/6.1% lower, contrary component timings retained. No new cold-file conclusion. |
+| AP22/#80 [#445](https://github.com/Coff0xc/catchclaw/pull/445) | `754c2dd86204d70b9e09725b5c7687318e2440b9` | `75f85e1d454ecf7bf9096d73057ea70661a84ccb` | Explicit per-query sequential tail layout, bridge fallback marker negative control, 12 dual-clock, 20 concurrent and eight corrupted layout checks. Three new fresh-HDD pairs (3,000 frozen witnesses), each B P95 lower but all above 100ms; exact affected-task full replay and all three file hashes preserved. |
+
+On the integrated product commit `ef25d7a92e04a8a4c1f437a883642eacf113849a`
+before the final tail evidence-only/test archive, 64 Go package tests for
+enterprise and eight defensive commands passed and two packages had no
+test files (scoped vet succeeded). Actual Runtime Chromium synthetic and
+field-configured synthetic journeys passed 13/13 (16.30s), ten JS contracts
+passed, and the final evidence archive added the new six arms to the
+previous 26 for 32 validated reference records. The final clean local
+integration `425f40e4275fd0fc175035c2a2351d2951ee1688` has tree
+`88786ad01305b17fb6539057195d3e2b3d773e04`. The original logs are retained
+locally under `dist/swarm-next-integration/dist/swarm-next-integration-checks`.
+
+| Raw local log | SHA-256 |
+| --- | --- |
+| enterprise-final-product.txt | `5848e4d246a46235c5d171dd30705e38019e536eee0a552405be83032a640562` |
+| browser-final-product.txt | `c3abd16fcde5c75b0caf2ebc1ef0f9fd9b9622e30ed99b338ec82676a923d057` |
+| js-final-product.txt | `c72e54133318c44b962c89abfcee4694e82a84d468a177aff69c74e82ecb37b2` |
+| archive-final-product.txt | `1e44ad111dbc95a76647e5ef8b623e9fc1589b133be059139d8d947b198ed4d1` |
+
+### 同类平台基础能力复核 / Baseline product capability coverage
+
+The existing [78-contract capability audit](capability-audit.md) records
+68 bounded synthetic acceptances and 10 partial contracts as of its
+2026-12-26 snapshot. This is the repository's own contract inventory.
+The AP gates below and independent field maturity are tracked separately.
+
+Public documentation for [Microsoft Defender for Cloud AI-SPM](https://learn.microsoft.com/en-us/azure/defender-for-cloud/ai-security-posture),
+[Prisma AIRS AI Inventory](https://docs.paloaltonetworks.com/prisma-airs/ai-inventory/agent-discovery/ai-agent-discovery-with-cortex-cloud)
+and [Wiz AI-SPM](https://www.wiz.io/academy/ai-security/what-is-ai-security-posture-management-ai-spm)
+describes asset visibility, security posture and finding remediation as
+core product functions. These references inform the capability categories
+and the actual CatchClaw entry points and evidence remain the acceptance
+basis.
+
+| Foundation capability | Available CatchClaw entry and evidence | Remaining product or external gate |
+| --- | --- | --- |
+| Authorized data intake and asset inventory | [Runtime asset center](runtime-assets.md), [continuous spool](runtime-spool.md), structured local Kubernetes, Docker, Ollama and editor declaration inputs, source-scoped historical asset identity and coverage. | Broader native provider and authoritative cloud/host/SaaS coverage, ownership, complete relationship graph and independently observed coverage denominator (AP06–AP12). |
+| Posture, dependency and advisory review | [Perimeter posture review](perimeter-posture-review.md), [supply patch review](supply-patch-review.md), independently registered vendor/version and repair evidence, [quality contracts](detection-quality.md). | Wider platform input, standardized BOM/VEX, provider-specific version semantics, risk rule coverage and independent labelled holdout (AP05, AP10–AP13, AP16). |
+| Findings, triage, owner, tickets and remediation | [Workdesk dispatch](dispatch.md), [advisory operations](advisory-operations.md), [ticket workflow](ticket-workspace.md), [repair review](remediation-check.md), recurring cases. | Unified durable event/finding/case and asset workflow across the product views, real receiving-system records and independent business effect (AP01/AP03, AP14/AP15, AP21/AP27). |
+| Runtime evidence, scoped authorization and audit | [Runtime service](runtime-service.md), [preflight](preflight-incremental.md), [admission contract](runtime-admission.md), [cross-platform behavior](cross-platform-behavior.md), source and consumer scopes and original evidence. | Independently validated production control points, reservation reconciliation and coverage of real native runtime sources (AP17–AP21). |
+| Enterprise access, governance and recovery | [Identity](identity.md), [directory sync](directory-sync.md), [residency](residency.md), [delivery recovery](recovery-delivery.md), [runtime operations](runtime-operations.md); existing scoped local administrative and audit contracts. | Enterprise SSO and KMS lifecycle, regulated retention, independent SIEM/receiver systems, multi-host HA/restore and service-level observations (AP24/AP25/AP27/AP30). |
+| Deployment, usability and service capacity | [Six-platform suite](suite-release.md), [Linux container](../../deploy/README.md), actual workbench browser and package verification. | Stable #80 capacity; independent native platforms, accessibility and onboarding trials, a publicly attested candidate and production observation intervals (AP22/AP23/AP26/AP28/AP29). |
+
+核心基础入口已实际交付并有本地或合成证据。市场成熟平台覆盖广度、
+持续生产运维和独立现场证明仍须按 AP 的具体退出条件推进。
+
+### 本轮 AP22/#80 实测 / Performance evidence
+
+The [persisted compact directory comparison](refund-ap80-compact-directory.md)
+and [sequential-tail comparison](refund-ap80-packed-tail-scale.md) each
+have three predeclared fresh-HDD pairs, 20 readers × 25 tasks per arm
+and 3,000 checked pages per comparison. Across both comparisons, all
+6,000 new checked pages have exactly matching independent ordered witness
+digests. Each physical comparison uses its own exact single
+binary for both arms and frozen historical cutoffs. All samples and adverse
+host conditions are retained. No corpus or timed source was modified;
+the explicit maintenance ran on separately verified reference copies.
+No shared decoded/checked tail reuse, preload or OS cache flush is counted
+in either ordinary fresh-file comparison.
+
+| Physical experiment | Pair 1 A/B P95 (ms) | Pair 2 A/B P95 (ms) | Pair 3 A/B P95 (ms) |
+| --- | ---: | ---: | ---: |
+| Optional compact directory | 131.4547 / 132.3691 | 171.7459 / 52.1252 | 703.4656 / 455.3439 |
+| Optional sequential tail (both arms include compact directory and CPU change) | 1103.2169 / 229.5583 | 786.0837 / 109.5549 | 1703.2959 / 349.4369 |
+
+The compact directory contains 20,000 task references and 1,481,128
+bytes; the first preparation took 7,979.096 ms. Independent review added
+original segment, range and chunk digest validation and four negative
+transaction rollback fixtures. A second explicit validation-inclusive
+preparation took 864.549 ms under different observed conditions, producing
+the **identical physical file SHA**; 500 direct checked pages matched
+with P95 107.009 ms, separately reported from cold-file runs. The original
+legacy reference's read-only SHA remained
+`0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c`;
+the independently prepared compact reference SHA is
+`8bac5987f6cc5651c3a734e366ff613ab772b50149464805bc84b23532f73797`.
+Independent compact full replay selected 100 against 1,000,109 observations
+and agreed on complete normalized first-page
+`61054a5002308599bbd272fb313f7cbad259c4b6c0b39707457f519aed2f14bc`.
+
+The real sequential-tail maintenance on another verified closed copy
+retained generation 428/base 403, 25 runs, 100 facts, 76,136 bytes; elapsed
+2,888.787 ms. B SHA
+`714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3`
+remained identical after all six timed files and independent touched task
+3800. Its independent full replay selected 101 and checked 1,000,109
+observations with ordinary/checked/normalized event page SHA
+`18ffafebd4ba424bff71088dc30f12f459d4e3a825b55ced128d9d122121d1bb`.
+All three original/compact/packed file hashes and metadata matched final
+rechecks. The exact measured tail+CPU source
+`66b6a0275585d537638cf7dcd4782079c481f944` and binary
+`9a09d67ce39e389ee496be94083c1c3843767a69035fa6c92a10d3e5336907ba`
+are retained as ancestors of the final archive. The independent remote
+reviewer recomputed all six raw distributions, matched each frozen task
+sequence and corresponding recorded ordered digest, reviewed all phase
+shapes and run logs, and verified the source ancestry. The local original
+and two derived databases were separately hashed and replayed by the
+measurement process.
+
+All 14 actual B tail queries verified visible packed source runs themselves;
+shared tail reuse was zero. A/B cumulative scan 38,973.9762 → 400.5298 ms,
+boundary 3,838.1036 → 931.6359 ms. Each B P95 improved versus its pair,
+yet no tail B arm passes 100 ms. Candidate later phase shares included
+evaluation 34.722%, row/graph 22.245%, complete digest 19.065%, and tail
+scan just 0.488%. Host HDD background queues continued to vary, up to 29
+before a copy. First source-directory cold load, ordinary block locality,
+evaluation and graph/CPU allocations, independent mixed writes and a stable
+measurement environment remain engineering and capacity priorities.
+
+The [checked digest transport benchmark](refund-report-digest-stream.md)
+archives 4,800 canonical digest comparisons (same process, named AB/BA
+subrun groups) and 2,400 warm complete-page comparisons. Allocated bytes
+for 100/1,000-row projections fell 56.5%/49.9%; warm complete-page median
+decreased 6.6%/6.1%. The 428-run digest itself became slower in the median,
+and other contrary observations remain visible. This is separate CPU
+evidence. **The stable 100 ms #80 target remains OPEN.**
+
+### 六平台制品 / Six source-bound suite archives
+
+The clean local integrated commit `425f40e4275fd0fc175035c2a2351d2951ee1688` (tree
+`88786ad01305b17fb6539057195d3e2b3d773e04`) produced the following six ZIPs on Windows amd64,
+Go 1.27.3, with each target's first `--check-repeat` successful.
+The final implementation master `75f85e1d454ecf7bf9096d73057ea70661a84ccb`
+has exactly the same complete Git tree `88786ad01305b17fb6539057195d3e2b3d773e04`.
+The full `git diff --exit-code` between the build commit and that precise
+remote master returned zero after #445 merged. The build logs and
+verification attachment retain the actual local build commit.
+Windows amd64 also successfully exercised the verified extracted archive
+via the actual native `--smoke` path. The five other target archives
+were cross-built twice and verified on this computer; native runtime
+installation on their own platforms remains an independent release gate.
+
+| 7.4.0 suite target | Archive bytes | SHA-256 | Local execution evidence |
+| --- | ---: | --- | --- |
+| darwin-amd64 | 20688785 | `5b39b5e44add1f7520b835338aa0d64cfe919025d664cb6ac1e7308ae5f452e7` | Repeated cross-build |
+| darwin-arm64 | 19125697 | `3d3852cb7707ab9d7902dce9a011d5cfd78b34704b8f615b3d2332cb91472e8c` | Repeated cross-build |
+| linux-amd64 | 20415871 | `952f0f2d5a6eacd653f0c6eebaae8930daa45f4192e8e70a53c3e2a74d37ba4c` | Repeated cross-build |
+| linux-arm64 | 18468737 | `955b600dc803031dd4a5c9af9d52d500836e392cde3c45930dfd60aa47b5aef3` | Repeated cross-build |
+| windows-amd64 | 21011395 | `8c0b343e0898a0ee152b27a38c660dd4d063332b19c58a5b03b6ecc2111253f4` | Repeated build + native smoke |
+| windows-arm64 | 18827420 | `c6c32551663bba4015960ca6a40333b0af9644b4bb8653403353dfe5cc158107` | Repeated cross-build |
+
+The actual local artifacts, raw per-target build logs and verification
+scripts remain at `dist/ap-swarm-next-suite-425f40e`.
+The separate verifier checked the external SHA, 56 ZIP members, all 55
+internal entries, the six manifest programs and actual PE/ELF/Mach-O
+target headers, packaging structure, component checksums and safe archive
+names. An independent read-only ZIP verifier also recomputed every outer
+hash and length, 330 internal SHA-256 values and 36 actual program headers,
+and read the per-target first-attempt logs. The archived [outer SHA list](benchmarks/ap-swarm-next-suite-425f40e-sha256sums.txt)
+SHA-256 is `bedfd2d468b13123ca107995cdc6f9d70b682caac319365b81716840df90cee9`;
+the [archive verification JSON](benchmarks/ap-swarm-next-suite-425f40e-verification.json)
+SHA-256 is `1138c44d469538e5781a3fbe1f6eee84ea5b060a4c08810e5ac9d65c25f748cb`.
+[Suite install guide](suite-release.md) and [Linux deployment guide](../../deploy/README.md)
+remain the installation and recovery entry points. Public attested release,
+all independent native target execution, upgrade/rollback and support
+acceptance remain AP28 criteria.
+
+### AP01–AP30 逐项本轮增量及剩余条件 / Exit-gate deltas
+
+The earlier full thirty-row table remains the preceding checkpoint. Apply
+the following updated evidence to its corresponding rows; the original
+engineering and independent field gates remain cumulative.
+
+| AP | Added verified portion | Remaining exit emphasis |
+| --- | --- | --- |
+| AP01, AP03 | #432 privately versioned historical asset receipt binding, late revisions, original receipt and v1 compatible replay. | Unified general event/finding/case projection, all cross-domain migrations, capacity and independently operated recovery. |
+| AP02 | No new field authorization or source-trust proof this round. | Independent real source trust/incorporation, tenant identity lifecycle and governance evidence. |
+| AP04 | #440 operations-authorized review-write readiness and fixed metadata failure response. | Wider runtime API, fleet, continuous service and independently measured capacity. |
+| AP05 | #439 immutable normalized observation identity across quality corpus submissions, rejection without partial identities/support. | Independent labelled holdout, frozen denominators and actual per-class/platform acceptance. |
+| AP06–AP12 | Existing limited-format asset, provider inventory, supply intake and evidence contracts remain in use. | Wider native provider/platform coverage, lifecycle, graph, standardized complete BOM and VEX/vendor evidence. |
+| AP13–AP16 | Existing case, remediation and quality contracts retained; AP05 consistency also covers evidence-review evaluator. | Broader typed rule catalogue, unified case workflow, independent actual repairs and qualified external evaluation. |
+| AP17–AP21 | Existing scoped execution evidence, preflight, behavior, data and incident contracts retained; no new real enforcement acceptance. | Independent customer-owned execution control points, platform-native correlation and business receipts, data lifecycle and reversible actual incident response. |
+| AP22 | #438/#442/#445 physical compact directory, streaming digest, sequential tail, 6,000 checked new-file pages and independent replays. | Stable #80 100 ms not achieved; source header/base-block locality, evaluation/graph/digest, device stability, mixed writes and cross-platform capacity. |
+| AP23, AP26 | #428/#435 optional bilingual historical local offset and original exact UTC with no request changes, captured zone refresh on reconnect; actual Chromium checks. | Integrated case workflow/navigation, independent new-user onboarding, native assistive technology and broader language/locale qualification. |
+| AP24 | #440 current authorized operations report; no independent enterprise identity onboarding. | Enterprise SSO lifecycle, enterprise directory/region isolation, revocation and governed retention. |
+| AP25, AP27 | #431 optional independent delivery continuity anchor in actual restore; rejection before publication and original receipt readback. #440 keeps read readiness during audit exhaustion. | Independent receiver systems, separate-host backup/restore/failover, RPO/RTO, conflict reconciliation and actual service capacity. |
+| AP28 | Six source-built archives with repeat checks, archive verification and Windows amd64 native installation smoke. | New public attested candidate and independent native installs/support. |
+| AP29 / #43 | Local implementation work may support pilot preparation; no new real customer evidence. | Named and written S2 read-only authorization, two independent authoritative original sources, 20 real labelled/adjudicated pairs and original timings, 30-day continuous post-closure observation. |
+| AP30 | #431/#440 operator restore and write-readiness evidence. | Independent deployment tiers, sustained observation/availability/support, incident recovery, regulated operations. |
+
+No synthetic run is counted toward real field acceptance. #43 and #80
+remain OPEN, and no parent AP01–AP30 exit checkbox is set complete by
+the delivered local slices. The next engineering priority is the
+independent source-header/ordinary base-block physical locality and
+CPU/GC profile for #80, retaining the frozen input and separate mixed-write
+and stable-host tests, followed by the common event/finding/case data
+foundation, authoritative native asset lifecycle/BOM and enterprise
+workflow integration. Independently operated SSO, HA, receiving systems,
+labelled holdout, native accessibility and public release remain their
+own external conditions.
+
 ## Reproduction and independent gates
 
 ```sh
 go -C go test -mod=readonly ./internal/enterprise/... ./cmd/catchclaw-runtime ./cmd/catchclaw-runtime-connector ./cmd/catchclaw-workbench ./cmd/catchclaw-quality ./cmd/catchclaw-supply-review ./cmd/catchclaw-perimeter-review ./cmd/pilot-report ./cmd/package-workbench
 go -C go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./internal/enterprise/runtimeconnector ./internal/enterprise/crossplatform
-go -C go test -mod=readonly -count=1 -v -run '^TestRefund(AP80PhaseBreakdownEvidence|AP80DirectoryEvidence|CanonicalScaleEvidence)$' ./internal/cli
+go -C go test -mod=readonly -count=1 -v -run '^TestRefund(AP80PhaseBreakdownEvidence|AP80DirectoryEvidence|CanonicalScaleEvidence|AP80CompactEvidence|AP80TailPackEvidence)$' ./internal/cli
 node --test go/internal/enterprise/runtimeweb/testdata/runtime-test.mjs scripts/workbench-history.test.mjs
 ```
 
