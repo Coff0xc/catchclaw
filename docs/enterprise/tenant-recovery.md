@@ -20,6 +20,10 @@ Two local workspaces use separate temporary issuers, directories, access files a
 4. Require an independent check of membership, current source grants and receiver records. Sign in again. Retry the identical failed page only after approval. Accept its unique receipt once. The recovery command never starts the timer or delivery. Permission to resume operations is separate.
 5. Freeze writes and reconcile changes before rollback. Preserve the current directory generation. A prior reader can open the tested image but lacks the new validation. Keep the verified copy if rollback fails. Independently retain the latest authority and snapshot record. Reverting both the directory and database to matching historical copies cannot establish freshness.
 
+启用身份目录时，独立保管人在恢复前保留当前有效目录的规范化摘要。预检和恢复可使用 `--expect-directory sha256:…` 校验该值，即使旧目录和旧备份自身一致，摘要不同也拒绝恢复。成功报告中的 `directory_anchor_matched` 说明指定的摘要已核对，独立授权和目录保管流程仍然适用。参见[恢复预检](recovery-preview.md)。
+
+For identity-backed recovery, independently retain the current valid directory's canonical digest before recovery. Pass it as `--expect-directory sha256:…` to inspection or restore. A matching historical directory and backup are rejected if the independent expected digest differs. The successful report's `directory_anchor_matched` records this comparison. Independent authority and directory custody remain essential. See [recovery inspection](recovery-preview.md).
+
 ## 执行结果 / Evidence
 
 Windows amd64 · Go 1.27.5 · 2026-12-26 UTC · `-shuffle=1798259719601798500 -count=3`. Each trial ran 40 reads including eight original downloads and eight writes concurrently. No response included a peer tenant's data. Both personal inbox acknowledgements persisted. Separate queued-write and pending-download checks returned 401 on withdrawal. The other tenant proceeded. Rejoining did not reactivate the old session.

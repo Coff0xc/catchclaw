@@ -32,6 +32,9 @@ type recoveryPreview struct {
 	ExpiredArchive   int    `json:"expired_archived_receipts"`
 	AuditPending     uint64 `json:"unacknowledged_audit_events"`
 	AuditPage        string `json:"pending_audit_page"`
+
+	DirectoryGeneration    uint64 `json:"directory_generation,omitempty"`
+	DirectoryAnchorMatched bool   `json:"directory_anchor_matched,omitempty"`
 }
 
 type recoveryComparison struct {
@@ -132,6 +135,9 @@ func (p *recoveryComparison) project(g recoveryGuard, now time.Time) (recoveryPr
 		Periodic: "not_configured", Tasks: len(checks.Tasks), Overdue: checks.Coverage.Overdue,
 		PendingEvidence: checks.Coverage.Pending, CurrentReceipt: "none",
 		AuditPending: p.auditPending, AuditPage: p.page,
+	}
+	if g.designation.request.ExpectedDirectory != "" {
+		out.DirectoryGeneration, out.DirectoryAnchorMatched = g.directory.Generation, true
 	}
 	if checks.Authorized {
 		out.Periodic = "paused"

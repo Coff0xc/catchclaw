@@ -2,9 +2,14 @@ package workbench
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/identity"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
@@ -81,6 +86,199 @@ func TestIdentityRecoveryRejectsDirectoryChangeDuringPublication(t *testing.T) {
 	f.writeDirectory(t)
 	if guard.current() {
 		t.Fatal("new directory must be checked in a new recovery run")
+	}
+}
+
+func requireRecoveryError(t *testing.T, args []string, target string, expected error) {
+	t.Helper()
+	var out, diagnostics bytes.Buffer
+	if err := RunRecovery(args, &out, &diagnostics); !errors.Is(err, expected) || out.Len() != 0 || diagnostics.Len() != 0 {
+		t.Fatalf("expected %v, got %v", expected, err)
+	}
+	noRecoveryTarget(t, target)
+}
+
+func TestIdentityRecoveryPinsIndependentlyRetainedDirectory(t *testing.T) {
+	f := newIdentityFixture(t)
+	op := f.login(t, "operator")
+	if res := f.request("POST", "/api/sample", op, "", nil); res.Code != 200 {
+		t.Fatal("missing sample")
+	}
+	f.close(t)
+	directory := filepath.Join(filepath.Dir(f.policy), f.cfg.Directory)
+	config := filepath.Join(filepath.Dir(f.policy), "identity.json")
+	status := func() identity.SyncResult {
+		t.Helper()
+		v, err := identity.DirectoryStatus(config, f.cfg.Scope)
+		if err != nil || !evidence.IsHash(v.DirectoryDigest) || v.State == "expired" {
+			t.Fatalf("directory status unavailable: %v", err)
+		}
+		return v
+	}
+	writeDirectory := func(raw []byte) {
+		t.Helper()
+		if err := os.WriteFile(directory, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := status()
+	oldDirectory := loadRecoveryBytes(t, filepath.Dir(directory), filepath.Base(directory))
+	source := loadRecoveryBytes(t, f.source, localJournalFile)
+	backup, target := filepath.Join(f.root, "snapshot"), filepath.Join(f.root, "restored")
+	saved := mustRecover(t, f.args("backup", f.source, backup, ""))
+	rawBackup := loadRecoveryBytes(t, backup, recoveryFile)
+	f.dir.Generation++
+	f.writeDirectory(t)
+	current := status()
+	currentDirectory := loadRecoveryBytes(t, filepath.Dir(directory), filepath.Base(directory))
+	if current.Generation != old.Generation+1 || current.DirectoryDigest == old.DirectoryDigest {
+		t.Fatal("directory publisher did not advance the independent cursor")
+	}
+	inspect := f.args("inspect", backup, target, saved.Digest)
+	restore := f.args("restore", backup, target, saved.Digest)
+	pin := func(args []string, digest string) []string {
+		return append(append([]string{}, args...), "--expect-directory", digest)
+	}
+
+	// Both old files are compatible in isolation. The independently retained
+	// newer directory anchor must reject the historical authority pair.
+	writeDirectory(oldDirectory)
+	legacy := mustInspect(t, inspect)
+	if legacy.DirectoryAnchorMatched || legacy.DirectoryGeneration != 0 {
+		t.Fatal("legacy inspection claimed an independent directory pin")
+	}
+	noRecoveryTarget(t, target)
+	requireRecoveryError(t, pin(inspect, current.DirectoryDigest), target, errRecoveryDirectory)
+	requireRecoveryError(t, pin(restore, current.DirectoryDigest), target, errRecoveryDirectory)
+	requireRecoveryError(t, pin(f.args("restore", filepath.Join(f.root, "unavailable-snapshot"), target, saved.Digest), current.DirectoryDigest), target, errRecoveryDirectory)
+	writeDirectory(currentDirectory)
+	requireRecoveryError(t, pin(inspect, old.DirectoryDigest), target, errRecoveryDirectory)
+
+	// Formatting changes preserve the directory publisher's canonical digest.
+	var document map[string]json.RawMessage
+	if err := json.Unmarshal(currentDirectory, &document); err != nil {
+		t.Fatal(err)
+	}
+	formatted, err := json.MarshalIndent(document, "", "  ")
+	if err != nil || bytes.Equal(formatted, currentDirectory) {
+		t.Fatal("missing alternative formatting")
+	}
+	writeDirectory(formatted)
+	if status().DirectoryDigest != current.DirectoryDigest {
+		t.Fatal("formatting changed the canonical publisher digest")
+	}
+	preview := mustInspect(t, pin(inspect, current.DirectoryDigest))
+	if !preview.DirectoryAnchorMatched || preview.DirectoryGeneration != current.Generation {
+		t.Fatal("inspection did not record the independently matched directory")
+	}
+	noRecoveryTarget(t, target)
+	requireRecoveryError(t, append(restore, "--expect-preview", preview.Digest), target, errPreviewChanged)
+	loaded := mustRecover(t, append(pin(restore, current.DirectoryDigest), "--expect-preview", preview.Digest))
+	if !loaded.DirectoryAnchorMatched || loaded.DirectoryGeneration != current.Generation || loaded.Head != saved.Head ||
+		loaded.Sequence != saved.Sequence || loaded.Digest != saved.Digest || !evidence.IsHash(loaded.RestoredDigest) {
+		t.Fatal("matched restore altered the source journal or lost current directory authority")
+	}
+	s, err := newSession(target, f.policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.read().head != saved.Head || s.access.directory.Version().Digest != current.DirectoryDigest {
+		t.Fatal("restored workspace did not pin the current directory")
+	}
+	if err := s.close(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(formatted, loadRecoveryBytes(t, filepath.Dir(directory), filepath.Base(directory))) {
+		t.Fatal("recovery modified the authorized directory")
+	}
+
+	// A different valid projection with the same generation is insufficient.
+	f.dir.AsOf = f.dir.AsOf.Add(time.Second)
+	f.writeDirectory(t)
+	other := status()
+	if other.Generation != current.Generation || other.DirectoryDigest == current.DirectoryDigest {
+		t.Fatal("fixture lacks an independent same-generation difference")
+	}
+	unpublished := filepath.Join(f.root, "unpublished")
+	attempt := f.args("restore", backup, unpublished, saved.Digest)
+	requireRecoveryError(t, pin(attempt, current.DirectoryDigest), unpublished, errRecoveryDirectory)
+
+	// Knowledge of the current digest cannot confer administrator privileges.
+	viewerFile := filepath.Join(f.root, "viewer.token")
+	if err := os.WriteFile(viewerFile, []byte(f.tokens["viewer"]), 0600); err != nil {
+		t.Fatal(err)
+	}
+	requireRecoveryError(t, flagRecovery(pin(attempt, other.DirectoryDigest), "--token-file", viewerFile), unpublished, errRecoveryAccess)
+	policyBytes := loadRecoveryBytes(t, filepath.Dir(f.policy), filepath.Base(f.policy))
+	policy := leasePolicy(t, f.policy)
+	for i := range policy.Users {
+		if policy.Users[i].Role == "admin" {
+			policy.Users[i].Revoked = true
+		}
+	}
+	writeLeasePolicy(t, f.policy, policy)
+	requireRecoveryError(t, pin(attempt, other.DirectoryDigest), unpublished, errRecoveryAccess)
+	if err := os.WriteFile(f.policy, policyBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Observe a directory change in the actual final publication guard,
+	// after the temporary replay and after the unused target is made.
+	at := time.Now().UTC()
+	pinned := plannedAt(t, pin(f.args("inspect", backup, unpublished, saved.Digest), other.DirectoryDigest), at).Preview
+	req, err := parseRecovery(append(pin(attempt, other.DirectoryDigest), "--expect-preview", pinned.Digest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := false
+	_, err = req.runWithClock(func() time.Time {
+		if _, statErr := os.Lstat(unpublished); statErr == nil && !changed {
+			f.dir.Generation++
+			f.writeDirectory(t)
+			changed = true
+		}
+		return at
+	})
+	if !changed || !errors.Is(err, errRecoveryAccess) {
+		t.Fatalf("late directory change did not invalidate publication: %v", err)
+	}
+	noRecoveryTarget(t, unpublished)
+
+	// Even an exact fresh directory digest cannot authorize a revoked admin.
+	f.dir.Generation++
+	for i := range f.dir.Users.Resources {
+		if f.dir.Users.Resources[i].ID == "user-admin" {
+			f.dir.Users.Resources[i].Active = false
+		}
+	}
+	f.writeDirectory(t)
+	revoked := status()
+	requireRecoveryError(t, pin(f.args("inspect", backup, unpublished, saved.Digest), revoked.DirectoryDigest), unpublished, errRecoveryAccess)
+	requireRecoveryError(t, pin(attempt, revoked.DirectoryDigest), unpublished, errRecoveryAccess)
+	if !bytes.Equal(source, loadRecoveryBytes(t, f.source, localJournalFile)) || !bytes.Equal(rawBackup, loadRecoveryBytes(t, backup, recoveryFile)) {
+		t.Fatal("recovery changed an authoritative source or backup")
+	}
+}
+
+func TestRecoveryDirectoryPinRequiresIdentityAndSupportedMode(t *testing.T) {
+	f := recoveryWorkspace(t)
+	backup, target := filepath.Join(f.root, "snapshot"), filepath.Join(f.root, "unpublished")
+	saved := mustRecover(t, f.args("backup", f.source, backup, ""))
+	digest := evidence.HashBytes([]byte("independent-directory"))
+	for _, action := range []string{"inspect", "restore"} {
+		requireRecoveryError(t, append(f.args(action, backup, target, saved.Digest), "--expect-directory", digest), target, errRecoveryDirectory)
+	}
+	for _, args := range [][]string{
+		append(f.args("backup", f.source, target, ""), "--expect-directory", digest),
+		append(f.args("inspect", backup, target, saved.Digest), "--expect-directory", "invalid"),
+		append(f.args("restore", backup, target, saved.Digest), "--expect-directory", " "+digest),
+		append(f.args("restore", backup, target, saved.Digest), "--expect-directory", digest, "--expect-directory", digest),
+	} {
+		rejectRecovery(t, args, target)
+	}
+	legacy := mustRecover(t, f.args("restore", backup, target, saved.Digest))
+	if legacy.DirectoryAnchorMatched || legacy.DirectoryGeneration != 0 || legacy.Digest != saved.Digest {
+		t.Fatal("optional identity pin changed local-policy recovery")
 	}
 }
 

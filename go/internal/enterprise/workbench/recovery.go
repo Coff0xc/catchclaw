@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	recoveryUsage    = "workbench --recovery backup|inspect|restore|delivery-reference|inspect-delivery|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...] [--expect-preview sha256:...] [--ticket-queue DIR] [--delivery-reference FILE --expect-delivery sha256:...]"
-	recoveryGuide    = "Inspect and restore require an independent --expect snapshot digest. Inspect leaves the destination absent. Only restore accepts the optional --expect-preview comparison. Audit-page requires --expect for the pending batch."
+	recoveryUsage    = "workbench --recovery backup|inspect|restore|delivery-reference|inspect-delivery|audit-page|support-counts --source DIR --target NEW_DIR --access POLICY --token-file PRIVATE_FILE --tenant T --region R --environment E [--site ID] [--expect sha256:...] [--expect-directory sha256:...] [--expect-preview sha256:...] [--ticket-queue DIR] [--delivery-reference FILE --expect-delivery sha256:...]"
+	recoveryGuide    = "Inspect and restore require an independent --expect snapshot digest. Inspect leaves the destination absent. Identity-backed inspect and restore accept an optional --expect-directory digest from an independent current directory record. Only restore accepts the optional --expect-preview comparison. Audit-page requires --expect for the pending batch."
 	recoveryInspect  = "inspect"
 	recoveryFile     = "snapshot.bin"
 	localJournalFile = "workspace.db"
@@ -30,6 +30,8 @@ var (
 	errRecoveryAccess  = errors.New("a current, scoped administrator grant from a separate private token file is required")
 	errRecoveryInvalid = errors.New("invalid, unsupported, unavailable or unverified offline workspace snapshot")
 	errRecoveryWrite   = errors.New("could not publish a verified copy into a new private directory")
+
+	errRecoveryDirectory = errors.New("current identity directory does not match the independently expected digest")
 )
 
 // An offline drill does not expose an HTTP route or construct a scheduler.
@@ -47,6 +49,7 @@ type recoveryRequest struct {
 	Action            string
 	Target            string
 	Expected          string
+	ExpectedDirectory string
 	ExpectedPreview   string
 	TicketQueue       string
 	DeliveryReference string
@@ -74,6 +77,8 @@ type recoveryReport struct {
 	DispatchEvents      int               `json:"dispatch_events"`
 	Verified            bool              `json:"verified"`
 	SchedulerStarted    bool              `json:"scheduler_started"`
+
+	DirectoryAnchorMatched bool `json:"directory_anchor_matched,omitempty"`
 }
 
 func parseRecovery(args []string) (recoveryRequest, error) {
@@ -90,6 +95,9 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 	options["--site"] = &r.Site
 	if r.Action == residency.Restore {
 		options["--expect-preview"] = &r.ExpectedPreview
+	}
+	if r.Action == recoveryInspect || r.Action == residency.Restore {
+		options["--expect-directory"] = &r.ExpectedDirectory
 	}
 	if r.deliveryMode() {
 		options["--ticket-queue"] = &r.TicketQueue
@@ -114,7 +122,9 @@ func parseRecovery(args []string) (recoveryRequest, error) {
 		delete(options, "--site")
 	}
 	delete(options, "--expect-preview")
+	delete(options, "--expect-directory")
 	if len(options) != 0 || !r.Scope.valid() || (needsDigest && !evidence.IsHash(r.Expected)) ||
+		r.ExpectedDirectory != "" && (!evidence.IsHash(r.ExpectedDirectory) || strings.TrimSpace(r.ExpectedDirectory) != r.ExpectedDirectory) ||
 		r.ExpectedPreview != "" && !evidence.IsHash(r.ExpectedPreview) || r.ExpectedDelivery != "" && !evidence.IsHash(r.ExpectedDelivery) {
 		return r, errors.New(recoveryUsage)
 	}
@@ -166,6 +176,10 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	guard, err := r.authorize()
 	if err != nil {
 		return result, err
+	}
+	if r.ExpectedDirectory != "" && (guard.realm == "" || !validDirectoryVersion(&guard.directory) ||
+		guard.directory.Conflict || guard.directory.Digest != r.ExpectedDirectory) {
+		return result, errRecoveryDirectory
 	}
 	guard.designation, err = r.designation()
 	if err != nil {
@@ -261,6 +275,7 @@ func (r recoveryRequest) runWithClock(clock func() time.Time) (recoveryReport, e
 	}
 	result.Schema, result.Mode, result.Action = "catchclaw.workbench-recovery/v1", "synthetic", r.Action
 	result.Scope, result.Bytes, result.Digest, result.Verified = r.Scope, len(raw), digest, true
+	result.DirectoryAnchorMatched = r.ExpectedDirectory != ""
 	return result, nil
 }
 
