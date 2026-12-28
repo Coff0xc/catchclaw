@@ -620,23 +620,52 @@ function renderSources(report) {
   const sources=report.sources;
   const fresh=sources.filter(s=>sourceState(s)==="fresh").length;
   const needs=sources.length-fresh;
-  $("metrics").replaceChildren();
-  for (const [title,count,tone] of [[tr("In scope","范围内来源"),sources.length,""],[tr("Recent","近期接收"),fresh,"good"],[tr("Attention","待处理"),needs,needs?"warn":""]]) {
-    const card=element("div");
-    card.append(element("span",title),element("strong",count,tone));
-    $("metrics").append(card);
+  const overview=$("source-overview"), meter=$("source-coverage");
+  const changed=!overview.hidden && (meter.max!==Math.max(1,sources.length) || meter.value!==fresh);
+  meter.max=Math.max(1,sources.length);
+  meter.value=fresh;
+  meter.hidden=!sources.length;
+  $("source-coverage-label").textContent=sources.length?fresh+" / "+sources.length+" "+tr("recent receipts","近期已接收"):tr("No visible sources","当前没有可见来源");
+  overview.hidden=false;
+  if (changed && !matchMedia("(prefers-reduced-motion: reduce)").matches) overview.dataset.feedback=needs?"warning":"success";
+  const metrics=$("metrics");
+  const readings=[[tr("Registered","范围内来源"),sources.length,""],[tr("Recent","近期接收"),fresh,"good"],[tr("Needs attention","待处理"),needs,needs?"warn":""]];
+  if (!metrics.childElementCount) {
+    for (const [title,count,tone] of readings) {
+      const metric=element("div");
+      metric.append(element("span",title),element("strong",count,tone));
+      metrics.append(metric);
+    }
+  } else {
+    readings.forEach(([title,count,tone],i)=>{
+      const [label,value]=metrics.children[i].children;
+      label.textContent=title;
+      value.textContent=count;
+      value.className=tone;
+    });
   }
   const visible=sources.filter(s=>!$("attention").checked || sourceState(s)!=="fresh");
+  $("source-count").textContent=visible.length+" / "+sources.length+" "+tr("visible","可见");
   const labels=[tr("Source","来源"),tr("Scope","范围"),tr("State","状态"),tr("Sequence","序号"),tr("Received (UTC)","接收时间（UTC）")];
   const {table,body}=evidenceTable("source-heading",labels);
   for (const s of visible) {
     const row=body.insertRow();
-    const name=element("span",s.source_id);
+    const name=element("span",s.source_id,"source-label");
     name.append(element("small",s.format));
-    [name,element("span",scopeName(s.scope)),badge(sourceState(s)),element("span",s.last_sequence),
+    [name,element("span",scopeName(s.scope),"scope-value"),badge(sourceState(s)),element("span",s.last_sequence,"sequence-value"),
       evidenceTime(s.last_received_at)].forEach((value,i)=>evidenceCell(row,labels[i],value));
   }
   $("source-list").replaceChildren(visible.length?table:element("p",sources.length?tr("All visible sources have recent receipts.","可见来源均有近期接收记录。"):tr("No visible sources.","当前没有可见来源。"),"muted"));
+}
+
+function clearSourceOverview() {
+  $("source-overview").hidden=true;
+  delete $("source-overview").dataset.feedback;
+  $("source-coverage").max=1;
+  $("source-coverage").value=0;
+  $("source-coverage-label").textContent="";
+  $("source-count").textContent="";
+  delete $("source-list").dataset.filterTransition;
 }
 
 const assetClassLabels={
@@ -979,10 +1008,11 @@ function bindReviews() {
     $("desk").classList.remove("show-local-time");
     timeFormatters.clear();
     evidenceTimeZone=undefined;
-    for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","asset-scope","authorize-result","correlate-result","receipts"]) {
+    for (const name of ["workspace-mode","workspace-state","context","as-of","health","notice","source-list","metrics","scope","asset-scope","authorize-result","correlate-result","receipts"]) {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
     }
+    clearSourceOverview();
     for (const name of ["health","asset-notice","authorize-result","correlate-result","login-error"]) delete $(name).dataset.feedback;
     renderAssets(null,"",0);
     $("desk").hidden=$("logout").hidden=true;
@@ -996,9 +1026,12 @@ function bindReviews() {
 
   function displayStatus(s) {
     const report=s.report, flags=[];
+    $("workspace-state").textContent=report?tr("Local snapshot available","本机快照可用"):tr("Local snapshot unavailable","本机快照不可用");
+    $("workspace-state").parentElement.dataset.availability=report?"available":"unavailable";
     if (!report) {
       $("refund-examples").hidden=$("sample-query").hidden=true;
       for (const id of ["workspace-mode","metrics","source-list","context","as-of"]) $(id).replaceChildren();
+      clearSourceOverview();
       flags.push(explain(s.error||"unavailable"));
     } else {
       const mode=report.preflight_mode==="incremental"?tr("Incremental review","增量核对"):
@@ -1370,7 +1403,11 @@ function bindReviews() {
     else clearTimeout(session.timer);
   });
   $("refresh").addEventListener("click",()=>void refresh(session));
-  $("attention").addEventListener("change",()=>{if (session?.report) renderSources(session.report);});
+  $("attention").addEventListener("change",()=>{
+    if (!session?.report) return;
+    renderSources(session.report);
+    if (motionAllowed()) $("source-list").dataset.filterTransition="true";
+  });
   $("local-time").addEventListener("change",()=>$("desk").classList.toggle("show-local-time",$("local-time").checked));
   $("asset-form").addEventListener("submit",event=>{event.preventDefault(); void navigateAssetPage("first","asset-query");});
   $("asset-form").addEventListener("input",()=>{
@@ -1390,6 +1427,7 @@ function bindReviews() {
   $("main").addEventListener("animationend",event=>{
     if (event.animationName==="runtime-feedback") delete event.target.dataset.feedback;
     if (event.animationName==="runtime-enter") delete event.target.dataset.enter;
+    if (event.animationName==="runtime-filter") delete event.target.dataset.filterTransition;
   });
   for (const kind of kinds) {
     const form=kind==="authorize"?$("proposal"):$("query");

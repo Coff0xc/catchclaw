@@ -41,8 +41,8 @@ function themeControl() {
   const dark = deskTheme === "dark";
   document.documentElement.dataset.theme = deskTheme;
   const label = copy("Dark mode", "暗色模式");
-  control.replaceChildren(glyph("moon"), make("span", label));
-  control.title = label;
+  control.replaceChildren(glyph(dark?"sun":"moon"), make("span", dark?copy("Light mode","浅色模式"):label));
+  control.title = dark?copy("Switch to light mode","切换到浅色模式"):copy("Switch to dark mode","切换到暗色模式");
   control.setAttribute("aria-label", label);
   control.setAttribute("aria-pressed", String(dark));
   control.onclick = () => {

@@ -14,8 +14,8 @@
   <a class="skip" href="#main" data-zh="跳至主内容">Skip to content</a>
   <header class="top">
     <div class="top-inner">
-      <strong class="brand"><span class="cc-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11 11 0 1 0 0 16M24 8l-7 7 5 2-6 7"/></svg></span>CatchClaw</strong>
-      <span class="product" data-zh="运行时工作台">Runtime desk</span>
+      <strong class="brand"><span class="cc-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11.5 11.5 0 1 0 0 16M19 8l-6 9M24 11l-6 9M28 14l-5 8"/></svg></span>CatchClaw</strong>
+      <span class="product" data-zh="运行时证据中心">Runtime evidence</span>
       <div class="top-actions row">
         <button type="button" id="theme" class="quiet theme-toggle" aria-label="Dark theme" aria-pressed="false" title="Dark theme"><svg class="cc-icon theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.7 14.2a9 9 0 0 1-10.9-10.9A9 9 0 1 0 20.7 14.2Z"/></svg><svg class="cc-icon theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
         <button type="button" id="language" class="quiet" lang="zh-Hans">简体中文</button><button type="button" id="logout" hidden data-zh="断开连接">Disconnect</button>
@@ -27,16 +27,20 @@
     <noscript>Enable JavaScript for this local workbench. 请为本机工作台启用 JavaScript。</noscript>
     <section id="welcome" class="login">
       <div class="intro">
-        <p class="workspace-label"><span class="connection-dot" aria-hidden="true"></span><span data-zh="本机受控工作区">Local governed workspace</span></p>
-        <h1 data-zh="运行时工作台">Runtime desk</h1>
-        <p class="lead" data-zh="核对 Agent 的来源状态、拟执行授权、实际调用和独立业务结果。">Review Agent source health, proposed authorization, observed calls, and independent business outcomes.</p>
+        <div class="intro-copy">
+          <p class="workspace-label"><span class="connection-dot" aria-hidden="true"></span><span data-zh="本机受控工作区">Local governed workspace</span></p>
+          <h1 data-zh="掌握 Agent 运行时证据">Review runtime evidence</h1>
+          <p class="lead" data-zh="核对 Agent 的来源状态、拟执行授权、实际调用和独立业务结果。">Review Agent source health, proposed authorization, observed calls, and independent business outcomes.</p>
+        </div>
+        <h2 class="workflow-title" data-zh="证据核对流程">Evidence review workflow</h2>
         <ol class="steps">
           <li><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><div><strong data-zh="来源状态">Live sources</strong><span data-zh="看哪些来源已送达，哪些仍缺证。">See which sources have reported and where evidence is missing.</span></div></li>
           <li><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><div><strong data-zh="授权核对">Authorization</strong><span data-zh="核对一笔提议，不会执行操作或预留额度。">Review a proposal without executing it or reserving funds.</span></div></li>
           <li><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="m7.5 11 9-4m-9 6 9 4"/></svg><div><strong data-zh="跨平台关联与回执">Correlation and receipts</strong><span data-zh="按登记的根任务关联实际结果，查阅本人的核对回执。">Follow a registered task across platforms and inspect your receipts.</span></div></li>
         </ol>
       </div>
-      <form class="paper login-box" id="login" autocomplete="off">
+      <div class="login-panel">
+      <form class="login-box" id="login" autocomplete="off">
         <div class="login-header"><span class="login-icon"><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span><h2 data-zh="连接本机服务">Connect locally</h2></div>
         <p class="muted" data-zh="使用此工作区运营方签发的消费者凭据。页面不保存凭据，刷新即断开。">Use a consumer credential issued by this workspace's operator. Refreshing the page clears the in-memory session.</p>
         <div class="login-fields">
@@ -50,44 +54,51 @@
           <p data-zh="使用运营方批准的 ID、代次和单个消费者令牌。现场工作区通过凭据索引定位个人令牌文件，合成演练可使用 demo-credentials.json 的 consumers 条目。不要粘贴整份配置或来源令牌。">Use your operator-approved ID, generation and individual consumer token. For a field workspace use the credential index to locate your token file. For synthetic exercises use the relevant consumers entry in demo-credentials.json. Keep the entire configuration and source tokens out of this page.</p>
         </details>
       </form>
+      </div>
     </section>
     <section id="desk" hidden>
       <aside class="desk-sidebar">
-        <p class="sidebar-label" data-zh="工作区">Workspace</p>
+        <div class="sidebar-heading"><p class="sidebar-label" data-zh="运行时工作区">Runtime workspace</p></div>
         <nav id="views" aria-label="Views">
+          <p class="nav-group" data-zh="证据观测">Observe</p>
           <button type="button" data-view="sources"><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span data-zh="来源状态">Live sources</span></button>
           <button type="button" data-view="assets" hidden><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-zh="资产中心">Assets</span></button>
+          <p class="nav-group" data-zh="核对与回执">Review</p>
           <button type="button" data-view="authorize"><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span data-zh="授权核对">Authorization</span></button>
           <button type="button" data-view="correlate"><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="m7.5 11 9-4m-9 6 9 4"/></svg><span data-zh="跨平台关联">Correlation</span></button>
           <button type="button" data-view="audit"><svg class="cc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Zm4 5h6m-6 4h6m-6 4h3"/></svg><span data-zh="我的回执">My receipts</span></button>
         </nav>
-        <div class="sidebar-foot"><p class="workspace-label"><span class="connection-dot" aria-hidden="true"></span><span id="workspace-mode"></span></p><p class="muted" data-zh="本机服务 · 已连接">Local service · connected</p></div>
+        <div class="sidebar-foot"><p class="workspace-label"><span class="connection-dot" aria-hidden="true"></span><span id="workspace-state"></span></p><p class="muted" id="workspace-mode"></p></div>
       </aside>
       <div class="desk-content">
-      <div class="headline between">
-        <div><h1 id="desk-heading">Live sources</h1><p id="context" class="muted"></p></div>
-        <div class="right">
-          <div class="row"><button type="button" id="poll" class="quiet" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div>
-          <div class="request-progress" aria-hidden="true"></div>
-          <p id="as-of" class="muted"></p>
-          <label class="check local-time-option"><input id="local-time" type="checkbox"><span data-zh="同时显示本地时间">Also show local time</span></label>
+      <div class="headline">
+        <div class="page-title between">
+          <h1 id="desk-heading">Live sources</h1>
+          <div class="right"><div class="row"><button type="button" id="poll" aria-pressed="true"></button><button type="button" id="refresh" data-zh="立即刷新">Refresh now</button></div><div class="request-progress" aria-hidden="true"></div></div>
+        </div>
+        <div class="scope-strip">
+          <p id="context" class="muted"></p>
+          <div class="snapshot-controls"><p id="as-of" class="muted"></p><label class="check local-time-option"><input id="local-time" type="checkbox"><span data-zh="同时显示本地时间">Also show local time</span></label></div>
         </div>
       </div>
       <p id="notice" class="notice" role="status" aria-atomic="true" hidden></p>
       <p class="warning" role="status" id="health" hidden></p>
       <section id="sources" class="view">
-        <div class="metrics" id="metrics"></div>
-        <section class="paper">
-          <div class="between"><h2 id="source-heading" data-zh="证据来源">Evidence sources</h2>
-            <label class="check"><input id="attention" type="checkbox"><span data-zh="只看待处理">Needs attention only</span></label>
+        <section id="source-overview" class="source-overview" aria-labelledby="overview-heading" hidden>
+          <div class="overview-meter"><h2 id="overview-heading" data-zh="来源接收情况">Source receipt coverage</h2><p id="source-coverage-label" class="meter-label"></p><meter id="source-coverage" min="0" max="1" value="0" aria-labelledby="source-coverage-label"></meter></div>
+          <div class="metrics" id="metrics"></div>
+        </section>
+        <section class="paper data-panel">
+          <div class="between panel-heading"><div><h2 id="source-heading" data-zh="证据来源">Evidence sources</h2><p id="source-count" class="muted"></p></div>
+            <label class="check filter-control"><input id="attention" type="checkbox"><span data-zh="只看待处理">Needs attention only</span></label>
           </div>
-          <p class="muted" data-zh="新鲜度按接收时点计算。原始快照完整只说明本次提取未截断。授权核对单独检查覆盖、来源截止和实际权限。">Freshness uses receipt time. Raw snapshot completeness refers to extraction limits. Reviews assess their own coverage, collection cutoffs and effective permissions.</p>
           <div id="source-list"></div>
+          <p class="panel-note muted" data-zh="新鲜度按接收时点计算。原始快照完整只说明本次提取未截断。授权核对单独检查覆盖、来源截止和实际权限。">Freshness uses receipt time. Raw snapshot completeness refers to extraction limits. Reviews assess their own coverage, collection cutoffs and effective permissions.</p>
         </section>
       </section>
       <section id="assets" class="view" hidden>
-        <section class="paper">
-          <div class="between"><h2 id="asset-heading" tabindex="-1" data-zh="AI 资产与证据">AI asset inventory</h2><span id="asset-summary" class="muted"></span></div>
+        <section class="paper data-panel">
+          <div class="between panel-heading"><h2 id="asset-heading" tabindex="-1" data-zh="AI 资产与证据">AI asset inventory</h2><span id="asset-summary" class="muted"></span></div>
           <p class="muted" data-zh="统一显示获准来源中登记的资产、类型、版本、责任及证据缺口。同名资产在不同来源保持独立。">Review registered assets, types, running version, ownership and evidence gaps from authorized sources. Same names in distinct sources remain separate.</p>
           <form id="asset-form" autocomplete="off">
             <div class="asset-query grid">
@@ -109,7 +120,7 @@
             </div>
           </div>
         </section>
-        <section class="paper">
+        <section class="paper data-panel">
           <h2 id="relation-heading" tabindex="-1" data-zh="已登记资产关系">Registered asset relations</h2>
           <p class="muted" data-zh="仅显示独立登记、双方获准的精确关系；关联不替代实际运行或归属证明。">View independently registered exact relations visible within both authorized scopes. A match remains a reported connection.</p>
           <p id="relation-notice" class="muted" role="status" aria-live="polite"></p>
@@ -145,7 +156,7 @@
         </form>
         <section class="paper output" id="correlate-result" tabindex="-1"></section>
       </section>
-      <section id="audit" class="view paper" hidden>
+      <section id="audit" class="view paper data-panel" hidden>
         <h2 data-zh="我的核对回执">My review receipts</h2>
         <p class="muted" data-zh="仅显示当前范围内我最近的核对记录。历史回执不能证明当前允许执行。">Recent reviews for your current scopes. A past receipt cannot authorize a new action.</p>
         <div id="receipts"></div>

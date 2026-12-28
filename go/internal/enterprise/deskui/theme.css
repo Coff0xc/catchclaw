@@ -17,23 +17,23 @@
   color-scheme: light;
   --cc-font: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --cc-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
-  --cc-canvas: #f3f5f7;
+  --cc-canvas: #eef2f4;
   --cc-surface: #fff;
-  --cc-subtle: #f8fafb;
-  --cc-fill: #edf1f3;
-  --cc-hover: #e5ebee;
-  --cc-line: #e0e6e9;
-  --cc-control: #c9d3d8;
-  --cc-ink: #172b35;
-  --cc-secondary: #3f535e;
-  --cc-muted: #586c78;
-  --cc-accent: #0b7169;
-  --cc-accent-hover: #095e58;
-  --cc-accent-text: #0b655f;
-  --cc-accent-soft: #e7f3f1;
-  --cc-accent-fill: #d5eae6;
+  --cc-subtle: #f7f9fa;
+  --cc-fill: #e9eef0;
+  --cc-hover: #e1e9ec;
+  --cc-line: #e0e7e9;
+  --cc-control: #bfcdd0;
+  --cc-ink: #15272d;
+  --cc-secondary: #3c535a;
+  --cc-muted: #536970;
+  --cc-accent: #087568;
+  --cc-accent-hover: #065e55;
+  --cc-accent-text: #06665b;
+  --cc-accent-soft: #e2f3ee;
+  --cc-accent-fill: #cce9df;
   --cc-on-accent: #fff;
-  --cc-focus: #177e79;
+  --cc-focus: #148576;
   --cc-danger: #a13730;
   --cc-danger-bg: #fceceb;
   --cc-warning: #855315;
@@ -42,42 +42,43 @@
   --cc-success-bg: #e6f4ed;
   --cc-info: #285975;
   --cc-info-bg: #e9f2f7;
-  --cc-brand-mark: #0b7169;
+  --cc-brand-mark: #087568;
   --cc-brand-fg: #fff;
-  --cc-shadow: 0 1px 3px rgb(23 43 53 / 5%);
-  --cc-float: 0 8px 28px rgb(23 43 53 / 15%);
+  --cc-shadow: 0 1px 2px rgb(21 39 45 / 6%), 0 5px 16px rgb(21 39 45 / 3%);
+  --cc-float: 0 2px 8px rgb(21 39 45 / 6%), 0 18px 46px rgb(21 39 45 / 16%);
   --cc-overlay: rgb(17 34 44 / 42%);
   --cc-r-sm: 6px;
-  --cc-r-md: 8px;
-  --cc-r-card: 14px;
-  --cc-header: 60px;
-  --cc-sidebar: 232px;
-  --cc-gap: 16px;
-  --cc-speed: 150ms;
+  --cc-r-md: 9px;
+  --cc-r-card: 16px;
+  --cc-header: 64px;
+  --cc-sidebar: 248px;
+  --cc-gap: 20px;
+  --cc-speed: 120ms;
   --cc-enter: 180ms;
+  --cc-slide: 240ms;
   --cc-feedback: 580ms;
   --cc-cycle: 900ms;
-  --cc-ease: cubic-bezier(.2, .7, .2, 1);
+  --cc-ease: cubic-bezier(.2, .8, .2, 1);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cc-canvas: #11191e;
-  --cc-surface: #19242b;
-  --cc-subtle: #1d2b32;
-  --cc-fill: #24343d;
-  --cc-hover: #2c3e47;
-  --cc-line: #34454e;
+  --cc-canvas: #10171d;
+  --cc-surface: #17232a;
+  --cc-subtle: #1b2a30;
+  --cc-fill: #23353c;
+  --cc-hover: #2b4046;
+  --cc-line: #32454d;
   --cc-control: #536872;
-  --cc-ink: #edf3f5;
+  --cc-ink: #edf4f2;
   --cc-secondary: #c5d1d7;
   --cc-muted: #a9bbc4;
-  --cc-accent: #83d3c7;
-  --cc-accent-hover: #a1e1d6;
-  --cc-accent-text: #94ddd1;
-  --cc-accent-soft: #203b3c;
-  --cc-accent-fill: #29494a;
-  --cc-on-accent: #112b29;
-  --cc-focus: #91ddd1;
+  --cc-accent: #72dbc4;
+  --cc-accent-hover: #9ae8d5;
+  --cc-accent-text: #8ce5cf;
+  --cc-accent-soft: #203b38;
+  --cc-accent-fill: #294942;
+  --cc-on-accent: #102b27;
+  --cc-focus: #8ce5cf;
   --cc-danger: #ffbbb5;
   --cc-danger-bg: #422c2c;
   --cc-warning: #f2cc90;
@@ -86,8 +87,8 @@
   --cc-success-bg: #234036;
   --cc-info: #a2d0e7;
   --cc-info-bg: #253b48;
-  --cc-brand-mark: #83d3c7;
-  --cc-brand-fg: #112b29;
+  --cc-brand-mark: #72dbc4;
+  --cc-brand-fg: #102b27;
   --cc-shadow: 0 1px 3px rgb(0 0 0 / 20%);
   --cc-float: 0 10px 32px rgb(0 0 0 / 45%);
   --cc-overlay: rgb(0 0 0 / 65%);
@@ -95,16 +96,16 @@
 .cc-brand-mark {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: var(--cc-brand-mark);
   color: var(--cc-brand-fg);
 }
 .cc-brand-mark svg {
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.5;
@@ -122,7 +123,7 @@
   stroke-linejoin: round;
 }
 @keyframes cc-reveal {
-  from { opacity: .65; transform: translateY(5px); }
+  from { opacity: .64; transform: translateY(7px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes cc-fade {
@@ -133,5 +134,5 @@
   to { transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --cc-speed: 0ms; --cc-enter: 0ms; --cc-feedback: 0ms; --cc-cycle: 0ms; }
+  :root { --cc-speed: 0ms; --cc-enter: 0ms; --cc-slide: 0ms; --cc-feedback: 0ms; --cc-cycle: 0ms; }
 }

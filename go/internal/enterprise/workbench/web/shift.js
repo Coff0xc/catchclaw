@@ -68,8 +68,10 @@ function shiftGuide(v) {
   const block=make("section",undefined,"shift-guide");
   const current=steps[v.done];
   const progress=make("div",undefined,"shift-count");
-  progress.append(make("strong",v.done+" / "+steps.length+" "+copy("steps complete","步已完成")),
+  const completed=make("div",undefined,"shift-extent");
+  completed.append(make("strong",v.done+" / "+steps.length+" "+copy("steps complete","步已完成")),
     make("span",copy("Synthetic data","合成数据")));
+  progress.append(completed,make("strong",Math.round(v.done/steps.length*100)+"%","shift-percent"));
   const meter=make("progress",undefined,"shift-meter");
   meter.max=steps.length;
   meter.value=v.done;
@@ -88,7 +90,13 @@ function shiftGuide(v) {
   const detail=current ? current[2] : copy(
     "Compare each reopened case with its earlier review. Hand off the remaining evidence gaps. Finishing the exercise closes no cases.",
     "对照原有复核记录，逐项查看重开的案件，交接仍待补证的条目。完成本次演练不会关闭案件。");
-  block.append(progress,meter,rail,heading,make("p",detail));
+  const focus=make("div",undefined,"shift-focus");
+  const focusCopy=make("div",undefined,"shift-focus-copy");
+  const label=make("span",undefined,"shift-focus-label");
+  label.append(glyph(current?"shift":"seen"),make("span",current?copy("Current step · ","当前步骤 · ")+current[0]:copy("All stages completed","七步演练已完成")));
+  focusCopy.append(label,heading,make("p",detail));
+  focus.append(focusCopy);
+  block.append(progress,meter,rail,focus);
   const actions=make("div",undefined,"actions");
   const notice=make("p",undefined,"notice");
   notice.setAttribute("role","alert");
@@ -137,7 +145,8 @@ function shiftGuide(v) {
     actions.append(link(copy("Review loaded cases","查看已载入案件"),"#cases",eligible?"action":"action primary"));
   }
   actions.append(button(copy("Refresh","刷新"),()=>render("shift")));
-  block.append(actions,notice);
+  focus.append(actions);
+  block.append(notice);
   return block;
 }
 

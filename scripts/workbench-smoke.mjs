@@ -531,6 +531,19 @@ async function lifecycle() {
   await navigate("cases");
   await upload(join(samples,"ingress-discovery.json"));
   await wait("five findings",rows(".cases-table tbody tr",5));
+  const firstPreviewSubject=await textOf(".cases-table .case-link");
+  await click(".cases-table .case-preview-button");
+  await wait("case evidence preview opens","!!document.querySelector('#case-preview[open]')");
+  assert.equal(await textOf(".case-preview-hero h3"),firstPreviewSubject);
+  assert(await js(exists("#case-preview .lifecycle")),"Authorized case lifecycle is available in the preview");
+  await browser.call("Input.dispatchKeyEvent",{type:"rawKeyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await browser.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await wait("case preview closes with keyboard and restores focus","!byId('case-preview') && document.activeElement===document.querySelector('.cases-table .case-preview-button')");
+  const pendingCount=Number(await textOf('[data-list-metric="pending"] strong'));
+  await click('[data-list-metric="pending"]');
+  await wait("metric filters actual pending findings",rows(".cases-table tbody tr",pendingCount)+" && document.querySelector('[data-list-metric=pending]').getAttribute('aria-pressed')==='true'");
+  await click('[data-list-metric="all"]');
+  await wait("metric restores full list",rows(".cases-table tbody tr",5));
   const original=await lookup("agent-admin");
   const repair=join(samples,"ingress-api-repair.json");
   const healthy=join(runtime,"healthy.json");
@@ -1508,6 +1521,10 @@ async function timedHome(width,lang) {
   const w=await api("/api/home");
   assert.equal(w.reports,10);
   assert.equal(w.cases.length,14);
+  const ringValues=await js("Array.from(document.querySelectorAll('.workload-ring .ring-segment'),segment=>[segment.dataset.ringSegment,Number(segment.getAttribute('stroke-dasharray').split(' ')[0])])");
+  assert(Math.abs(ringValues.reduce((sum,[,value])=>sum+value,0)-100)<.001,"Ring must represent the complete real workload");
+  assert(Math.abs(ringValues.find(([key])=>key==='critical')[1]-100*3/14)<.001,"Critical ring segment must use the real denominator");
+  assert.deepEqual(await js("(()=>{const meter=document.querySelector('[data-filter=critical] meter');return [meter.value,meter.max]})()"),[3,14]);
   assert.deepEqual(w.overview.notices.slice(0,3).map(n=>n.reason),["recurrence","recurrence","business"]);
   const top=await js("Array.from(document.querySelectorAll('.inbox-item .case-link'),a=>a.textContent).slice(0,3)");
   assert.deepEqual(top,["support-mcp","mcp-live","T-17"]);
@@ -1528,6 +1545,7 @@ async function timedHome(width,lang) {
       await new Promise(requestAnimationFrame);
       const count=document.querySelectorAll(".inbox-item").length;
       if(count!==(i%2?7:3)||target.getAttribute("aria-pressed")!=="true")return [];
+      if(i%2?document.querySelector('.workload-ring.group-selected'):!document.querySelector('[data-ring-segment=critical].chosen'))return [];
       values.push(performance.now()-start);
     }
     return values;
@@ -1800,9 +1818,17 @@ async function testDisplayInBrowser() {
   await measure("home-dark", "en", 1366);
   await click("#theme");
   await wait("light theme restored", "document.documentElement.dataset.theme==='light'");
+  await click("#rail-control");
+  await wait("desktop navigation collapsed", "document.documentElement.hasAttribute('data-rail-collapsed') && byId('nav').inert && byId('rail-control').getAttribute('aria-expanded')==='false'");
+  await delay(260);
+  await measure("navigation-collapsed", "en", 1366);
+  await key("/","Slash",191);
+  await wait("keyboard reopens navigation", "!document.documentElement.hasAttribute('data-rail-collapsed') && !byId('nav').inert && byId('nav-search')===document.activeElement");
+  await key("Escape","Escape",27);
   await browser.call("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   assert.equal(await js("getComputedStyle(document.documentElement).getPropertyValue('--cc-enter').trim()"),"0ms");
   assert.equal(await js("getComputedStyle(document.documentElement).getPropertyValue('--cc-feedback').trim()"),"0ms");
+  assert.equal(await js("getComputedStyle(document.documentElement).getPropertyValue('--cc-slide').trim()"),"0ms");
   await js("window.__motionActivities=[beginDeskActivity(),beginDeskActivity()]");
   await wait("pending foreground work", "!byId('desk-activity').hidden");
   assert.equal(await js("getComputedStyle(byId('desk-activity').firstElementChild).animationName"),"none");
@@ -1922,8 +1948,10 @@ async function personal() {
   const subject=await textOf(".inbox-item:first-child .case-link");
   await click(mark);
   await wait("personal read","!"+exists(mark)+" && "+exists(".inbox-item .seen svg"));
+  await wait("confirmed operation toast", "!byId('desk-feedback').hidden && byId('desk-feedback').dataset.tone==='success'");
   assert.equal(await total(),12);
   await click("#logout");
+  assert(await js("byId('desk-feedback').hidden"),"Outcome feedback must clear on logout");
   await login("operator");
   assert.equal(await total(),13);
   assert(await js(exists(mark)));

@@ -217,20 +217,78 @@ function deploymentLabel(id) {
   return id ? copy("Deployment · ", "部署 · ") + id : "";
 }
 
+let previewTrigger;
+function closeCasePreview(restoreFocus=true) {
+  const dialog=byId("case-preview");
+  if (!dialog) return;
+  dialog.close();
+  dialog.remove();
+  if (restoreFocus && previewTrigger?.isConnected) previewTrigger.focus();
+  previewTrigger=undefined;
+}
+
+// Preview only the case fields already available in the authorized list; the
+// complete historical evidence stays in the existing detail route.
+function openCasePreview(c,reviewing,trigger) {
+  if (!workspace || busy || document.querySelector("dialog[open]")) return;
+  const t=strings[lang];
+  const dialog=make("dialog",undefined,"case-preview");
+  dialog.id="case-preview";
+  dialog.setAttribute("aria-labelledby","case-preview-heading");
+  const head=make("div",undefined,"case-preview-head");
+  const title=make("h2",copy("Case preview","案件速览"));
+  title.id="case-preview-heading";
+  const dismiss=button("",()=>closeCasePreview());
+  dismiss.classList.add("case-preview-close");
+  dismiss.setAttribute("aria-label",copy("Close preview","关闭速览"));
+  dismiss.append(glyph("close"));
+  head.append(title,dismiss);
+  const body=make("div",undefined,"case-preview-body");
+  const hero=make("div",undefined,"case-preview-hero");
+  hero.append(status(c.decision),make("h3",c.subject),make("p",[t[c.kind],c.context].filter(Boolean).join(" · "),"muted"));
+  const assignment=currentAssignment(c,workspace.assignments?.[c.id]);
+  body.append(hero,attributes([[t.owner,c.owner||t.notRecorded],[t.scope,scope(c.scope)],[t.at,time(c.at)],
+    ...(assignment?[[copy("Assigned to","当前分派"),[assignment.assignee,assignmentInfo(c,assignment)].filter(Boolean).join(" · ")]]:[])]));
+  if (c.lifecycle) body.append(lifecyclePanel(c.lifecycle,c.advisory_hold));
+  else if (c.advisory_hold) body.append(make("p",bilingual(c.advisory_hold.label),"notice"));
+  const footer=make("div",undefined,"case-preview-footer");
+  const detail=link(reviewing?t.review:t.details,(reviewing?"#review/":"#case/")+c.id,"action primary");
+  detail.append(glyph("arrow"));
+  detail.addEventListener("click",()=>closeCasePreview(false));
+  footer.append(detail);
+  dialog.append(head,body,footer);
+  dialog.addEventListener("cancel",e=>{e.preventDefault();closeCasePreview();});
+  previewTrigger=trigger;
+  document.body.append(dialog);
+  dialog.showModal();
+  dismiss.focus();
+}
+
 function listPage(reviews) {
   const t = strings[lang];
   const start = workspace.interactive && permitted("operate") && !workspace.reports;
   const { wrap } = start ? page(t.start, t.intro) : page(reviews ? t.reviews : t.cases, reviews ? t.reviewsIntro : t.casesIntro);
   if (workspace.interactive && permitted("operate") && (!reviews || start)) importPanel(wrap);
   if (start) return wrap;
+  wrap.classList.add("case-list-page");
   const items = workspace.cases.filter(c => !reviews || c.reviewed).sort((a, b) => priority(a) - priority(b));
-  const stats = make("div", undefined, "stats");
-  for (const [label, count] of [
-    [t.total, items.length], [t.open, items.filter(c => matchState(c, "open")).length],
-    [t.pending, items.filter(c => matchState(c, "pending")).length], [t.reopened, items.filter(c => c.decision === "reopened").length]
+  const stats = make("div", undefined, "stats list-metrics");
+  const metricButtons=[];
+  for (const [key,label,count,icon] of [
+    ["",t.total,items.length,"cases"], ["open",t.open,items.filter(c=>matchState(c,"open")).length,"alert"],
+    ["pending",t.pending,items.filter(c=>matchState(c,"pending")).length,"sources"], ["reopened",t.reopened,items.filter(c=>c.decision==="reopened").length,"rehearsal"]
   ]) {
-    const card = make("div", undefined, "stat");
-    card.append(make("strong", count), make("span", label));
+    const card=button("",()=>{state.field.value=key;filterRows(true)});
+    card.classList.add("stat","list-metric");
+    card.dataset.listMetric=key||"all";
+    const caption=make("span",undefined,"metric-label");
+    caption.append(glyph(icon),make("span",label));
+    const meter=make("progress");
+    meter.max=items.length||1;
+    meter.value=count;
+    meter.setAttribute("aria-hidden","true");
+    card.append(caption,make("strong",count),meter);
+    metricButtons.push({card,key});
     stats.append(card);
   }
   const panel = make("section", undefined, "panel");
@@ -266,20 +324,21 @@ function listPage(reviews) {
     const id = workspace.deployments?.[c.id];
     return query && id?.toLowerCase().includes(query) ? id : "";
   }
-  function filterRows() {
+  function filterRows(animate=false) {
     query = search.value.trim().toLowerCase();
     visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
       (deploymentMatch(c) || [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee,
         t[c.kind], scope(c.scope)].join(" ").toLowerCase().includes(query)));
     offset = 0;
-    renderRows();
+    for (const {card,key} of metricButtons) card.setAttribute("aria-pressed",String(key===state.field.value));
+    renderRows(animate);
   }
 
   function turn(delta, below) {
     const position = offset + delta * size;
     if (position < 0 || position >= visible.length) return;
     offset = position;
-    renderRows();
+    renderRows(true);
     if (below) {
       results.tabIndex = -1;
       results.focus({preventScroll:true});
@@ -289,13 +348,20 @@ function listPage(reviews) {
     }
   }
 
-  function renderRows() {
+  function renderRows(animate=false) {
     grid.body.replaceChildren();
+    grid.body.classList.toggle("filtered",animate);
     const end = Math.min(visible.length, offset + size);
     for (const c of visible.slice(offset, end)) {
       const row = grid.body.insertRow();
       const first = row.insertCell();
-      first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
+      const lead=make("div",undefined,"case-cell-lead");
+      const quick=button(copy("Preview","速览"),()=>openCasePreview(c,reviews,quick));
+      quick.classList.add("case-preview-button");
+      quick.setAttribute("aria-label",copy("Preview ","速览 ")+c.subject);
+      quick.prepend(glyph("preview"));
+      lead.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"),quick);
+      first.append(lead,make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
       const matched = deploymentMatch(c);
       if (matched) first.append(make("small", deploymentLabel(matched), "deployment-match"));
       const outcome = row.insertCell();
@@ -322,9 +388,9 @@ function listPage(reviews) {
     empty.hidden = visible.length !== 0;
   }
 
-  search.addEventListener("input", filterRows);
-  kind.field.addEventListener("change", filterRows);
-  state.field.addEventListener("change", filterRows);
+  search.addEventListener("input",()=>filterRows());
+  kind.field.addEventListener("change",()=>filterRows(true));
+  state.field.addEventListener("change",()=>filterRows(true));
   filterRows();
   return wrap;
 }
@@ -622,6 +688,8 @@ function reportStatus(wrap, c, event) {
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
+  wrap.classList.add("case-detail");
+  head.classList.add("case-heading");
   head.prepend(link(reviewing ? t.reviews : t.cases, reviewing ? "#reviews" : "#cases", "breadcrumb"));
   const title = head.querySelector("h1");
   const heading = make("div", undefined, "page-title");
@@ -678,6 +746,7 @@ function focusOutcome(node) {
   if (!node?.isConnected || node.hidden) return;
   node.dataset.motionStatus = node.getAttribute("role") === "alert" ? "error" :
     node.classList.contains("notice") ? "warning" : node.classList.contains("receipt") ? "success" : "updated";
+  showDeskFeedback(node.dataset.motionStatus);
   node.tabIndex = -1;
   const name = Array.from(node.childNodes, item => item.textContent.trim()).filter(Boolean).join(" ");
   node.setAttribute("aria-label", name);
@@ -701,6 +770,7 @@ function finishView(intent) {
 
 async function render(intent = "") {
   const seq = ++request;
+  const initialView=!workspace;
   const finishActivity = intent || !workspace ? beginDeskActivity() : () => {};
   const previousMeters = new Map(Array.from(main.querySelectorAll("progress[data-desk-progress]"),
     meter => [meter.dataset.deskProgress, [meter.value, meter.max]]));
@@ -790,7 +860,7 @@ async function render(intent = "") {
       view = listPage(reviewing);
     }
     if (seq === request) {
-      if (intent === "route") view.classList.add("route-enter");
+      if (intent === "route" || initialView) view.classList.add("route-enter");
       for (const meter of view.querySelectorAll("progress[data-desk-progress]")) {
         const previous = previousMeters.get(meter.dataset.deskProgress);
         if (previous && (meter.value !== previous[0] || meter.max !== previous[1])) {
