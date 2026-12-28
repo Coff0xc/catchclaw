@@ -202,11 +202,13 @@ function inboxPanel(rows,inspections) {
   const body=make("div",undefined,"inbox-list");
   const more=make("div",undefined,"actions pager");
   const explanation=make("div",undefined,"inbox-note");
+  const readFeedback=make("div",undefined,"inbox-feedback");
+  readFeedback.setAttribute("role","status");
   explanation.append(count,make("small",copy("Marking as read only affects your view.","标为已读只改变个人阅读进度。")));
-  list.append(bar,choices,explanation,body,more);
+  list.append(bar,choices,explanation,readFeedback,body,more);
   let filter="latest", start=0;
   const size=7;
-  function refresh() {
+  function refresh(read) {
     inspections?.display?.(filter);
     const visible=rows.filter(matches[filter]);
     if (start>=visible.length) start=Math.max(0,start-size);
@@ -216,11 +218,21 @@ function inboxPanel(rows,inspections) {
     count.textContent=["latest","all"].includes(filter)
       ? copy("Monitoring · ","持续观察 · ")+visible.filter(r=>r.n.reason==="monitor").length
       : labels[filter]+" · "+visible.length;
+    readFeedback.replaceChildren();
+    if (read) readFeedback.append(make("span",copy("Read status saved · ","已保存已读进度 · ")+read.subject));
     body.replaceChildren();
     if (!visible.length) body.append(make("p",filter==="latest" ?
       copy("No case changed in the last report batch. Check coverage and earlier unread items.","最近一批报告没有改变案件结论。仍可查看来源覆盖和以前的未读提醒。") :
       copy("No matching updates.","没有符合条件的变化。"),"empty"));
-    for (const row of visible.slice(start,start+size)) body.append(inboxRow(row,names,refresh));
+    let confirmed;
+    for (const row of visible.slice(start,start+size)) {
+      const entry=inboxRow(row,names,refresh);
+      if (read?.id===row.c.id) {
+        entry.dataset.readConfirmed="true";
+        confirmed=entry;
+      }
+      body.append(entry);
+    }
     more.replaceChildren();
     if (visible.length>size) {
       const prev=button(copy("Previous","上一页"),()=>{start-=size;refresh()});
@@ -230,6 +242,11 @@ function inboxPanel(rows,inspections) {
       more.append(prev,make("small",(start+1)+"–"+Math.min(visible.length,start+size)+" / "+visible.length),next);
     }
     for (const b of choices.children) b.textContent=labels[b.dataset.filter]+" "+rows.filter(matches[b.dataset.filter]).length;
+    if (read?.focus) {
+      const next=body.children[Math.min(read.index,body.children.length-1)];
+      (confirmed?.querySelector(".case-link") || next?.querySelector(".case-link") ||
+        choices.querySelector('[aria-pressed="true"]') || indicators.querySelector('[aria-pressed="true"]'))?.focus();
+    }
   }
   for (const id of ["critical","confirmed","incomplete","review","latest","unread","mine","overdue","all"]) {
     const b=button("",()=>{filter=id;start=0;refresh()});
@@ -282,15 +299,22 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   }
   const mark=button(copy("Mark read","标为已读"),async()=>{
     const generation=accessGeneration;
+    const hadFocus=document.activeElement===mark;
     mark.disabled=true;
+    mark.setAttribute("aria-busy","true");
+    mark.textContent=copy("Saving…","正在保存…");
     try {
       await submit("/api/cases/"+n.id+"/read",JSON.stringify({revision:n.revision}));
       if (generation===accessGeneration && row.isConnected) {
+        const focus=hadFocus && (document.activeElement===mark || document.activeElement===document.body);
+        const index=Array.from(row.parentElement.children).indexOf(row);
         n.unread=false;
-        refresh();
+        refresh({id:c.id,subject:c.subject,focus,index});
       }
     } catch {
       if (generation!==accessGeneration || !row.isConnected) return;
+      mark.removeAttribute("aria-busy");
+      mark.textContent=copy("Mark read","标为已读");
       const error=make("p",copy("Could not save. Refresh and check the latest update.","保存失败，请刷新后核对最新变化。"),"notice");
       error.setAttribute("role","alert");
       info.append(error);
@@ -300,6 +324,14 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   mark.setAttribute("aria-label",mark.textContent+" · "+c.subject);
   seen.append(mark);
   return row;
+}
+
+function coverageMeter(value,total,label) {
+  const meter=make("progress");
+  meter.max=total || 1;
+  meter.value=value;
+  meter.setAttribute("aria-label",label);
+  return meter;
 }
 
 function checkCoverage(v) {
@@ -325,10 +357,7 @@ function checkCoverage(v) {
     const c=v.coverage;
     box.append(make("strong",c.verified+" / "+c.total+" "+copy("verified","已核实"),"coverage-total"));
     box.append(make("small",copy("Round ","第 ")+v.round+copy(" · "," 轮 · ")+shortUTC(v.last_at)));
-    const meter=make("progress");
-    meter.max=c.total || 1;
-    meter.value=c.verified;
-    meter.setAttribute("aria-label",copy("Verified endpoints","已核实入口"));
+    const meter=coverageMeter(c.verified,c.total,copy("Verified endpoints","已核实入口"));
     box.append(meter,make("small",copy("Only receipts marked as reported count below.","下方只计入状态为已报告的回执。")));
     for (const [role,r] of group) {
       const row=make("div",undefined,"source-count");
@@ -398,6 +427,7 @@ function deliveryProgress(d) {
     return box;
   }
   box.append(make("strong",d.received+" / "+d.rows.length+copy(" acknowledged"," 已确认收到"),"coverage-total"),
+    coverageMeter(d.received,d.rows.length,copy("Confirmed handoffs","已确认收到的风险交接")),
     make("small",copy("Only designated accounts count. Includes reopened cases.","仅统计指定账号的确认，含重开案件。")),
     make("small",copy("Exercise receipts · ","演练回执 · ")+d.exercises+copy("   /   Uncertain · ","   /   待核案件 · ")+d.uncertain,"muted"));
   const timings=[[copy("Local publication","本机发布"),d.from_publication],[copy("Observed in report","报告内观测"),d.from_observation]];
@@ -492,6 +522,7 @@ function homeSources(o) {
     const missing=sources.filter(s=>s.state!=="reported");
     section.append(make("strong",(sources.length-missing.length)+" / "+sources.length+" "+copy("current sources","当前有效来源"),"coverage-total"),
       make("small",copy("At the catalog cutoff · ","资产清单截止时间 · ")+shortUTC(o.analyses.catalog.at)));
+    if (sources.length) section.append(coverageMeter(sources.length-missing.length,sources.length,copy("Current evidence sources","当前有效证据来源")));
     const states=make("div",undefined,"source-count");
     states.append(make("span",copy("Assets covered","已核实资产")),make("strong",a.covered+" / "+a.registered));
     section.append(states);
@@ -561,8 +592,8 @@ function guidedStart(plans) {
   const heading=make("div",undefined,"guided-heading");
   heading.append(glyph("home"),make("span",copy("Guided local exercise","本地引导演练")));
   const choices=make("div",undefined,"actions");
-  const title=make("h2");
-  const note=make("p");
+  const summary=make("div",undefined,"guided-summary");
+  summary.setAttribute("aria-live","polite");
   const stats=make("div",undefined,"guided-metrics");
   const more=make("details",undefined,"guided-more");
   const start=button(copy("Start exercise","开始演练"),()=>launch(selected),true);
@@ -573,15 +604,14 @@ function guidedStart(plans) {
   let selected=plans[0];
   const actions=make("div",undefined,"actions");
   actions.append(start,message);
-  area.append(heading,title,note,choices,actions);
+  area.append(heading,summary,choices,actions);
   const side=make("div",undefined,"guided-breakdown");
   side.append(stats,more);
   card.append(area,side);
   function setPlan(p) {
     selected=p;
     for (const b of choices.children) b.setAttribute("aria-pressed",String(b.dataset.exercise===p.id));
-    title.textContent=labels[p.id][1];
-    note.textContent=labels[p.id][2];
+    summary.replaceChildren(make("h2",labels[p.id][1]),make("p",labels[p.id][2]));
     stats.replaceChildren();
     const shift=p.id==="shift";
     const values=shift ? [[shiftSteps().length,copy("Steps","步骤")],[preview.preview.targets.length,copy("Entries at start","初始入口")],[3,copy("Deployments","公告部署")]] :
@@ -615,6 +645,8 @@ function guidedStart(plans) {
     busy=true;
     message.textContent=copy("Checking the inputs…","正在核对材料…");
     for (const b of card.querySelectorAll("button")) b.disabled=true;
+    start.setAttribute("aria-busy","true");
+    start.querySelector(".glyph").replaceWith(glyph("reload"));
     let route="";
     try {
       const result=await submit("/api/exercises/"+plan.id,JSON.stringify({revision:plan.revision}));

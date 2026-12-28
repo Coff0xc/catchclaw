@@ -36,7 +36,9 @@
 .home .choice {
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   padding: 16px; background: var(--cc-surface); border-color: var(--cc-line);
+  transition: border-color var(--cc-speed,150ms), background-color var(--cc-speed,150ms);
 }
+.home .choice:focus-within { border-color: var(--cc-accent); }
 .home .choice h2 { font-size: 1.03rem; }
 .home .choice p { flex-grow: 1; font-size: .89rem; }
 .home .choice:first-child { background: var(--cc-surface); border-color: var(--cc-line); }
@@ -53,6 +55,7 @@
   border-radius: var(--cc-r-card); box-shadow: var(--cc-shadow);
 }
 .guided-copy { display: grid; gap: 15px; min-width: 0; align-content: start; }
+.guided-summary { display: grid; gap: 12px; min-width: 0; }
 .guided-heading {
   display: flex; align-items: center; gap: 8px; color: var(--cc-accent-text);
   font-size: .85rem; font-weight: 650;
@@ -65,6 +68,7 @@
   min-height: 36px; padding: 6px 10px; font-size: .84rem; color: var(--cc-secondary);
   background: var(--cc-subtle); border-color: var(--cc-line); font-weight: 540;
 }
+.guided .action[aria-pressed]:hover:not(:disabled) { border-color: var(--cc-accent); }
 .guided .action[aria-pressed="true"] {
   color: var(--cc-accent-text); border-color: var(--cc-accent); background: var(--cc-accent-soft); font-weight: 640;
 }
@@ -111,7 +115,13 @@
 .overview-checks { gap: 10px; font-size: .88rem; overflow-wrap: anywhere; }
 .overview-checks > h2 { font-size: 1rem; }
 .coverage-total { font-size: 1.1rem; color: var(--cc-accent-text); font-variant-numeric: tabular-nums; }
-.overview-checks progress { width: 100%; display: block; height: 8px; accent-color: var(--cc-accent); }
+.overview-checks progress {
+  width: 100%; display: block; height: 8px; accent-color: var(--cc-accent);
+  appearance: none; border: 0; border-radius: 999px; background: var(--cc-fill); overflow: hidden;
+}
+.overview-checks progress::-webkit-progress-bar { background: var(--cc-fill); border-radius: 999px; }
+.overview-checks progress::-webkit-progress-value { background: var(--cc-accent); border-radius: 999px; }
+.overview-checks progress::-moz-progress-bar { background: var(--cc-accent); border-radius: 999px; }
 .source-count { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .source-count strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .case-coverage { border-block-start: 1px solid var(--cc-line); display: grid; gap: 8px; margin-top: 4px; min-width: 0; padding-top: 12px; }
@@ -166,6 +176,11 @@
   gap: 6px; font-size: .82rem; color: var(--cc-muted);
 }
 .inbox-note span { font-weight: 630; color: var(--cc-secondary); }
+.inbox-feedback { min-width: 0; overflow-wrap: anywhere; }
+.inbox-feedback > span {
+  display: block; margin: 0 17px 10px; padding: 8px 10px; border-radius: var(--cc-r-sm);
+  color: var(--cc-success); background: var(--cc-success-bg); font-size: .82rem; font-weight: 550;
+}
 .inbox-list { display: grid; }
 .inbox-item {
   display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 14px; align-items: center;
@@ -176,9 +191,63 @@
 .refund-notice bdi, .refund-current bdi { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inbox-context .case-link { font-size: .98rem; }
 .inbox-item .seen { color: var(--cc-muted); display: flex; gap: 4px; font-size: .82rem; align-items: center; }
+.inbox-item[data-read-confirmed="true"] .seen { color: var(--cc-success); }
 .seen .action { font-size: .8rem; font-weight: 580; min-height: 35px; padding: 6px 10px; }
 .inbox .pager { margin: 0; padding: 10px 18px; border-top: 1px solid var(--cc-line); }
 .inbox .pager:empty { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home :is(.scenario,.analysis-windows a,.action), .shift-guide .action {
+    transition: background-color var(--cc-speed,150ms), border-color var(--cc-speed,150ms),
+      color var(--cc-speed,150ms), transform var(--cc-speed,150ms) var(--cc-ease,ease-out);
+  }
+  .home :is(button.action:not(:disabled),.scenario,.analysis-windows a):active,
+  .shift-guide .action:not(:disabled):active { transform: scale(.985); }
+  .scenario .glyph:last-child, .inbox-title .glyph {
+    transition: transform var(--cc-speed,150ms) var(--cc-ease,ease-out);
+  }
+  .scenario:hover .glyph:last-child, .inbox-title a:hover .glyph { transform: translateX(3px); }
+  .guided-summary > *, .guided-metrics > div, .inbox-list > *, .home .receipt, .home .import-result {
+    animation: home-content-in var(--cc-enter,200ms) var(--cc-ease,ease-out) both;
+  }
+  .inbox-item[data-read-confirmed="true"] .seen .glyph {
+    animation: home-read-check var(--cc-enter,200ms) var(--cc-ease,ease-out) both;
+  }
+  .inbox-feedback > span { animation: home-read-feedback 650ms var(--cc-ease,ease-out) both; }
+  .overview-checks progress::-webkit-progress-value {
+    animation: home-progress-fill calc(var(--cc-enter,200ms) * 1.6) var(--cc-ease,ease-out) both;
+  }
+  .overview-checks progress::-moz-progress-bar {
+    animation: home-progress-fill calc(var(--cc-enter,200ms) * 1.6) var(--cc-ease,ease-out) both;
+  }
+  .guided [data-action="guided-start"][aria-busy="true"] .glyph {
+    animation: home-busy-spin 1s linear infinite;
+  }
+  .shift-rail [aria-current="step"] > span:first-child {
+    animation: home-current-step 650ms var(--cc-ease,ease-out) both;
+  }
+}
+@keyframes home-content-in {
+  from { opacity: .6; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes home-progress-fill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes home-read-check {
+  from { opacity: .6; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes home-read-feedback {
+  from { background: var(--cc-accent-fill); color: var(--cc-accent-text); }
+  to { background: var(--cc-success-bg); color: var(--cc-success); }
+}
+@keyframes home-busy-spin { to { transform: rotate(360deg); } }
+@keyframes home-current-step {
+  from { box-shadow: 0 0 0 4px var(--cc-accent-fill); }
+  to { box-shadow: 0 0 0 0 var(--cc-accent-fill); }
+}
 @media (min-width: 811px) and (max-width: 1120px) {
   .sidebar a { font-size: .83rem; padding-inline: 7px; gap: 8px; }
 }
