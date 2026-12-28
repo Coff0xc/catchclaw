@@ -249,7 +249,8 @@ function openCasePreview(c,reviewing,trigger) {
   const assignment=currentAssignment(c,workspace.assignments?.[c.id]);
   body.append(hero,attributes([[t.owner,c.owner||t.notRecorded],[t.scope,scope(c.scope)],[t.at,time(c.at)],
     ...(assignment?[[copy("Assigned to","当前分派"),[assignment.assignee,assignmentInfo(c,assignment)].filter(Boolean).join(" · ")]]:[])]));
-  if (c.advisory_hold) body.append(make("p",bilingual(c.advisory_hold.label),"notice"));
+  if (c.lifecycle) body.append(lifecyclePanel(c.lifecycle,c.advisory_hold));
+  else if (c.advisory_hold) body.append(make("p",bilingual(c.advisory_hold.label),"notice"));
   const footer=make("div",undefined,"case-preview-footer");
   const detail=link(reviewing?t.review:t.details,(reviewing?"#review/":"#case/")+c.id,"action primary");
   detail.append(glyph("arrow"));

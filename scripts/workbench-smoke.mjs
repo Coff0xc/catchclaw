@@ -535,6 +535,7 @@ async function lifecycle() {
   await click(".cases-table .case-preview-button");
   await wait("case evidence preview opens","!!document.querySelector('#case-preview[open]')");
   assert.equal(await textOf(".case-preview-hero h3"),firstPreviewSubject);
+  assert(await js(exists("#case-preview .lifecycle")),"Authorized case lifecycle is available in the preview");
   await browser.call("Input.dispatchKeyEvent",{type:"rawKeyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await browser.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
   await wait("case preview closes with keyboard and restores focus","!byId('case-preview') && document.activeElement===document.querySelector('.cases-table .case-preview-button')");

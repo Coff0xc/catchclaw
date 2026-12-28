@@ -509,6 +509,9 @@ summary:hover { color: var(--accent); }
 .case-preview-hero h3 { font-size: 1.6rem; line-height: 1.2; overflow-wrap: anywhere; font-weight: 700; }
 .case-preview-body .description { margin: 0; }
 .case-preview-body .description > div { padding-block: 13px; }
+.case-preview-body .lifecycle { padding: 16px; background: var(--cc-subtle); border: 0; }
+.case-preview-body .lifecycle .description { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+.case-preview-body .lifecycle .description > div { border-block-start: 1px solid var(--line); padding-block: 9px 2px; }
 @keyframes drawer-in { from { opacity: .65; transform: translateX(23px); } to { opacity: 1; transform: translateX(0); } }
 .cases-table tbody.filtered tr { animation: cc-fade var(--cc-enter) var(--cc-ease); }
 .case-detail .case-heading { padding: 22px 25px; background: var(--surface); border-radius: var(--cc-r-card); box-shadow: var(--cc-shadow); gap: 9px; }
