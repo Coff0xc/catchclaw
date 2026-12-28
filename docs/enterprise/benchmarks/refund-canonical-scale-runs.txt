@@ -1,0 +1,31 @@
+pair1-before seed=1582236524 copy_seconds=114.3884327 bytes=3221225472 disk_queue=3 disk_read_bps=1726379 disk_write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1582236524 open_ms=136.108 ready_ms=0.000 preloaded_bytes=0 slot0_ms=2705.367 p95_ms=1321.538 max_ms=5613.488 wall_ms=11173.579 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (11.76s)
+PASS
+pair1-after seed=1582236524 copy_seconds=128.8164812 bytes=3221225472 disk_queue=7 disk_read_bps=290516 disk_write_bps=7069903
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1582236524 open_ms=108.960 ready_ms=0.000 preloaded_bytes=0 slot0_ms=5575.094 p95_ms=1655.659 max_ms=10501.003 wall_ms=17702.211 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (18.44s)
+PASS
+pair2-after seed=857089304 copy_seconds=98.5823526 bytes=3221225472 disk_queue=8 disk_read_bps=746464 disk_write_bps=687841
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=72.225 ready_ms=0.000 preloaded_bytes=0 slot0_ms=8146.937 p95_ms=1052.014 max_ms=8547.234 wall_ms=17712.543 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (18.05s)
+PASS
+pair2-before seed=857089304 copy_seconds=126.5796662 bytes=3221225472 disk_queue=4 disk_read_bps=2356649 disk_write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=857089304 open_ms=31.875 ready_ms=0.000 preloaded_bytes=0 slot0_ms=65.791 p95_ms=317.321 max_ms=507.638 wall_ms=2816.599 pages_sha256=7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1
+--- PASS: TestMeasureRefundCheckpoint (2.86s)
+PASS
+pair3-before seed=1064129939 copy_seconds=71.175172 bytes=3221225472 disk_queue=42 disk_read_bps=1587569 disk_write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1064129939 open_ms=65.070 ready_ms=0.000 preloaded_bytes=0 slot0_ms=228.824 p95_ms=401.924 max_ms=3155.981 wall_ms=5866.740 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (6.48s)
+PASS
+pair3-after seed=1064129939 copy_seconds=116.5626235 bytes=3221225472 disk_queue=3 disk_read_bps=3212015 disk_write_bps=1187898
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1064129939 open_ms=37.706 ready_ms=0.000 preloaded_bytes=0 slot0_ms=5951.209 p95_ms=532.958 max_ms=5951.209 wall_ms=10298.112 pages_sha256=55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd
+--- PASS: TestMeasureRefundCheckpoint (10.90s)
+PASS
+Six fresh timed copies completed; no OS cache flush.
