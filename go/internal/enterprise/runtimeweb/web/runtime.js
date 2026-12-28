@@ -596,6 +596,7 @@ const assetCheckLabels={
 
 function renderAssets(page,error,historyLength) {
   const summary=$("asset-summary"), notice=$("asset-notice"), coverage=$("asset-coverage"), list=$("asset-list");
+  if ([coverage,list,$("asset-pagination")].some(container=>container.contains(document.activeElement))) $("asset-heading").focus();
   summary.textContent="";
   coverage.replaceChildren();
   list.replaceChildren();
@@ -670,6 +671,7 @@ const relationReasonLabels={mapping_not_effective:["Mapping not yet effective","
 
 function renderAssetRelations(page,error) {
   const notice=$("relation-notice"), list=$("relation-list");
+  if (list.contains(document.activeElement)) $("relation-heading").focus();
   list.replaceChildren();
   notice.textContent="";
   notice.className=error?"warning":"muted";
@@ -833,6 +835,13 @@ function bindReviews() {
     }
   }
 
+  function leaveUnavailableAssets() {
+    const active=document.activeElement;
+    const focusLost=$("assets").contains(active) || active===tabs.find(button=>button.dataset.view==="assets");
+    if (tab==="assets") showTab("sources");
+    if (focusLost) tabs.find(button=>button.dataset.view===tab).focus();
+  }
+
   function updateControls(s) {
     for (const input of $("login").elements) input.disabled=!!s;
     $("refresh").disabled=!!s?.busy;
@@ -926,12 +935,12 @@ function bindReviews() {
     setScopes(scopes);
     if (!canViewAssets(report) || (s.assetPage && (String(s.assetPage.generation)!==String(report.generation) ||
         String(s.assetPage.config_revision)!==String(report.config_revision)))) {
+      if (!canViewAssets(report)) leaveUnavailableAssets();
       s.assetPage=null;
       s.relationPage=null;
       s.relationError="";
       s.assetHistory=[];
       renderAssets(null,canViewAssets(report)?"changed":"denied",0);
-      if (!canViewAssets(report) && tab==="assets") showTab("sources");
     }
     if (s.restoreScope && scopes.has(s.restoreScope)) $("scope").value=s.restoreScope;
     s.restoreScope="";
@@ -956,6 +965,7 @@ function bindReviews() {
     }
     if (s.report) s.restoreScope=$("scope").value;
     s.report=s.audit=null;
+    leaveUnavailableAssets();
     s.assetPage=null;
     s.relationPage=null;
     s.relationError="";
@@ -1084,6 +1094,8 @@ function bindReviews() {
   async function navigateAssetPage(direction) {
     const s=session;
     if (!s?.report || !canViewAssets(s.report) || s.busy) return;
+    const trigger=document.activeElement;
+    const navigating=["asset-query","asset-first","asset-prev","asset-next"].includes(trigger?.id);
     await run(s,async ()=>{
       s.assetDirty=false;
       if (direction==="first") { await firstAssetPage(s); return; }
@@ -1100,6 +1112,7 @@ function bindReviews() {
         {after_id:page.next_after,generation:page.generation,config_revision:page.config_revision});
       await readAssetPage(s,request,s.assetHistory);
     });
+    if (navigating && s===session && tab==="assets" && (document.activeElement===document.body || document.activeElement===trigger)) $("asset-heading").focus();
   }
 
   async function refresh(s) {
