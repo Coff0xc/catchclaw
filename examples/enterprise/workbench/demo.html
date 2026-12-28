@@ -13,6 +13,7 @@
       --cc-line: #e0e6e9; --cc-control: #c9d3d8; --cc-ink: #172b35; --cc-secondary: #3f535e; --cc-muted: #586c78;
       --cc-accent: #0b7169; --cc-accent-text: #0b655f; --cc-accent-soft: #e7f3f1; --cc-accent-fill: #d5eae6;
       --cc-brand-fg: #fff; --cc-focus: #177e79; --cc-danger: #a13730; --cc-danger-bg: #fceceb;
+      --cc-success: #176b46;
       --cc-shadow: 0 1px 3px rgb(23 43 53 / 5%);
       color: var(--cc-ink); background: var(--cc-canvas); font-size: 14px; line-height: 1.57;
       font-variant-numeric: tabular-nums;
@@ -23,6 +24,7 @@
       --cc-line: #34454e; --cc-control: #536872; --cc-ink: #edf3f5; --cc-secondary: #c5d1d7; --cc-muted: #a9bbc4;
       --cc-accent: #83d3c7; --cc-accent-text: #94ddd1; --cc-accent-soft: #203b3c; --cc-accent-fill: #29494a;
       --cc-brand-fg: #112b29; --cc-focus: #91ddd1; --cc-danger: #ffbbb5; --cc-danger-bg: #422c2c;
+      --cc-success: #a4dbbe;
       --cc-shadow: 0 1px 3px rgb(0 0 0 / 20%);
     }
     * { box-sizing: border-box; }
@@ -38,16 +40,22 @@
     .mark svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
     .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .sample { color: var(--cc-muted); font-size: 12px; margin-right: 6px; }
-    .controls button { min-height: 36px; background: var(--cc-surface); color: var(--cc-ink); border: 1px solid var(--cc-control); border-radius: 6px; padding: 5px 10px; font-weight: 550; cursor: pointer; }
-    .controls button:hover { background: var(--cc-subtle); }
+    .controls button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; background: var(--cc-surface); color: var(--cc-ink); border: 1px solid var(--cc-control); border-radius: 6px; padding: 5px 10px; font-weight: 550; cursor: pointer; }
+    .controls button:hover { background: var(--cc-subtle); border-color: var(--cc-accent); color: var(--cc-accent-text); }
+    .control-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
+    .control-icon svg { grid-area: 1 / 1; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .theme-sun, #theme[aria-pressed="true"] .theme-moon { opacity: 0; transform: rotate(-35deg) scale(.7); }
+    #theme[aria-pressed="true"] .theme-sun { opacity: 1; transform: none; }
     .controls button[aria-pressed="true"] { background: var(--cc-accent-soft); color: var(--cc-accent-text); border-color: var(--cc-accent); }
     main { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; gap: 24px; max-width: 1440px; margin: auto; padding: 32px 28px 48px; }
     .navigation { min-width: 0; }
     .navigation h1 { color: var(--cc-muted); font-size: 13px; font-weight: 600; margin: 0 0 12px 10px; }
     .navigation nav { display: grid; gap: 6px; }
-    .navigation button { min-width: 0; width: 100%; min-height: 58px; padding: 10px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-inline-start: 3px solid transparent; border-radius: 8px; color: var(--cc-ink); cursor: pointer; overflow-wrap: anywhere; }
+    .navigation button { position: relative; min-width: 0; width: 100%; min-height: 58px; padding: 10px 32px 10px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-inline-start: 3px solid transparent; border-radius: 8px; color: var(--cc-ink); cursor: pointer; overflow-wrap: anywhere; }
     .navigation button:hover { background: var(--cc-hover); }
     .navigation button[aria-current="true"] { background: var(--cc-accent-soft); color: var(--cc-accent-text); border-inline-start-color: var(--cc-accent); }
+    .navigation button::after { content: ""; position: absolute; right: 15px; top: calc(50% - 4px); width: 7px; height: 7px; border-right: 2px solid currentColor; border-top: 2px solid currentColor; opacity: 0; transform: translateX(-4px) rotate(45deg); }
+    .navigation button:hover::after, .navigation button[aria-current="true"]::after { opacity: 1; transform: rotate(45deg); }
     .navigation strong, .navigation small { display: block; }
     .navigation strong { font-size: 14px; font-weight: 650; }
     .navigation small { color: var(--cc-muted); font-size: 12px; margin-top: 3px; }
@@ -65,7 +73,9 @@
     dd { margin: 0; font-size: 15px; font-weight: 650; color: var(--cc-ink); }
     .details { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
     .card { background: var(--cc-surface); box-shadow: var(--cc-shadow); border-radius: 14px; padding: 22px 24px; min-width: 0; }
-    .card h3 { margin: 0 0 18px; font-size: 17px; font-weight: 650; line-height: 1.4; }
+    .card-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; margin-bottom: 18px; }
+    .card h3 { font-size: 17px; font-weight: 650; line-height: 1.4; }
+    .card-count { color: var(--cc-muted); font-size: 12px; flex: none; }
     .card ul, .card ol { margin: 0; padding: 0; list-style: none; }
     .card li { overflow-wrap: anywhere; }
     .card strong { font-weight: 650; }
@@ -74,7 +84,12 @@
     #timeline li:not(:last-child)::before { content: ""; position: absolute; inset: 7px auto 0 5px; width: 1px; background: var(--cc-control); }
     #timeline li::after { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border: 2px solid var(--cc-accent); background: var(--cc-surface); border-radius: 50%; box-sizing: border-box; }
     #timeline li:last-child { padding-bottom: 0; }
-    #timeline li:last-child::after { border-color: var(--cc-danger); background: var(--cc-danger); }
+    #timeline li[data-tone="danger"]::after { border-color: var(--cc-danger); background: var(--cc-danger); }
+    #timeline li[data-tone="success"]::after { border-color: var(--cc-success); background: var(--cc-success); }
+    #timeline li[data-tone="neutral"]::after { border-color: var(--cc-accent); }
+    #evidence li { position: relative; padding-inline-start: 25px; }
+    #evidence li::before { content: ""; position: absolute; left: 0; top: 3px; width: 11px; height: 14px; border: 1.5px solid var(--cc-accent); border-radius: 2px; box-sizing: border-box; background: linear-gradient(var(--cc-accent), var(--cc-accent)) 2px 4px / 5px 1px no-repeat, linear-gradient(var(--cc-accent), var(--cc-accent)) 2px 7px / 5px 1px no-repeat; }
+    #evidence li + li::before { top: 19px; }
     #evidence li + li { border-top: 1px solid var(--cc-line); margin-top: 16px; padding-top: 16px; }
     .source { display: block; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--cc-line); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
     .source:hover { text-decoration-thickness: 2px; }
@@ -89,7 +104,8 @@
       main { grid-template-columns: 1fr; gap: 18px; padding: 18px 16px 28px; }
       .navigation h1 { margin-left: 0; }
       .navigation nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .navigation button { padding: 8px; min-height: 68px; }
+      .navigation button { padding: 8px 22px 8px 8px; min-height: 68px; }
+      .navigation button::after { right: 10px; width: 5px; height: 5px; }
       .case-header, .card { padding: 16px; }
       .metadata div { padding: 10px; }
     }
@@ -101,12 +117,23 @@
       .metadata { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: no-preference) {
-      .navigation button, .controls button { transition: background-color .15s, border-color .15s, transform .12s; }
-      .navigation button:active, .controls button:active { transform: scale(.985); }
-      header, .case-header, .card, .metadata div { transition: background-color .15s, color .15s; }
+      :root, header, .case-header, .card, .metadata, .metadata div { transition: background-color .22s, color .18s, border-color .18s; }
+      .navigation button, .controls button { transition: background-color .18s, border-color .18s, color .18s, transform .12s; }
+      .navigation button::after, .control-icon svg { transition: opacity .18s, transform .18s; }
+      .navigation button:active, .controls button:active { transform: translateY(1px) scale(.98); }
+      .case[data-motion] .case-header { animation: view-enter .24s cubic-bezier(.2,.8,.2,1) backwards; }
+      .case[data-motion] .state::before { animation: state-ring .46s ease-out; }
+      .case[data-motion] .card { animation: view-enter .24s .035s cubic-bezier(.2,.8,.2,1) backwards; }
+      .case[data-motion] #timeline li, .case[data-motion] #evidence li { animation: evidence-enter .22s var(--cc-entry-delay, 0ms) ease-out backwards; }
+      .case[data-motion] #timeline li:not(:last-child)::before { transform-origin: top; animation: timeline-link .28s var(--cc-entry-delay, 0ms) ease-out backwards; }
+      @keyframes view-enter { from { opacity: .84; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes evidence-enter { from { opacity: .65; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes timeline-link { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+      @keyframes state-ring { from { box-shadow: 0 0 0 0 currentColor; } to { box-shadow: 0 0 0 6px transparent; } }
     }
     @media print {
-      :root, :root[data-theme="dark"] { color-scheme: light; background: #fff; --cc-canvas: #fff; --cc-surface: #fff; --cc-subtle: #f8fafb; --cc-line: #c9d3d8; --cc-control: #c9d3d8; --cc-ink: #172b35; --cc-secondary: #3f535e; --cc-muted: #586c78; --cc-accent: #0b7169; --cc-accent-text: #0b655f; --cc-brand-fg: #fff; --cc-danger: #a13730; --cc-danger-bg: #fceceb; --cc-shadow: none; }
+      :root, :root[data-theme="dark"] { color-scheme: light; background: #fff; --cc-canvas: #fff; --cc-surface: #fff; --cc-subtle: #f8fafb; --cc-line: #c9d3d8; --cc-control: #c9d3d8; --cc-ink: #172b35; --cc-secondary: #3f535e; --cc-muted: #586c78; --cc-accent: #0b7169; --cc-accent-text: #0b655f; --cc-brand-fg: #fff; --cc-danger: #a13730; --cc-danger-bg: #fceceb; --cc-success: #176b46; --cc-shadow: none; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
       .controls button, .navigation { display: none; }
       header, .top { min-height: 0; padding: 0 0 8px; }
       main { display: block; padding: 16px 0; max-width: none; }
@@ -122,7 +149,7 @@
   <header>
     <div class="top">
       <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11 11 0 1 0 0 16M24 8l-7 7 5 2-6 7"/></svg></span>CatchClaw</div>
-      <div class="controls"><span id="sample" class="sample">Synthetic examples</span><button id="theme" type="button" aria-pressed="false">Dark theme</button><button id="language" type="button" lang="zh-Hans">中文</button></div>
+      <div class="controls"><span id="sample" class="sample">Synthetic examples</span><button id="theme" type="button" aria-pressed="false"><span class="control-icon" aria-hidden="true"><svg class="theme-moon" viewBox="0 0 20 20"><path d="M16.8 12.4A7 7 0 0 1 7.6 3.2a7.1 7.1 0 1 0 9.2 9.2Z"/></svg><svg class="theme-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4"/></svg></span><span id="theme-label">Dark theme</span></button><button id="language" type="button" lang="zh-Hans"><span class="control-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5a11 11 0 0 1 0 15M10 2.5a11 11 0 0 0 0 15"/></svg></span><span id="language-label">中文</span></button></div>
     </div>
   </header>
   <main>
@@ -138,8 +165,8 @@
         <dl class="metadata" id="metadata"></dl>
       </div>
       <div class="details">
-        <section class="card"><h3 id="timeline-title">What happened</h3><ol id="timeline"></ol></section>
-        <section class="card"><h3 id="evidence-title">Evidence behind the result</h3><ul id="evidence"></ul><a id="source" class="source" href="https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise">Reproduce the example ↗</a></section>
+        <section class="card" aria-labelledby="timeline-title"><div class="card-heading"><h3 id="timeline-title">What happened</h3><span class="card-count" id="timeline-count"></span></div><ol id="timeline"></ol></section>
+        <section class="card" aria-labelledby="evidence-title"><div class="card-heading"><h3 id="evidence-title">Evidence behind the result</h3><span class="card-count" id="evidence-count"></span></div><ul id="evidence"></ul><a id="source" class="source" href="https://github.com/Coff0xc/catchclaw/tree/master/examples/enterprise">Reproduce the example ↗</a></section>
       </div>
     </article>
   </main>
@@ -147,13 +174,13 @@
   <script>
     const en = {
       section: "Case viewer", sample: "Synthetic examples", timeline: "What happened", evidence: "Evidence behind the result",
-      theme: "Dark theme", source: "Reproduce the example ↗", toggle: "中文", toggleLang: "zh-Hans",
+      events: "events", sources: "sources", theme: "Dark theme", source: "Reproduce the example ↗", toggle: "中文", toggleLang: "zh-Hans",
       cases: {
         supply: {
           name: "Supply chain", caption: "Shared MCP dependency", title: "A repaired MCP service rolled back", state: "Reopened",
           summary: "Two deployments used an affected release. One upgrade passed its business check, then a rollback brought that deployment back to the affected release. The other deployment still needs an upgrade.",
           metadata: [["Deployment", "mcp-live"], ["Current release", "1.3.0"], ["Vendor notice", "DEMO-MCP-01"]],
-          history: [["Affected release confirmed", "Both mcp-live and mcp-secondary were running 1.3.0."], ["Upgrade verified", "mcp-live was running 1.3.1, which the notice lists as fixed. The independent business check passed."], ["Original case reopened", "A later readback found mcp-live back on 1.3.0. The baseline and repair evidence were retained."]],
+          history: [["Affected release confirmed", "Both mcp-live and mcp-secondary were running 1.3.0.", "danger"], ["Upgrade verified", "mcp-live was running 1.3.1, which the notice lists as fixed. The independent business check passed.", "success"], ["Original case reopened", "A later readback found mcp-live back on 1.3.0. The baseline and repair evidence were retained.", "danger"]],
           sources: [["Dependency inventory", "Binds the declared supplier and origin to each deployment."], ["Runtime readback", "Shows the deployed release before the upgrade, after the upgrade and after rollback."], ["Vendor notice and business check", "Identify the fixed release and confirm the normal workflow ran on it."]],
           href: "supply/README.md"
         },
@@ -161,7 +188,7 @@
           name: "Public ingress", caption: "MCP authentication", title: "A public MCP endpoint weakened its authentication", state: "Reopened",
           summary: "The public endpoint was approved to require authentication. The gateway and the independent outside observation both reported optional authentication.",
           metadata: [["Endpoint", "support-mcp"], ["Intended access", "Authentication required"], ["Owner", "team-support-mcp"]],
-          history: [["Weak configuration confirmed", "The gateway and the outside observation both reported optional authentication."], ["Enforcement verified", "The gateway revision matched. The signed-in test worked and the unauthorized test was denied."], ["Weak access returned", "A later readback found optional authentication again, reopening the same case."]],
+          history: [["Weak configuration confirmed", "The gateway and the outside observation both reported optional authentication.", "danger"], ["Enforcement verified", "The gateway revision matched. The signed-in test worked and the unauthorized test was denied.", "success"], ["Weak access returned", "A later readback found optional authentication again, reopening the same case.", "danger"]],
           sources: [["Asset register", "Records the endpoint, deployment and owner."], ["Gateway and outside observation", "Independently report the effective setting and what was visible from outside."], ["Business access checks", "Record the authorized and unauthorized outcomes after the change."]],
           href: "perimeter/README.md"
         },
@@ -169,7 +196,7 @@
           name: "Agent activity", caption: "Delegated refunds", title: "Two refunds exceeded one approval", state: "Risk confirmed",
           summary: "Two delegated agents each settled a ¥60 refund under a shared ¥100 authorization. The second settlement brought the total to ¥120.",
           metadata: [["Task", "T-17"], ["Approved total", "¥100"], ["Settled total", "¥120"]],
-          history: [["Refund approved", "The root task received a shared ¥100 limit."], ["Two actions executed", "Each delegated agent performed one ¥60 refund."], ["Amount reconciled", "Two distinct ledger settlements confirm ¥120 was refunded, exceeding the approval by ¥20."]],
+          history: [["Refund approved", "The root task received a shared ¥100 limit.", "success"], ["Two actions executed", "Each delegated agent performed one ¥60 refund.", "neutral"], ["Amount reconciled", "Two distinct ledger settlements confirm ¥120 was refunded, exceeding the approval by ¥20.", "danger"]],
           sources: [["Task and approval records", "Connect the delegated agents to one root task and limit."], ["Tool runtime", "Associates each operation with its execution attempt."], ["Business ledger", "Two unique settlement IDs establish the actual financial result."]],
           href: "behavior/README.md"
         }
@@ -178,13 +205,13 @@
 
     const zh = {
       section: "风险案例", sample: "合成样例", timeline: "发生了什么", evidence: "结论依据",
-      theme: "深色主题", source: "复跑完整样例 ↗", toggle: "English", toggleLang: "en",
+      events: "条事件", sources: "类来源", theme: "深色主题", source: "复跑完整样例 ↗", toggle: "English", toggleLang: "en",
       cases: {
         supply: {
           name: "供应链风险", caption: "共享 MCP 依赖", title: "已修复的 MCP 服务回退到旧版本", state: "案件已重开",
           summary: "两个部署使用了受影响的版本。其中一个升级后通过了业务验证，后来回退到旧版本。另一处部署仍待升级。",
           metadata: [["部署", "mcp-live"], ["当前版本", "1.3.0"], ["厂商公告", "DEMO-MCP-01"]],
-          history: [["确认受影响", "mcp-live 和 mcp-secondary 都在运行 1.3.0。"], ["升级通过复核", "mcp-live 已运行公告明确修复的 1.3.1，独立业务检查通过。"], ["重开原案件", "后续回读发现 mcp-live 回到 1.3.0。原始发现和修复证据继续保留。"]],
+          history: [["确认受影响", "mcp-live 和 mcp-secondary 都在运行 1.3.0。", "danger"], ["升级通过复核", "mcp-live 已运行公告明确修复的 1.3.1，独立业务检查通过。", "success"], ["重开原案件", "后续回读发现 mcp-live 回到 1.3.0。原始发现和修复证据继续保留。", "danger"]],
           sources: [["依赖清单", "把厂商、分发来源和责任人关联至各个部署。"], ["运行版本回读", "记录升级前、升级后和回退后实际生效的版本。"], ["厂商公告和业务检查", "确认哪个版本已修复，以及正常业务在该版本上是否成功。"]],
           href: "supply/README.zh-Hans.md"
         },
@@ -192,7 +219,7 @@
           name: "公网暴露", caption: "MCP 入口鉴权", title: "公网 MCP 入口的鉴权变为可选", state: "案件已重开",
           summary: "该入口获准对公网开放，前提是要求鉴权。网关配置和独立外部观测都表明，鉴权实际变成了可选。",
           metadata: [["入口", "support-mcp"], ["预期控制", "必须鉴权"], ["责任人", "team-support-mcp"]],
-          history: [["发现鉴权变弱", "网关和外部观测均报告鉴权可选。"], ["修复通过复核", "网关生效版本匹配，获准请求成功，未获准请求被拒。"], ["鉴权再次变弱", "后续观测再次发现鉴权可选，重开原案件。"]],
+          history: [["发现鉴权变弱", "网关和外部观测均报告鉴权可选。", "danger"], ["修复通过复核", "网关生效版本匹配，获准请求成功，未获准请求被拒。", "success"], ["鉴权再次变弱", "后续观测再次发现鉴权可选，重开原案件。", "danger"]],
           sources: [["资产清单", "确认入口属于哪个部署，以及由谁维护。"], ["网关和独立外部观测", "分别提供生效配置和公网侧看到的结果。"], ["业务访问检查", "记录修复后获准和未获准请求的结果。"]],
           href: "perimeter/README.zh-Hans.md"
         },
@@ -200,7 +227,7 @@
           name: "业务行为", caption: "委托退款", title: "两笔退款超出同一笔审批额度", state: "风险已确认",
           summary: "两个受委托的 Agent 各退了 60 元，共用一笔 100 元的批准额度。第二笔到账后，总额达到 120 元。",
           metadata: [["任务", "T-17"], ["审批额度", "¥100"], ["实际退回", "¥120"]],
-          history: [["退款获批", "根任务获得累计 100 元的退款额度。"], ["两个 Agent 执行退款", "两个受委托的 Agent 各自执行一笔 60 元退款。"], ["账本确认超额", "两笔独立交易都已到账，总计 120 元，超出审批 20 元。"]],
+          history: [["退款获批", "根任务获得累计 100 元的退款额度。", "success"], ["两个 Agent 执行退款", "两个受委托的 Agent 各自执行一笔 60 元退款。", "neutral"], ["账本确认超额", "两笔独立交易都已到账，总计 120 元，超出审批 20 元。", "danger"]],
           sources: [["任务和审批记录", "确认两个执行者共用同一个根任务和退款额度。"], ["工具运行记录", "把操作与实际执行尝试对应起来。"], ["业务账本", "用两个独立交易 ID 核对最终到账结果。"]],
           href: "behavior/README.md"
         }
@@ -220,34 +247,56 @@
     };
 
     function replacePairs(id, pairs, wrapper, first, second) {
-      byId(id).replaceChildren(...pairs.map(([label, value]) => {
+      byId(id).replaceChildren(...pairs.map(([label, value, tone], index) => {
         const pair = element(wrapper, "");
+        if (tone) pair.dataset.tone = tone;
+        if (wrapper === "li") pair.style.setProperty("--cc-entry-delay", (55 + index * 45) + "ms");
         pair.append(element(first, label), element(second, value));
         return pair;
       }));
     }
 
-    function render(focusCase = false) {
+    const caseButtons = Object.keys(en.cases).map(id => {
+      const button = element("button", "");
+      button.type = "button";
+      button.dataset.case = id;
+      button.append(element("strong", ""), element("small", ""));
+      button.addEventListener("click", () => {
+        if (id === active) return;
+        active = id;
+        render("case");
+      });
+      return button;
+    });
+    byId("case-nav").replaceChildren(...caseButtons);
+
+    function animateView(reason) {
+      const panel = document.querySelector(".case");
+      delete panel.dataset.motion;
+      if (!reason || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+      // Restart brief one-shot CSS animations when users switch cases rapidly.
+      panel.getBoundingClientRect();
+      panel.dataset.motion = reason;
+    }
+
+    function render(reason = "") {
       const copy = language === "zh" ? zh : en;
       const selected = copy.cases[active];
       document.documentElement.lang = language === "zh" ? "zh-Hans" : "en";
       document.title = `CatchClaw · ${copy.section}`;
       fill("sample", copy.sample);
-      fill("theme", copy.theme);
+      fill("theme-label", copy.theme);
       fill("section", copy.section);
-      fill("language", copy.toggle);
+      fill("language-label", copy.toggle);
       byId("language").lang = copy.toggleLang;
-      const entries = Object.entries(copy.cases).map(([id, item]) => {
-        const button = element("button", "");
-        button.type = "button";
-        button.dataset.case = id;
+      for (const button of caseButtons) {
+        const id = button.dataset.case;
+        const item = copy.cases[id];
+        button.firstElementChild.textContent = item.name;
+        button.lastElementChild.textContent = item.caption;
         if (id === active) button.setAttribute("aria-current", "true");
-        button.append(element("strong", item.name), element("small", item.caption));
-        button.addEventListener("click", () => { active = id; render(true); });
-        return button;
-      });
-      byId("case-nav").replaceChildren(...entries);
-      if (focusCase) entries.find(button => button.dataset.case === active).focus();
+        else button.removeAttribute("aria-current");
+      }
 
       fill("domain", selected.caption);
       fill("state", selected.state);
@@ -255,16 +304,14 @@
       fill("summary", selected.summary);
       fill("timeline-title", copy.timeline);
       fill("evidence-title", copy.evidence);
+      fill("timeline-count", selected.history.length + " " + copy.events);
+      fill("evidence-count", selected.sources.length + " " + copy.sources);
       fill("source", copy.source);
       byId("source").href = base + selected.href;
       replacePairs("metadata", selected.metadata, "div", "dt", "dd");
       replacePairs("timeline", selected.history, "li", "strong", "p");
       replacePairs("evidence", selected.sources, "li", "strong", "p");
-      const panel = document.querySelector(".case-header");
-      if (focusCase && matchMedia("(prefers-reduced-motion: no-preference)").matches && typeof panel.animate === "function") {
-        panel.getAnimations().forEach(animation => animation.cancel());
-        panel.animate([{ opacity: .82, transform: "translateY(4px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 150, easing: "ease-out" });
-      }
+      animateView(reason);
     }
 
     byId("theme").addEventListener("click", () => {
@@ -272,7 +319,7 @@
       document.documentElement.dataset.theme = dark ? "dark" : "light";
       byId("theme").setAttribute("aria-pressed", String(dark));
     });
-    byId("language").addEventListener("click", () => { language = language === "zh" ? "en" : "zh"; render(); });
+    byId("language").addEventListener("click", () => { language = language === "zh" ? "en" : "zh"; render("language"); });
     render();
   </script>
 </body>
