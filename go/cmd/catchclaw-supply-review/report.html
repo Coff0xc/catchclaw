@@ -136,12 +136,20 @@
               <br>{{.Runtime.Kind}} · {{.Runtime.Publisher}} / {{.Runtime.Product}}
               <br>Origin / 来源 {{.Runtime.Origin}}
               {{end}}
+              {{with .RuntimeConflict}}<details open><summary>Runtime-reported identity conflicts with inventory / 运行回读身份与清单冲突</summary>
+                <p>Binding / 绑定 {{.ReportedRuntime.BindingID}}<br>
+                  {{.ReportedRuntime.Kind}} · {{.ReportedRuntime.Publisher}} / {{.ReportedRuntime.Product}}<br>
+                  Origin / 来源 {{.ReportedRuntime.Origin}}<br>
+                  Reported version / 报告版本 {{if .ReportedRuntime.ResolvedVersion}}{{.ReportedRuntime.ResolvedVersion}}{{else}}Unknown / 未解析{{end}}<br>
+                  Reported revision / 报告修订 <code>{{.ReportedRuntime.EffectiveRevision}}</code></p>
+              </details>{{end}}
               {{if .FindingID}}<details><summary>Finding ID / 风险引用</summary><code>{{.FindingID}}</code></details>{{end}}
             </td>
             <td>
               {{if .Runtime}}
               <strong>{{if .Runtime.ResolvedVersion}}{{.Runtime.ResolvedVersion}}{{else}}Unknown / 未解析{{end}}</strong>
               <br>Revision / 修订 <code>{{.Runtime.EffectiveRevision}}</code>
+              {{else if .RuntimeConflict}}Unknown / 身份绑定未确认
               {{else}}Unknown / 无唯一运行回读{{end}}
               {{if .ObservedFix}}<br><span class="tag">Fixed version observed after affected / 已观察到修复版本</span>{{end}}
               {{if .Recurred}}<br><span class="status affected">Affected version recurred / 已观察到受影响版本复发</span>{{end}}
@@ -171,6 +179,12 @@
                   Observation / 观测 <code>{{.Observation}}</code><br>
                   Run / 回执 <code>{{.SourceRun}}</code></li>{{end}}</ul>
               </details>{{else}}No unique matching evidence / 无唯一对应证据{{end}}
+              {{with .RuntimeConflict}}<details open><summary>Conflicting runtime observation citation / 冲突运行观测引用</summary>
+                <ul class="proofs"><li><strong>{{.Evidence.Role}}</strong> {{stamp .Evidence.ObservedAt}}<br>
+                  Revision / 修订 <code>{{.Evidence.Revision}}</code><br>
+                  Observation / 观测 <code>{{.Evidence.Observation}}</code><br>
+                  Run / 回执 <code>{{.Evidence.SourceRun}}</code></li></ul>
+              </details>{{end}}
             </td>
           </tr>
         {{end}}</tbody>

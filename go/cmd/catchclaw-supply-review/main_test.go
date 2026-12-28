@@ -29,6 +29,9 @@ func TestSampleAndExplicitLocalFileEntry(t *testing.T) {
 	if err := json.Unmarshal(result.Bytes(), &report); err != nil || report.Schema != supply.PatchReportSchema || len(report.Checkpoints) != 6 {
 		t.Fatal("unexpected report", err)
 	}
+	if bytes.Contains(result.Bytes(), []byte(`"runtime_conflict"`)) {
+		t.Fatal("ordinary report unexpectedly contains runtime conflict evidence")
+	}
 	root := t.TempDir()
 	registration, evidence := supply.PatchReviewSample()
 	regPath, dataPath := filepath.Join(root, "registration.json"), filepath.Join(root, "evidence.json")
@@ -77,7 +80,7 @@ func TestLocalFilesReportRuntimeOnlyDependencyAsPending(t *testing.T) {
 	}
 	for _, point := range report.Checkpoints {
 		if len(point.Findings) != 1 || point.Findings[0].Decision != "needs_evidence" ||
-			point.Findings[0].Reason != "inventory_record_missing" || point.Findings[0].Runtime == nil || point.Findings[0].Recommendation != nil {
+			point.Findings[0].Reason != "inventory_record_missing" || point.Findings[0].Runtime == nil || point.Findings[0].RuntimeConflict != nil || point.Findings[0].Recommendation != nil {
 			t.Fatal("runtime-only finding not preserved", point.Findings)
 		}
 	}
@@ -93,6 +96,78 @@ func TestLocalFilesReportRuntimeOnlyDependencyAsPending(t *testing.T) {
 	}
 	if strings.Contains(page, "synthetic-patch-1-2-4") || strings.Contains(page, "Fixed version observed after affected") {
 		t.Fatal("HTML claimed a patch or fix without confirmed inventory identity")
+	}
+}
+
+func TestLocalFilesReportConflictingRuntimeAsUnboundEvidence(t *testing.T) {
+	registration, original := supply.PatchReviewSample()
+	var data map[string]any
+	if err := json.Unmarshal(original, &data); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range data["captures"].([]any) {
+		capture := raw.(map[string]any)
+		if capture["source_id"] != "authorized-runtime" {
+			continue
+		}
+		for _, value := range capture["document"].(map[string]any)["records"].([]any) {
+			row := value.(map[string]any)
+			if row["deployment_id"] == "deployment-main" {
+				row["binding_id"] = "reported-different-binding"
+				row["product_ref"] = "reported-different-product"
+			}
+		}
+	}
+	data["deployment_id"], data["dependency_id"] = "deployment-main", "primary"
+	evidence, err := json.Marshal(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	regPath, dataPath := filepath.Join(root, "registration.json"), filepath.Join(root, "evidence.json")
+	for path, body := range map[string][]byte{regPath: registration, dataPath: evidence} {
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args := []string{"--registration", regPath, "--evidence", dataPath}
+	var output bytes.Buffer
+	if err := run(args, &output, io.Discard, sampleClock); err != nil {
+		t.Fatal(err)
+	}
+	var report supply.PatchReviewReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil || len(report.Checkpoints) != 6 {
+		t.Fatal("unexpected report", err)
+	}
+	for i, point := range report.Checkpoints {
+		if len(point.Findings) != 1 {
+			t.Fatal("deployment filter changed", i)
+		}
+		f := point.Findings[0]
+		if f.Decision != "needs_evidence" || f.Reason != "deployed_identity_mismatch" || f.Runtime != nil || f.RuntimeConflict == nil ||
+			f.RuntimeConflict.ReportedRuntime.BindingID != "reported-different-binding" || f.RuntimeConflict.ReportedRuntime.Product != "reported-different-product" ||
+			f.RuntimeConflict.Evidence.Role != "runtime" || f.Recommendation != nil || f.ObservedFix || f.Recurred {
+			t.Fatal("conflicting runtime was not retained as pending evidence", i, f)
+		}
+	}
+	output.Reset()
+	if err := run(append(args, "--format", "html"), &output, io.Discard, sampleClock); err != nil {
+		t.Fatal(err)
+	}
+	page := output.String()
+	for _, value := range []string{
+		"Runtime-reported identity conflicts with inventory", "运行回读身份与清单冲突", "reported-different-binding", "reported-different-product",
+		"deployment-main-binding", "Reported version / 报告版本", "Unknown / 身份绑定未确认", "runtime-fixed", "Conflicting runtime observation citation",
+		"deployed_identity_mismatch", report.Checkpoints[0].Findings[0].RuntimeConflict.Evidence.Observation,
+	} {
+		if !strings.Contains(page, value) {
+			t.Fatal("HTML missing conflict identity, pending state or citation", value)
+		}
+	}
+	for _, unwanted := range []string{"synthetic-patch-1-2-4", "Fixed version observed after affected", "Affected version recurred"} {
+		if strings.Contains(page, unwanted) {
+			t.Fatal("HTML inferred a patch or repair from unbound runtime evidence")
+		}
 	}
 }
 
