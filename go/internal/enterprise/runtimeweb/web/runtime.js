@@ -33,6 +33,21 @@ export function amount(value, currency) {
   return "¥"+padded.slice(0,-2)+"."+padded.slice(-2)+" (CNY)";
 }
 
+// Local time is a display hint. Preserve the exact evidence string separately.
+export function localTimeFormatter(locale,timeZone) {
+  try {
+    return new Intl.DateTimeFormat(locale,{timeZone,year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:"longOffset"});
+  } catch {
+    return null;
+  }
+}
+
+export function formattedLocalTime(value,formatter) {
+  if (!formatter || !validDate(value)) return null;
+  return formatter.format(new Date(value))+" · "+formatter.resolvedOptions().timeZone;
+}
+
 export function proposal(base, fields) {
   const {amount_minor:minor, ...rest}=fields;
   if (!scoped(base.scope) || !reference.test(base.tenant_id) || !reference.test(base.region)) invalid("invalid_proposal");
@@ -328,6 +343,7 @@ const $ = id => document.getElementById(id);
 const zh = () => document.documentElement.lang==="zh-Hans";
 const tr = (en,cn) => zh()?cn:en;
 const explain = code => tr(...(Object.hasOwn(messages,code)?messages[code]:messages.unavailable));
+const timeFormatters = new Map();
 
 function element(tag, text, className) {
   const e=document.createElement(tag);
@@ -336,9 +352,32 @@ function element(tag, text, className) {
   return e;
 }
 
+function evidenceTime(value) {
+  if (!validDate(value)) return element("span",value||"—");
+  const wrapper=element("span"), original=element("time",value);
+  original.dateTime=value;
+  wrapper.append(original);
+  const locale=tr("en","zh-Hans");
+  if (!timeFormatters.has(locale)) timeFormatters.set(locale,localTimeFormatter(locale));
+  const local=formattedLocalTime(value,timeFormatters.get(locale));
+  if (local) wrapper.append(element("span"," ("+tr("Local time ","本地时间 ")+local+")","local-time"));
+  return wrapper;
+}
+
+function timeLine(label,value) {
+  const line=element("p",label);
+  line.append(evidenceTime(value));
+  return line;
+}
+
 function list(rows) {
   const dl=element("dl");
-  for (const [label,value] of rows) dl.append(element("dt",label),element("dd",value??"—"));
+  for (const [label,value] of rows) {
+    const detail=element("dd");
+    if (value instanceof Node) detail.append(value);
+    else detail.textContent=String(value??"—");
+    dl.append(element("dt",label),detail);
+  }
   return dl;
 }
 
@@ -361,7 +400,7 @@ function receipt(entry) {
     [tr("Result","结果引用"),entry.result_ref],
     [tr("Snapshot","快照代次"),entry.snapshot_generation],
     [tr("Configuration","配置修订"),entry.config_revision],
-    [tr("Reviewed","签发时间"),entry.at],
+    [tr("Reviewed","签发时间"),evidenceTime(entry.at)],
     [tr("Scopes","适用范围"),entry.scopes.map(scopeName).join(" · ")]
   ]));
   return box;
@@ -401,7 +440,7 @@ function renderAuthorization(parent, r, request) {
   const rows=[
     [tr("Request","请求"),r.request_id],
     [tr("Scope","范围"),scopeName(request.scope)],
-    [tr("Review time","核对时间"),r.evaluated_at],
+    [tr("Review time","核对时间"),evidenceTime(r.evaluated_at)],
     [tr("Prior transactions","已发生交易数"),r.usage_known?r.transactions:unknown]
   ];
   if (request.amount_minor!=null) {
@@ -409,7 +448,7 @@ function renderAuthorization(parent, r, request) {
     rows.push([tr("Proposed","提议金额")+unit,amount(request.amount_minor,request.currency)],
       [tr("Prior spend","既有金额")+unit,r.usage_known?amount(r.used_minor,request.currency)??unknown:unknown]);
   }
-  if (r.valid_until) rows.push([tr("Valid before","有效至（不含）"),r.valid_until]);
+  if (r.valid_until) rows.push([tr("Valid before","有效至（不含）"),evidenceTime(r.valid_until)]);
   parent.append(list(rows),element("p",r.decision==="allow" ?
     tr("Only this proposal was checked. Nothing was executed or reserved. Check again if evidence changes.","仅核对本提议。未执行操作或预留资金，证据变化后请重新核对。") :
     tr("Stop here. Resolve the decision before proceeding.","停止操作，先处理核对结果。"),r.decision==="allow"?"info":"warning"));
@@ -419,7 +458,7 @@ function renderAuthorization(parent, r, request) {
       [tr("Source","来源"),c.source_id],
       [tr("Receipts through","收据覆盖至序号"),c.through_sequence],
       [tr("Selected sequence","业务窗口所选序号"),c.current_sequence],
-      [tr("Last receipt","最近接收"),c.last_received_at],
+      [tr("Last receipt","最近接收"),evidenceTime(c.last_received_at)],
       [tr("Receipt prefix digest","连续收据摘要"),c.prefix_digest]
     ]));
   }
@@ -428,7 +467,7 @@ function renderAuthorization(parent, r, request) {
   parent.append(proof);
   records(parent,tr("Receiver evidence","接收证据"),r.evidence,e=>list([
     [tr("Source","来源"),e.source_id+" · #"+e.sequence],[tr("Run","来源批次"),e.source_run_id],
-    [tr("Collection cutoff","来源截止"),e.ended_at],[tr("Received","接收时间"),e.received_at],
+    [tr("Collection cutoff","来源截止"),evidenceTime(e.ended_at)],[tr("Received","接收时间"),evidenceTime(e.received_at)],
     [tr("Input digest","输入摘要"),e.input_digest]
   ]));
 }
@@ -437,7 +476,7 @@ function renderCorrelation(parent,r) {
   const c=r.counts;
   parent.append(list([
     [tr("Root task","根任务"),r.root_task_id],
-    [tr("Effective cutoff","业务截止"),r.at],[tr("Knowledge cutoff","获知截止"),r.known_at],
+    [tr("Effective cutoff","业务截止"),evidenceTime(r.at)],[tr("Knowledge cutoff","获知截止"),evidenceTime(r.known_at)],
     [tr("Linked platforms / required","关联平台 / 应核平台"),c.platforms+" / "+r.mappings.length],
     [tr("Tasks / delegations","任务 / 委托"),c.tasks+" / "+c.delegations],
     [tr("Successful calls / calls","成功调用 / 总调用"),c.successful_calls+" / "+c.calls],
@@ -458,7 +497,7 @@ function renderCorrelation(parent,r) {
     if (index.query_budget_exceeded) parent.append(element("p",tr("The review reached its bounded history budget. Narrow the time window to inspect evidence.","核对已达到有界历史预算。缩短时间窗口以查看证据。"),"warning"));
   }
   const scope=row=>[tr("Scope","范围"),scopeName(row.scope)];
-  const times=row=>[[tr("Effective","发生时间"),row.at],[tr("Known","获知时间"),row.known_at]];
+  const times=row=>[[tr("Effective","发生时间"),evidenceTime(row.at)],[tr("Known","获知时间"),evidenceTime(row.known_at)]];
   const task=row=>[tr("Task","任务"),row.task_id];
   const actor=row=>[[tr("Actor","执行主体"),row.actor_ref],[tr("Deployment","部署"),row.deployment_id]];
   const attempt=row=>[tr("Attempt","调用尝试"),row.attempt_id];
@@ -489,7 +528,7 @@ function renderCorrelation(parent,r) {
     scope(row),[tr("Source","来源"),row.source_id+" · "+row.role],
     [tr("Visible batches","可见批次"),row.visible_batches],
     [tr("Coverage","覆盖情况"),row.complete?tr("Complete prefix","前缀完整"):tr("Incomplete","不完整")],
-    [tr("Last receipt","最近接收"),row.last_received_at],[tr("Reasons","原因"),explanation(row.reasons)||"—"]
+    [tr("Last receipt","最近接收"),evidenceTime(row.last_received_at)],[tr("Reasons","原因"),explanation(row.reasons)||"—"]
   ]),!r.complete);
   records(parent,tr("Citations","证据引用"),r.citations,row=>list([
     scope(row),[tr("Source","来源"),row.source_id+" · #"+row.sequence],
@@ -536,7 +575,9 @@ function renderAudit(page, error) {
     const meta=receipt(a);
     meta.dataset.id=a.receipt_id;
     meta.open=open.has(a.receipt_id);
-    boxRow.append(header,element("p",a.at+" · "+a.scopes.map(scopeName).join(" · "),"muted"),meta);
+    const summary=element("p",null,"muted");
+    summary.append(evidenceTime(a.at)," · "+a.scopes.map(scopeName).join(" · "));
+    boxRow.append(header,summary,meta);
     box.append(boxRow);
     if (focused===a.receipt_id) meta.querySelector("summary").focus({preventScroll:true});
   }
@@ -588,7 +629,7 @@ function renderSources(report) {
     const name=element("span",s.source_id);
     name.append(element("small",s.format));
     [name,element("span",scopeName(s.scope)),badge(sourceState(s)),element("span",s.last_sequence),
-      element("span",s.last_received_at||"—")].forEach((value,i)=>evidenceCell(row,labels[i],value));
+      evidenceTime(s.last_received_at)].forEach((value,i)=>evidenceCell(row,labels[i],value));
   }
   $("source-list").replaceChildren(visible.length?table:element("p",sources.length?tr("All visible sources have recent receipts.","可见来源均有近期接收记录。"):tr("No visible sources.","当前没有可见来源。"),"muted"));
 }
@@ -626,11 +667,15 @@ function renderAssets(page,error,historyLength) {
   notice.textContent=messages.join(" ");
   notice.className=page.coverage_fresh?"info":"warning";
   const sources=element("details"), header=element("summary",tr("Source coverage and retrieval clocks","来源覆盖与查询时钟"));
-  sources.append(header,element("p",tr("Effective ","业务截止 ")+page.at+" · "+tr("Known ","获知截止 ")+page.known_at+" · "+tr("Captured ","采集 ")+page.captured_at,"muted"));
+  sources.append(header,timeLine(tr("Effective ","业务截止 "),page.at),timeLine(tr("Known ","获知截止 "),page.known_at),timeLine(tr("Captured ","采集 "),page.captured_at));
   for (const source of page.sources) {
     const label=source.gap?tr("Gap","断流"):!source.active?tr("Inactive","失效"):String(source.last_sequence)==="0"?tr("Waiting","等待首批"):!source.known_coverage?tr("Coverage unknown","覆盖未知"):tr("Registered receipt","登记回执");
     const p=element("p",source.source_id+" · "+label+" · "+tr("Indexed ","已索引 ")+source.indexed_through+" / "+source.last_sequence);
-    if (String(source.last_sequence)!=="0") p.append(element("small"," · "+source.last_received_at));
+    if (String(source.last_sequence)!=="0") {
+      const received=element("small"," · ");
+      received.append(evidenceTime(source.last_received_at));
+      p.append(received);
+    }
     sources.append(p);
   }
   if (!page.sources.length) sources.append(element("p",tr("No compatible registered asset source in this scope.","此范围内尚无兼容的登记资产来源。")));
@@ -650,8 +695,9 @@ function renderAssets(page,error,historyLength) {
       disclosure.setAttribute("aria-label",disclosure.textContent+" · "+asset.native_id+" · "+asset.source_id);
       detail.append(disclosure);
       for (const [label,value] of [[tr("Asset ID","资产 ID"),asset.asset_id],[tr("Observation","观测"),asset.observation_id],
-        [tr("Source run","来源批次"),asset.source_run_id],[tr("Observed","观测时间"),asset.observed_at],[tr("Received","接收时间"),asset.received_at],
-        [tr("Source revision","来源版本"),asset.revision],[tr("Classification reason","分类依据"),asset.reason]]) detail.append(element("p",label+" · "+value));
+        [tr("Source run","来源批次"),asset.source_run_id]]) detail.append(element("p",label+" · "+value));
+      detail.append(timeLine(tr("Observed · ","观测时间 · "),asset.observed_at),timeLine(tr("Received · ","接收时间 · "),asset.received_at));
+      for (const [label,value] of [[tr("Source revision","来源版本"),asset.revision],[tr("Classification reason","分类依据"),asset.reason]]) detail.append(element("p",label+" · "+value));
       identity.append(detail);
       const type=element("div");
       type.append(element("span",tr(...assetClassLabels[asset.classification]),"pill "+(["unknown","conflicting"].includes(asset.classification)?"warn":"")),element("p",asset.kind,"muted"));
@@ -701,7 +747,7 @@ function renderAssetRelations(page,error) {
     const disclosure=element("summary",tr("Asset evidence","资产证据"));
     disclosure.setAttribute("aria-label",disclosure.textContent+" · "+relation.relation_id+" · "+direction+" · "+asset.native_id+" · "+asset.source_id);
     detail.append(disclosure,element("p",asset.asset_id),element("p",asset.observation_id),
-      element("p",tr("Observed ","观测 ")+asset.observed_at),element("p",tr("Received ","接收 ")+asset.received_at));
+      timeLine(tr("Observed ","观测 "),asset.observed_at),timeLine(tr("Received ","接收 "),asset.received_at));
     item.append(detail);
     return item;
   };
@@ -886,6 +932,8 @@ function bindReviews() {
     $("query").reset();
     $("asset-form").reset();
     $("attention").checked=false;
+    $("local-time").checked=false;
+    $("desk").classList.remove("show-local-time");
     for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","asset-scope","authorize-result","correlate-result","receipts"]) {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
@@ -913,7 +961,7 @@ function bindReviews() {
       $("workspace-mode").textContent=report.data_class==="field"?tr("Field · operator-registered evidence","现场 · 运营方登记的证据"):
         report.data_class==="synthetic"?tr("Local synthetic exercise","本机合成演练"):tr("Data class unspecified","数据类别未提供");
       $("context").textContent=report.tenant_id+" · "+report.region+" · "+tr("Snapshot ","快照 ")+report.generation+" · "+raw+" · "+mode;
-      $("as-of").textContent=tr("Captured ","采集于 ")+report.captured_at;
+      $("as-of").replaceChildren(tr("Captured ","采集于 "),evidenceTime(report.captured_at));
       const example=canUseDemoExamples(report);
       $("refund-examples").hidden=!example || !scopeList(report).has(key(demoScope));
       $("sample-query").hidden=!example;
@@ -1255,6 +1303,7 @@ function bindReviews() {
   });
   $("refresh").addEventListener("click",()=>void refresh(session));
   $("attention").addEventListener("change",()=>{if (session?.report) renderSources(session.report);});
+  $("local-time").addEventListener("change",()=>$("desk").classList.toggle("show-local-time",$("local-time").checked));
   $("asset-form").addEventListener("submit",event=>{event.preventDefault(); void navigateAssetPage("first");});
   $("asset-form").addEventListener("input",()=>{
     if (!session) return;

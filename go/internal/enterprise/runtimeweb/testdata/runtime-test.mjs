@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,formattedLocalTime,localTimeFormatter,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -14,6 +14,23 @@ const decision={schema:"catchclaw.preflight-decision/v1",request_id:"a1",request
   decision_id:hash,decision:"allow",reasons:["authorization_verified"],usage_known:true,used_minor:4000,transactions:1,
   valid_until:"2026-12-20T10:05:00Z",evidence:[]};
 const proposalFields={operation:"refund",recipient_ref:"r1",amount_minor:"6000",currency:"CNY",fields:"amount, reason"};
+
+test("Local evidence time includes the offset at the historical instant and falls back safely",()=>{
+  const original="2026-01-01T02:03:04.123456789Z";
+  const english=localTimeFormatter("en","America/New_York");
+  const chinese=localTimeFormatter("zh-Hans","America/New_York");
+  for (const formatter of [english,chinese]) {
+    const winter=formattedLocalTime(original,formatter);
+    assert.match(winter,/2025/);
+    assert.match(winter,/21:03:04/);
+    assert.match(winter,/-05:00/);
+    assert.match(winter,/America\/New_York$/);
+    assert.match(formattedLocalTime("2026-07-01T02:03:04Z",formatter),/-04:00/);
+    assert.equal(formattedLocalTime("unknown",formatter),null);
+  }
+  assert.equal(localTimeFormatter("en","Unavailable/Zone"),null);
+  assert.equal(formattedLocalTime(original,null),null);
+});
 
 test("Only six fixed API paths, no executable strings or saved identity",async ()=>{
   const asset=name=>readFile(new URL("../web/"+name,import.meta.url),"utf8");
