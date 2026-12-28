@@ -157,6 +157,9 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	if _, err := invoke("--build-task-index"); err == nil {
 		t.Fatal("build created a missing database")
 	}
+	if _, err := invoke("--repack-task-directory"); err == nil {
+		t.Fatal("directory maintenance created a missing database")
+	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("build left a missing database initialized")
 	}
@@ -165,6 +168,9 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	}
 	if _, err := invoke("--build-task-index", "--input", "-"); err == nil {
 		t.Fatal("combined build and ingestion")
+	}
+	if _, err := invoke("--repack-task-directory"); err == nil {
+		t.Fatal("directory maintenance accepted a missing index")
 	}
 	query := func(flags ...string) []byte {
 		t.Helper()
@@ -188,8 +194,36 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	}
 	data, err := invoke("--build-task-index")
 	var report stream.TaskIndexReport
-	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 {
+	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 || report.CompactTasks != report.Tasks || report.CompactBytes == 0 {
 		t.Fatalf("failed build: %s %v", data, err)
+	}
+	for _, flags := range [][]string{{"--build-task-index"}, {"--input", "-"}, {"--task", "T-17"}, {"--workers", "1"}, {"--checked-digest"}} {
+		if raw, err := invoke(append([]string{"--repack-task-directory"}, flags...)...); err == nil || len(raw) != 0 {
+			t.Fatal("directory maintenance accepted another action", flags)
+		}
+	}
+	// Simulate a v1-only index on an authorized, disposable database.
+	legacy, err := bolt.Open(path, 0o600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Update(func(tx *bolt.Tx) error { return tx.DeleteBucket([]byte("refund-task-compact/v1")) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(query(), reference) {
+		t.Fatal("legacy task index changed the output")
+	}
+	var packed struct {
+		Schema     string `json:"schema"`
+		Generation uint64 `json:"generation"`
+		Tasks      int    `json:"tasks"`
+		Bytes      int    `json:"reference_bytes"`
+	}
+	if raw, err := invoke("--repack-task-directory"); err != nil || json.Unmarshal(raw, &packed) != nil || packed.Schema != "catchclaw.refund-task-compact/v1" || packed.Generation != 7 || packed.Tasks != report.Tasks || packed.Bytes != report.CompactBytes {
+		t.Fatal("failed to migrate old directory", string(raw), err)
 	}
 	for _, flags := range [][]string{nil, {"--event-index"}, {"--read-segments"}, {"--preload-task-index-mib", "1"},
 		{"--checked-digest"}, {"--checked-digest", "--event-index"}, {"--checked-digest", "--read-segments"},

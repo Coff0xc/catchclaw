@@ -5,6 +5,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -29,6 +30,8 @@ type TaskIndexReport struct {
 	Observations    int    `json:"observations"`
 	SkippedTasks    int    `json:"skipped_tasks"`
 	CompressedBytes int64  `json:"compressed_bytes"`
+	CompactTasks    int    `json:"compact_tasks,omitempty"`
+	CompactBytes    int    `json:"compact_reference_bytes,omitempty"`
 }
 
 type taskGroup struct {
@@ -68,7 +71,16 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 				return err
 			}
 		}
-		return writeGroups(ctx, tx.Bucket(taskDirectory), tx.Bucket(taskBlocks), groups, &report)
+		directory := tx.Bucket(taskDirectory)
+		if err := writeGroups(ctx, directory, tx.Bucket(taskBlocks), groups, &report); err != nil {
+			return err
+		}
+		raw, count, err := encodeCompactReferences(ctx, directory)
+		if err != nil && !errors.Is(err, errCompactLimit) {
+			return err
+		}
+		report.CompactTasks, report.CompactBytes = count, len(raw)
+		return writeCompactReferences(ctx, tx, report.Generation, report.Generation, raw)
 	})
 	if err != nil {
 		return TaskIndexReport{}, err
