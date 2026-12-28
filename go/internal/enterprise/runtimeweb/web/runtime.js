@@ -229,6 +229,10 @@ export function reviewValid(kind,data,consumer,request) {
       r.index_progress.index_ready===(BigInt(r.index_progress.pending_batches)===0n) &&
       (!r.complete || (r.index_progress.index_ready && !r.index_progress.query_budget_exceeded)))) &&
     ["platforms","tasks","delegations","calls","successful_calls","outcomes","business_effects","unresolved"].every(k=>digits.test(r.counts[k])) &&
+    (!Object.hasOwn(r,"pending_outcomes") || (Array.isArray(r.pending_outcomes) && (!r.complete || !r.pending_outcomes.length) &&
+      r.pending_outcomes.every(row=>row?.status==="pending" && scoped(row.scope) && a.scopes.some(s=>key(s)===key(row.scope)) &&
+        validDate(row.at) && validDate(row.known_at) && [row.task_id,row.attempt_id,row.transaction_id].every(assetText) &&
+        Array.isArray(row.evidence_refs) && row.evidence_refs.length>0 && row.evidence_refs.every(ref=>digest.test(ref))))) &&
     ["tasks","attempts","delegations","outcomes","coverage","citations","mappings","missing"].every(k=>Array.isArray(r[k]) &&
       r[k].every(row=>a.scopes.some(s=>key(s)===key(k==="mappings" ? row.endpoint.scope : row.scope))));
 }
@@ -462,6 +466,10 @@ function renderCorrelation(parent,r) {
   records(parent,tr("Business outcomes","业务结果"),r.outcomes,row=>list([
     scope(row),task(row),attempt(row),[tr("Transaction","交易"),row.transaction_id],
     [tr("Outcome","结果"),row.status],[tr("Reversal of","冲正原交易"),row.reversal_of],...times(row),refs(row)
+  ]),true);
+  records(parent,tr("Pending business receipts","待定业务回执"),r.pending_outcomes||[],row=>list([
+    scope(row),task(row),attempt(row),[tr("Transaction","交易"),row.transaction_id],
+    [tr("Receipt status","回执状态"),tr("Pending","待定")],...times(row),refs(row)
   ]),true);
   records(parent,tr("Tool calls","工具调用"),r.attempts,row=>list([
     scope(row),task(row),attempt(row),...actor(row),[tr("Operation","操作"),row.operation],

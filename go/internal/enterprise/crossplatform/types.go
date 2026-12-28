@@ -156,6 +156,9 @@ type Report struct {
 	Delegations []Delegation   `json:"delegations"`
 	Attempts    []Attempt      `json:"attempts"`
 	Outcomes    []Outcome      `json:"outcomes"`
-	Counts      Counts         `json:"counts"`
-	Citations   []Citation     `json:"citations"`
+	// PendingOutcomes preserves reported evidence with no attributable terminal
+	// receipt. It does not contribute to terminal outcome or effect counts.
+	PendingOutcomes []Outcome  `json:"pending_outcomes,omitempty"`
+	Counts          Counts     `json:"counts"`
+	Citations       []Citation `json:"citations"`
 }

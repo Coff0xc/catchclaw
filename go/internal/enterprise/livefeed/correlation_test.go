@@ -228,6 +228,49 @@ func TestDurableCorrelationBeyondSnapshotAndLateConflict(t *testing.T) {
 	}
 }
 
+func TestDurablePendingOutcomeEvidenceMatchesRawReplay(t *testing.T) {
+	f, set, q := correlationFixture(t)
+	ledger := f.feeds["ledger-b"]
+	row := maps.Clone(ledger["records"].([]item)[0])
+	row["event_id"], row["transaction_id"], row["status"] = "pending-receipt", "pending-transfer", "pending"
+	ledger["records"], ledger["source_revision"] = []item{row}, "pending-v2"
+	f.now = f.now.Add(time.Second)
+	f.send(t, "ledger-b", 2, 201, "accepted")
+	q.KnownAt = f.now
+	check := func() crossplatform.Report {
+		t.Helper()
+		got, _, _, err := f.s.EvaluateCorrelation(t.Context(), set, q, f.consumer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := crossplatform.Evaluate(view(t, f.s, 0), f.cfg.Policy, set, q)
+		if err != nil || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(got, fullCorrelationReplay(t, f, set, q)) {
+			t.Fatal("durable pending evidence differs from independent replay", err)
+		}
+		return got
+	}
+	first := check()
+	if first.Decision != "pending" || len(first.PendingOutcomes) != 1 || first.PendingOutcomes[0].TransactionID != "pending-transfer" ||
+		first.PendingOutcomes[0].Scope.Connector != "other" || first.Counts.Outcomes != 2 || first.Counts.BusinessEffects != 2 {
+		t.Fatal("new pending receipt was lost or treated as a terminal effect")
+	}
+	f.restart(t)
+	if got := check(); !reflect.DeepEqual(got, first) {
+		t.Fatal("pending evidence changed on restart")
+	}
+	row["event_id"], row["status"] = "terminal-receipt", "settled"
+	ledger["source_revision"] = "terminal-v3"
+	f.now = f.now.Add(time.Second)
+	f.send(t, "ledger-b", 3, 201, "accepted")
+	if got := check(); !reflect.DeepEqual(got.PendingOutcomes, first.PendingOutcomes) || got.Counts != first.Counts || got.Decision != first.Decision {
+		t.Fatal("later terminal receipt changed historical pending evidence")
+	}
+	q.KnownAt = f.now
+	if got := check(); len(got.PendingOutcomes) != 0 || got.Counts.Outcomes != 3 || got.Counts.BusinessEffects != 3 {
+		t.Fatal("pending evidence did not yield to terminal receipt")
+	}
+}
+
 func TestCorrelationQueryBudgetCannotClaimLink(t *testing.T) {
 	f, set, q := correlationFixture(t)
 	_, heads, _, err := f.s.EvaluateCorrelation(t.Context(), set, q, f.consumer)

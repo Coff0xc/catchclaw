@@ -171,6 +171,47 @@ func TestRuntimeConsumerScopesAndAuditIdentity(t *testing.T) {
 	}
 }
 
+func TestRuntimeCorrelationReturnsScopedPendingReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		limit int
+	}{{"indexed", 0}, {"bounded", 256}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, func(c *Config) { c.SnapshotLimit = tc.limit })
+			index := slices.IndexFunc(f.Exports, func(batch DemoExport) bool { return batch.SourceID == "b-ledger" })
+			if index < 0 {
+				t.Fatal("missing synthetic ledger")
+			}
+			var document map[string]any
+			if err := json.Unmarshal(f.Exports[index].Data, &document); err != nil {
+				t.Fatal(err)
+			}
+			document["records"].([]any)[0].(map[string]any)["status"] = "pending"
+			var err error
+			f.Exports[index].Data, err = json.Marshal(document)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.pushAll(t)
+			var review reviewResult[crossplatform.Report]
+			f.send(t, http.MethodPost, CorrelationPath, demoConsumerHeaders(f.Demo, "reviewer-demo"), f.Query, http.StatusOK, &review)
+			result := review.Result
+			if result.Decision != "pending" || result.Complete || result.Counts.Outcomes != 1 || result.Counts.BusinessEffects != 1 ||
+				result.Counts.Unresolved != 1 || len(result.PendingOutcomes) != 1 {
+				t.Fatal("pending evidence was omitted or counted as an effect", result)
+			}
+			p := result.PendingOutcomes[0]
+			if p.Scope.Connector != "billing-b" || p.TaskID != "worker-same" || p.TransactionID != "tx-1" || len(p.EvidenceRefs) != 1 ||
+				!slices.ContainsFunc(result.Citations, func(c crossplatform.Citation) bool {
+					return c.SourceID == "b-ledger" && c.Scope == p.Scope && c.ObservationRef == p.EvidenceRefs[0] && c.KnownAt.Equal(p.KnownAt)
+				}) {
+				t.Fatal("pending receipt did not preserve its authorized scope and citation", p)
+			}
+			f.send(t, http.MethodPost, CorrelationPath, demoConsumerHeaders(f.Demo, "crm-reader"), f.Query, http.StatusForbidden, nil)
+		})
+	}
+}
+
 func TestRuntimeReloadRevocationRollbackAndRestart(t *testing.T) {
 	f := newFixture(t, nil)
 	initial := cloneConfig(t, f.Config)

@@ -172,5 +172,15 @@ test("A correlation cannot disclose outcomes outside the reviewed scopes",()=>{
   assert.equal(valid({index_progress:{...index_progress,query_budget_exceeded:true}}),false);
   assert.equal(valid({complete:false}),false);
   assert.equal(valid({outcomes:[{scope:otherScope}]}),false);
+  const pending={scope,task_id:"task-a",attempt_id:"call-a",transaction_id:"transaction-a",status:"pending",
+    at,known_at:at,evidence_refs:[receipt.receipt_id]};
+  const pendingValid=patch=>reviewValid("correlate",{result:{...result,decision:"pending",complete:false,...patch},
+    review_receipt:{...review_receipt,decision:"pending"}},actor,{...base,root_task_id:"a1"});
+  assert.ok(pendingValid({pending_outcomes:[pending]}));
+  assert.equal(pendingValid({pending_outcomes:[{...pending,scope:otherScope}]}),false);
+  assert.equal(pendingValid({pending_outcomes:[{...pending,status:"settled"}]}),false);
+  assert.equal(pendingValid({pending_outcomes:[{...pending,evidence_refs:[]}]}),false);
+  assert.equal(valid({pending_outcomes:[pending]}),false);
+  assert.ok(valid({pending_outcomes:[]}));
   assert.equal(valid({root_task_id:"wrong"}),false);
 });
