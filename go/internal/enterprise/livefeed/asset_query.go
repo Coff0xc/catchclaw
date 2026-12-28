@@ -33,15 +33,15 @@ func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, po
 			return assetgraph.Asset{}, 0, false, nil
 		}
 		*budget--
-		const digestLen = len(evidence.HashPrefix) + 64
 		const prefixLen = 24 + 8
-		if len(k) != prefixLen+digestLen || len(v) <= digestLen || len(v) > digestLen+assetRowLimit ||
-			evidence.HashBytes(append(bytes.Clone(k), v[digestLen:]...)) != string(v[:digestLen]) {
+		const valuePrefixLen = assetRowDigestLen + assetRowSequenceLen
+		if len(k) != prefixLen+assetRowDigestLen || len(v) <= valuePrefixLen || len(v) > valuePrefixLen+assetRowLimit ||
+			evidence.HashBytes(append(bytes.Clone(k), v[assetRowDigestLen:]...)) != string(v[:assetRowDigestLen]) {
 			return assetgraph.Asset{}, 0, true, errCorrupt
 		}
 		var a assetgraph.Asset
 		generation := binary.BigEndian.Uint64(k[24:32])
-		if json.Unmarshal(v[digestLen:], &a) != nil || a.AssetID != id || a.SourceID != source ||
+		if json.Unmarshal(v[valuePrefixLen:], &a) != nil || a.AssetID != id || a.SourceID != source ||
 			a.TenantID != policy.TenantID || a.Region != policy.Region || a.Scope != page.Scope || a.NativeID == "" ||
 			a.Trust != "reported" || !evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
 			generation == 0 || generation > page.Generation || !bytes.Equal(assetVersionKey(a, generation), k) ||
@@ -53,8 +53,17 @@ func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, po
 		if err != nil || boundID != id {
 			return assetgraph.Asset{}, 0, true, errCorrupt
 		}
+		// A checksum-valid derived version must still point to the actual original
+		// source receipt. The receipt is independently bound to its run digest.
+		// This lookup leaves original batch bytes untouched during historical reads.
+		sequence := binary.BigEndian.Uint64(v[assetRowDigestLen:valuePrefixLen])
+		receipt, err := readRecord(versions.Tx(), source, sequence)
+		if err != nil || receipt.Generation != generation || receipt.RunID != a.SourceRunID || !receipt.ReceivedAt.Equal(a.ReceivedAt) {
+			return assetgraph.Asset{}, 0, true, errCorrupt
+		}
 		if !a.ReceivedAt.After(page.KnownAt) {
-			return a, len(v), true, nil
+			// The private sequence does not change the existing page payload budget.
+			return a, len(v) - assetRowSequenceLen, true, nil
 		}
 		// Skip all later-known observations with this exact effective time.
 		bound := append(bytes.Clone(k[:12]), timeKey(page.KnownAt)...)

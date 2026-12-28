@@ -45,10 +45,24 @@ classification rule digest is included in the namespace and response.
 Changing the projection rules rebuilds the index under their new digest.
 Both ordered pages and exact asset lookups also validate the selected derived
 row's checksum, current tenant, region, scope, registered source, source-local
-asset identity, and reported observation references before publication. An
-inconsistent derived row makes the page unavailable. Rebuilding in a fresh
-index namespace uses the original receipts and preserves the existing asset
-identity and observation times.
+asset identity, and reported observation references before publication. The
+v2 derived layout (`livefeed/assets/v2`) additionally stores the original
+source receipt sequence in each checksummed version. The historical reader
+resolves the source and sequence to the durable receipt, checks its recorded
+run digest, and verifies that the source run, receipt generation and received
+time agree with the selected asset version. It reads receipt metadata directly
+from the current read transaction. The original batch bytes are validated at
+index advancement. An inconsistent derived row makes the page unavailable.
+
+On an existing v1 store, the first v2 query advances a separate index from the
+preserved source receipts, using the same bounded catch-up and incomplete
+result behavior. The v1 derived namespace and underlying receipts stay in
+place. Returning to the previous reader or writing with an older index writer
+invalidates the other layout's transaction marker and causes a fresh rebuild
+on the next read. Asset IDs, generation values, effective/known cutoffs,
+observation times, payload budgets and the public JSON shape are preserved.
+At the runtime HTTP boundary an unavailable derived page returns the existing
+`asset_inventory_unavailable` error.
 
 The default page size is 50, with an upper limit of 200 assets and a 2 MiB
 asset payload budget per page. Results are ordered by source-local asset ID.
@@ -92,11 +106,19 @@ fixed-generation pagination, source-local identity, isolated scope access,
 interrupted sequences, source grant revocation and expiry, and rebuilding
 after an unaware writer. `TestAssetAndPreflightIndexesPreserveEachOther`
 verifies that both indexes retain their durable progress across each other's
-transactions. `TestAssetPagesRejectInconsistentDerivedIdentity` checks five
-checksum-valid but semantically inconsistent derived rows. Both query paths
-reject each invalid row. Fresh index replay restores the original typed and
-legacy directory assets after each tested transaction-marker invalidation.
-The regressions use locally synthesized, registered evidence.
+transactions. `TestAssetPagesRejectInconsistentDerivedIdentity` checks ten
+checksum-valid but semantically inconsistent derived rows, including a valid
+run hash from an older receipt, two incorrect receipt sequences, a mismatched
+receipt generation and a mismatched receipt timestamp. Both query paths reject
+each invalid row. Fresh index replay restores the original typed and legacy
+directory assets after each tested transaction-marker invalidation.
+`TestAssetReceiptLineageLayoutMigration` uses typed and legacy source receipts
+with a late correction to reconstruct the preceding v1 on-disk layout,
+reopens the database, and compares both query paths at both known-time cutoffs
+with an independent original replay. The test repeats after another restart
+and an older-writer transaction, checking exact original receipt, run, event,
+batch and v1 namespace byte digests. The regressions use locally synthesized,
+registered evidence.
 ## Same-store query measurement
 
 `TestAssetIndexQueryMeasurement` uses 1,000 separately accepted single-record
