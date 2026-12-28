@@ -5,6 +5,8 @@ import (
 	"embed"
 	"encoding/json"
 	"net/http"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/deskui"
 )
 
 //go:embed web/index.html web/*.js web/style.css web/home.css
@@ -59,6 +61,11 @@ func (s *session) handler(host string) http.Handler {
 	serveAsset("/assets/home.js", "home.js", "text/javascript; charset=utf-8")
 	serveAsset("/assets/home.css", "home.css", "text/css; charset=utf-8")
 	serveAsset("/assets/style.css", "style.css", "text/css; charset=utf-8")
+	serve("/assets/design.css", "text/css; charset=utf-8", deskui.Theme)
+	serve("/assets/inter.woff2", "font/woff2", deskui.Inter)
+	serve("/assets/mono.woff2", "font/woff2", deskui.Mono)
+	serve("/assets/inter-license.txt", "text/plain; charset=utf-8", deskui.InterLicense)
+	serve("/assets/mono-license.txt", "text/plain; charset=utf-8", deskui.MonoLicense)
 
 	api := func(pattern, permission string, fn http.HandlerFunc) {
 		mux.HandleFunc(pattern, s.guard(permission, fn))
@@ -134,7 +141,7 @@ func (s *session) handler(host string) http.Handler {
 		res.Header().Set("Cache-Control", "no-store")
 		res.Header().Set("X-Content-Type-Options", "nosniff")
 		res.Header().Set("Referrer-Policy", "no-referrer")
-		res.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		res.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 		if req.Host != host {
 			http.Error(res, "unexpected workbench host", http.StatusBadRequest)
 			return

@@ -34,6 +34,9 @@ const navPaths = {
   impact:"M5 20V10m7 10V4m7 16v-6M3 20h18",
   audit:"M4 11a8 8 0 1 1 2 7M4 5v6h5M12 7v5l3 2",
   reload:"M4 11a8 8 0 1 1 2 7M4 5v6h5",
+  search:"M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5",
+  moon:"M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z",
+  close:"M6 6l12 12M18 6 6 18",
   menu:"M4 6h16M4 12h16M4 18h16",
   arrow:"M4 12h15m-6-6 6 6-6 6",
   seen:"M5 12l5 5 9-10"
@@ -115,6 +118,7 @@ function navGroups() {
 }
 
 function navigation(route) {
+  closePageSearch(false);
   const live=workspace.interactive;
   const selected=({case:"cases",review:"reviews",asset:"assets",exception:"exceptions"})[route] || route || (live ? "home" : "cases");
   const nav=byId("nav");
@@ -158,10 +162,89 @@ function navigation(route) {
   links.append(...groups.map(v=>v.group));
   if (workspace.scope) links.append(make("small",[workspace.scope.tenant_id,workspace.scope.region,workspace.scope.environment].join(" / "),"scope-note"));
   nav.replaceChildren(toggle,links);
+  const command=byId("nav-command");
+  command.hidden=!live;
+  command.replaceChildren(glyph("search"),make("span",copy("Find a page","查找页面")),make("kbd","Ctrl/⌘ K"));
+  command.setAttribute("aria-label",copy("Find a page","查找页面"));
+  command.onclick=openPageSearch;
   if (live && matchedBelow(links)) {
     const current=links.querySelector("[aria-current]");
     links.scrollTop=Math.max(0,current.offsetTop-links.clientHeight*.65);
   }
+}
+
+function closePageSearch(restoreFocus = true) {
+  const dialog = byId("page-search-dialog");
+  if (!dialog) return;
+  dialog.close();
+  dialog.remove();
+  const trigger = byId("nav-command");
+  if (restoreFocus && !trigger.hidden) trigger.focus();
+}
+
+function openPageSearch() {
+  if (!workspace?.interactive || busy || document.querySelector("dialog[open]")) return;
+  const entries = navGroups().flatMap(([group, items]) => items.map(([id,label]) => ({
+    group, id, label, terms: [group,id,label,routeHints[id]||""].join(" ").toLowerCase()
+  })));
+  const dialog = make("dialog", undefined, "page-search-dialog");
+  dialog.id = "page-search-dialog";
+  dialog.setAttribute("aria-labelledby", "page-search-heading");
+  const header = make("div", undefined, "page-search-head");
+  const title = make("h2", copy("Find a page", "查找页面"));
+  title.id = "page-search-heading";
+  const dismiss = make("button", "", "page-search-close");
+  dismiss.type = "button";
+  dismiss.setAttribute("aria-label", copy("Close search", "关闭搜索"));
+  dismiss.append(glyph("close"));
+  dismiss.onclick = () => closePageSearch();
+  header.append(title, dismiss);
+  const label = make("label", undefined, "page-search-field");
+  const input = make("input");
+  input.type = "search";
+  input.autocomplete = "off";
+  input.maxLength = 80;
+  input.placeholder = copy("Search permitted pages", "搜索获准页面");
+  input.setAttribute("aria-label", input.placeholder);
+  label.append(glyph("search"),input);
+  const status = make("p", "", "page-search-status");
+  status.setAttribute("role", "status");
+  const results = make("div", undefined, "page-search-results");
+  function refresh() {
+    const words = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const matches = entries.filter(entry => words.every(word => entry.terms.includes(word)));
+    results.replaceChildren();
+    for (const entry of matches) {
+      const item = link("", "#" + entry.id, "page-search-result");
+      const text = make("div");
+      text.append(make("strong", entry.label), make("small", entry.group));
+      item.append(glyph(entry.id), text, glyph("arrow"));
+      item.addEventListener("click", () => closePageSearch(false));
+      results.append(item);
+    }
+    status.textContent = matches.length ? matches.length + copy(" matching pages", " 个匹配页面") : copy("No matching pages", "没有匹配的页面");
+  }
+  input.oninput = refresh;
+  input.onkeydown = event => {
+    if (event.isComposing) return;
+    const first = results.querySelector("a");
+    if (!first) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); first.focus(); }
+    else if (event.key === "Enter") { event.preventDefault(); first.click(); }
+  };
+  results.onkeydown = event => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const current = document.activeElement;
+    const neighbor = event.key === "ArrowDown" ? current.nextElementSibling : current.previousElementSibling;
+    (neighbor || input).focus();
+  };
+  dialog.addEventListener("cancel", event => { event.preventDefault(); closePageSearch(); });
+  dialog.append(header, label, status, results);
+  document.body.append(dialog);
+  refresh();
+  dialog.showModal();
+  input.focus();
 }
 
 function matchedBelow(links) {
@@ -234,6 +317,11 @@ function navSearch(groups,toggle) {
 }
 
 document.addEventListener("keydown",e=>{
+  if (!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase()==="k" && workspace?.interactive && !busy) {
+    e.preventDefault();
+    openPageSearch();
+    return;
+  }
   if (e.defaultPrevented || e.isComposing || e.key!=="/" || e.ctrlKey || e.metaKey || e.altKey ||
     e.target.isContentEditable || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
   const field=byId("nav-search");

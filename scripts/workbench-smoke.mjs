@@ -1789,11 +1789,29 @@ async function testDisplayInBrowser() {
   assert.equal(await js("display.zone"),"UTC");
   assert(await js("byId('display-note').innerText.includes('English') && byId('display-note').innerText.includes('time zone')"));
   await js("document.getElementById('clock').focus()");
-  const key=async (key,code,no)=>{
+  const key=async (key,code,no,modifiers=0)=>{
     const text=key==="Enter" ? "\r" : "";
-    await browser.call("Input.dispatchKeyEvent",{type:text ? "keyDown" : "rawKeyDown",key,code,windowsVirtualKeyCode:no,text,unmodifiedText:text});
-    await browser.call("Input.dispatchKeyEvent",{type:"keyUp",key,code,windowsVirtualKeyCode:no});
+    await browser.call("Input.dispatchKeyEvent",{type:text ? "keyDown" : "rawKeyDown",key,code,windowsVirtualKeyCode:no,modifiers,text,unmodifiedText:text});
+    await browser.call("Input.dispatchKeyEvent",{type:"keyUp",key,code,windowsVirtualKeyCode:no,modifiers});
   };
+  await click("#theme");
+  await wait("dark theme applied", "document.documentElement.dataset.theme==='dark' && byId('theme').getAttribute('aria-pressed')==='true'");
+  await measure("home-dark", "en", 1366);
+  await click("#theme");
+  await wait("light theme restored", "document.documentElement.dataset.theme==='light'");
+  await browser.call("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  assert.equal(await js("getComputedStyle(document.documentElement).getPropertyValue('--cc-enter').trim()"),"0ms");
+  await key("k","KeyK",75,2);
+  await wait("permitted page search opens", "!!document.querySelector('#page-search-dialog[open] input:focus')");
+  assert.equal(await js("getComputedStyle(byId('page-search-dialog')).animationDuration"),"0s");
+  await js("(()=>{const field=byId('page-search-dialog').querySelector('input'); field.value='tools schema'; field.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await wait("page metadata search", "byId('page-search-dialog').querySelector('.page-search-result')?.getAttribute('href')==='#toolchange'");
+  await key("ArrowDown","ArrowDown",40);
+  assert.equal(await js("document.activeElement.getAttribute('href')"),"#toolchange");
+  await key("Escape","Escape",27);
+  await wait("search focus restored", "!byId('page-search-dialog') && document.activeElement===byId('nav-command')");
+  await browser.call("Emulation.setEmulatedMedia",{features:[]});
+  await js("document.getElementById('clock').focus()");
   assert(await js("document.activeElement===byId('clock')"),"Time zone button did not receive focus");
   await key("Enter","Enter",13);
   assert(await js("byId('clock-dialog')?.open"),"Enter did not open the time zone dialog");

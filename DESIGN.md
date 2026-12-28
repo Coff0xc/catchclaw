@@ -9,7 +9,7 @@ The visual identity is a calm evidence desk. The original CatchClaw mark and pet
 - Light by default, with a selectable graphite dark theme. Brand teal is reserved for primary actions and selection. Risk, pending evidence and confirmed states use their own semantic foreground/background pairs and visible labels.
 - A compact global header and 232px navigation give context without overwhelming the workspace. Mobile navigation and evidence tables reflow without horizontal page overflow.
 - Inter and JetBrains Mono are bundled with their SIL Open Font Licenses. Chinese text uses the installed system CJK fonts. Monospace is used for identifiers, timestamps and technical evidence. Numeric comparisons use tabular figures.
-- Components use 6px/8px/14px radius steps, a 16px spacing rhythm, thin separators, a subtle surface shadow and visible keyboard focus. Motion respects reduced-motion preferences.
+- Components use 6px/8px/14px radius steps, a 16px spacing rhythm, thin separators, a subtle surface shadow and visible keyboard focus. Interaction transitions run for 150ms, with a 180ms, five-pixel reveal on explicitly opened dialogs. Reduced-motion preferences disable both timings. Evidence rows, metrics and automatic refreshes remain stable.
 - Render actual authorized product records and explicit synthetic examples. Keep existing source, scope, approval, historical cutoff and evidence distinctions intact. All frontend resources are served locally.
 
 Shared UI tokens and local font resources live in `go/internal/enterprise/deskui`. Classic and runtime desk pages consume the same variables and visual language while keeping their existing API contracts. Standalone reports use matching semantic colors and system font fallbacks.

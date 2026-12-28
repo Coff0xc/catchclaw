@@ -33,6 +33,22 @@ function displayPreferences(search, languages) {
 
 const display = displayPreferences(location.search, navigator.languages?.length ? navigator.languages : [navigator.language]);
 let localClock;
+let deskTheme = "light";
+
+function themeControl() {
+  const control = byId("theme");
+  const dark = deskTheme === "dark";
+  document.documentElement.dataset.theme = deskTheme;
+  const label = copy("Dark mode", "暗色模式");
+  control.replaceChildren(glyph("moon"), make("span", label));
+  control.title = label;
+  control.setAttribute("aria-label", label);
+  control.setAttribute("aria-pressed", String(dark));
+  control.onclick = () => {
+    deskTheme = dark ? "light" : "dark";
+    themeControl();
+  };
+}
 
 function displayTime(value) {
   if (!value || value.startsWith("0001-")) return strings[lang].notRecorded;
@@ -70,6 +86,7 @@ function restoreDisplay(saved) {
 }
 
 function displayControls() {
+  themeControl();
   const control = byId("clock");
   const title = copy("Compare times", "时区对照");
   control.title = title + " · " + display.zone;

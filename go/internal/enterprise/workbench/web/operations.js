@@ -88,6 +88,8 @@ function clearAccess() {
   request++;
   rotateAccess("");
   workspace = undefined;
+  closePageSearch(false);
+  byId("nav-command").hidden = true;
   byId("nav").replaceChildren();
   byId("environment").textContent = copy("Local access", "本机访问");
   byId("logout").hidden = true;
@@ -96,9 +98,15 @@ function clearAccess() {
 }
 
 function loginPage() {
+  const shell = make("section", undefined, "login-shell");
+  const intro = make("div", undefined, "login-intro");
+  const title = make("h1", copy("AI security workbench", "AI 安全工作台"));
+  title.id = "page-heading";
+  intro.append(title, make("p", copy("Review authorized assets, risk cases and supporting evidence in your local workspace.", "在本地工作区核对获准资产、风险案件及证据。")));
   const p = panel(copy("Open your workspace", "打开工作区"));
   p.classList.add("login");
-  if (directorySignIn) return identityForm(p);
+  shell.append(intro,p);
+  if (directorySignIn) { identityForm(p); return shell; }
   p.append(make("p", copy("Use the temporary token provided by the local operator. Refreshing this page clears it.", "请输入本机管理员提供的临时访问令牌。刷新页面会清除令牌。")));
   const form = make("form", undefined, "actions");
   const label = make("label", copy("Access token", "访问令牌"), "filter");
@@ -121,7 +129,7 @@ function loginPage() {
   });
   p.append(form);
   if (accessError) p.append(make("p", copy("Access expired, was revoked or is unavailable. Request a current token.", "令牌无效、已过期或访问已撤销。请获取有效令牌。"), "notice"));
-  return p;
+  return shell;
 }
 
 function workspaceNav(route) {

@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <title>CatchClaw · Risk workbench</title>
+  <link rel="stylesheet" href="/assets/design.css">
   <link rel="stylesheet" href="/assets/style.css">
   <link rel="stylesheet" href="/assets/home.css">
   <script src="/assets/navigation.js" defer></script>
@@ -27,9 +28,16 @@
   <a class="skip" id="skip" href="#content">Skip to content</a>
   <header class="top">
     <div class="top-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">C</span><strong>CatchClaw</strong></div>
+      <div class="brand"><span class="cc-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11 11 0 1 0 0 16M24 8l-7 7 5 2-6 7"/></svg></span><strong>CatchClaw</strong></div>
       <span class="workspace-name" id="workspace-name">Risk workbench</span>
-      <div class="top-actions"><span class="environment" id="environment">Local synthetic data</span><button type="button" id="logout" hidden>Sign out</button><button type="button" id="clock" aria-haspopup="dialog">UTC</button><button type="button" id="language">中文</button></div>
+      <button type="button" id="nav-command" class="nav-command" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" hidden><span>Find a page</span></button>
+      <div class="top-actions">
+        <span class="environment" id="environment">Local synthetic data</span>
+        <button type="button" id="theme" aria-pressed="false">Dark</button>
+        <button type="button" id="clock" aria-haspopup="dialog">UTC</button>
+        <button type="button" id="language">中文</button>
+        <button type="button" id="logout" hidden>Sign out</button>
+      </div>
     </div>
   </header>
   <p hidden class="notice display-note" id="display-note" role="status"></p>
