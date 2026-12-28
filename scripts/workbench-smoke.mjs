@@ -1516,6 +1516,7 @@ async function timedHome(width,lang) {
   const ringValues=await js("Array.from(document.querySelectorAll('.workload-ring .ring-segment'),segment=>[segment.dataset.ringSegment,Number(segment.getAttribute('stroke-dasharray').split(' ')[0])])");
   assert(Math.abs(ringValues.reduce((sum,[,value])=>sum+value,0)-100)<.001,"Ring must represent the complete real workload");
   assert(Math.abs(ringValues.find(([key])=>key==='critical')[1]-100*3/14)<.001,"Critical ring segment must use the real denominator");
+  assert.deepEqual(await js("(()=>{const meter=document.querySelector('[data-filter=critical] meter');return [meter.value,meter.max]})()"),[3,14]);
   assert.deepEqual(w.overview.notices.slice(0,3).map(n=>n.reason),["recurrence","recurrence","business"]);
   const top=await js("Array.from(document.querySelectorAll('.inbox-item .case-link'),a=>a.textContent).slice(0,3)");
   assert.deepEqual(top,["support-mcp","mcp-live","T-17"]);

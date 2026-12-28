@@ -343,11 +343,18 @@ function inboxPanel(rows,inspections) {
       const dot=make("i",undefined,"indicator-dot");
       dot.setAttribute("aria-hidden","true");
       title.append(dot,make("span",labels[id]));
-      b.append(title,make("strong",groupCounts.get(id)));
+      const n=groupCounts.get(id);
+      const share=make("meter",undefined,"indicator-share");
+      share.min=0;
+      share.max=rows.length||1;
+      share.value=n;
+      share.setAttribute("aria-hidden","true");
+      b.append(title,make("strong",n),share);
+      if (rows.length) b.append(make("small",Math.round(n/rows.length*100)+"% "+copy("of updates","占全部变化")));
       if (inspections?.count) {
-        const n=inspections.count(id);
-        const extra=make("small",copy("Inspection handoffs · ","巡检待办 · ")+n);
-        extra.dataset.inspectionCount=n;
+        const inspectionCount=inspections.count(id);
+        const extra=make("small",copy("Inspection handoffs · ","巡检待办 · ")+inspectionCount);
+        extra.dataset.inspectionCount=inspectionCount;
         b.append(extra);
       }
       indicators.append(b);

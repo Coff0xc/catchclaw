@@ -6,7 +6,7 @@ CatchClaw is a focused AI security evidence studio. A crisper original claw mark
 
 ## Visual system
 
-- Light by default, with a selectable graphite dark theme. Brand teal is reserved for primary actions and selection. Risk, pending evidence and confirmed states use their own semantic foreground/background pairs and visible labels.
+- Light by default, with a selectable graphite dark theme. Jade-teal identifies primary actions, selected navigation and measured workflow values. Bounded neutral graphite instrument surfaces give the exercise preview and case distribution a focal point within the light workspace. Risk, pending evidence and confirmed states use semantic pairs and visible labels; the case ring and meters partition the real authorized workload.
 - A 64px utility bar and 248px navigation establish the current page and workspace context. The desktop rail collapses into a focused workspace with keyboard recovery. Mobile navigation and evidence tables reflow without horizontal page overflow.
 - Inter and JetBrains Mono are bundled with their SIL Open Font Licenses. Chinese text uses the installed system CJK fonts. Monospace is used for identifiers, timestamps and technical evidence. Numeric comparisons use tabular figures.
 - Components use 6px/9px/16px radius steps, a 20px spacing rhythm and a single visual elevation treatment. Controls use 120ms transitions, explicit views use a 180ms reveal, the navigation and outcome toast use a 240ms transition, and an actual outcome receives a single semantic highlight. Real foreground requests drive loading states, evidence and workflow progress use reported counts, and clickable case metrics filter the authorized list. Reduced-motion preferences disable movement while retaining all state cues.
