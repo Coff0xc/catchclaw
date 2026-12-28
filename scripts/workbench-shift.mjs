@@ -513,6 +513,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     }
     await click(".shift-summary "+staged("review",gateway.id));
     await expectInspection("review",gateway.id,gateway.subject,role==="reviewer");
+    assert.equal(await js(exists("[data-checkpoint-artifact]")),role==="reviewer","Checkpoint details must follow original-evidence permission");
     await measure("shift-"+role+"-history","en",role==="viewer"?320:1440);
     const artifact=await js("document.querySelector('main .history a[aria-current=true]').hash.split('/').at(-1)");
     for (const mode of ["case","review"]) {

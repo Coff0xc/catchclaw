@@ -95,6 +95,7 @@ type Event struct {
 	legacyOwner string // Reconstruct earlier journal entries, never grant current authority.
 	signal      risk.Signal
 	prior       []risk.Signal
+	checkpoints []caseCheckpoint
 }
 
 type Fact struct {

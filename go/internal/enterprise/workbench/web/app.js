@@ -377,13 +377,48 @@ function factsPanel(event) {
   return p;
 }
 
-function evidencePanel(event) {
+function evidencePanel(c, event) {
   const t = strings[lang];
   const p = panel(t.citations);
-  const refs = [...event.evidence, ...(event.review?.checks || []).flatMap(c => c.evidence ? [c.evidence] : [])];
+  const provenance = c.checkpoint_evidence?.find(report => report.artifact === event.artifact);
   if (event.coverage.length) {
+    if (provenance) p.append(make("h3", copy("Source coverage at the displayed cutoff", "所选截止时点的来源覆盖")));
     p.append(attributes(event.coverage.map(c => [t.roles[c.role] || c.role, status(c.state)])));
   }
+  if (provenance?.checkpoints.length) {
+    const labels = { observation: t.facts, baseline: t.baseline, readback: t.readback, follow_up: t.follow };
+    p.dataset.checkpointArtifact = event.artifact;
+    for (const checkpoint of provenance.checkpoints) {
+      const section = make("section");
+      section.dataset.checkpoint = checkpoint.stage;
+      section.append(make("h3", labels[checkpoint.stage]), attributes([
+        [t.at, checkpoint.at ? time(checkpoint.at) : t.notRecorded],
+        [t.known, checkpoint.known_at ? time(checkpoint.known_at) : t.notRecorded]
+      ]));
+      if (!checkpoint.bound) {
+        section.append(make("p", copy("Checkpoint evidence is withheld because the case binding did not match.", "此检查点的案件绑定不一致，证据未展示。"), "notice"));
+      } else if (!checkpoint.evidence.length) {
+        section.append(make("p", t.noEvidence, "muted"));
+      } else {
+        const grid = table([t.source, t.observation, t.run, copy("Observed at", "观测时刻")]);
+        grid.wrap.classList.add("evidence");
+        for (const ref of checkpoint.evidence) {
+          const row = grid.body.insertRow();
+          const source = row.insertCell();
+          source.append(make("span", t.roles[ref.role] || ref.role || "—"), make("small", ref.source_id || t.notRecorded));
+          row.insertCell().append(make("code", ref.observation));
+          const run = row.insertCell();
+          run.append(make("code", ref.run));
+          if (ref.revision) run.append(make("small", `${t.revision} ${ref.revision}`));
+          row.insertCell().textContent = ref.observed_at ? time(ref.observed_at) : t.notRecorded;
+        }
+        section.append(grid.wrap);
+      }
+      p.append(section);
+    }
+    return p;
+  }
+  const refs = [...event.evidence, ...(event.review?.checks || []).flatMap(c => c.evidence ? [c.evidence] : [])];
   if (!refs.length) {
     p.append(make("p", t.noEvidence, "muted"));
     return p;
@@ -624,7 +659,7 @@ function reportPanels(c, events, event, reviewing, path) {
   const split = make("div", undefined, "split");
   const stack = make("div", undefined, "stack");
   if (reviewing) stack.append(reviewPanel(event, c.advisory_hold));
-  stack.append(factsPanel(event), evidencePanel(event));
+  stack.append(factsPanel(event), evidencePanel(c, event));
   const rail = make("div", undefined, "stack");
   rail.append(historyPanel(path, events, event, reviewing));
   split.append(rail, stack);

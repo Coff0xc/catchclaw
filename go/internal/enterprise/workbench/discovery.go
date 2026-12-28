@@ -72,6 +72,7 @@ func (e *Event) fact(label, value string) {
 }
 
 func (e *Event) sources(coverage []sourceview.Coverage, citations []sourceview.Citation) {
+	e.checkpoints = []caseCheckpoint{observationCheckpoint(e.At, e.KnownAt, coverage, citations)}
 	for _, item := range coverage {
 		e.Coverage = append(e.Coverage, Coverage{item.Role, item.State})
 	}

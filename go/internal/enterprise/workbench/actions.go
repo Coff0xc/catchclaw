@@ -23,16 +23,17 @@ type reviewRun struct {
 
 type caseView struct {
 	*Case
-	RefundTimeline *timelineRef    `json:"refund_timeline,omitempty"`
-	Delivery       *deliveryRow    `json:"delivery,omitempty"`
-	BusinessImpact *caseImpactView `json:"business_impact,omitempty"`
-	Actions        []string        `json:"actions,omitempty"`
-	Runs           []reviewRun     `json:"runs,omitempty"`
-	Handoffs       []assignment    `json:"handoffs,omitempty"`
-	Assets         []assetLink     `json:"assets,omitempty"`
-	RefundSample   bool            `json:"refund_sample,omitempty"`
-	RefundFacts    *refundHandoff  `json:"refund_facts,omitempty"`
-	Comparisons    []refundSummary `json:"comparisons,omitempty"`
+	RefundTimeline     *timelineRef        `json:"refund_timeline,omitempty"`
+	Delivery           *deliveryRow        `json:"delivery,omitempty"`
+	BusinessImpact     *caseImpactView     `json:"business_impact,omitempty"`
+	Actions            []string            `json:"actions,omitempty"`
+	Runs               []reviewRun         `json:"runs,omitempty"`
+	Handoffs           []assignment        `json:"handoffs,omitempty"`
+	Assets             []assetLink         `json:"assets,omitempty"`
+	RefundSample       bool                `json:"refund_sample,omitempty"`
+	RefundFacts        *refundHandoff      `json:"refund_facts,omitempty"`
+	Comparisons        []refundSummary     `json:"comparisons,omitempty"`
+	CheckpointEvidence []reportCheckpoints `json:"checkpoint_evidence,omitempty"`
 }
 
 func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
@@ -49,6 +50,9 @@ func (s *session) caseView(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 	view := caseView{Case: c, Runs: w.runs[c.ID], Handoffs: w.history[c.ID]}
+	if actor(req).can(evidenceAccess) {
+		view.CheckpointEvidence = c.reportCheckpoints()
+	}
 	if a := w.assignments[c.ID]; a.OwnerChanged && len(view.Handoffs) > 0 {
 		view.Handoffs = slices.Clone(view.Handoffs)
 		view.Handoffs[0] = a
