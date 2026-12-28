@@ -192,3 +192,7 @@ The complete original SHA-256 was recomputed in 30.464 s and remained
 The original size remained 3,221,225,472 bytes, modification time
 2026-12-27T17:09:07.5019002Z.
 [Raw replay/hash output](benchmarks/refund-ap80-directory-replay-and-reference-hash.txt).
+
+The separate [persisted compact reference layout experiment](refund-ap80-compact-directory.md)
+adds the explicit product maintenance operation and three new physical-layout
+pairs. Its evidence and reference remain independently identified.

@@ -1,0 +1,142 @@
+param(
+    [Parameter(Mandatory)] [ValidateSet('Prepare','Pair','Finalize')] [string]$Mode,
+    [ValidateRange(1,3)] [int]$Round = 1
+)
+$ErrorActionPreference = 'Stop'
+$source = 'D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db'
+$out = $PSScriptRoot
+$candidate = Join-Path $out 'compact-reference-428.db'
+$copy = Join-Path $out 'working-copy.db'
+$bin = Join-Path $out 'compact-test.exe'
+$expectedReferenceHash = '0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c'
+$seeds = @('1582236524', '857089304', '1064129939')
+$expected = @(
+    'b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8',
+    '7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1',
+    '55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd'
+)
+$log = Join-Path $out $(if ($Mode -eq 'Pair') { "pair${Round}-runlog.txt" } else { "$($Mode.ToLowerInvariant())-runlog.txt" })
+if (Test-Path -LiteralPath $log) { throw 'Existing log; choose a fresh evidence directory' }
+$expectedPrefix = [IO.Path]::GetFullPath($out) + [IO.Path]::DirectorySeparatorChar
+foreach ($path in @($candidate, $copy)) {
+    if (-not [IO.Path]::GetFullPath($path).StartsWith($expectedPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Destination outside evidence directory'
+    }
+}
+if (Test-Path -LiteralPath $copy) { throw 'Existing disposable working file' }
+$original = Get-Item -LiteralPath $source
+if ($original.Length -ne 3221225472) { throw 'Frozen reference size differs' }
+function Log($msg) { $msg | Tee-Object -FilePath $log -Append | Write-Output }
+function Record-Disk($stage) {
+    try {
+        $d = Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name = 'D:'"
+        if ($null -eq $d) { Log "$stage disk=unavailable" }
+        else { Log "$stage utc=$([DateTime]::UtcNow.ToString('o')) queue=$($d.CurrentDiskQueueLength) read_bps=$($d.DiskReadBytesPersec) write_bps=$($d.DiskWriteBytesPersec)" }
+    } catch { Log "$stage disk_counter_error=$($_.Exception.Message)" }
+}
+function AssertMetadata($prior) {
+    $current = Get-Item -LiteralPath $prior.FullName
+    if ($current.Length -ne $prior.Length -or $current.LastWriteTimeUtc -ne $prior.LastWriteTimeUtc) {
+        throw "Source metadata changed: $($prior.FullName)"
+    }
+}
+function HashFile($path, $label) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    Log "$label sha256=$digest seconds=$($timer.Elapsed.TotalSeconds)" | Out-Host
+    return $digest
+}
+function Copy-ClosedFile($src, $dst) {
+    $info = Get-Item -LiteralPath $src
+    Record-Disk 'before_copy'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $inputStream = [IO.File]::Open($src, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $outputStream = [IO.File]::Open($dst, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $inputStream.CopyTo($outputStream, 1048576); $outputStream.Flush($true) }
+        finally { $outputStream.Dispose() }
+    } finally { $inputStream.Dispose() }
+    $actual = Get-Item -LiteralPath $dst
+    if ($actual.Length -ne $info.Length) { throw 'Copy size differs' }
+    Log "copy_seconds=$($timer.Elapsed.TotalSeconds) bytes=$($actual.Length) destination=$dst"
+    AssertMetadata $info
+    Record-Disk 'after_copy'
+}
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_VISIBILITY = 'fixed'
+$env:CATCHCLAW_REFUND_DIGEST = 'checked'
+$env:CATCHCLAW_REFUND_REUSE_TAIL = '0'
+$env:CATCHCLAW_REFUND_PREPARE_DYNAMIC = '0'
+Log "mode=$Mode binary_sha256=$((Get-FileHash -LiteralPath $bin -Algorithm SHA256).Hash.ToLowerInvariant())"
+Log "original=$source bytes=$($original.Length) mtime=$($original.LastWriteTimeUtc.ToString('o')) archived_sha256=$expectedReferenceHash"
+if ($Mode -eq 'Prepare') {
+    if (Test-Path -LiteralPath $candidate) { throw 'Existing compact reference' }
+    if ((HashFile $source 'original_before') -ne $expectedReferenceHash) { throw 'Frozen reference hash differs' }
+    Copy-ClosedFile $source $candidate
+    if ((HashFile $candidate 'candidate_before') -ne $expectedReferenceHash) { throw 'Migration input differs' }
+    $env:CATCHCLAW_REFUND_COMPACT_COPY = $candidate
+    Record-Disk 'before_migration'
+    & $bin '-test.count=1' '-test.v' '-test.timeout=8m' '-test.run=^TestRepackRefundCompactDirectory$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Compact migration failed' }
+    Record-Disk 'after_migration'
+    $prepared = Get-Item -LiteralPath $candidate
+    $preparedHash = HashFile $candidate 'candidate_after'
+    $manifest = [ordered]@{ path = $prepared.FullName; bytes = $prepared.Length; mtime = $prepared.LastWriteTimeUtc.ToString('o'); sha256 = $preparedHash }
+    $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'prepared-reference.json') -Encoding utf8
+    AssertMetadata $original
+    Log 'prepared=true original_metadata_unchanged=true'
+    exit 0
+}
+$manifest = Get-Content -LiteralPath (Join-Path $out 'prepared-reference.json') -Raw | ConvertFrom-Json
+$prepared = Get-Item -LiteralPath $candidate
+$preparedTime = ([DateTime]$manifest.mtime).ToUniversalTime().ToString('o')
+if ($prepared.FullName -ne $manifest.path -or $prepared.Length -ne $manifest.bytes -or $prepared.LastWriteTimeUtc.ToString('o') -ne $preparedTime) {
+    throw 'Compact reference metadata differs'
+}
+Log "prepared_reference=$candidate bytes=$($prepared.Length) mtime=$preparedTime sha256=$($manifest.sha256)"
+if ($Mode -eq 'Finalize') {
+    $env:CATCHCLAW_REFUND_CHECKPOINT_DB = $candidate
+    $env:CATCHCLAW_REFUND_CHECKPOINT_MODE = 'phase-replay'
+    $env:CATCHCLAW_REFUND_CHECKPOINT_SEED = $seeds[0]
+    & $bin '-test.count=1' '-test.v' '-test.timeout=8m' '-test.run=^TestMeasureRefundCheckpoint$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Independent full replay failed' }
+    if ((HashFile $source 'original_final') -ne $expectedReferenceHash) { throw 'Frozen reference modified' }
+    if ((HashFile $candidate 'candidate_final') -ne $manifest.sha256) { throw 'Compact reference modified' }
+    AssertMetadata $original
+    AssertMetadata $prepared
+    Log 'finalized=true reference_hashes_unchanged=true'
+    exit 0
+}
+$arms = @('base', 'compact')
+if ($Round -eq 2) { $arms = @('compact', 'base') }
+$env:CATCHCLAW_REFUND_CHECKPOINT_MODE = 'block-reference'
+$env:CATCHCLAW_REFUND_CHECKPOINT_SEED = $seeds[$Round-1]
+$env:CATCHCLAW_REFUND_CHECKPOINT_DB = $copy
+Log 'method=same binary, original layout A, separate migrated layout B; read-shared source, exclusive CreateNew destination, flush; no cache flush, preread, preload or preparation'
+foreach ($arm in $arms) {
+    $sample = Join-Path $out "${arm}${Round}-fresh.json"
+    if (Test-Path -LiteralPath $sample) { throw 'Existing sample' }
+    $env:CATCHCLAW_REFUND_CHECKPOINT_SAMPLES = $sample
+    $armSource = if ($arm -eq 'base') { $source } else { $candidate }
+    Log "arm=$arm seed=$env:CATCHCLAW_REFUND_CHECKPOINT_SEED source=$armSource"
+    try {
+        Copy-ClosedFile $armSource $copy
+        & $bin '-test.count=1' '-test.v' '-test.timeout=8m' '-test.run=^TestMeasureRefundCheckpoint$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+        if ($LASTEXITCODE -ne 0) { throw "Benchmark failed for $arm" }
+        $sampleObject = Get-Content -LiteralPath $sample -Raw | ConvertFrom-Json
+        if ($sampleObject.pages_sha256 -ne $expected[$Round-1] -or $sampleObject.total_ns.Count -ne 500) { throw 'Frozen page mismatch' }
+        $loaded = @($sampleObject.query_details | Where-Object { $_.task_compact_state -eq 'load' }).Count
+        $reused = @($sampleObject.query_details | Where-Object { $_.task_compact_state -eq 'reuse' }).Count
+        if (($arm -eq 'base' -and ($loaded -ne 0 -or $reused -ne 0)) -or ($arm -eq 'compact' -and ($loaded -ne 1 -or $reused -ne 499))) {
+            throw "Unexpected compact selection: $loaded/$reused"
+        }
+        Log "compact_loaded=$loaded compact_reused=$reused ordered_sha256=$($sampleObject.pages_sha256)"
+        Record-Disk 'after_query'
+    } finally {
+        if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy -Force }
+        AssertMetadata $original
+        AssertMetadata $prepared
+        Log "arm=$arm cleanup_confirmed=$(-not(Test-Path -LiteralPath $copy)) source_metadata_unchanged=true"
+    }
+}
+Log 'pair_complete=true'
