@@ -7,13 +7,14 @@ function shortUTC(value) {
 function homePage() {
   const o = workspace.overview;
   const empty = !workspace.cases.length && !Object.keys(o.analyses).length && !o.checks?.round;
-  const {wrap,head} = page(empty ? copy("Your workspace","开始使用工作区") : copy("Risk overview","风险概览"));
+  const {wrap,head} = page(empty ? copy("Start your first investigation","开启第一次风险核查") : copy("Risk overview","风险概览"));
   wrap.classList.add("home");
+  wrap.classList.toggle("home-empty",empty);
   const refresh = button(copy("Refresh","刷新"), () => render());
   refresh.prepend(glyph("reload"));
   const bar = make("div",undefined,"panel-title");
   const actions = make("div",undefined,"actions");
-  if (!empty) actions.append(link(triageTitle(),"#triage","action"));
+  if (!empty) actions.append(link(triageTitle(),"#triage","action primary"));
   actions.append(refresh);
   bar.append(head.firstElementChild,actions);
   head.append(bar);
@@ -22,16 +23,11 @@ function homePage() {
     "Temporary analyses have expired. Reload their inputs to use them again. ",
     "部分临时核对已失效。请重新加载相关材料。")+expired.map(triageDomain).join(" · "),"notice"));
   if (empty) {
-    head.append(make("p",copy("Start with a guided local exercise or open your synthetic Go reports.",
-      "通过本地引导演练开始使用，或打开自己的 Go 合成报告。")));
+    head.append(make("p",copy("Trace AI risk to its evidence, identify the responsible team and verify the next action.",
+      "追溯 AI 风险的证据，明确责任团队，并核实下一步处置。")));
     const onboarding=make("div",undefined,"home-onboarding");
     if (o.exercises?.length) onboarding.append(guidedStart(o.exercises));
-    const imports=make("section",undefined,"home-import");
-    imports.append(make("h2",copy("Report workspace","报告工作区")));
-    if (permitted("operate")) importPanel(imports);
-    else imports.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
-      "当前工作区还没有报告。处置人员导入材料或启动检查后，你可以在这里查看结果。"),"notice"));
-    onboarding.append(imports);
+    onboarding.append(homeImport());
     wrap.append(onboarding);
     wrap.append(startPaths());
     return wrap;
@@ -61,14 +57,16 @@ function homePage() {
     const rows = noticeRows(o);
     const list = inboxPanel(rows,inspections);
     if (o.case_coverage?.recheck && permitted("operate")) wrap.append(restoreCaseLinks(o.case_coverage));
-    wrap.append(list.indicators);
+    wrap.append(list.workload);
     importReceipt(wrap);
     const columns=make("div",undefined,"overview-columns");
     const main=make("div",undefined,"overview-main");
     main.append(list.panel);
     if (inspections) main.append(inspections.panel);
-    const side=make("div",undefined,"overview-side");
+    const side=make("aside",undefined,"overview-side");
+    side.append(make("h2",copy("Evidence & follow-up","证据与跟进"),"overview-side-heading"),homeSources(o));
     if (o.checks) side.append(checkCoverage(o.checks));
+    if (o.delivery?.rows?.length || o.delivery?.uncertain) side.append(deliveryProgress(o.delivery));
     if (o.exception_count) {
       const registry=panel(copy("Exceptions & incidents","风险例外与事件"));
       registry.classList.add("overview-checks");
@@ -76,18 +74,27 @@ function homePage() {
         link(copy("Cases on record · ","已登记案件 · ")+o.exception_count,"#exceptions","action"));
       side.append(registry);
     }
-    if (o.delivery?.rows?.length || o.delivery?.uncertain) side.append(deliveryProgress(o.delivery));
-    side.append(homeSources(o));
     columns.append(main,side);
     wrap.append(columns);
   } else {
     if (inspections) wrap.append(inspections.panel);
     if (o.checks) wrap.append(checkCoverage(o.checks));
     wrap.append(homeSources(o));
-    if (permitted("operate")) importPanel(wrap);
+    if (permitted("operate")) wrap.append(homeImport());
   }
   wrap.append(analysisWindows(o),startPaths());
   return wrap;
+}
+
+function homeImport() {
+  const section=make("section",undefined,"home-import");
+  const heading=make("div",undefined,"home-import-heading");
+  heading.append(glyph("cases"),make("h2",copy("Work with reports","报告导入")));
+  section.append(heading);
+  if (permitted("operate")) importPanel(section);
+  else section.append(make("p",copy("Ask an operator to import reports or start a check. You can read the results here.",
+    "当前工作区还没有报告。处置人员导入材料或启动检查后，你可以在这里查看结果。"),"notice"));
+  return section;
 }
 
 function startPaths() {
@@ -96,7 +103,9 @@ function startPaths() {
   const grid = make("div",undefined,"path-grid");
   function path(id, title, note) {
     const a = link("","#"+id,"scenario");
-    a.append(glyph(id),make("strong",title),make("span",note),glyph("arrow"));
+    const text=make("div",undefined,"scenario-copy");
+    text.append(make("strong",title),make("span",note));
+    a.append(glyph(id),text,glyph("arrow"));
     grid.append(a);
   }
   if (workspace.checks) path("checks",copy("Gateway policy changed","网关策略变更"),
@@ -190,14 +199,31 @@ function inboxPanel(rows,inspections) {
   const labels = {latest:copy("Latest batch","本次变化"),unread:copy("Unread","我的未读"),mine:copy("Assigned to me","分给我"),
     overdue:copy("Overdue","已逾期"),all:t.all,critical:copy("Reopened or business violation","复发或业务异常"),
     confirmed:copy("Other confirmed risks","其他已确认风险"),incomplete:t.pending,review:copy("Awaiting review","待复核")};
-  const indicators = make("div",undefined,"overview-stats");
+  const groups=["critical","confirmed","incomplete","review"];
+  const groupCounts=new Map(groups.map(id=>[id,rows.filter(matches[id]).length]));
+  const other=rows.length-[...groupCounts.values()].reduce((total,n)=>total+n,0);
+  const workload=make("section",undefined,"overview-workload");
+  const workloadOverview=make("div",undefined,"workload-overview");
+  const workloadNumber=make("div",undefined,"workload-number");
+  workloadNumber.append(make("strong",rows.length),make("span",copy("case updates","条案件变化")));
+  const distribution=make("div",undefined,"overview-distribution");
+  distribution.setAttribute("role","group");
+  distribution.setAttribute("aria-label",copy("Breakdown of case updates","案件变化分布"));
+  const remaining=make("div",undefined,"workload-meta");
+  const unread=make("span");
+  remaining.append(unread,make("span",copy("Other updates","其他变化")+" · "+other));
+  workloadOverview.append(make("h2",copy("Case workload","案件工作量")),workloadNumber,distribution,remaining);
+  const indicators=make("div",undefined,"overview-stats");
+  workload.append(workloadOverview,indicators);
   const list=make("section",undefined,"panel inbox");
   const bar = make("div",undefined,"panel-title inbox-title");
   const count = make("span");
   count.setAttribute("role","status");
   const go = link(t.cases + " · " + rows.length,"#cases");
   go.append(glyph("arrow"));
-  bar.append(make("h2",copy("Case updates","案件变化")),go);
+  const inboxHeading=make("div",undefined,"inbox-heading");
+  inboxHeading.append(glyph("triage"),make("h2",copy("Case updates","案件变化")));
+  bar.append(inboxHeading,go);
   const choices=make("div",undefined,"inbox-tabs");
   const body=make("div",undefined,"inbox-list");
   const more=make("div",undefined,"actions pager");
@@ -215,6 +241,10 @@ function inboxPanel(rows,inspections) {
     for (const f of [indicators,choices]) {
       for (const b of f.children) b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
     }
+    const groupSelected=groups.includes(filter);
+    distribution.classList.toggle("group-selected",groupSelected);
+    for (const b of distribution.querySelectorAll("button")) b.setAttribute("aria-pressed",String(b.dataset.segment===filter));
+    unread.textContent=copy("Unread","我的未读")+" · "+rows.filter(matches.unread).length;
     count.textContent=["latest","all"].includes(filter)
       ? copy("Monitoring · ","持续观察 · ")+visible.filter(r=>r.n.reason==="monitor").length
       : labels[filter]+" · "+visible.length;
@@ -249,11 +279,41 @@ function inboxPanel(rows,inspections) {
         choices.querySelector('[aria-pressed="true"]') || indicators.querySelector('[aria-pressed="true"]'))?.focus();
     }
   }
-  for (const id of ["critical","confirmed","incomplete","review","latest","unread","mine","overdue","all"]) {
-    const b=button("",()=>{filter=id;start=0;refresh(undefined,true)});
+  function choose(id) {
+    filter=id;
+    start=0;
+    refresh(undefined,true);
+  }
+  for (const id of groups) {
+    const n=groupCounts.get(id);
+    if (!n) continue;
+    const segment=make("button",undefined,"distribution-segment");
+    segment.type="button";
+    segment.disabled=busy;
+    segment.dataset.segment=id;
+    segment.title=labels[id]+" · "+n;
+    segment.setAttribute("aria-label",segment.title);
+    segment.style.flexGrow=String(n);
+    segment.addEventListener("click",()=>choose(id));
+    distribution.append(segment);
+  }
+  if (other>0) {
+    const segment=make("span",undefined,"distribution-segment");
+    segment.dataset.segment="other";
+    segment.title=copy("Other updates","其他变化")+" · "+other;
+    segment.setAttribute("aria-hidden","true");
+    segment.style.flexGrow=String(other);
+    distribution.append(segment);
+  }
+  for (const id of [...groups,"latest","unread","mine","overdue","all"]) {
+    const b=button("",()=>choose(id));
     b.dataset.filter=id;
-    if (["critical","confirmed","incomplete","review"].includes(id)) {
-      b.append(make("strong",rows.filter(matches[id]).length),make("span",labels[id]));
+    if (groups.includes(id)) {
+      const title=make("span",undefined,"indicator-label");
+      const dot=make("i",undefined,"indicator-dot");
+      dot.setAttribute("aria-hidden","true");
+      title.append(dot,make("span",labels[id]));
+      b.append(title,make("strong",groupCounts.get(id)));
       if (inspections?.count) {
         const n=inspections.count(id);
         const extra=make("small",copy("Inspection handoffs · ","巡检待办 · ")+n);
@@ -264,16 +324,17 @@ function inboxPanel(rows,inspections) {
     } else choices.append(b);
   }
   refresh();
-  return {indicators,panel:list};
+  return {workload,panel:list};
 }
 
 function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   const row=make("article",undefined,"inbox-item");
   row.dataset.case=c.id;
+  row.dataset.unread=String(n.unread);
   if (n.reason==="action_changed") row.dataset.actionUpdate="true";
   row.dataset.priority=n.priority;
   const info=make("div",undefined,"inbox-context");
-  const title=make("div",undefined,"actions");
+  const title=make("div",undefined,"actions inbox-row-title");
   title.append(link(c.subject,"#case/"+c.id,"case-link"),status(c.decision));
   const label=c.advisory_hold ? bilingual(c.advisory_hold.label) :
     c.lifecycle.close_recommended ? copy("Confirm closure recommendation","确认关单建议") : names[n.reason];
@@ -593,10 +654,11 @@ function guidedStart(plans) {
   const area=make("div",undefined,"guided-copy");
   const heading=make("div",undefined,"guided-heading");
   heading.append(glyph("home"),make("span",copy("Guided local exercise","本地引导演练")));
-  const choices=make("div",undefined,"actions");
+  const choices=make("div",undefined,"actions guided-choices");
   const summary=make("div",undefined,"guided-summary");
   summary.setAttribute("aria-live","polite");
   const stats=make("div",undefined,"guided-metrics");
+  const visual=make("div",undefined,"guided-visual");
   const more=make("details",undefined,"guided-more");
   const start=button(copy("Start exercise","开始演练"),()=>launch(selected),true);
   start.dataset.action="guided-start";
@@ -606,9 +668,13 @@ function guidedStart(plans) {
   let selected=plans[0];
   const actions=make("div",undefined,"actions");
   actions.append(start,message);
-  area.append(heading,summary,choices,actions);
+  const picker=make("div",undefined,"guided-picker");
+  picker.append(make("span",copy("Choose an exercise","选择演练场景")),choices);
+  area.append(heading,summary,picker,actions);
   const side=make("div",undefined,"guided-breakdown");
-  side.append(stats,more);
+  const previewHeading=make("div",undefined,"guided-preview-heading");
+  previewHeading.append(make("h3",copy("Exercise preview","演练预览")),make("span",copy("Synthetic data","合成数据")));
+  side.append(previewHeading,stats,visual,more);
   card.append(area,side);
   function setPlan(p, animate=false) {
     selected=p;
@@ -616,6 +682,7 @@ function guidedStart(plans) {
     for (const b of choices.children) b.setAttribute("aria-pressed",String(b.dataset.exercise===p.id));
     summary.replaceChildren(make("h2",labels[p.id][1]),make("p",labels[p.id][2]));
     stats.replaceChildren();
+    visual.replaceChildren();
     const shift=p.id==="shift";
     const values=shift ? [[shiftSteps().length,copy("Steps","步骤")],[preview.preview.targets.length,copy("Entries at start","初始入口")],[3,copy("Deployments","公告部署")]] :
       [[p.reports,copy("Reports","案件报告")],[p.modules.length,copy("Analyses","专项核对")],[p.scopes,copy("Scopes","独立范围")]];
@@ -626,10 +693,27 @@ function guidedStart(plans) {
     }
     more.open=false;
     if (shift) {
+      const steps=shiftSteps();
+      const timeline=make("ol",undefined,"guided-timeline");
+      for (const [index,step] of steps.slice(0,3).entries()) {
+        const item=make("li");
+        item.append(make("span",String(index+1),"step-number"),make("strong",step[0]),make("span",step[1]));
+        timeline.append(item);
+      }
+      visual.append(make("h4",copy("First steps","前 3 步")),timeline,
+        make("small",copy("Then ","后续 ")+steps.slice(3).map(step=>step[0]).join(" · ")));
       more.replaceChildren(make("summary",copy("What you’ll do","查看演练步骤")),
         make("p",shiftSteps().map(step=>step[0]).join(" · ")),make("p",shiftSession()));
       return;
     }
+    const modules=make("ul",undefined,"guided-module-list");
+    for (const id of p.modules.slice(0,4)) {
+      const item=make("li");
+      item.append(glyph(id),make("span",triageDomain(id)));
+      modules.append(item);
+    }
+    if (p.modules.length) visual.append(make("h4",copy("Analysis included","包含的核对")),modules);
+    if (p.modules.length>4) visual.append(make("small",copy("Additional analyses · ","其余专项 · ")+(p.modules.length-4)));
     more.replaceChildren(make("summary",copy("Included analyses","查看演练内容")),
       make("p",p.modules.map(triageDomain).join(" · ")));
     if (p.temporary.length) more.append(make("p",copy("Cleared on restart · ","重启后清空 · ")+p.temporary.map(triageDomain).join(" · ")));
