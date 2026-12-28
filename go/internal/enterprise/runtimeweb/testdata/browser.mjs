@@ -363,12 +363,27 @@ async function journey() {
   await click("#refresh");
   await wait("document.querySelector('#source-list [data-state=gap]')");
   await wait("document.querySelector('#scope').value.includes('crm-a')");
+  await idle();
+  await click("#local-time");
+  await wait(text("#source-list .local-time","America/New_York")+" && document.querySelector('#local-time').checked");
+  await send("Emulation.setTimezoneOverride",{timezoneId:"Asia/Shanghai"});
+  await click("#language");
+  await wait(text("#source-list .local-time","America/New_York")+" && "+text("#source-list .local-time","Local time"));
+  await click("#language");
+  await wait(text("#source-list .local-time","America/New_York")+" && "+text("#source-list .local-time","本地时间"));
   await click("#logout");
   await cleared();
   emit("disconnected");
 
   await login("crm-reader",tokens["crm-reader"]);
   await wait("document.querySelectorAll('#source-list tbody tr').length===7 && !document.body.textContent.includes('billing-b')");
+  await wait("!document.querySelector('#local-time').checked && getComputedStyle(document.querySelector('#source-list .local-time')).display==='none'");
+  await click("#local-time");
+  await wait(text("#source-list .local-time","Asia/Shanghai")+" && document.querySelector('#source-list time').dateTime===document.querySelector('#source-list time').textContent");
+  await click("#language");
+  await wait(text("#source-list .local-time","Asia/Shanghai")+" && "+text("#source-list .local-time","Local time"));
+  await click("#language");
+  await wait(text("#source-list .local-time","Asia/Shanghai")+" && "+text("#source-list .local-time","本地时间"));
   await wait("document.querySelector('[data-view=assets]').hidden && !document.querySelector('#asset-list').childElementCount");
   await view("audit");
   await wait(text("#receipts","暂无回执"));

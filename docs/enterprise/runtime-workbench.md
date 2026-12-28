@@ -119,6 +119,10 @@ On narrow screens, the source, asset and relation tables display as row cards wh
 
 The local-time contract checks fixed winter, summer and cross-date instants in `America/New_York` plus unavailable-zone fallback. The Chromium synthetic journey overrides the browser to that zone and checks the original `time` elements, request-free toggle, 320-pixel reflow, bilingual display and reset on disconnect. Independent local-time and assistive-technology trials remain separate gates.
 
+本地时区随连接采集，两种语言使用同一时区。如果在连接期间修改系统时区，断开并重新连接后采集新时区。Chromium 走查在启用本地时间时改为 `Asia/Shanghai`，核对同一连接仍采用先前时区、断开重置开关、重新连接后两种语言均显示新时区，保留原始时间。
+
+The connection captures its display time zone; both languages use that zone until disconnection. If the browser's time zone changes, disconnect and reconnect to use the new zone. The Chromium journey changes to `Asia/Shanghai` while local time is enabled, verifies the prior zone stays consistent until disconnection, then verifies the reset toggle, both languages in the new connection and the original timestamp.
+
 The field asset journey waits for all asset names, classification and lifecycle-review labels, and the registered relation in one idle browser snapshot while automatic polling is enabled. It pauses polling using the desk control, lets in-flight work settle and explicitly refreshes before requiring the same complete snapshot for accessibility at both widths, localization and keyboard assertions. The readiness checks are bounded. A started journey still fails on any unmet assertion.
 
 资产或关系证据在刷新、更改语言或授权失效时重新发布。如果原有证据控件被移除，键盘焦点移到对应标题。使用键盘启动资产分页时，焦点移到更新后的资产标题，保留其他正在使用的控件焦点。如果服务状态或资产权限不可用，工作台清除资产和关系证据；当前位于资产中心时返回来源状态，原焦点位于资产区域时移到对应导航按钮。恢复后重新进入资产中心，使用当前授权证据。

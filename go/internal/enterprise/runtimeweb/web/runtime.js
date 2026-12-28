@@ -344,6 +344,7 @@ const zh = () => document.documentElement.lang==="zh-Hans";
 const tr = (en,cn) => zh()?cn:en;
 const explain = code => tr(...(Object.hasOwn(messages,code)?messages[code]:messages.unavailable));
 const timeFormatters = new Map();
+let evidenceTimeZone;
 
 function element(tag, text, className) {
   const e=document.createElement(tag);
@@ -358,7 +359,11 @@ function evidenceTime(value) {
   original.dateTime=value;
   wrapper.append(original);
   const locale=tr("en","zh-Hans");
-  if (!timeFormatters.has(locale)) timeFormatters.set(locale,localTimeFormatter(locale));
+  if (!timeFormatters.has(locale)) {
+    const formatter=localTimeFormatter(locale,evidenceTimeZone);
+    if (formatter) evidenceTimeZone=formatter.resolvedOptions().timeZone;
+    timeFormatters.set(locale,formatter);
+  }
   const local=formattedLocalTime(value,timeFormatters.get(locale));
   if (local) wrapper.append(element("span"," ("+tr("Local time ","本地时间 ")+local+")","local-time"));
   return wrapper;
@@ -934,6 +939,8 @@ function bindReviews() {
     $("attention").checked=false;
     $("local-time").checked=false;
     $("desk").classList.remove("show-local-time");
+    timeFormatters.clear();
+    evidenceTimeZone=undefined;
     for (const name of ["workspace-mode","context","as-of","health","notice","source-list","metrics","scope","asset-scope","authorize-result","correlate-result","receipts"]) {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
