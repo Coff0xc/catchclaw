@@ -2,7 +2,6 @@ package runtimeapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/crossplatform"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
-	bolt "go.etcd.io/bbolt"
 )
 
 type workerResult struct {
@@ -245,6 +243,7 @@ type operationsReport struct {
 	Schema                       string                  `json:"schema"`
 	ConfigRevision               uint64                  `json:"config_revision"`
 	RuntimeStartedAt             time.Time               `json:"runtime_started_at"`
+	ReviewWritesReady            bool                    `json:"review_writes_ready"`
 	BackgroundEnabled            bool                    `json:"background_enabled"`
 	IntervalMS                   int                     `json:"interval_ms"`
 	BatchLimit                   int                     `json:"batch_limit"`
@@ -443,6 +442,16 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 	if !s.current(w, req, c) {
 		return
 	}
+	report.ReviewWritesReady, err = s.control.reviewWritesReady(c.config.Revision, s.digest, c.config.MaxAuditEntries)
+	if err != nil {
+		errorJSON(w, http.StatusServiceUnavailable, "operations_unavailable")
+		return
+	}
+	// The metadata read is gated by current authority above. Recheck once
+	// more before publishing any readiness or scoped progress.
+	if !s.current(w, req, c) {
+		return
+	}
 	now := time.Now().UTC()
 	if !preflightOperationSourcesCurrent(c.config, progress, now) ||
 		!assetOperationSourcesCurrent(c.config, assets, now) ||
@@ -462,13 +471,7 @@ func (s *Service) ready(w http.ResponseWriter, req *http.Request) {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 		return
 	}
-	if err := s.control.db.View(func(tx *bolt.Tx) error {
-		record, err := loadControl(tx)
-		if err == nil && (record.Revision != s.config.Revision || record.Digest != s.digest) {
-			return errors.New("runtime control config mismatch")
-		}
-		return err
-	}); err != nil {
+	if _, err := s.control.reviewWritesReady(s.config.Revision, s.digest, s.config.MaxAuditEntries); err != nil {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 		return
 	}

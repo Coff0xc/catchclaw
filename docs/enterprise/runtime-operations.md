@@ -104,7 +104,8 @@ configuration are platform-specific operator responsibilities.
 ## Health, readiness and scoped telemetry
 
 - `GET /healthz` checks the currently readable and accepted service configuration.
-- `GET /readyz` checks the accepted configuration, control store, durable
+- `GET /readyz` checks the accepted configuration, required control store
+  metadata (including audit, request bindings and admissions), durable
   receiver metadata and incremental checkpoint metadata when enabled. Both
   endpoints return only a status on success or a fixed error code on failure.
   A ready process can still hold an individual review pending evidence.
@@ -120,6 +121,7 @@ Example operations response shape with illustrative synthetic values:
   "schema": "catchclaw.runtime-operations/v1",
   "config_revision": 3,
   "runtime_started_at": "2026-01-01T11:55:00Z",
+  "review_writes_ready": true,
   "background_enabled": true,
   "interval_ms": 250,
   "batch_limit": 64,
@@ -163,6 +165,29 @@ accepted `config_revision` shared by its scoped results and the UTC
 to identify a configuration change or service restart when in-process worker
 counters reset. The durable checkpoint survives either event. The public
 health and readiness probes each return the single `status` field on success.
+
+`review_writes_ready` is a service-wide boolean available only to an authorized
+operations consumer. It checks the accepted control revision, required control
+metadata and remaining audit write capacity in one bounded metadata read. It
+can be false when the audit store reaches `max_audit_entries` and new reviews
+return HTTP 503 with `audit_unavailable`. `/readyz` continues to report the readable
+store as ready, so the existing authorized audit history remains available for
+reconciliation. Missing required control metadata fails readiness with its
+fixed error. A later authorized configuration revision can increase audit
+capacity within the existing limit. Preserve the original receipts and recheck
+the accepted revision and boolean. This field indicates the ability to record
+another review at the observed instant; each request still uses its own
+authorization, evidence and decision gates. The response provides no service-wide
+receipt counts, remaining quota, sequence or original receipt contents. Older
+services may omit this field; a missing field conveys no write readiness.
+
+`review_writes_ready` 是仅授权运维消费者可读取的实例级布尔值。一次有界元数据读取检查
+已接纳的配置修订、必需的控制元数据和审计写入容量。审计库达到 `max_audit_entries`
+时该值为 `false`，新核对返回 `audit_unavailable`，历史审计仍可按当前授权读取。
+此时 `/readyz` 继续确认可读存储就绪；必需控制元数据异常时就绪接口返回固定错误。
+由获准运维人员在支持的上限内发布新配置修订后复查，并保留原有回执。布尔值仅表示
+观察时点的核对写入条件；具体核对仍须验证授权和证据。该字段省略于旧服务，缺失时
+无法确认写入就绪。它不提供实例级回执数量、剩余配额或序号。
 
 The extended response also returns `asset_background_enabled`,
 `asset_interval_ms`, and a nested `asset` object per authorized scope. It
@@ -291,6 +316,7 @@ Run from the repository's `go` directory:
 ```sh
 go test ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./cmd/catchclaw-runtime -count=1
 go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./cmd/catchclaw-runtime
+go test -mod=readonly -count=5 -v -run '^TestRuntime(OperationsReviewWriteReadiness|ReadinessRequiresControlStoreMetadata)$' ./internal/enterprise/runtimeapi
 ```
 
 `TestBackgroundPreflightCheckpointRecovery` compares a synthetic 270-batch
@@ -304,6 +330,19 @@ reload, the service start time changes on reopen, durable progress survives,
 and both public probe bodies retain their existing shape. The field browser
 regression checks explicit opt-in, loopback origin, consumer scope and
 review-only access. These are local synthetic checks.
+
+`TestRuntimeOperationsReviewWriteReadiness` uses the actual loopback HTTP
+service with an audit capacity of one. The first review creates its durable
+receipt, the operations boolean becomes false, further review attempts fail,
+and the original receipt and public readiness responses remain available.
+Restart preserves the exhausted state. An authorized new configuration and
+another restart restore write readiness while retaining both original
+receipts. `TestRuntimeReadinessRequiresControlStoreMetadata` checks missing
+audit, request-binding and admission buckets, plus the admission marker, in
+test-owned local stores. Each readiness and operations response returns its
+fixed error without exposing internal details. These checks are local synthetic
+evidence; independent operational observations and capacity acceptance remain
+separate gates.
 
 `TestBackgroundAssetIndexFairRecoveryAndReplay` independently advances 400
 synthetic batches across two sources without asset queries and compares the
