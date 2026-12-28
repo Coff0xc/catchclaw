@@ -242,10 +242,9 @@ type FieldEvidence struct {
 
 type matchedPair struct {
 	CasePair
-	root      string
-	changedAt time.Time
-	control   ControlRow
-	ledger    LedgerRow
+	root    string
+	control ControlRow
+	ledger  LedgerRow
 }
 
 func (e FieldEvidence) Validate(c FieldContract, freeze Freeze) error {
@@ -306,11 +305,7 @@ func (e FieldEvidence) match(c FieldContract, freeze Freeze) (map[string]matched
 			return nil, err
 		}
 		changes[p.ChangeID] = true
-		changedAt := left.OccurredAt
-		if right.OccurredAt.After(changedAt) {
-			changedAt = right.OccurredAt
-		}
-		matched[p.CaseID] = matchedPair{p, label.RootCauseID, changedAt, left, right}
+		matched[p.CaseID] = matchedPair{p, label.RootCauseID, left, right}
 	}
 	return matched, nil
 }

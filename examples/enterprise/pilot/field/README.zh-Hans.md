@@ -76,6 +76,8 @@
 
 对每个实际关闭的原根因登记一条记录，既有流程和 CatchClaw 对照中记录的实际关单均纳入。客户既有系统的首次真实关单时刻填入 `closed_at`，原收据填入 `close_receipt_ref`，版本填入 `closed_version`。从关单时刻起算连续 30 个 24 小时。可在关单后第 7、14、21、30 天抽取连续窗口，每段填写 `from`、`through`、`control_evidence_ref`、`ledger_evidence_ref`。两路证据须支持整段观察，可用重叠区间衔接，断流须保留缺口。
 
+本次配对复核中新关单的根因，`closed_at` 不得早于记录实际关单（`closed`）的方法中最早的 `confirmed_at`。即使覆盖满 30 天，从关单方法接到已确认案件之前开始的观察窗口仍无效。已有历史关单的根因应在冻结时通过 `prior_closure` 登记原关单时刻、版本和收据，后续观察继续锚定原关单。实际时刻和版本依据客户独立关单收据核验。
+
 ~~~json
 {
   "root_cause_id": "example-root",

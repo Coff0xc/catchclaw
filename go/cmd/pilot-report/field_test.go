@@ -239,6 +239,44 @@ func TestFieldWatchUsesActualClosuresInEitherArm(t *testing.T) {
 	}
 }
 
+func TestFieldWatchBindsNewClosureToClosingArm(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		root                          int
+		existingClosed, productClosed bool
+		closureOffset                 time.Duration
+		reject                        bool
+	}{
+		{"product cannot close before receiving the case", 0, false, true, 0, true},
+		{"existing cannot close before receiving the case", 1, true, false, 0, true},
+		{"product exact confirmation boundary", 0, false, true, time.Minute, false},
+		{"existing exact confirmation boundary", 1, true, false, time.Minute, false},
+		{"both arms close, earliest receipt qualifies", 0, true, true, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := syntheticFieldFixture(t)
+			f.measure.Runs[2*tc.root].Closed = tc.existingClosed
+			f.measure.Runs[2*tc.root+1].Closed = tc.productClosed
+			watch := &f.watch.Roots[tc.root]
+			at := f.frozenAt.Add(tc.closureOffset)
+			watch.ClosedAt = at
+			watch.Coverage[0].From, watch.Coverage[0].Through = at, at.AddDate(0, 0, 14)
+			watch.Coverage[1].From, watch.Coverage[1].Through = watch.Coverage[0].Through, at.AddDate(0, 0, 30)
+			f.freeze(t)
+			if tc.reject {
+				wantFieldError(t, f, "report", "watch_entry_lacks_matching_closure_or_has_invalid_evidence_window")
+				return
+			}
+			result := f.report(t)
+			followUp := result.FollowUps[tc.root]
+			if result.Comparison.Recurrence.ObservedTo30Days != 3 || followUp.State != "complete" ||
+				!followUp.ClosedAt.Equal(at) || !followUp.WindowEndsAt.Equal(at.AddDate(0, 0, 30)) {
+				t.Fatalf("valid closure or its window changed: %+v", followUp)
+			}
+		})
+	}
+}
+
 func TestFieldRenewalPreservesOriginalFreezeAndFollowUps(t *testing.T) {
 	f := syntheticFieldFixture(t)
 	f.contract.ValidUntil = f.frozenAt.AddDate(0, 0, 12)
