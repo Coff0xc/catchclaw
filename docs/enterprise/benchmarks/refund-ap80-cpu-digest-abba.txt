@@ -1,0 +1,29 @@
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/enterprise/stream
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundReportDigestTransport/100/AB/buffered-16         	     200	    181016 ns/op	   93140 B/op	     273 allocs/op
+BenchmarkRefundReportDigestTransport/100/AB/buffered-16         	     200	    175572 ns/op	   91868 B/op	     264 allocs/op
+BenchmarkRefundReportDigestTransport/100/AB/buffered-16         	     200	    176272 ns/op	   92954 B/op	     264 allocs/op
+BenchmarkRefundReportDigestTransport/100/AB/streamed-16         	     200	    165984 ns/op	   39647 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/AB/streamed-16         	     200	    164104 ns/op	   39648 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/AB/streamed-16         	     200	    211496 ns/op	   40708 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/streamed-16         	     200	    167534 ns/op	   40708 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/streamed-16         	     200	    170930 ns/op	   40708 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/streamed-16         	     200	    170232 ns/op	   39647 B/op	     265 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/buffered-16         	     200	    180646 ns/op	   88674 B/op	     264 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/buffered-16         	     200	    180672 ns/op	   92928 B/op	     264 allocs/op
+BenchmarkRefundReportDigestTransport/100/BA/buffered-16         	     200	    174574 ns/op	   89736 B/op	     264 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/buffered-16        	     200	   2141833 ns/op	 1287766 B/op	    2521 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/buffered-16        	     200	   2098691 ns/op	 1300453 B/op	    2521 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/buffered-16        	     200	   2055476 ns/op	 1300476 B/op	    2521 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/streamed-16        	     200	   1666374 ns/op	  626361 B/op	    2519 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/streamed-16        	     200	   1822697 ns/op	  600976 B/op	    2518 allocs/op
+BenchmarkRefundReportDigestTransport/1000/AB/streamed-16        	     200	   1952978 ns/op	  651795 B/op	    2519 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/streamed-16        	     200	   2105015 ns/op	  677206 B/op	    2520 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/streamed-16        	     200	   1949984 ns/op	  689921 B/op	    2520 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/streamed-16        	     200	   1801912 ns/op	  651785 B/op	    2519 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/buffered-16        	     200	   2204290 ns/op	 1338568 B/op	    2521 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/buffered-16        	     200	   2100284 ns/op	 1262302 B/op	    2520 allocs/op
+BenchmarkRefundReportDigestTransport/1000/BA/buffered-16        	     200	   2074484 ns/op	 1363955 B/op	    2522 allocs/op
+PASS
