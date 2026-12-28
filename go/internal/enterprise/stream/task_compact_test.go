@@ -247,3 +247,53 @@ func TestCompactDirectoryDoesNotInvalidateCheckpoint(t *testing.T) {
 		t.Fatal("checkpoint became unavailable", err)
 	}
 }
+
+func TestCompactDirectoryRejectsInvalidTargets(t *testing.T) {
+	for _, kind := range []string{"dangling", "outside-range", "chunk-digest", "segment-digest"} {
+		t.Run(kind, func(t *testing.T) {
+			s := visibilityRefund(t)
+			ctx := t.Context()
+			if err := s.updateFeed(func(tx *bolt.Tx, _ *taskDelta) (bool, error) {
+				directory, blocks := tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)
+				key, ref := directory.Cursor().First()
+				key = bytes.Clone(key)
+				id := bytes.Clone(ref[:sha256.Size])
+				switch kind {
+				case "dangling":
+					return true, directory.Put(key, bytes.Repeat([]byte{0xff}, sha256.Size))
+				case "segment-digest":
+					return true, blocks.Put(id, []byte("damaged segment"))
+				}
+				offset := uint32(0)
+				if kind == "outside-range" {
+					offset = ^uint32(0)
+				}
+				bad := binary.BigEndian.AppendUint32(id, offset)
+				bad = binary.BigEndian.AppendUint32(bad, 1)
+				bad = append(bad, bytes.Repeat([]byte{0xff}, sha256.Size)...)
+				return true, directory.Put(key, bad)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			before, token := directoryState(t, s)
+			if report, err := s.RepackTaskDirectory(ctx); err == nil || report != (TaskDirectoryReport{}) {
+				t.Fatal("accepted an invalid original target", report, err)
+			}
+			if after, next := directoryState(t, s); after != before || next != token {
+				t.Fatal("rejected migration changed the authoritative directory")
+			}
+			if err := s.db.View(func(tx *bolt.Tx) error {
+				if tx.Bucket(compactTaskBucket) != nil {
+					t.Fatal("failed migration published a compact directory")
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			at, known := time.Unix(190, 0).UTC(), time.Unix(240, 0).UTC()
+			if err := checkVisibilityReplay(ctx, s, at, known); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

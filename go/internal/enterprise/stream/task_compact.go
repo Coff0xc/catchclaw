@@ -111,6 +111,45 @@ func encodeCompactReferences(ctx context.Context, directory *bolt.Bucket) ([]byt
 	return append(raw, rows...), count, ctx.Err()
 }
 
+// A fresh index build derives each reference from the payload it writes.
+// Maintenance of an existing index must instead verify the original blocks
+// before publishing a compact copy. Keep these mmap views in the one
+// maintenance transaction and checksum each segment only once.
+func validateCompactTargets(ctx context.Context, directory, blocks *bolt.Bucket) error {
+	verified := make(map[[sha256.Size]byte][]byte)
+	return directory.ForEach(func(_, ref []byte) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if len(ref) != sha256.Size && len(ref) != 2*sha256.Size+8 {
+			return fmt.Errorf("invalid refund task reference target")
+		}
+		id := [sha256.Size]byte(ref[:sha256.Size])
+		raw, found := verified[id]
+		if !found {
+			raw = blocks.Get(id[:])
+			if len(raw) == 0 || len(raw) > 2*maxBlockBytes {
+				return fmt.Errorf("missing or oversized refund task segment")
+			}
+			hash := sha256.New()
+			for pos := 0; pos < len(raw); pos += 64 << 10 {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				_, _ = hash.Write(raw[pos:min(pos+(64<<10), len(raw))])
+			}
+			if !bytes.Equal(hash.Sum(nil), id[:]) {
+				return fmt.Errorf("damaged refund task segment")
+			}
+			verified[id] = raw
+		}
+		if len(ref) != sha256.Size && len(blockAt(ref, func([]byte) []byte { return raw })) == 0 {
+			return fmt.Errorf("invalid refund task reference range or block digest")
+		}
+		return nil
+	})
+}
+
 func writeCompactReferences(ctx context.Context, tx *bolt.Tx, base, through uint64, raw []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -178,6 +217,9 @@ func (s *Store) RepackTaskDirectory(ctx context.Context) (TaskDirectoryReport, e
 		}
 		raw, count, err := encodeCompactReferences(ctx, tx.Bucket(taskDirectory))
 		if err != nil {
+			return false, err
+		}
+		if err := validateCompactTargets(ctx, tx.Bucket(taskDirectory), tx.Bucket(taskBlocks)); err != nil {
 			return false, err
 		}
 		report.Generation, report.Base, report.Tasks, report.Bytes = d.through, d.base, count, len(raw)
