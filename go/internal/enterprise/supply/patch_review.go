@@ -16,6 +16,14 @@ import (
 type PatchCaptureRejection = localreview.Rejection
 type PatchReceipt = localreview.Receipt
 
+// PatchRuntimeConflict retains a unique authorized reported runtime record
+// whose identity disagrees with the inventory binding. It is evidence for
+// reconciliation, not an effective version of the inventory component.
+type PatchRuntimeConflict struct {
+	ReportedRuntime ingest.SupplyRuntime `json:"reported_runtime"`
+	Evidence        sourceview.Citation  `json:"evidence"`
+}
+
 type PatchFinding struct {
 	ingest.SupplySlot
 	FindingID         string                          `json:"finding_id,omitempty"`
@@ -25,6 +33,7 @@ type PatchFinding struct {
 	VersionScheme     string                          `json:"version_scheme,omitempty"`
 	Dependency        *ingest.SupplyDependency        `json:"dependency,omitempty"`
 	Runtime           *ingest.SupplyRuntime           `json:"runtime,omitempty"`
+	RuntimeConflict   *PatchRuntimeConflict           `json:"runtime_conflict,omitempty"`
 	Decision          string                          `json:"decision"`
 	Reason            string                          `json:"reason_code"`
 	MatchedStatements []ingest.SupplyVersionStatement `json:"matched_statements,omitempty"`
@@ -226,6 +235,7 @@ func (r *patchReview) point(point PatchCheckpoint) (PatchPointReport, error) {
 			run := runtimes[slot][0]
 			if run.Fact.SupplyBinding != dep.Fact.SupplyBinding || run.Fact.SupplyComponent != dep.Fact.SupplyComponent {
 				base.Reason = "deployed_identity_mismatch"
+				base.RuntimeConflict = &PatchRuntimeConflict{ReportedRuntime: run.Fact, Evidence: run.Proof}
 			} else {
 				base.Runtime, base.Evidence = &run.Fact, append(base.Evidence, run.Proof)
 			}
