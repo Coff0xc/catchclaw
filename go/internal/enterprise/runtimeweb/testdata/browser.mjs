@@ -183,14 +183,38 @@ async function fieldJourney() {
   await click("#language");
   await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
   await wait(text("#relation-list","已关联（来源报告）"));
+  await wait("document.activeElement.id==='asset-heading'");
   await evidenceAccessibility("AI 资产与证据",["资产及来源","分类","责任人与版本","生命周期","证据待核"],["证据引用 · owned-agent · directory"]);
   await evidenceAccessibility("已登记资产关系",["关系","起点","终点","证据"],["资产证据 · registered-model-edge · 起点 · owned-agent · directory","资产证据 · registered-model-edge · 终点 · owned-model · model-directory"]);
+  await evaluate("document.querySelector('#asset-first').focus()");
+  await key("Enter",13);
+  await idle();
+  await wait("document.activeElement.id==='asset-heading' && "+text("#asset-list","owned-agent"));
+  await evaluate("document.querySelector('#relation-list summary').focus()");
+  await key("Enter",13);
   await command("revoke-model");
   await click("#refresh");
   await wait(text("#relation-list","端点证据缺失或不可用")+" && !"+text("#relation-list","owned-model")+" && !"+text("#relation-list","approved-model-relation"),12500);
+  await idle();
+  await wait("document.activeElement.id==='relation-heading'");
+  await evaluate("document.querySelector('#asset-list summary').focus()");
+  failStatus=true;
+  await click("#refresh");
+  await idle();
+  await wait("document.activeElement.dataset.view==='sources' && document.activeElement.getAttribute('aria-current')==='page' && document.querySelector('#assets').hidden && "+
+    "document.querySelector('[data-view=assets]').hidden && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && "+text("#health","服务不可用"));
+  await evaluate("document.querySelector('#language').focus()");
+  await click("#refresh");
+  await idle();
+  await wait("document.activeElement.id==='language' && !document.querySelector('[data-view=assets]').hidden");
+  await evaluate("document.querySelector('[data-view=assets]').focus()");
+  await key("Enter",13);
+  await wait(text("#asset-list","owned-agent")+" && "+text("#relation-list","端点证据缺失或不可用"),12500);
+  await wait("document.activeElement.dataset.view==='assets'");
   emit("review");
   await click("#logout");
   await cleared();
+  await wait("document.activeElement.id==='consumer'");
   ensure(!unsafe && !jsError);
   emit("done");
 }
