@@ -41,6 +41,8 @@ func validRefundPhases(q stream.QueryTiming, total time.Duration, digest string)
 		q.TaskDelta >= 0 && q.TaskLookup >= 0 && q.TaskDelta+q.TaskLookup <= q.TaskDirectory &&
 		q.TaskInflate >= 0 && q.TaskRows >= 0 && q.TaskExtend >= 0 &&
 		q.TaskInflate+q.TaskRows+q.TaskExtend <= q.Selection &&
+		(q.TailPackState == "" || q.TailPackState == "read" && q.Path == "tail") &&
+		q.TailScan >= 0 && q.TailBoundary >= 0 && q.TailScan+q.TailBoundary <= q.TaskExtend &&
 		validQueryTiming(q, total-q.JSON)
 }
 
