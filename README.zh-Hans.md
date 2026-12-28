@@ -2,15 +2,24 @@
 
 **以证据驱动的 AI Agent 安全工作台与持久运行时**
 
+[![CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml) [![Workbench packages](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml/badge.svg?branch=master)](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml)
+
 CatchClaw 面向企业 AI 基础设施、平台安全和风险运营团队，将资产、AI 入口、供应链、Agent 权限与实际业务行为纳入同一套证据核对流程。从确认风险、分派责任人到复核修复与跟踪复发，每条结论都可以回到相应的已登记来源、时间窗与原始记录。
 
 [English](README.md) · [简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
 [快速上手](#快速上手) · [核心能力](#核心能力) · [架构与工作原理](#架构与工作原理) · [实际演练](#实际演练) · [工程验收](#工程验收与产品路线)
 
-![CatchClaw 实际运行演示：完整合成工作区、风险分布筛选、案件速览、证据、演练与主题切换](examples/enterprise/workbench/studio-demo-zh.gif)
+![CatchClaw 中文实际浏览器录屏：风险分布筛选、案件速览抽屉、侧栏折叠、主题切换及已读确认](examples/enterprise/workbench/studio-demo-zh.gif)
 
-录屏来自本机实际运行的 CatchClaw，使用内置合成工作区。还可以查看[英文操作演示](examples/enterprise/workbench/studio-demo-en.gif)、[中文静态截图](examples/enterprise/workbench/overview-zh.png)及[单文件案例预览](examples/enterprise/workbench/demo.html)。
+录屏来自本机实际运行的 CatchClaw，使用 **10 份报告、14 个案件、19 项专项核对**的完整合成工作区。还可以查看[中文静态截图](examples/enterprise/workbench/overview-zh.png)及[单文件案例预览](examples/enterprise/workbench/demo.html)。
+
+<details>
+<summary>English recording / 英文操作演示</summary>
+
+![CatchClaw 英文实际浏览器录屏](examples/enterprise/workbench/studio-demo-en.gif)
+
+</details>
 
 ## 核心能力
 

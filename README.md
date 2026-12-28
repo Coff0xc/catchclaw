@@ -2,15 +2,24 @@
 
 **Evidence-driven AI agent security workbench and durable runtime in Go.**
 
+[![CI](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Coff0xc/catchclaw/actions/workflows/ci.yml) [![Workbench packages](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml/badge.svg?branch=master)](https://github.com/Coff0xc/catchclaw/actions/workflows/workbench-packages.yml)
+
 CatchClaw helps security, platform and operations teams review authorized AI assets, runtime actions and the evidence behind each decision. Follow a case from discovery through ownership, repair verification and recurrence. Review a proposed agent action against current permissions and independently confirmed usage.
 
 [简体中文](README.zh-Hans.md) · [Deutsch](README_DE.md) · [Français](README_FR.md) · [日本語](README_JA.md) · [Русский](README_RU.md)
 
 [Quick start](#quick-start) · [Core capabilities](#core-capabilities) · [Guided shift](#guided-shift) · [Documentation and verification](#documentation-and-verification)
 
-![Actual CatchClaw workbench demonstration in English with case filters, evidence views, previews and theme switching](examples/enterprise/workbench/studio-demo-en.gif)
+![Actual CatchClaw browser recording in English: risk filters, case preview drawer, sidebar collapse, theme switching and confirmed read status](examples/enterprise/workbench/studio-demo-en.gif)
 
-Recorded in the local workbench with synthetic material. The demonstrated workspace contains **10 reports, 14 cases and 19 analyses**. [Watch the Simplified Chinese recording](examples/enterprise/workbench/studio-demo-zh.gif).
+Recorded in the local workbench with synthetic material. The demonstrated workspace contains **10 reports, 14 cases and 19 analyses**.
+
+<details>
+<summary>简体中文操作演示 / Simplified Chinese recording</summary>
+
+![Actual CatchClaw browser recording in Simplified Chinese](examples/enterprise/workbench/studio-demo-zh.gif)
+
+</details>
 
 ## Core capabilities
 
@@ -57,7 +66,7 @@ The [published rc.1](https://github.com/Coff0xc/catchclaw/releases/tag/suite-v7.
 
 ### 2. Explore the recorded workspace
 
-From an empty **Overview**, choose **Load sample** to open the history of 14 cases from ten embedded reports. Inspect **support-mcp** and open its verification history. Explore module examples for additional analyses. Use a separate fresh session for the guided shift or your own synthetic reports.
+From an empty **Overview**, choose **Full workspace → Start exercise** to reproduce the recording's 10 reports, 14 cases and 19 analyses. Choose **Load sample** for the case reports alone. Inspect **support-mcp** and open its verification history. Use a separate fresh session for the guided shift or your own synthetic reports.
 
 Use **Find a page** or `Ctrl/⌘ + K` to navigate within your permitted workspace. Select a workload or risk chart segment to filter actual cases. Open **Preview** for the case drawer, collapse the sidebar and switch between light and dark themes. Progress indicators follow real requests and evidence counts. Reduced-motion preferences are respected.
 
