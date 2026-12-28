@@ -92,6 +92,24 @@ try {
 
 判定与关联的 HTTP 200 代表成功核对，决定值在 `result` 中。每次成功核对同时提交 `review_receipt`，保存消费者、范围、时点、配置修订、快照代数、请求或任务引用及结果摘要。相同拟执行请求可以随新证据复算，使用同一 ID 更改请求内容会返回 409。客户执行点须将非 200 或 `hold` 等情况转入等待或人工处理。
 
+### 来源登记与接收证据 / Source registration and receipts
+
+`GET /v1/runtime/status` 的 `catchclaw.runtime-source-status/v1` 报告为每个当前消费者可见的来源增加 `receipt_state` 和 `provenance`。已有字段和本机工作台继续适用。使用以下字段分别核对来源登记、接收状态和独立证据。
+
+| 字段 / Field | 含义 / Meaning |
+| --- | --- |
+| `receipt_state` | `inactive` 授权未生效、已到期或撤回；`gap` 序列缺口；`waiting` 尚未接收；`stale` 超出新鲜度时间窗；`fresh` 当前授权且最近接收无缺口。按报告 `captured_at` 判定。Old `fresh` is true exactly for `fresh`. |
+| `provenance.authority_ref` | 受权范围内配置登记的主体引用，保留操作员输入的原值；未登记时省略。Opaque operator-registered reference, omitted when absent. |
+| `provenance.authority_state` | `unknown` 无登记主体；`registered_single_in_view` 当前可见范围只有此登记；`registered_shared_in_view` 当前可见范围有多个登记共享该主体。Counts are based on the visible registrations only. |
+| `provenance.visible_authority_registrations` | 对当前可见来源登记不区分大小写地归组，包含仍登记但不活跃的来源；未知为 0。Case-insensitive registration multiplicity in this scoped response, including inactive registrations. |
+| `provenance.independence_verified` | 保持 false。登记主体相同可提示同源关系，主体引用不同或收据新鲜都不能证明来源独立性。Registration identity and recent receipt health cannot establish independent evidence. |
+
+此报告不返回生产者或消费者凭据及其摘要、不可见来源或全局主体计数。状态读取仍需当前消费者 `status` 能力和相应作用域，发布前复核配置与消费者授权。旧配置没有 `authority_ref` 时保持 `unknown`。既有来源登记和接收状态直接派生新字段，重启、同范围续租及撤回沿用原持久库和配置绑定，无需迁移。撤回、过期来源的既有接收时间及序列继续用于运营核对，`receipt_state` 为 `inactive`。
+
+This additive version-one response returns scoped registration identity separately from current receipt status. No producer or consumer credentials, credential digests, invisible source identities or global authority counts are returned. Publication rechecks the consumer grant and configuration. Legacy policies without an authority reference retain explicit unknown provenance. Registration and receiver state are already durable; restart, withdrawal and same-scope renewal reuse their existing policy binding and receipts. Inactive sources retain the previous receipt time and sequence in the operational status, without implying current authorization.
+
+The synthetic HTTP regression `TestScopedSourceProvenanceAndReceiptState` verifies a shared authority with three registrations visible to a two-scope consumer and two registrations visible to a one-scope consumer. It exercises absent authorities, receipt waiting, accepted receipt, sequence gap, expired and withdrawn grants, reopening, same-scope renewal and consumer scope narrowing. It also checks that credential values and digests are absent from the raw response. This verifies the local status contract. Real source authority and independence require their separately authorized evidence and review.
+
 ### 部署、恢复和边界
 
 - 从 `catchclaw.runtime-service/v1` 配置开始，每个服务实例登记一个租户及其区域。`feed.policy` 使用 `runtime_evidence` 用途，并指定 `synthetic` 或已获授权的 `field`。来源的范围、格式、可信主体和授权代次均由操作员登记。真实独立性需要来源方的可验证证明。首条 [OTLP JSON 本机导出适配](runtime-connectors.md) 保持未知采样范围，直接平台连接和真实覆盖仍待验收。

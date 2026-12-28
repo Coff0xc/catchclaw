@@ -488,8 +488,10 @@ func (s *Service) snapshot(w http.ResponseWriter, req *http.Request, c consumerC
 
 type sourceStatus struct {
 	runtimeview.SourceState
-	Format string `json:"format"`
-	Fresh  bool   `json:"fresh"`
+	Format       string           `json:"format"`
+	Fresh        bool             `json:"fresh"`
+	ReceiptState string           `json:"receipt_state"`
+	Provenance   sourceProvenance `json:"provenance"`
 }
 
 type statusReport struct {
@@ -511,7 +513,7 @@ func (s *Service) status(w http.ResponseWriter, req *http.Request) {
 	if !ok {
 		return
 	}
-	snapshot, _, ok := s.snapshot(w, req, c, c.grant.Scopes)
+	snapshot, policy, ok := s.snapshot(w, req, c, c.grant.Scopes)
 	if !ok {
 		return
 	}
@@ -520,27 +522,14 @@ func (s *Service) status(w http.ResponseWriter, req *http.Request) {
 		DataClass: c.config.Feed.Policy.DataClass,
 		TenantID:  snapshot.TenantID, Region: snapshot.Region,
 		CapturedAt: snapshot.CapturedAt, Generation: snapshot.Generation,
-		Complete: snapshot.Complete, Sources: []sourceStatus{},
+		Complete:      snapshot.Complete,
 		PreflightMode: "bounded_snapshot", Capabilities: slices.Clone(c.grant.Capabilities), ConfigRevision: c.config.Revision,
 	}
 	if c.config.SnapshotLimit == 0 {
 		report.PreflightMode = "incremental"
 	}
 	maxAge := time.Duration(c.config.MaxSourceAgeSeconds) * time.Second
-	for _, state := range snapshot.Sources {
-		if !c.grant.permits(CapabilityStatus, state.Scope) {
-			continue
-		}
-		age := snapshot.CapturedAt.Sub(state.LastReceivedAt)
-		for _, source := range c.config.Feed.Policy.Sources {
-			if source.ID == state.SourceID {
-				report.Sources = append(report.Sources, sourceStatus{
-					SourceState: state, Format: source.Schema,
-					Fresh: state.Active && !state.Gap && !state.LastReceivedAt.IsZero() && age >= 0 && age <= maxAge,
-				})
-			}
-		}
-	}
+	report.Sources = scopedSourceStatuses(snapshot, policy, c.grant, maxAge)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current(w, req, c) {
