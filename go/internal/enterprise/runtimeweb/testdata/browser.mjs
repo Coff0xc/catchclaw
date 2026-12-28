@@ -2,7 +2,7 @@
 // Stdout carries only fixed progress labels and commands to the Go fixture.
 import {spawn} from "node:child_process";
 import {once} from "node:events";
-import {readFile} from "node:fs/promises";
+import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {createInterface} from "node:readline";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -134,6 +134,16 @@ async function size(width) {
   await send("Emulation.setDeviceMetricsOverride",{width,height:840,deviceScaleFactor:1,mobile:false});
   await wait("window.innerWidth==="+width+" && document.documentElement.scrollWidth<=window.innerWidth");
 }
+// Optional evidence from the isolated synthetic exercise only. The caller creates the output directory.
+async function capture(name,width=1366) {
+  const output=process.env.CATCHCLAW_RUNTIME_SCREENSHOT_DIR;
+  if (!output || fieldMode) return;
+  await size(width);
+  await evaluate("window.scrollTo(0,0)");
+  await sleep(280);
+  const {data}=await send("Page.captureScreenshot",{format:"png",fromSurface:true});
+  await writeFile(join(output,name+".png"),Buffer.from(data,"base64"));
+}
 async function evidenceAccessibility(name,headers,disclosures=[]) {
   const {nodes}=await send("Accessibility.getFullAXTree");
   const byID=new Map(nodes.map(node=>[node.nodeId,node]));
@@ -174,6 +184,7 @@ async function cleared() {
     "!document.querySelector('#local-time').checked && !document.querySelector('#desk').classList.contains('show-local-time') && "+
     "[...document.querySelectorAll('input:not([type=checkbox])')].every(input=>!input.value) && "+
     "!document.querySelector('#receipts').childElementCount && !document.querySelector('#authorize-result').childElementCount && !document.querySelector('#request-state').textContent && !document.querySelector('[aria-busy=true]') && "+
+    "document.querySelector('#source-overview').hidden && document.querySelector('#source-coverage').value===0 && !document.querySelector('#source-coverage-label').textContent && !document.querySelector('#source-count').textContent && "+
     "!document.querySelector('#source-list').childElementCount && !document.querySelector('#asset-list').childElementCount && !document.querySelector('#relation-list').childElementCount && !localStorage.length && !sessionStorage.length && !document.cookie");
 }
 async function review(kind,decision) {
@@ -285,6 +296,10 @@ async function journey() {
   await send("Fetch.enable",{patterns:[{urlPattern:"*"}]});
   await send("Page.navigate",{url:origin+"/runtime/"});
   await wait("document.readyState==='complete' && document.querySelector('#p-request_id')");
+  if (process.env.CATCHCLAW_RUNTIME_SCREENSHOT_DIR && !fieldMode) {
+    await wait("[...document.fonts].some(font=>font.family==='Inter' && font.status==='loaded')");
+    await capture("01-login-light");
+  }
   await size(320);
   await key("Tab",9);
   await wait("document.activeElement.matches('.skip')");
@@ -311,12 +326,13 @@ async function journey() {
   await cleared();
   await login("reviewer-demo",tokens["reviewer-demo"]);
   await wait("document.querySelectorAll('#source-list [data-state=waiting]').length===10");
+  await wait("!document.querySelector('#source-overview').hidden && document.querySelector('#source-coverage').max===10 && document.querySelector('#source-coverage').value===0 && "+text("#source-count","10 / 10"));
   await wait("[...document.fonts].some(font=>font.family.includes('JetBrains Mono') && font.status==='loaded')");
   ensure(counts.get("/runtime/mono.woff2")>=1);
   await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
   await size(1366);
   await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
-  await click("#attention");
+  ensure(await evaluate("document.querySelector('#attention').click();getComputedStyle(document.querySelector('#source-list')).animationName==='runtime-filter'"));
   await wait("document.querySelectorAll('#source-list tbody tr').length===10");
   await click("#attention");
   emit("ready");
@@ -334,10 +350,19 @@ async function journey() {
   const before=counts.get("/v1/runtime/status");
   await command("seed");
   await wait("document.querySelectorAll('#source-list [data-state=fresh]').length===10",12500);
+  await wait("document.querySelector('#source-coverage').max===10 && document.querySelector('#source-coverage').value===10 && "+text("#source-coverage-label","10 / 10"));
   ensure(counts.get("/v1/runtime/status")>before);
   await wait("!document.querySelector('#authorize-result').dataset.decision && !document.querySelector('#correlate-result').dataset.decision");
   await click("#poll");
   await idle();
+  await capture("02-sources-dark");
+  if (process.env.CATCHCLAW_RUNTIME_SCREENSHOT_DIR) {
+    await click("#theme");
+    await capture("03-sources-light");
+    await capture("04-sources-mobile",320);
+    await size(1366);
+    await click("#theme");
+  }
   const local="#source-list .local-time", raw="#source-list time";
   await wait(field(raw)+"?.dateTime==="+field(raw)+"?.textContent && getComputedStyle("+field(local)+").display==='none'");
   const original=await evaluate(field(raw)+".dateTime");
@@ -352,12 +377,14 @@ async function journey() {
   await idle();
   await size(320);
   await size(1366);
+  await capture("05-assets-dark");
   await click("#asset-list summary");
   await wait("document.querySelector('#asset-list details').open");
   await wait("document.querySelector('#asset-list time').dateTime===document.querySelector('#asset-list time').textContent && "+text("#asset-list .local-time","America/New_York"));
   await view("authorize");
   await review("authorize","allow");
   await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));
+  await capture("06-authorization-dark");
   await size(320);
   await click("#language");
   await wait(text("#authorize-result","增量覆盖")+" && "+text("#authorize-result","核对时允许"));
@@ -407,9 +434,10 @@ async function journey() {
   await view("sources");
   await click("#attention");
   await wait("document.querySelectorAll('#source-list tbody tr').length===1 && document.querySelector('#source-list [data-state=gap]')");
+  await wait("document.querySelector('#source-coverage').value===9 && "+text("#source-count","1 / 10"));
   failStatus=true;
   await click("#refresh");
-  await wait(text("#health","服务不可用")+" && !document.querySelector('#source-list').childElementCount && document.querySelector('#run-authorize').disabled");
+  await wait(text("#health","服务不可用")+" && !document.querySelector('#source-list').childElementCount && document.querySelector('#source-overview').hidden && document.querySelector('#source-coverage').value===0 && document.querySelector('#run-authorize').disabled");
   await click("#refresh");
   await wait("document.querySelector('#source-list [data-state=gap]')");
   await wait("document.querySelector('#scope').value.includes('crm-a')");
