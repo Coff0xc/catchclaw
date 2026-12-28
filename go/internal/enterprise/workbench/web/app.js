@@ -217,6 +217,52 @@ function deploymentLabel(id) {
   return id ? copy("Deployment · ", "部署 · ") + id : "";
 }
 
+let previewTrigger;
+function closeCasePreview(restoreFocus=true) {
+  const dialog=byId("case-preview");
+  if (!dialog) return;
+  dialog.close();
+  dialog.remove();
+  if (restoreFocus && previewTrigger?.isConnected) previewTrigger.focus();
+  previewTrigger=undefined;
+}
+
+// Preview only the case fields already available in the authorized list; the
+// complete historical evidence stays in the existing detail route.
+function openCasePreview(c,reviewing,trigger) {
+  if (!workspace || busy || document.querySelector("dialog[open]")) return;
+  const t=strings[lang];
+  const dialog=make("dialog",undefined,"case-preview");
+  dialog.id="case-preview";
+  dialog.setAttribute("aria-labelledby","case-preview-heading");
+  const head=make("div",undefined,"case-preview-head");
+  const title=make("h2",copy("Case preview","案件速览"));
+  title.id="case-preview-heading";
+  const dismiss=button("",()=>closeCasePreview());
+  dismiss.classList.add("case-preview-close");
+  dismiss.setAttribute("aria-label",copy("Close preview","关闭速览"));
+  dismiss.append(glyph("close"));
+  head.append(title,dismiss);
+  const body=make("div",undefined,"case-preview-body");
+  const hero=make("div",undefined,"case-preview-hero");
+  hero.append(status(c.decision),make("h3",c.subject),make("p",[t[c.kind],c.context].filter(Boolean).join(" · "),"muted"));
+  const assignment=currentAssignment(c,workspace.assignments?.[c.id]);
+  body.append(hero,attributes([[t.owner,c.owner||t.notRecorded],[t.scope,scope(c.scope)],[t.at,time(c.at)],
+    ...(assignment?[[copy("Assigned to","当前分派"),[assignment.assignee,assignmentInfo(c,assignment)].filter(Boolean).join(" · ")]]:[])]));
+  if (c.advisory_hold) body.append(make("p",bilingual(c.advisory_hold.label),"notice"));
+  const footer=make("div",undefined,"case-preview-footer");
+  const detail=link(reviewing?t.review:t.details,(reviewing?"#review/":"#case/")+c.id,"action primary");
+  detail.append(glyph("arrow"));
+  detail.addEventListener("click",()=>closeCasePreview(false));
+  footer.append(detail);
+  dialog.append(head,body,footer);
+  dialog.addEventListener("cancel",e=>{e.preventDefault();closeCasePreview();});
+  previewTrigger=trigger;
+  document.body.append(dialog);
+  dialog.showModal();
+  dismiss.focus();
+}
+
 function listPage(reviews) {
   const t = strings[lang];
   const start = workspace.interactive && permitted("operate") && !workspace.reports;
@@ -308,7 +354,13 @@ function listPage(reviews) {
     for (const c of visible.slice(offset, end)) {
       const row = grid.body.insertRow();
       const first = row.insertCell();
-      first.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"), make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
+      const lead=make("div",undefined,"case-cell-lead");
+      const quick=button(copy("Preview","速览"),()=>openCasePreview(c,reviews,quick));
+      quick.classList.add("case-preview-button");
+      quick.setAttribute("aria-label",copy("Preview ","速览 ")+c.subject);
+      quick.prepend(glyph("preview"));
+      lead.append(link(c.subject, `${reviews ? "#review/" : "#case/"}${c.id}`, "case-link"),quick);
+      first.append(lead,make("small", [t[c.kind], c.context].filter(Boolean).join(" · ")));
       const matched = deploymentMatch(c);
       if (matched) first.append(make("small", deploymentLabel(matched), "deployment-match"));
       const outcome = row.insertCell();
@@ -717,6 +769,7 @@ function finishView(intent) {
 
 async function render(intent = "") {
   const seq = ++request;
+  const initialView=!workspace;
   const finishActivity = intent || !workspace ? beginDeskActivity() : () => {};
   const previousMeters = new Map(Array.from(main.querySelectorAll("progress[data-desk-progress]"),
     meter => [meter.dataset.deskProgress, [meter.value, meter.max]]));
@@ -806,7 +859,7 @@ async function render(intent = "") {
       view = listPage(reviewing);
     }
     if (seq === request) {
-      if (intent === "route") view.classList.add("route-enter");
+      if (intent === "route" || initialView) view.classList.add("route-enter");
       for (const meter of view.querySelectorAll("progress[data-desk-progress]")) {
         const previous = previousMeters.get(meter.dataset.deskProgress);
         if (previous && (meter.value !== previous[0] || meter.max !== previous[1])) {

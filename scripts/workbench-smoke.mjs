@@ -531,6 +531,13 @@ async function lifecycle() {
   await navigate("cases");
   await upload(join(samples,"ingress-discovery.json"));
   await wait("five findings",rows(".cases-table tbody tr",5));
+  const firstPreviewSubject=await textOf(".cases-table .case-link");
+  await click(".cases-table .case-preview-button");
+  await wait("case evidence preview opens","!!document.querySelector('#case-preview[open]')");
+  assert.equal(await textOf(".case-preview-hero h3"),firstPreviewSubject);
+  await browser.call("Input.dispatchKeyEvent",{type:"rawKeyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await browser.call("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+  await wait("case preview closes with keyboard and restores focus","!byId('case-preview') && document.activeElement===document.querySelector('.cases-table .case-preview-button')");
   const pendingCount=Number(await textOf('[data-list-metric="pending"] strong'));
   await click('[data-list-metric="pending"]');
   await wait("metric filters actual pending findings",rows(".cases-table tbody tr",pendingCount)+" && document.querySelector('[data-list-metric=pending]').getAttribute('aria-pressed')==='true'");

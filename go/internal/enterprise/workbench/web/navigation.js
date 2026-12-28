@@ -40,6 +40,7 @@ const navPaths = {
   rail:"M4 4h16v16H4zM9 4v16M13.5 9l-2.5 3 2.5 3",
   alert:"M12 3l9 17H3zM12 9v5m0 3h.01",
   info:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6m0-10h.01",
+  preview:"M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   close:"M6 6l12 12M18 6 6 18",
   menu:"M4 6h16M4 12h16M4 18h16",
   arrow:"M4 12h15m-6-6 6 6-6 6",
@@ -142,6 +143,7 @@ desktopRail.addEventListener("change",()=>updateRail());
 
 function navigation(route) {
   closePageSearch(false);
+  closeCasePreview(false);
   const live=workspace.interactive;
   const selected=({case:"cases",review:"reviews",asset:"assets",exception:"exceptions"})[route] || route || (live ? "home" : "cases");
   const nav=byId("nav");

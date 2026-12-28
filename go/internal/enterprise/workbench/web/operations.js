@@ -134,6 +134,7 @@ function clearAccess() {
   rotateAccess("");
   workspace = undefined;
   closePageSearch(false);
+  closeCasePreview(false);
   byId("nav-command").hidden = true;
   byId("workspace-route").hidden=true;
   railCollapsed=false;
