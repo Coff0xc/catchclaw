@@ -40,6 +40,18 @@ export function historyChecks({api,click,exists,js,measure,navigate,ready,report
       const href=await js("document.querySelector("+q(facts+" a")+").getAttribute('href')");
       assert.equal(href,"/api/reports/"+e.artifact);
       assert.equal(await js(exists(jump("current"))),e!==latest);
+      const provenance=c.checkpoint_evidence.find(report=>report.artifact===e.artifact);
+      assert(provenance,"The selected report has no checkpoint provenance");
+      const panel='main [data-checkpoint-artifact="'+e.artifact+'"]';
+      assert.deepEqual(await js("Array.from(document.querySelectorAll("+q(panel+" [data-checkpoint]")+"),r=>r.dataset.checkpoint)"),
+        provenance.checkpoints.map(checkpoint=>checkpoint.stage));
+      for (const checkpoint of provenance.checkpoints) {
+        const section=panel+' [data-checkpoint="'+checkpoint.stage+'"]';
+        assert.deepEqual(await js("Array.from(document.querySelectorAll("+q(section+" dd")+"),d=>d.textContent)"),
+          [utc(checkpoint.at),utc(checkpoint.known_at)]);
+        assert.deepEqual(await js("Array.from(document.querySelectorAll("+q(section+" tbody tr")+"),r=>[r.cells[0].querySelector('small').textContent,r.cells[1].textContent,r.cells[3].textContent])"),
+          checkpoint.evidence.map(ref=>[ref.source_id,ref.observation,utc(ref.observed_at)]));
+      }
       return href;
     };
     // The response is valid UTF-8 JSON. Compare the original strings before
@@ -95,6 +107,14 @@ export function historyChecks({api,click,exists,js,measure,navigate,ready,report
     const recurrence=JSON.parse(currentRaw);
     assert.deepEqual([recurrence.decision,recurrence.follow_up.at,recurrence.follow_up.known_at],
       [latest.decision,latest.at,latest.known_at]);
+    const checkpoints=c.checkpoint_evidence.find(report=>report.artifact===latest.artifact).checkpoints;
+    assert.deepEqual(checkpoints.map(checkpoint=>[checkpoint.stage,checkpoint.at,checkpoint.known_at]),[
+      ["baseline",recurrence.baseline.at,recurrence.baseline.known_at],
+      ["readback",recurrence.readback.at,recurrence.readback.known_at],
+      ["follow_up",recurrence.follow_up.at,recurrence.follow_up.known_at]
+    ]);
+    assert(checkpoints[1].evidence.some(ref=>ref.role==="business"));
+    assert(!checkpoints[2].evidence.some(ref=>ref.role==="business"));
 
     const noLeak="main .history,main [data-report-facts],main a[href^='/api/'],"+writes;
     for (const malformed of [path("case",repair)+"/extra",path("case")+"/"]) {
@@ -114,6 +134,6 @@ export function historyChecks({api,click,exists,js,measure,navigate,ready,report
       await wait("resume shift after history",ready+" && location.hash==='#shift' && "+exists("[data-shift]"));
     }
     assert.deepEqual(await api("/api/cases/"+id),c,"Inspection changed saved case evidence");
-    results.push({mode,subject:c.subject,lang,width,originalBytes:"same",cutoffs:"same",current:"reopened",unavailable:"blocked"});
+    results.push({mode,subject:c.subject,lang,width,originalBytes:"same",cutoffs:"same",checkpointEvidence:"matched",current:"reopened",unavailable:"blocked"});
   };
 }

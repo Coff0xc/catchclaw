@@ -17,6 +17,8 @@
 
 **范围。** 报告编号仅在同一工作区内有效。带编号的链接会核对案件与报告，复核页还要求该报告包含复核。无效编号、空编号、额外路径或已暂停的演练不能自动跳到另一份报告。另一个工作区可能复用相同编号，请从该工作区的清单重新选择。查看者只能读取获准展示的事实。查阅历史不会授予原件访问、分派或复算权限。
 
+**检查点证据。** 对具有原件访问权限的操作员和复核人，入口和供应链案件的「证据引用」按所选报告展示修复前、修复后回读及后续观察各自的生效和获知时点。每条引用保留原报告中对应的来源、观测及批次标识、修订和实际观测时刻。独立业务检查属于修复后回读检查点，随访时点只展示其对应的观测。案件绑定不匹配的检查点仅保留时间和待核提示，缺失的旧版来源或时间显示未记录。查看者继续使用原有引用视图。`GET /api/cases/{id}` 为有原件访问权限的用户返回按报告标识分组的 `checkpoint_evidence`。重启从已保存原报告重新生成，原件、历史案件结论和 `--check` 输出保持兼容。
+
 <a id="en"></a>
 
 ## Why did a case reopen after a successful review?
@@ -32,6 +34,8 @@ Inspect `support-mcp` after step 3 or `mcp-live` after step 7 of the [guided shi
 
 **Scope.** Report numbers are local to a workspace. A numbered link must match a report in that case. A review link additionally requires a review in that report. An unknown or empty number, an extra path segment or a paused exercise cannot silently open a different report. A different workspace can reuse the same number. Select the record again from its own list. Viewers see the permitted facts. Opening history grants no additional access to originals, assignment or recalculation.
 
+**Checkpoint evidence.** In ingress and supply cases, operators and reviewers with original-report access see checkpoint evidence for the selected report. The baseline, effective readback and follow-up each retain their effective and knowledge cutoffs. Citations show the original matching source, observation, run, revision and observation time. Independent business checks belong to the readback, and follow-up evidence describes its own observations. A checkpoint with a mismatched case binding displays its cutoffs and a pending-evidence message. Missing legacy source identities and observation times are marked as unrecorded. Viewers retain the existing citation view. `GET /api/cases/{id}` returns `checkpoint_evidence` grouped by original report only for users with evidence access. Recovery derives it from the stored originals and preserves the original reports, decisions and `--check` contract.
+
 <a id="test"></a>
 
 ## 复测 · Reproduce
@@ -39,6 +43,10 @@ Inspect `support-mcp` after step 3 or `mcp-live` after step 7 of the [guided shi
 **2026-12-26 独立走查。** 在隔离副本用工作台可执行文件运行 `--shift-only --screenshots`，整套值班演练通过 89 次布局检查。历史导航的 12 组走查全部通过，覆盖普通案件、只读清单、值班演练中的网关和供应链两案，以及中英文界面。范围限本机合成材料。
 
 **Independent walkthrough on 26 December 2026.** The workbench binary and `--shift-only --screenshots` suite ran in an isolated checkout. All 89 layout checks in the shift suite passed, including successful navigation across all 12 combinations of entry point, case and language. The exercise used local synthetic data only.
+
+**2026-12-28 检查点复测。** 使用 Chrome 159.0.8154.113 和独立构建的工作台运行 `--shift-only`。97 次布局检查通过，12 组历史导航中的检查点时间和证据引用全部匹配。两种只读角色、两次重启及原清单兼容检查通过。合成材料限本机演练。
+
+**Checkpoint regression on 28 December 2026.** The locally built workbench passed `--shift-only` using Chrome 159.0.8154.113. All 97 layout checks and all 12 history journeys matched their checkpoint clocks and evidence references. Both read-only roles, two restarts and the original manifest checks passed using local synthetic material.
 
 在仓库根目录运行。第一条命令可单独打开本机只读清单，按 Ctrl+C 退出。自动化检查使用 Node 24+、Go 和隔离的 Chrome 或 Chromium 配置。Windows 上为生成的可执行文件名加上 `.exe`。
 
@@ -50,7 +58,7 @@ go -C go run ./cmd/catchclaw-workbench --reports internal/enterprise/workbench/s
 
 ```sh
 node --test scripts/workbench-history.test.mjs
-go -C go test -count=2 -shuffle=on -run '^Test(Shift|ManifestCheck|DiscoveryAndReview|ReviewConsistency|InteractiveSession)' ./internal/enterprise/workbench
+go -C go test -count=2 -shuffle=on -run '^Test(Shift|ManifestCheck|DiscoveryAndReview|ReviewConsistency|InteractiveSession|CaseCheckpointEvidence)' ./internal/enterprise/workbench
 go -C go build -trimpath -buildvcs=false -o ../workbench-local ./cmd/catchclaw-workbench
 node scripts/workbench-smoke.mjs --bin ./workbench-local --shift-only --screenshots
 ```

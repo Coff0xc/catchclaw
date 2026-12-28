@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/perimeter"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/sourceview"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/supply"
 )
 
@@ -35,9 +36,13 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	row := ingressEntry(a, r, r.Findings[0])
 	// The change identifies the case, not who owns it now. A failed
 	// comparison can contain an unrelated replacement's inventory.
-	asset, before := r.Findings[0].Asset, v.Baseline.Findings[0].Asset
-	if asset == nil || asset.IngressBinding != c.IngressBinding || before == nil || before.IngressBinding != c.IngressBinding ||
-		asset.DeploymentID != before.DeploymentID || asset.AssetRef != before.AssetRef || asset.Protocol != before.Protocol {
+	before := v.Baseline.Findings[0].Asset
+	matched := func(f perimeter.Finding) bool {
+		asset := f.Asset
+		return asset != nil && asset.IngressBinding == c.IngressBinding && before != nil && before.IngressBinding == c.IngressBinding &&
+			asset.DeploymentID == before.DeploymentID && asset.AssetRef == before.AssetRef && asset.Protocol == before.Protocol
+	}
+	if !matched(r.Findings[0]) {
 		row.owner = ""
 	}
 	row.key.Binding, row.key.Route = c.BindingID, c.RouteRef
@@ -45,17 +50,24 @@ func ingressReview(a Artifact, v perimeter.Verification) ([]entry, error) {
 	row.event.Reasons = append([]string{v.Reason}, row.event.Reasons...)
 	row.event.fact("expected_revision", c.ExpectedRevision)
 	checks := make([]Check, 0, len(v.BusinessChecks))
+	var business []sourceview.Citation
 	for _, check := range v.BusinessChecks {
 		item := Check{Label: check.Profile, State: check.State, Reason: check.Reason}
 		if check.Evidence != nil {
 			ref := reference(*check.Evidence)
 			item.Evidence = &ref
+			business = append(business, *check.Evidence)
 		}
 		checks = append(checks, item)
 	}
 	row.event.Review = &Review{v.CaseID, c.ChangeRef, c.AppliedAt, v.Baseline.Findings[0].Decision,
 		v.Readback.Findings[0].Decision, follow, v.CloseRecommended, checks}
-	row.attachReview(ingressEntry(a, v.Baseline, v.Baseline.Findings[0]), ingressEntry(a, v.Readback, v.Readback.Findings[0]))
+	baselineEntry := ingressEntry(a, v.Baseline, v.Baseline.Findings[0])
+	readbackEntry := ingressEntry(a, v.Readback, v.Readback.Findings[0])
+	row.attachReview(baselineEntry, readbackEntry)
+	row.attachReviewCheckpoints(baselineEntry, readbackEntry, reviewCheckpointBindings{
+		baseline: matched(v.Baseline.Findings[0]), readback: matched(v.Readback.Findings[0]), latest: matched(r.Findings[0]),
+	}, v.BusinessSource, business)
 	return []entry{row}, nil
 }
 
@@ -84,7 +96,11 @@ func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 		r, follow = *v.FollowUp, v.FollowUp.Findings[0].Decision
 	}
 	row := supplyEntry(a, r, r.Findings[0])
-	if dep := r.Findings[0].Dependency; dep == nil || dep.SupplyBinding != c.SupplyBinding || dep.SupplyComponent != c.SupplyComponent {
+	matched := func(f supply.Finding) bool {
+		dep := f.Dependency
+		return dep != nil && dep.SupplyBinding == c.SupplyBinding && dep.SupplyComponent == c.SupplyComponent
+	}
+	if !matched(r.Findings[0]) {
 		row.owner = ""
 	}
 	row.key.Binding, row.key.Origin = c.BindingID, c.SupplyComponent
@@ -96,13 +112,20 @@ func supplyReview(a Artifact, v supply.Verification) ([]entry, error) {
 	if check.State == "" {
 		check.State = "needs_evidence"
 	}
+	var business []sourceview.Citation
 	if v.Business.Evidence != nil {
 		ref := reference(*v.Business.Evidence)
 		check.Evidence = &ref
+		business = append(business, *v.Business.Evidence)
 	}
 	row.event.Review = &Review{v.CaseID, c.ChangeRef, c.AppliedAt, v.Baseline.Findings[0].Decision,
 		v.Readback.Findings[0].Decision, follow, v.CloseRecommended, []Check{check}}
-	row.attachReview(supplyEntry(a, v.Baseline, v.Baseline.Findings[0]), supplyEntry(a, v.Readback, v.Readback.Findings[0]))
+	baselineEntry := supplyEntry(a, v.Baseline, v.Baseline.Findings[0])
+	readbackEntry := supplyEntry(a, v.Readback, v.Readback.Findings[0])
+	row.attachReview(baselineEntry, readbackEntry)
+	row.attachReviewCheckpoints(baselineEntry, readbackEntry, reviewCheckpointBindings{
+		baseline: matched(v.Baseline.Findings[0]), readback: matched(v.Readback.Findings[0]), latest: matched(r.Findings[0]),
+	}, v.Business.Coverage, business)
 	return []entry{row}, nil
 }
 
