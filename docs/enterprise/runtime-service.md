@@ -89,8 +89,32 @@ try {
 | `POST /v1/runtime/correlate` | Consumer with `correlate` for every required scope. `linked` 或 `pending`，附实际调用、独立结果和来源引用。[Correlation contract](cross-platform-behavior.md) |
 | `POST /v1/runtime/admit` | Consumer with `preflight` and `admission`. 独立当前核对成功后提交一次性占用或返回待定、拒绝。[Admission contract](runtime-admission.md) |
 | `GET /v1/runtime/audit` | Consumer with `audit`. 最近最多 100 条个人、当前范围内的核对回执，超出返回能力时标记 `truncated`。 |
+| `POST /v1/runtime/audit/page` | Consumer with `audit`. 分页读取个人、当前范围内的核对回执。Authorized continuation through bounded personal receipt history. |
 
 判定与关联的 HTTP 200 代表成功核对，决定值在 `result` 中。每次成功核对同时提交 `review_receipt`，保存消费者、范围、时点、配置修订、快照代数、请求或任务引用及结果摘要。相同拟执行请求可以随新证据复算，使用同一 ID 更改请求内容会返回 409。客户执行点须将非 200 或 `hold` 等情况转入等待或人工处理。
+
+### 审计历史分页 / Audit history pagination
+
+Use the same consumer headers and `Content-Type: application/json` for
+`POST /v1/runtime/audit/page`. Send `{}` or `{"limit": 50}` to start a walk.
+Each `catchclaw.runtime-review-receipt-page/v1` response contains `entries`,
+newest first, and an optional opaque `continuation`. When present, send it
+back in `{"continuation": "...", "limit": 50}`. A page scans at most 2,000
+of the caller's own stored entries and returns at most 100 matching their
+current scopes. An empty page can still have a continuation. Stop at an
+omitted continuation. Further commits do not enter an existing walk.
+
+The continuation is encrypted and bound to the current authenticated
+consumer, configuration and running process. A changed configuration,
+service restart or invalid continuation requires a new walk (`409
+audit_view_changed`). Unauthorized requests return the existing auth errors.
+Retain independently received original receipts for comparison. The original
+`GET /v1/runtime/audit` contract remains available.
+
+使用同一消费者认证及 JSON 请求。每页最多查阅本人 2,000 条记录，返回最多 100 条
+当前授权范围内的回执。即使本页为空，只要有 `continuation` 就应继续，直到该字段省略。
+继续令牌绑定当前消费者、配置和进程。配置变化、重启或令牌无效时返回 409，需重新开始。
+撤权及鉴权失败沿用既有错误。独立保留原始回执以供恢复对账。
 
 ### 部署、恢复和边界
 
@@ -99,7 +123,7 @@ try {
 - 默认监听 `127.0.0.1:8080`，只允许数字回环地址。通过[现场登记](field-workspace.md)初始化正式配置、独立凭据与状态；本机构建支持显式启用现场浏览器核对。远程现场传输由客户受控的身份、TLS 网关和网络策略负责，并另行验收。现有案件工作台与实时服务分别运行。
 - 每个实例最多 128 个来源，单次推送最多 1 MiB、1,024 条记录。`max_source_age_seconds` 为 1–86,400 秒。原始快照最高 256 批、16 MiB 正文和 100,000 条观测，状态中的原始快照完整性依然遵守此上限。默认 `snapshot_limit=0` 的执行前核对按[增量检查点](preflight-incremental.md)续算原始回执。默认跨平台关联使用[持久时间索引](runtime-correlation-index.md)，按来源和两个截止时间处理已收到的任务、调用和独立结果。显式声明正整数 `snapshot_limit` 保留原核对路径。积压超出单次预算时，拟执行核对返回 `hold`，跨平台关联保持 `pending`。原始历史保留及现场容量仍单独验收。
 - 在增量模式下启用[后台连续计算](runtime-operations.md)，同一进程在核对请求之间按范围推进检查点。重启从已提交检查点恢复。新鲜、完整和授权检查仍适用于每一份拟执行操作。
-- `max_audit_entries` 可为 1–1,000,000，到达上限时暂停新判定。审计接口最多扫描当前消费者 2,000 条记录。运维需规划保留及完整历史受控读取。服务是本机单写者，使用两份分别持久化的 bbolt 库。配置更新只有两个库均接受后才发布。跨主机高可用与现场延迟 SLA 尚未验收。
+- `max_audit_entries` 可为 1–1,000,000，到达上限时暂停新判定。审计接口每页最多扫描当前消费者 2,000 条记录。运维需规划保留及完整历史受控读取。服务是本机单写者，使用两份分别持久化的 bbolt 库。配置更新只有两个库均接受后才发布。跨主机高可用与现场延迟 SLA 尚未验收。
 - 停止推送和服务，核对独立来源最后回执，备份同一实例的 `runtime-events.db`、`runtime-control.db` 与相应配置，在独立目录验证。服务拒绝缺失状态和不同实例的混合文件。恢复时使用当前有效配置，核对序号、覆盖、授权和时钟。同一实例的完整旧副本回滚仍依赖独立日志对账。核对后再恢复，保留已接收的新事件。
 - `allow` 是指定请求和受信证据时点的核对结果。实际控制点需要在客户业务系统内执行授权检查、原子额度预留、幂等和失败处置。跨平台 `linked` 表示登记可见链条已关联，各端结果仍独立，因果关系和损失需另行核实。
 
