@@ -29,6 +29,8 @@ type TaskIndexReport struct {
 	Observations    int    `json:"observations"`
 	SkippedTasks    int    `json:"skipped_tasks"`
 	CompressedBytes int64  `json:"compressed_bytes"`
+	CompactTasks    int    `json:"compact_tasks,omitempty"`
+	CompactBytes    int    `json:"compact_reference_bytes,omitempty"`
 }
 
 type taskGroup struct {
@@ -41,6 +43,16 @@ type taskGroup struct {
 // All original observations, relationships and the source generation remain
 // untouched. A canceled or failed build rolls back to the previous generation.
 func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
+	return s.buildTaskIndex(ctx, false)
+}
+
+// BuildCompactTaskIndex explicitly requests the additional reference layout.
+// Readers can still use the original task directory and block checks.
+func (s *Store) BuildCompactTaskIndex(ctx context.Context) (TaskIndexReport, error) {
+	return s.buildTaskIndex(ctx, true)
+}
+
+func (s *Store) buildTaskIndex(ctx context.Context, compact bool) (TaskIndexReport, error) {
 	report := TaskIndexReport{Schema: "catchclaw.refund-task-index/v1"}
 	err := s.db.Update(func(tx *bolt.Tx) error {
 		report.Generation = tx.Bucket(metaBucket).Sequence()
@@ -68,13 +80,26 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 				return err
 			}
 		}
-		return writeGroups(ctx, tx.Bucket(taskDirectory), tx.Bucket(taskBlocks), groups, &report)
+		directory := tx.Bucket(taskDirectory)
+		if err := writeGroups(ctx, directory, tx.Bucket(taskBlocks), groups, &report); err != nil {
+			return err
+		}
+		if !compact {
+			return writeCompactReferences(ctx, tx, report.Generation, report.Generation, nil)
+		}
+		raw, count, err := encodeCompactReferences(ctx, directory)
+		if err != nil {
+			return err
+		}
+		report.CompactTasks, report.CompactBytes = count, len(raw)
+		return writeCompactReferences(ctx, tx, report.Generation, report.Generation, raw)
 	})
 	if err != nil {
 		return TaskIndexReport{}, err
 	}
 	s.preloaded.Store(nil)
 	s.delta.Store(nil)
+	s.compact.cached.Store(nil)
 	s.segments.mu.Lock()
 	s.segments.catalog = nil
 	s.segments.mu.Unlock()

@@ -111,7 +111,10 @@ func (s *Store) timedTaskBlock(ctx context.Context, tx *bolt.Tx, key relationKey
 		candidate.raw, candidate.directory, candidate.payload = s.segments.read(ctx, directory, blocks, key)
 		return candidate
 	}
-	ref := directory.Get(key[:])
+	ref := s.compact.lookup(ctx, tx, delta, key, timing)
+	if ref == nil {
+		ref = directory.Get(key[:])
+	}
 	payload := timing.start()
 	raw := blockAt(ref, blocks.Get)
 	if timing != nil {

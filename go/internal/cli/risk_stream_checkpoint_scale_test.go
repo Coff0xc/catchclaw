@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -26,6 +28,31 @@ func TestBuildRefundCheckpoint(t *testing.T) {
 // No stats walk, previous lookup or sample sequence before the timed call.
 func TestRepackRefundCheckpoint(t *testing.T) {
 	measureCheckpointBuild(t, "CATCHCLAW_REFUND_CHECKPOINT_REPACK_COPY", true)
+}
+
+// A separate preparation step on a dedicated synthetic copy. The fixed
+// reference and timed new files must never be supplied to this maintenance.
+func TestRepackRefundCompactDirectory(t *testing.T) {
+	path := os.Getenv("CATCHCLAW_REFUND_COMPACT_COPY")
+	if path == "" {
+		t.Skip("select a dedicated compact-reference-428.db copy")
+	}
+	if filepath.Base(path) != "compact-reference-428.db" {
+		t.Fatal("repacking requires the separate compact-reference-428.db copy")
+	}
+	policyPath := filepath.Join("..", "..", "..", "examples", "enterprise", "behavior", "demo", "import-policy.json")
+	args := []string{"stream", "--policy", policyPath, "--db", path, "--region", "eu-demo",
+		"--environment", "prod-sim", "--connector", "refund-shared", "--repack-task-directory"}
+	var output bytes.Buffer
+	start := time.Now()
+	if err := runRisk(args, &output, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var report stream.TaskDirectoryReport
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil || report.Generation != mixedBase+mixedWrites || report.Base != mixedBase || report.Tasks != 20_000 || report.Bytes <= 0 {
+		t.Fatalf("unexpected compact directory: %s %v", output.String(), err)
+	}
+	t.Logf("maintenance_ms=%.3f report=%s", ms(time.Since(start)), output.String())
 }
 
 func measureCheckpointBuild(t *testing.T, variable string, repack bool) {

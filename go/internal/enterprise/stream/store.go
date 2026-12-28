@@ -40,6 +40,7 @@ type Store struct {
 	preloaded    atomic.Pointer[taskCache]
 	delta        atomic.Pointer[taskDelta]
 	segments     segmentReads
+	compact      compactReferenceReads
 	identity     string
 	checkpointMu sync.Mutex
 	checkpoint   *checkpointCache
@@ -175,7 +176,10 @@ func (s *Store) updateFeed(apply func(*bolt.Tx, *taskDelta) (bool, error)) error
 		if !added {
 			return errRedelivery
 		}
-		return delta.publish(tx)
+		if err := delta.publish(tx); err != nil {
+			return err
+		}
+		return carryCompactReferences(tx, delta)
 	})
 	if errors.Is(err, errRedelivery) {
 		return nil

@@ -1,0 +1,55 @@
+File: compact-test.exe
+Build ID: D:\Project\Github\catchclaw\dist\swarm-next-ap80-evidence\compact-test.exe2026-12-28 16:54:04.5822672 +0800 CST
+Type: cpu
+Time: 2026-12-28 16:56:00 CST
+Duration: 1.14s, Total samples = 1.40s (122.68%)
+Active filters:
+   focus=BenchmarkRefundPhasePage.func1.1
+Showing nodes accounting for 0.16s, 11.43% of 1.40s total
+Showing top 45 nodes out of 183
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      0.64s 45.71%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1.1
+         0     0%     0%      0.64s 45.71%  testing.(*B).run1.func1
+         0     0%     0%      0.64s 45.71%  testing.(*B).runN
+         0     0%     0%      0.43s 30.71%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).QueryWithOptions (inline)
+         0     0%     0%      0.43s 30.71%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions
+         0     0%     0%      0.43s 30.71%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions.func1
+         0     0%     0%      0.43s 30.71%  go.etcd.io/bbolt.(*DB).View
+         0     0%     0%      0.22s 15.71%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.AnalyzeBehavior
+         0     0%     0%      0.18s 12.86%  encoding/json/v2.Unmarshal
+         0     0%     0%      0.18s 12.86%  encoding/json/v2.unmarshalDecode
+         0     0%     0%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*taskCandidate).selectBlock
+         0     0%     0%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.Snapshot.FirstPageWithTiming (inline)
+         0     0%     0%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.Snapshot.firstPage
+         0     0%     0%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.reportDigest
+         0     0%     0%      0.16s 11.43%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.encodeReport
+     0.01s  0.71%  0.71%      0.15s 10.71%  encoding/json/v2.makeStructArshaler.func3
+         0     0%  0.71%      0.14s 10.00%  bytes.Lines.func1 (inline)
+         0     0%  0.71%      0.14s 10.00%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).load
+         0     0%  0.71%      0.13s  9.29%  encoding/json.Unmarshal (inline)
+         0     0%  0.71%      0.13s  9.29%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*taskCandidate).selectBlock-range1 (inline)
+     0.02s  1.43%  2.14%      0.11s  7.86%  runtime.mallocgc
+     0.01s  0.71%  2.86%      0.10s  7.14%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.DecodeDocument
+         0     0%  2.86%      0.09s  6.43%  encoding/json.(*Encoder).Encode
+         0     0%  2.86%      0.09s  6.43%  encoding/json/v2.makeSliceArshaler.func2
+         0     0%  2.86%      0.09s  6.43%  encoding/json/v2.makeStructArshaler.func2
+         0     0%  2.86%      0.09s  6.43%  encoding/json/v2.marshalEncode
+         0     0%  2.86%      0.09s  6.43%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.cbc04bdc5da0e79f704a465bf4eabae2b2c24caa5504d3ae4b7a10c35452f06c]
+         0     0%  2.86%      0.08s  5.71%  encoding/json/v2.MarshalEncode
+         0     0%  2.86%      0.08s  5.71%  runtime.growslice
+         0     0%  2.86%      0.07s  5.00%  encoding/json.(*Decoder).Decode
+     0.01s  0.71%  3.57%      0.07s  5.00%  encoding/json/jsontext.(*decoderState).consumeValue
+         0     0%  3.57%      0.07s  5.00%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.decodeCanonical
+     0.01s  0.71%  4.29%      0.06s  4.29%  encoding/json/jsontext.(*decoderState).ReadValue
+     0.02s  1.43%  5.71%      0.06s  4.29%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*reportLayout).project
+         0     0%  5.71%      0.06s  4.29%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).bindInvocations
+     0.02s  1.43%  7.14%      0.05s  3.57%  encoding/json/internal/jsonwire.AppendQuote
+         0     0%  7.14%      0.05s  3.57%  encoding/json/v2.makeStringArshaler.func1
+         0     0%  7.14%      0.05s  3.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.links
+         0     0%  7.14%      0.05s  3.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.relationships (inline)
+         0     0%  7.14%      0.05s  3.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkAttempt
+         0     0%  7.14%      0.04s  2.86%  crypto/sha256.Sum256
+     0.04s  2.86% 10.00%      0.04s  2.86%  encoding/json/internal/jsonwire.ConsumeSimpleString (inline)
+     0.01s  0.71% 10.71%      0.04s  2.86%  encoding/json/jsontext.(*decoderState).consumeObject
+     0.01s  0.71% 11.43%      0.04s  2.86%  encoding/json/v2.makeStringArshaler.func2
+         0     0% 11.43%      0.04s  2.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkEffectivePermission
