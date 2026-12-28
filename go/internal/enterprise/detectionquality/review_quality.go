@@ -188,11 +188,13 @@ func EvaluateReview(corpusData, labelsData []byte, thresholds Thresholds) (Revie
 
 func (r *ReviewReport) score() {
 	indices := map[string]int{}
-	r.SupportClaim = SupportClaim{MinimumPositivesPerClass: 100, MinimumNegativesPerClass: 100, SampleSizeMet: true}
+	labels := make([]string, 0, len(reviewContract))
 	for _, rule := range reviewContract {
 		indices[rule.Code] = len(r.Rules)
 		r.Rules = append(r.Rules, ReviewRuleScore{Code: rule.Code})
+		labels = append(labels, rule.Code)
 	}
+	groups := newSupportGroups(labels)
 	for _, asset := range r.Assets {
 		if asset.Unlabeled {
 			continue
@@ -210,6 +212,13 @@ func (r *ReviewReport) score() {
 		for i, rule := range reviewContract {
 			s := &r.Rules[i].Score
 			want, got := expected[rule.Code], actual[rule.Code]
+			state := sampleNegative
+			if want != "" {
+				state = samplePositive
+			}
+			if !asset.Missing {
+				groups.add(i, asset.AssetID, asset.ObservationID, state)
+			}
 			switch {
 			case want != "" && got != "":
 				s.TP++
@@ -237,12 +246,9 @@ func (r *ReviewReport) score() {
 	for i := range r.Rules {
 		r.Rules[i].finalize()
 		r.Total.sum(r.Rules[i].Score)
-		if r.Rules[i].ExpectedPositives < r.SupportClaim.MinimumPositivesPerClass ||
-			r.Rules[i].ExpectedNegatives < r.SupportClaim.MinimumNegativesPerClass {
-			r.SupportClaim.SampleSizeMet = false
-		}
 	}
 	r.Total.finalize()
+	r.SupportClaim = groups.claim()
 }
 
 func (r *ReviewReport) checkTransitions(labels []transitionLabel) {
