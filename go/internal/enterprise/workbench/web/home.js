@@ -206,13 +206,41 @@ function inboxPanel(rows,inspections) {
   const workloadOverview=make("div",undefined,"workload-overview");
   const workloadNumber=make("div",undefined,"workload-number");
   workloadNumber.append(make("strong",rows.length),make("span",copy("case updates","条案件变化")));
+  // A second visual reading of the exact same partition. The existing buttons
+  // remain the keyboard-accessible way to filter each status.
+  const ns="http://www.w3.org/2000/svg";
+  const ring=document.createElementNS(ns,"svg");
+  ring.setAttribute("viewBox","0 0 100 100");
+  ring.setAttribute("class","workload-ring");
+  ring.setAttribute("aria-hidden","true");
+  function circle(className) {
+    const segment=document.createElementNS(ns,"circle");
+    for (const [key,value] of Object.entries({cx:50,cy:50,r:39,pathLength:100,fill:"none",class:className,transform:"rotate(-90 50 50)"})) segment.setAttribute(key,String(value));
+    return segment;
+  }
+  ring.append(circle("ring-track"));
+  let position=0;
+  if (rows.length && other>=0) {
+    for (const [id,n] of [...groupCounts,["other",other]]) {
+      if (!n) continue;
+      const portion=n/rows.length*100;
+      const segment=circle("ring-segment");
+      segment.dataset.segment=id;
+      segment.setAttribute("stroke-dasharray",portion+" "+(100-portion));
+      segment.setAttribute("stroke-dashoffset",String(-position));
+      position+=portion;
+      ring.append(segment);
+    }
+  }
+  const workloadVisual=make("div",undefined,"workload-visual");
+  workloadVisual.append(ring,workloadNumber);
   const distribution=make("div",undefined,"overview-distribution");
   distribution.setAttribute("role","group");
   distribution.setAttribute("aria-label",copy("Breakdown of case updates","案件变化分布"));
   const remaining=make("div",undefined,"workload-meta");
   const unread=make("span");
   remaining.append(unread,make("span",copy("Other updates","其他变化")+" · "+other));
-  workloadOverview.append(make("h2",copy("Case workload","案件工作量")),workloadNumber,distribution,remaining);
+  workloadOverview.append(make("h2",copy("Case workload","案件工作量")),workloadVisual,distribution,remaining);
   const indicators=make("div",undefined,"overview-stats");
   workload.append(workloadOverview,indicators);
   const list=make("section",undefined,"panel inbox");
@@ -243,6 +271,8 @@ function inboxPanel(rows,inspections) {
     }
     const groupSelected=groups.includes(filter);
     distribution.classList.toggle("group-selected",groupSelected);
+    ring.classList.toggle("group-selected",groupSelected);
+    for (const segment of ring.querySelectorAll(".ring-segment")) segment.classList.toggle("chosen",segment.dataset.segment===filter);
     for (const b of distribution.querySelectorAll("button")) b.setAttribute("aria-pressed",String(b.dataset.segment===filter));
     unread.textContent=copy("Unread","我的未读")+" · "+rows.filter(matches.unread).length;
     count.textContent=["latest","all"].includes(filter)
