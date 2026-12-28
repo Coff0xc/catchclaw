@@ -25,6 +25,8 @@
 
 **已加载完整样例？** **加载合成样例** 会直接展示 14 个案件及后续结果。点 **查看 support-mcp** 即可查阅复核历史。想从第一步开始，请新开空白会话。[MCP 案件和共享服务](docs/enterprise/guided-exercise.md)可追查实际调用和业务后果。也可以[导入自己生成的合成 Go 报告](examples/enterprise/workbench/README.zh-Hans.md)，案件会自动更新。
 
+使用 **查找页面** 或 `Ctrl/⌘ + K` 快速访问获准页面，点击主题按钮切换浅色与暗色模式。进度指示对应实际操作与证据计数，界面遵循系统的减少动态效果设置。
+
 <details>
 <summary>从源码运行或先看静态演示</summary>
 

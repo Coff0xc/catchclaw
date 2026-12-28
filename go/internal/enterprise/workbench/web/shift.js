@@ -70,6 +70,11 @@ function shiftGuide(v) {
   const progress=make("div",undefined,"shift-count");
   progress.append(make("strong",v.done+" / "+steps.length+" "+copy("steps complete","步已完成")),
     make("span",copy("Synthetic data","合成数据")));
+  const meter=make("progress",undefined,"shift-meter");
+  meter.max=steps.length;
+  meter.value=v.done;
+  meter.dataset.deskProgress="shift";
+  meter.setAttribute("aria-label",copy("Completed exercise steps","已完成的演练步骤"));
   const rail=make("ol",undefined,"shift-rail");
   rail.setAttribute("aria-label",copy("Exercise progress","演练进度"));
   steps.forEach(([label],i)=>{
@@ -83,7 +88,7 @@ function shiftGuide(v) {
   const detail=current ? current[2] : copy(
     "Compare each reopened case with its earlier review. Hand off the remaining evidence gaps. Finishing the exercise closes no cases.",
     "对照原有复核记录，逐项查看重开的案件，交接仍待补证的条目。完成本次演练不会关闭案件。");
-  block.append(progress,rail,heading,make("p",detail));
+  block.append(progress,meter,rail,heading,make("p",detail));
   const actions=make("div",undefined,"actions");
   const notice=make("p",undefined,"notice");
   notice.setAttribute("role","alert");

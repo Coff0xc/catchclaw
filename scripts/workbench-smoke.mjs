@@ -501,6 +501,7 @@ async function measure(name,lang,width,anchor) {
   report.layouts.push({name,lang,...result});
   assert(Math.max(result.documentWidth,result.bodyWidth)<=result.clientWidth, "Horizontal overflow "+name+" "+lang+" at "+width);
   if (options.screenshots) {
+    await js("Promise.allSettled(document.getAnimations().filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished)).then(()=>true)");
     const shot=await browser.call("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
     await writeFile(join(run,name+"-"+lang+"-"+width+".png"),Buffer.from(shot.data,"base64"));
   }

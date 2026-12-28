@@ -294,7 +294,7 @@ details[open] small { display: block; margin-top: 6px; }
   .action.primary:hover:not(:disabled) { box-shadow: 0 3px 10px color-mix(in srgb, var(--cc-accent) 21%, transparent); }
 }
 .action:active:not(:disabled), .top-actions button:active:not(:disabled), .nav-command:active, .nav-toggle:active { transform: scale(.98); }
-.action[aria-busy="true"]::after {
+.action[aria-busy="true"]:not([data-action="guided-start"])::after {
   content: ""; width: 13px; height: 13px; flex: none;
   border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
   animation: cc-spin var(--cc-cycle) linear infinite;

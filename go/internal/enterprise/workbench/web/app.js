@@ -702,6 +702,8 @@ function finishView(intent) {
 async function render(intent = "") {
   const seq = ++request;
   const finishActivity = intent || !workspace ? beginDeskActivity() : () => {};
+  const previousMeters = new Map(Array.from(main.querySelectorAll("progress[data-desk-progress]"),
+    meter => [meter.dataset.deskProgress, [meter.value, meter.max]]));
   const t = strings[lang];
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
   document.documentElement.dir = "ltr";
@@ -789,6 +791,13 @@ async function render(intent = "") {
     }
     if (seq === request) {
       if (intent === "route") view.classList.add("route-enter");
+      for (const meter of view.querySelectorAll("progress[data-desk-progress]")) {
+        const previous = previousMeters.get(meter.dataset.deskProgress);
+        if (previous && (meter.value !== previous[0] || meter.max !== previous[1])) {
+          meter.classList.add("progress-updated");
+          if (meter.dataset.deskProgress === "shift") view.classList.add("step-updated");
+        }
+      }
       main.replaceChildren(view);
     }
   } catch {

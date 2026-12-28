@@ -208,7 +208,7 @@ function inboxPanel(rows,inspections) {
   list.append(bar,choices,explanation,readFeedback,body,more);
   let filter="latest", start=0;
   const size=7;
-  function refresh(read) {
+  function refresh(read, animate=false) {
     inspections?.display?.(filter);
     const visible=rows.filter(matches[filter]);
     if (start>=visible.length) start=Math.max(0,start-size);
@@ -220,6 +220,7 @@ function inboxPanel(rows,inspections) {
       : labels[filter]+" · "+visible.length;
     readFeedback.replaceChildren();
     if (read) readFeedback.append(make("span",copy("Read status saved · ","已保存已读进度 · ")+read.subject));
+    body.classList.toggle("user-results",Boolean(read)||animate);
     body.replaceChildren();
     if (!visible.length) body.append(make("p",filter==="latest" ?
       copy("No case changed in the last report batch. Check coverage and earlier unread items.","最近一批报告没有改变案件结论。仍可查看来源覆盖和以前的未读提醒。") :
@@ -235,8 +236,8 @@ function inboxPanel(rows,inspections) {
     }
     more.replaceChildren();
     if (visible.length>size) {
-      const prev=button(copy("Previous","上一页"),()=>{start-=size;refresh()});
-      const next=button(copy("Next","下一页"),()=>{start+=size;refresh()});
+      const prev=button(copy("Previous","上一页"),()=>{start-=size;refresh(undefined,true)});
+      const next=button(copy("Next","下一页"),()=>{start+=size;refresh(undefined,true)});
       prev.disabled=start===0;
       next.disabled=start+size>=visible.length;
       more.append(prev,make("small",(start+1)+"–"+Math.min(visible.length,start+size)+" / "+visible.length),next);
@@ -249,7 +250,7 @@ function inboxPanel(rows,inspections) {
     }
   }
   for (const id of ["critical","confirmed","incomplete","review","latest","unread","mine","overdue","all"]) {
-    const b=button("",()=>{filter=id;start=0;refresh()});
+    const b=button("",()=>{filter=id;start=0;refresh(undefined,true)});
     b.dataset.filter=id;
     if (["critical","confirmed","incomplete","review"].includes(id)) {
       b.append(make("strong",rows.filter(matches[id]).length),make("span",labels[id]));
@@ -326,10 +327,11 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
   return row;
 }
 
-function coverageMeter(value,total,label) {
+function coverageMeter(value,total,label,key) {
   const meter=make("progress");
   meter.max=total || 1;
   meter.value=value;
+  meter.dataset.deskProgress=key;
   meter.setAttribute("aria-label",label);
   return meter;
 }
@@ -357,7 +359,7 @@ function checkCoverage(v) {
     const c=v.coverage;
     box.append(make("strong",c.verified+" / "+c.total+" "+copy("verified","已核实"),"coverage-total"));
     box.append(make("small",copy("Round ","第 ")+v.round+copy(" · "," 轮 · ")+shortUTC(v.last_at)));
-    const meter=coverageMeter(c.verified,c.total,copy("Verified endpoints","已核实入口"));
+    const meter=coverageMeter(c.verified,c.total,copy("Verified endpoints","已核实入口"),"ingress");
     box.append(meter,make("small",copy("Only receipts marked as reported count below.","下方只计入状态为已报告的回执。")));
     for (const [role,r] of group) {
       const row=make("div",undefined,"source-count");
@@ -427,7 +429,7 @@ function deliveryProgress(d) {
     return box;
   }
   box.append(make("strong",d.received+" / "+d.rows.length+copy(" acknowledged"," 已确认收到"),"coverage-total"),
-    coverageMeter(d.received,d.rows.length,copy("Confirmed handoffs","已确认收到的风险交接")),
+    coverageMeter(d.received,d.rows.length,copy("Confirmed handoffs","已确认收到的风险交接"),"handoffs"),
     make("small",copy("Only designated accounts count. Includes reopened cases.","仅统计指定账号的确认，含重开案件。")),
     make("small",copy("Exercise receipts · ","演练回执 · ")+d.exercises+copy("   /   Uncertain · ","   /   待核案件 · ")+d.uncertain,"muted"));
   const timings=[[copy("Local publication","本机发布"),d.from_publication],[copy("Observed in report","报告内观测"),d.from_observation]];
@@ -522,7 +524,7 @@ function homeSources(o) {
     const missing=sources.filter(s=>s.state!=="reported");
     section.append(make("strong",(sources.length-missing.length)+" / "+sources.length+" "+copy("current sources","当前有效来源"),"coverage-total"),
       make("small",copy("At the catalog cutoff · ","资产清单截止时间 · ")+shortUTC(o.analyses.catalog.at)));
-    if (sources.length) section.append(coverageMeter(sources.length-missing.length,sources.length,copy("Current evidence sources","当前有效证据来源")));
+    if (sources.length) section.append(coverageMeter(sources.length-missing.length,sources.length,copy("Current evidence sources","当前有效证据来源"),"sources"));
     const states=make("div",undefined,"source-count");
     states.append(make("span",copy("Assets covered","已核实资产")),make("strong",a.covered+" / "+a.registered));
     section.append(states);
@@ -608,8 +610,9 @@ function guidedStart(plans) {
   const side=make("div",undefined,"guided-breakdown");
   side.append(stats,more);
   card.append(area,side);
-  function setPlan(p) {
+  function setPlan(p, animate=false) {
     selected=p;
+    card.classList.toggle("user-plan",animate);
     for (const b of choices.children) b.setAttribute("aria-pressed",String(b.dataset.exercise===p.id));
     summary.replaceChildren(make("h2",labels[p.id][1]),make("p",labels[p.id][2]));
     stats.replaceChildren();
@@ -633,7 +636,7 @@ function guidedStart(plans) {
     if (p.skipped) more.append(make("p",copy("Inputs outside this scope · ","超出当前范围，已跳过 · ")+p.skipped));
   }
   for (const plan of plans) {
-    const b=button(labels[plan.id][0],()=>setPlan(plan));
+    const b=button(labels[plan.id][0],()=>setPlan(plan,true));
     b.dataset.exercise=plan.id;
     choices.append(b);
   }

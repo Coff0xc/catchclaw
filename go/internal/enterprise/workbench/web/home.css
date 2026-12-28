@@ -207,23 +207,23 @@
     transition: transform var(--cc-speed,150ms) var(--cc-ease,ease-out);
   }
   .scenario:hover .glyph:last-child, .inbox-title a:hover .glyph { transform: translateX(3px); }
-  .guided-summary > *, .guided-metrics > div, .inbox-list > *, .home .receipt, .home .import-result {
+  .user-plan .guided-summary > *, .user-plan .guided-metrics > div, .inbox-list.user-results > * {
     animation: home-content-in var(--cc-enter,200ms) var(--cc-ease,ease-out) both;
   }
   .inbox-item[data-read-confirmed="true"] .seen .glyph {
     animation: home-read-check var(--cc-enter,200ms) var(--cc-ease,ease-out) both;
   }
   .inbox-feedback > span { animation: home-read-feedback 650ms var(--cc-ease,ease-out) both; }
-  .overview-checks progress::-webkit-progress-value {
+  progress.progress-updated::-webkit-progress-value {
     animation: home-progress-fill calc(var(--cc-enter,200ms) * 1.6) var(--cc-ease,ease-out) both;
   }
-  .overview-checks progress::-moz-progress-bar {
+  progress.progress-updated::-moz-progress-bar {
     animation: home-progress-fill calc(var(--cc-enter,200ms) * 1.6) var(--cc-ease,ease-out) both;
   }
   .guided [data-action="guided-start"][aria-busy="true"] .glyph {
     animation: home-busy-spin 1s linear infinite;
   }
-  .shift-rail [aria-current="step"] > span:first-child {
+  .step-updated .shift-rail [aria-current="step"] > span:first-child {
     animation: home-current-step 650ms var(--cc-ease,ease-out) both;
   }
 }
@@ -232,7 +232,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes home-progress-fill {
-  from { clip-path: inset(0 100% 0 0); }
+  from { clip-path: inset(0 18% 0 0); }
   to { clip-path: inset(0); }
 }
 @keyframes home-read-check {
@@ -417,6 +417,10 @@ details.nav-section { border-bottom: 1px solid var(--cc-line); padding-bottom: 6
 .shift-guide > p:not(.notice), .shift-count { margin: 0; color: var(--cc-secondary); }
 .shift-count { display: flex; gap: 5px 14px; justify-content: space-between; flex-wrap: wrap; font-size: .88rem; }
 .shift-count strong { color: var(--cc-accent-text); }
+.shift-meter { width: 100%; height: 8px; display: block; appearance: none; border: 0; border-radius: 999px; background: var(--cc-fill); accent-color: var(--cc-accent); }
+.shift-meter::-webkit-progress-bar { background: var(--cc-fill); border-radius: 999px; }
+.shift-meter::-webkit-progress-value { background: var(--cc-accent); border-radius: 999px; }
+.shift-meter::-moz-progress-bar { background: var(--cc-accent); border-radius: 999px; }
 .shift-guide .action.primary { gap: 9px; }
 .shift-rail { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 5px; padding: 0 0 18px; border-bottom: 1px solid var(--cc-line); list-style: none; }
 .shift-rail li { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--cc-muted); }
