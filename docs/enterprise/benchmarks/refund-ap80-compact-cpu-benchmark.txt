@@ -1,0 +1,6 @@
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-16         	     200	   3392094 ns/op	    988650 digest-ns/op	   1176434 evaluation-ns/op	    999081 page-ns/op	   1013728 relationship-ns/op	 2434203 B/op	    5730 allocs/op
+PASS

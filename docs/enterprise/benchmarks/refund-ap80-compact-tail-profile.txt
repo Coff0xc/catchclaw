@@ -1,0 +1,24 @@
+1 base paths Counter({'block': 494, 'tail': 6}) tail query count 6 tail total 231.9198
+  slot 3 task 6651 path block total 876.239 source 810.496 lookup 0.0 rows 1.442 tail 0.0 eval 17.966 digest 24.029
+  slot 18 task 6426 path block total 876.22 source 810.496 lookup 0.0 rows 21.495 tail 0.0 eval 15.331 digest 24.029
+  slot 9 task 6612 path block total 874.513 source 809.981 lookup 0.0 rows 20.44 tail 0.0 eval 17.442 digest 24.555
+1 compact paths Counter({'block': 494, 'tail': 6}) tail query count 6 tail total 244.5258
+  slot 13 task 7975 path block total 617.86 source 591.69 lookup 2.099 rows 4.771 tail 0.0 eval 4.134 digest 8.972
+  slot 10 task 3677 path block total 617.332 source 592.197 lookup 2.133 rows 2.139 tail 0.0 eval 8.284 digest 12.009
+  slot 9 task 6612 path block total 615.585 source 591.69 lookup 2.099 rows 6.038 tail 0.0 eval 11.036 digest 3.627
+2 base paths Counter({'block': 496, 'tail': 4}) tail query count 4 tail total 569.2685
+  slot 146 task 8400 path tail total 528.692 source 0.534 lookup 0.0 rows 24.905 tail 468.738 eval 32.509 digest 1.503
+  slot 149 task 5981 path block total 241.077 source 0.0 lookup 0.0 rows 56.623 tail 0.0 eval 125.425 digest 18.601
+  slot 192 task 7822 path block total 239.873 source 0.0 lookup 0.0 rows 171.237 tail 0.0 eval 25.077 digest 42.554
+2 compact paths Counter({'block': 496, 'tail': 4}) tail query count 4 tail total 72.824
+  slot 28 task 7772 path block total 86.112 source 4.114 lookup 0.0 rows 42.827 tail 0.0 eval 22.143 digest 1.57
+  slot 25 task 9355 path block total 70.409 source 0.0 lookup 0.0 rows 14.643 tail 0.0 eval 52.829 digest 2.431
+  slot 11 task 6045 path block total 65.96 source 11.913 lookup 22.68 rows 1.216 tail 0.0 eval 24.905 digest 1.575
+3 base paths Counter({'block': 496, 'tail': 4}) tail query count 4 tail total 15980.4155
+  slot 157 task 700 path tail total 4523.364 source 0.0 lookup 24.134 rows 0.99 tail 4496.734 eval 1.0 digest 0.506
+  slot 192 task 5900 path tail total 4507.811 source 0.0 lookup 13.628 rows 0.0 tail 4492.169 eval 1.0 digest 0.0
+  slot 156 task 3800 path tail total 4049.189 source 0.0 lookup 299.015 rows 1.0 tail 3639.544 eval 0.0 digest 1.504
+3 compact paths Counter({'block': 496, 'tail': 4}) tail query count 4 tail total 35390.3802
+  slot 156 task 3800 path tail total 9995.609 source 0.0 lookup 0.0 rows 35.776 tail 9956.178 eval 1.098 digest 0.552
+  slot 157 task 700 path tail total 9981.674 source 0.0 lookup 0.0 rows 426.907 tail 9552.762 eval 1.003 digest 1.002
+  slot 192 task 5900 path tail total 8280.539 source 0.0 lookup 0.0 rows 1.008 tail 8274.25 eval 2.666 digest 1.566

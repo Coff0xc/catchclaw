@@ -106,6 +106,16 @@ func TestCompactDirectoryMigrationAndConcurrentReplay(t *testing.T) {
 	s := visibilityRefund(t)
 	ctx := t.Context()
 	at, known := time.Unix(190, 0).UTC(), time.Unix(240, 0).UTC()
+	if _, err := s.RepackTaskDirectory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	marker := SourceSignal{SourceID: "ledger", State: "gap", At: time.Unix(250, 0).UTC(), KnownAt: time.Unix(260, 0).UTC(), EvidenceRef: "later-gap"}
+	for i := range 2 {
+		commit, err := s.Mark(marker)
+		if err != nil || commit.Replayed != (i == 1) {
+			t.Fatal("compact directory lost an idempotent feed commit", commit, err)
+		}
+	}
 	query := func() string {
 		t.Helper()
 		var timing QueryTiming
@@ -114,8 +124,7 @@ func TestCompactDirectoryMigrationAndConcurrentReplay(t *testing.T) {
 		}
 		return timing.TaskCompactState
 	}
-	// The fixture commits late authorization and gap observations after the
-	// index. A supported feed commit must carry the compact seal and no rows.
+	// A supported feed commit must carry the compact seal and no rows.
 	const readers = 20
 	start := make(chan struct{})
 	states := make(chan string, readers)
@@ -217,5 +226,24 @@ func TestCompactDirectoryDamagedLayoutFallsBack(t *testing.T) {
 	}
 	if err := checkVisibilityReplay(ctx, s, at, known); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCompactDirectoryDoesNotInvalidateCheckpoint(t *testing.T) {
+	s := visibilityRefund(t)
+	ctx := t.Context()
+	at, known := time.Unix(190, 0).UTC(), time.Unix(240, 0).UTC()
+	if _, err := s.BuildCheckpoint(ctx, at, known); err != nil {
+		t.Fatal(err)
+	}
+	_, token := directoryState(t, s)
+	if _, err := s.RepackTaskDirectory(ctx); err == nil {
+		t.Fatal("directory maintenance invalidated a materialized checkpoint")
+	}
+	if _, id := directoryState(t, s); id != token {
+		t.Fatal("rejected directory maintenance committed")
+	}
+	if ready, err := s.PrepareCheckpoint(ctx, at, known); err != nil || !ready {
+		t.Fatal("checkpoint became unavailable", err)
 	}
 }

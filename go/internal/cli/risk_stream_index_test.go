@@ -194,8 +194,15 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 	}
 	data, err := invoke("--build-task-index")
 	var report stream.TaskIndexReport
-	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 || report.CompactTasks != report.Tasks || report.CompactBytes == 0 {
+	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 || report.CompactTasks != 0 || report.CompactBytes != 0 {
 		t.Fatalf("failed build: %s %v", data, err)
+	}
+	if _, err := invoke("--compact-task-directory"); err == nil {
+		t.Fatal("compact layout was allowed without an index build")
+	}
+	data, err = invoke("--build-task-index", "--compact-task-directory")
+	if err != nil || json.Unmarshal(data, &report) != nil || report.Generation != 7 || report.Blocks == 0 || report.CompactTasks != report.Tasks || report.CompactBytes == 0 {
+		t.Fatalf("failed explicit compact build: %s %v", data, err)
 	}
 	for _, flags := range [][]string{{"--build-task-index"}, {"--input", "-"}, {"--task", "T-17"}, {"--workers", "1"}, {"--checked-digest"}} {
 		if raw, err := invoke(append([]string{"--repack-task-directory"}, flags...)...); err == nil || len(raw) != 0 {
@@ -252,12 +259,19 @@ func TestRiskStreamTaskIndexCLI(t *testing.T) {
 			t.Fatal("accepted incompatible checked digest flags", flags)
 		}
 	}
+	var standard stream.TaskIndexReport
+	if raw, err := invoke("--build-task-index"); err != nil || json.Unmarshal(raw, &standard) != nil || standard.CompactTasks != 0 || standard.CompactBytes != 0 || !bytes.Equal(query(), reference) {
+		t.Fatal("ordinary rebuild retained the optional layout", string(raw), err)
+	}
 	// Only the disposable index in this temporary store is damaged.
 	db, err := bolt.Open(path, 0o600, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Update(func(tx *bolt.Tx) error {
+		if tx.Bucket([]byte("refund-task-compact/v1")) != nil {
+			return fmt.Errorf("ordinary rebuild retained the compact bucket")
+		}
 		blocks := tx.Bucket([]byte("refund-task-blocks/v1"))
 		key, _ := blocks.Cursor().First()
 		return blocks.Put(bytes.Clone(key), []byte("damaged"))

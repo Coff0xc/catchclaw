@@ -5,7 +5,6 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -44,6 +43,16 @@ type taskGroup struct {
 // All original observations, relationships and the source generation remain
 // untouched. A canceled or failed build rolls back to the previous generation.
 func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
+	return s.buildTaskIndex(ctx, false)
+}
+
+// BuildCompactTaskIndex explicitly requests the additional reference layout.
+// Readers can still use the original task directory and block checks.
+func (s *Store) BuildCompactTaskIndex(ctx context.Context) (TaskIndexReport, error) {
+	return s.buildTaskIndex(ctx, true)
+}
+
+func (s *Store) buildTaskIndex(ctx context.Context, compact bool) (TaskIndexReport, error) {
 	report := TaskIndexReport{Schema: "catchclaw.refund-task-index/v1"}
 	err := s.db.Update(func(tx *bolt.Tx) error {
 		report.Generation = tx.Bucket(metaBucket).Sequence()
@@ -75,8 +84,11 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 		if err := writeGroups(ctx, directory, tx.Bucket(taskBlocks), groups, &report); err != nil {
 			return err
 		}
+		if !compact {
+			return writeCompactReferences(ctx, tx, report.Generation, report.Generation, nil)
+		}
 		raw, count, err := encodeCompactReferences(ctx, directory)
-		if err != nil && !errors.Is(err, errCompactLimit) {
+		if err != nil {
 			return err
 		}
 		report.CompactTasks, report.CompactBytes = count, len(raw)
@@ -87,6 +99,7 @@ func (s *Store) BuildTaskIndex(ctx context.Context) (TaskIndexReport, error) {
 	}
 	s.preloaded.Store(nil)
 	s.delta.Store(nil)
+	s.compact.cached.Store(nil)
 	s.segments.mu.Lock()
 	s.segments.catalog = nil
 	s.segments.mu.Unlock()

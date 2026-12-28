@@ -40,6 +40,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	full := set.Bool("full-report", false, "Include the full behavior report")
 	compare := set.Bool("compare-full", false, "Check the indexed result against full replay")
 	build := set.Bool("build-task-index", false, "Build a packed read index in an existing refund database")
+	compactDirectory := set.Bool("compact-task-directory", false, "Explicitly request compact references with --build-task-index")
 	repackDirectory := set.Bool("repack-task-directory", false, "Create compact references for an existing valid packed task index")
 	buildCheckpoint := set.Bool("build-checkpoint", false, "Materialize all task first pages at --at and --known-at in an existing refund database")
 	repackCheckpoint := set.Bool("repack-checkpoint", false, "Repack a valid checkpoint and its two source header indexes at the same cutoffs")
@@ -72,6 +73,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		return plan.run(ctx, output)
 	}
 	maintain := *buildCheckpoint || *repackCheckpoint
+	if *compactDirectory && !*build {
+		return fmt.Errorf("--compact-task-directory requires --build-task-index")
+	}
 	if *repackDirectory && (*build || maintain || *task != "" || *input != "" || *atFlag != "" || *knownFlag != "" || *compare || *eventOnly || *readSegments || *preload != 0 || *full || *checkpoint || *reuse || *checked) {
 		return fmt.Errorf("--repack-task-directory cannot be combined with another action or query option")
 	}
@@ -148,7 +152,11 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 			}
 			return encoder.Encode(report)
 		}
-		report, err := store.BuildTaskIndex(context.Background())
+		buildIndex := store.BuildTaskIndex
+		if *compactDirectory {
+			buildIndex = store.BuildCompactTaskIndex
+		}
+		report, err := buildIndex(context.Background())
 		if err != nil {
 			return err
 		}

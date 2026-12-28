@@ -1,0 +1,33 @@
+File: compact-test.exe
+Build ID: D:\Project\Github\catchclaw\dist\swarm-next-ap80-evidence\compact-test.exe2026-12-28 16:54:04.5822672 +0800 CST
+Type: cpu
+Time: 2026-12-28 16:56:00 CST
+Duration: 1.14s, Total samples = 1.40s (122.68%)
+Showing nodes accounting for 0.01s, 0.71% of 1.40s total
+Showing top 25 nodes out of 373
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      1.06s 75.71%  testing.(*B).run1.func1
+         0     0%     0%      1.06s 75.71%  testing.(*B).runN
+         0     0%     0%      0.64s 45.71%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1.1
+         0     0%     0%      0.47s 33.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).QueryWithOptions (inline)
+         0     0%     0%      0.47s 33.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions
+         0     0%     0%      0.47s 33.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions.func1
+         0     0%     0%      0.47s 33.57%  go.etcd.io/bbolt.(*DB).View
+         0     0%     0%      0.42s 30.00%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1
+         0     0%     0%      0.29s 20.71%  github.com/Coff0xc/catchclaw/go/internal/cli.refundPhaseFixture
+         0     0%     0%      0.29s 20.71%  github.com/Coff0xc/catchclaw/go/internal/cli.refundPhaseStore
+         0     0%     0%      0.27s 19.29%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.Snapshot.firstPage
+         0     0%     0%      0.26s 18.57%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.AnalyzeBehavior
+         0     0%     0%      0.24s 17.14%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).AppendBatch
+         0     0%     0%      0.24s 17.14%  runtime.systemstack
+         0     0%     0%      0.22s 15.71%  encoding/json/v2.Unmarshal
+         0     0%     0%      0.22s 15.71%  encoding/json/v2.unmarshalDecode
+     0.01s  0.71%  0.71%      0.19s 13.57%  encoding/json/v2.makeStructArshaler.func3
+         0     0%  0.71%      0.19s 13.57%  runtime.gcBgMarkWorker.func2
+         0     0%  0.71%      0.19s 13.57%  runtime.gcDrain
+         0     0%  0.71%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*taskCandidate).selectBlock
+         0     0%  0.71%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.Snapshot.FirstPageWithTiming (inline)
+         0     0%  0.71%      0.18s 12.86%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.reportDigest
+         0     0%  0.71%      0.17s 12.14%  encoding/json/v2.marshalEncode
+         0     0%  0.71%      0.17s 12.14%  github.com/Coff0xc/catchclaw/go/internal/cli.appendRefund
+         0     0%  0.71%      0.17s 12.14%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).Append
