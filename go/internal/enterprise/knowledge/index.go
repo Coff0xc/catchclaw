@@ -190,6 +190,19 @@ type review struct {
 	seen map[*slot]bool
 }
 
+// A selected fact or historical witness contributes all of its observations
+// once, including competing reports that prevent a definitive conclusion.
+func (v *review) citeSlot(g *slot, role string) {
+	if v.seen[g] {
+		return
+	}
+	for _, r := range g.rows {
+		v.f.Trace = append(v.f.Trace, Observation{Record: r, Role: role})
+		v.f.Evidence = append(v.f.Evidence, r.EvidenceRef)
+	}
+	v.seen[g] = true
+}
+
 func (v *review) fact(role, branch string, at time.Time) (Record, string) {
 	s := selection{path: v.path.PathID, role: role, branch: branch}
 	if role == "retrieval" || role == "route" || role == "transfer" {
@@ -209,13 +222,7 @@ func (v *review) fact(role, branch string, at time.Time) (Record, string) {
 		v.gap(code + "_missing")
 		return Record{}, "missing"
 	}
-	if !v.seen[g] {
-		for _, r := range g.rows {
-			v.f.Trace = append(v.f.Trace, Observation{Record: r, Role: role})
-			v.f.Evidence = append(v.f.Evidence, r.EvidenceRef)
-		}
-		v.seen[g] = true
-	}
+	v.citeSlot(g, role)
 	if g.conflict {
 		v.gap(code + "_conflict")
 		return Record{}, "conflict"

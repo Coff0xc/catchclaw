@@ -171,6 +171,7 @@ func TestCleanupBindsPriorMemorySessionAndKind(t *testing.T) {
 				!slices.Contains(f.Gaps, "deletion_wrong_copy") || report.Summary.Repaired != 0 || report.Summary.Deleted != 0 {
 				t.Fatalf("cleanup of a different copy cleared the original risk: %s %s %s %v", f.Decision, f.Lifecycle, f.Memory, f.Gaps)
 			}
+			assertRetainedCitation(t, f, *retained)
 		})
 	}
 }

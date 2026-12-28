@@ -97,6 +97,9 @@ func (v *review) deletion(memory Record) bool {
 		}
 		for _, r := range g.rows {
 			if r.State == "retained" {
+				// Preserve the exact earlier copy used to confirm or withhold
+				// deletion, including competing observations of that copy.
+				v.citeSlot(g, "memory")
 				if !r.At.Before(purge.At) || r.Version != memory.Version || !v.identity(r) || g.conflict {
 					v.gap("deletion_wrong_copy")
 					return false

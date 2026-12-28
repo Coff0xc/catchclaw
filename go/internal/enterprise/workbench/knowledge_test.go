@@ -5,6 +5,7 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/knowledge"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,6 +28,16 @@ func TestKnowledgeOfflineAndWorkbench(t *testing.T) {
 		case "repaired":
 			if len(rows) != 0 || r.Summary.Violations != 1 || r.Summary.Repaired != 1 {
 				t.Fatal("historical risk must remain separate", r.Summary)
+			}
+			first, cleanup := r.Findings[0], r.Findings[len(r.Findings)-1]
+			prior := slices.IndexFunc(first.Trace, func(observation knowledge.Observation) bool {
+				return observation.Role == "memory" && observation.State == "retained"
+			})
+			if prior < 0 || !slices.Contains(cleanup.Evidence, first.Trace[prior].EvidenceRef) ||
+				!slices.ContainsFunc(cleanup.Trace, func(observation knowledge.Observation) bool {
+					return observation.Role == "memory" && observation.State == "retained" && observation.EvidenceRef == first.Trace[prior].EvidenceRef
+				}) {
+				t.Fatal("workbench cleanup report lost the prior retained copy citation")
 			}
 		case "recurrence":
 			if len(rows) != 1 || rows[0].Group != "risk" || rows[0].TargetID != "call."+r.Findings[len(r.Findings)-1].CallID {
