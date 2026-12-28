@@ -25,7 +25,7 @@ func initializeAdmissions(tx *bolt.Tx) error {
 	control := tx.Bucket(controlBucket)
 	marker, bucket := control.Get(admissionMarker), tx.Bucket(admissionBucket)
 	if marker != nil || bucket != nil {
-		if string(marker) != "v1" || bucket == nil {
+		if !admissionMetadataReady(tx) {
 			return errors.New("runtime admissions are incomplete")
 		}
 		return nil
@@ -34,6 +34,11 @@ func initializeAdmissions(tx *bolt.Tx) error {
 		return err
 	}
 	return control.Put(admissionMarker, []byte("v1"))
+}
+
+func admissionMetadataReady(tx *bolt.Tx) bool {
+	control := tx.Bucket(controlBucket)
+	return control != nil && string(control.Get(admissionMarker)) == "v1" && tx.Bucket(admissionBucket) != nil
 }
 
 // An admission is a short-lived response for a customer-owned control point.

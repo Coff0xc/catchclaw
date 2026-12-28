@@ -106,6 +106,34 @@ func loadControl(tx *bolt.Tx) (controlRecord, error) {
 	return record, nil
 }
 
+// Check the accepted control revision, required metadata and audit write
+// capacity without exposing receipt counts or scanning historical entries.
+// Exhausted capacity leaves the durable store readable. Missing or
+// inconsistent control metadata returns an error.
+func (s *controlStore) reviewWritesReady(revision uint64, digest string, limit uint64) (bool, error) {
+	var available bool
+	err := s.db.View(func(tx *bolt.Tx) error {
+		record, err := loadControl(tx)
+		if err != nil {
+			return err
+		}
+		if record.Revision != revision || record.Digest != digest {
+			return errors.New("runtime control config mismatch")
+		}
+		audit := tx.Bucket(auditBucket)
+		if audit == nil || tx.Bucket(bindingBucket) == nil || !admissionMetadataReady(tx) {
+			return errors.New("runtime control store is incomplete")
+		}
+		available = auditCapacityAvailable(audit, limit)
+		return nil
+	})
+	return available, err
+}
+
+func auditCapacityAvailable(bucket *bolt.Bucket, limit uint64) bool {
+	return bucket.Sequence() < limit
+}
+
 type pendingConfig struct {
 	previous controlRecord
 	next     controlRecord
@@ -183,7 +211,7 @@ func appendAuditTx(tx *bolt.Tx, entry *AuditEntry, bindingDigest string, limit u
 	if bucket == nil || bindings == nil {
 		return errors.New("runtime audit store is missing")
 	}
-	if bucket.Sequence() >= limit {
+	if !auditCapacityAvailable(bucket, limit) {
 		return errors.New("runtime audit capacity reached")
 	}
 	if bindingDigest != "" {
