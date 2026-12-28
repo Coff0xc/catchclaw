@@ -194,3 +194,42 @@ func TestRefundVisibilityLargePrefixReplay(t *testing.T) {
 		})
 	}
 }
+
+// Check both sides of the experimental dense-prefix threshold against the
+// chronological reader at the generation used by the million-observation fixture.
+func TestRefundVisibilityDenseBoundary(t *testing.T) {
+	s, last := visibilityStore(t, 428)
+	for _, count := range []int{252, 256, 428, 252} {
+		s.visible.Store(nil)
+		at := time.Unix(100+int64((count-1)/4), 0).UTC()
+		if v := visibilityAt(t, s, at); len(v.batches) != count {
+			t.Fatalf("visible count %d at %s, expected %d", len(v.batches), at, count)
+		}
+	}
+	before := visibilityAt(t, s, last)
+	// Corrupt two original headers without advancing the evidence generation.
+	// The sorted reader must still report the same first chronological error.
+	if err := s.db.Update(func(tx *bolt.Tx) error {
+		clock := tx.Bucket(timeBucket).Cursor()
+		first, _ := clock.First()
+		final, _ := clock.Last()
+		runs := tx.Bucket(runsBucket)
+		if err := runs.Put(first[12:], []byte("{")); err != nil {
+			return err
+		}
+		return runs.Delete(final[12:])
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.View(func(tx *bolt.Tx) error {
+		_, want := s.readVisibleRuns(t.Context(), tx, before.generation, sortableTime(last))
+		got, err := s.visibleRuns(t.Context(), tx, before.generation, last, nil)
+		if got != nil || err == nil || want == nil || err.Error() != want.Error() ||
+			reflect.TypeOf(err) != reflect.TypeOf(want) || s.visible.Load() != before {
+			return fmt.Errorf("unexpected directory or distinct first error: %v / %v", err, want)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

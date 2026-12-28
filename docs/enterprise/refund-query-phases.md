@@ -1,6 +1,6 @@
 # 退款首屏查询的分项计时 · Timing the first refund page
 
-[#258](https://github.com/Coff0xc/catchclaw/issues/258) · [#80](https://github.com/Coff0xc/catchclaw/issues/80) · [引用与金额 · Citations and amounts](refund-citations.md) · [来源目录 · Source visibility](refund-visibility.md) · [重复投递 · Redelivery](refund-redelivery.md)
+[#258](https://github.com/Coff0xc/catchclaw/issues/258) · [#80](https://github.com/Coff0xc/catchclaw/issues/80) · [任务目录与选择分段复测 / Detailed task phases](refund-ap80-phase-breakdown.md) · [引用与金额 · Citations and amounts](refund-citations.md) · [来源目录 · Source visibility](refund-visibility.md) · [重复投递 · Redelivery](refund-redelivery.md)
 
 **百万事件、20 并发、三对新副本的 P95 中位数从 665.81 降至 486.52 ms，仍未达标。** [实测明细 · Scale results](#scale)。Fresh reads still miss 100 ms. The reopened copy meets this bound under the measured workload.
 

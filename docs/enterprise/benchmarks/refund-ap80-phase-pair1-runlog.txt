@@ -1,0 +1,23 @@
+reference=D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db length=3221225472 mtime=2026-12-27T17:09:07.5019002Z reference_documented_sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c
+method=read-shared source, exclusive CreateNew copy, flush destination, one copy per arm; no cache flush/preread or preparatory warmup
+arm=base seed=1582236524 binary_sha256=bc5cd17ecf97949240f2a4c2f8bb5f19431c2c9cc26ed288c0ea521fa96aeb97
+before_copy utc=2026-12-28T04:06:39.7333946Z queue=0 read_bps=0 write_bps=0
+copy_seconds=85.4332333 bytes=3221225472
+after_copy utc=2026-12-28T04:08:05.4669290Z queue=2 read_bps=11498018 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1582236524 open_ms=56.705 ready_ms=0.000 preloaded_bytes=0 slot0_ms=2453.098 p95_ms=787.375 max_ms=3103.741 wall_ms=6256.016 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (6.42s)
+PASS
+after_query utc=2026-12-28T04:08:14.7941537Z queue=0 read_bps=3196586 write_bps=703248
+arm=base cleanup_confirmed=True reference_metadata_unchanged=true
+arm=sort seed=1582236524 binary_sha256=cf5ef6faa1feca21534e4d66ddfad2562856d9a9bc305bbe2be53c80bc0f43e4
+before_copy utc=2026-12-28T04:08:15.5148649Z queue=0 read_bps=0 write_bps=0
+copy_seconds=66.0370913 bytes=3221225472
+after_copy utc=2026-12-28T04:09:21.8621598Z queue=0 read_bps=7140775 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:355: mode=block-reference seed=1582236524 open_ms=11.221 ready_ms=0.000 preloaded_bytes=0 slot0_ms=843.111 p95_ms=398.732 max_ms=891.006 wall_ms=2599.355 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (2.63s)
+PASS
+after_query utc=2026-12-28T04:09:25.6268357Z queue=0 read_bps=0 write_bps=0
+arm=sort cleanup_confirmed=True reference_metadata_unchanged=true
+pair_complete=true

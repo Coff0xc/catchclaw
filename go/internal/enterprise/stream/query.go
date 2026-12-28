@@ -62,12 +62,20 @@ type QueryTiming struct {
 	// measure ordinary packed reads only. Selection includes any tail work,
 	// graph extension and fallback to the original event index.
 	TaskDirectory time.Duration `json:"task_directory_ns,omitempty"`
-	TaskPayload   time.Duration `json:"task_payload_ns,omitempty"`
-	Selection     time.Duration `json:"selection_ns,omitempty"`
-	TailState     string        `json:"tail_state,omitempty"`
-	TailWait      time.Duration `json:"tail_wait_ns,omitempty"`
-	TailRead      time.Duration `json:"tail_read_ns,omitempty"`
-	TailCheck     time.Duration `json:"tail_check_ns,omitempty"`
+	// TaskDelta and TaskLookup partition the ordinary TaskDirectory interval.
+	TaskDelta   time.Duration `json:"task_delta_ns,omitempty"`
+	TaskLookup  time.Duration `json:"task_lookup_ns,omitempty"`
+	TaskPayload time.Duration `json:"task_payload_ns,omitempty"`
+	Selection   time.Duration `json:"selection_ns,omitempty"`
+	// TaskInflate, TaskRows and TaskExtend cover completed steps of Selection.
+	// A failed block may fall back to the event reader; residual time stays in Selection.
+	TaskInflate time.Duration `json:"task_inflate_ns,omitempty"`
+	TaskRows    time.Duration `json:"task_rows_ns,omitempty"`
+	TaskExtend  time.Duration `json:"task_extend_ns,omitempty"`
+	TailState   string        `json:"tail_state,omitempty"`
+	TailWait    time.Duration `json:"tail_wait_ns,omitempty"`
+	TailRead    time.Duration `json:"tail_read_ns,omitempty"`
+	TailCheck   time.Duration `json:"tail_check_ns,omitempty"`
 	// Page construction runs after QueryWithOptions. ReportDigest is
 	// included in FirstPage and measures the full canonical report hash.
 	FirstPage    time.Duration `json:"first_page_ns,omitempty"`

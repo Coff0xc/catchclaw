@@ -90,8 +90,14 @@ func TestRefundPhaseEventFallbackAndReplay(t *testing.T) {
 		snap, err := s.QueryWithOptions(ctx, "refund", at, known, QueryOptions{Timing: &q, CompareFull: true})
 		if err != nil || !snap.ComparedFullReplay || q.Path != path || q.TailState != "" || q.DigestPath != "" ||
 			q.SourceWait+q.SourceRead+q.Coverage+q.Configuration > q.Sources ||
-			q.TaskDirectory+q.TaskPayload+q.Selection > q.Relationships || q.ReplayObservations != 134 {
+			q.TaskDirectory+q.TaskPayload+q.Selection > q.Relationships || q.ReplayObservations != 134 ||
+			q.TaskDelta < 0 || q.TaskLookup < 0 || q.TaskDelta+q.TaskLookup != q.TaskDirectory ||
+			q.TaskInflate < 0 || q.TaskRows < 0 || q.TaskExtend < 0 ||
+			q.TaskInflate+q.TaskRows+q.TaskExtend > q.Selection {
 			t.Fatalf("unexpected %s phases: %+v %v", path, q, err)
+		}
+		if path == "event" && (q.TaskInflate != 0 || q.TaskRows != 0 || q.TaskExtend != 0) {
+			t.Fatalf("event fallback retained earlier block timings: %+v", q)
 		}
 		page, err := snap.FirstPageWithTiming(&q, true)
 		if err != nil {

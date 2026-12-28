@@ -98,6 +98,7 @@ func (s *Store) taskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, rea
 func (s *Store) timedTaskBlock(ctx context.Context, tx *bolt.Tx, key relationKey, readSegments bool, timing *QueryTiming) taskCandidate {
 	start := timing.start()
 	delta := s.currentDelta(tx)
+	directoryStart := timing.start()
 	if delta == nil {
 		return taskCandidate{}
 	}
@@ -115,6 +116,8 @@ func (s *Store) timedTaskBlock(ctx context.Context, tx *bolt.Tx, key relationKey
 	raw := blockAt(ref, blocks.Get)
 	if timing != nil {
 		timing.TaskDirectory = payload.Sub(start)
+		timing.TaskDelta = directoryStart.Sub(start)
+		timing.TaskLookup = payload.Sub(directoryStart)
 		timing.TaskPayload = time.Since(payload)
 	}
 	return taskCandidate{raw: raw, method: "block", delta: delta}
@@ -130,6 +133,7 @@ type candidateRow struct {
 // No selected rows are published until the block and all overlapping
 // evidence have been checked. Failure leaves the original event path intact.
 func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, key relationKey, at time.Time, visible *runSnapshot, batches []ingest.Batch, timing *QueryTiming) (int, bool) {
+	start := timing.start()
 	positions := visible.positions
 	raw := candidate.raw
 	reader := flate.NewReader(bytes.NewReader(raw))
@@ -138,7 +142,12 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 	// space for common blocks while still enforcing an absolute decode cap.
 	decoded.Grow(16 * min(len(raw), maxBlockBytes/16))
 	size, err := decoded.ReadFrom(io.LimitReader(reader, maxBlockBytes+1))
-	if reader.Close() != nil || err != nil || size > maxBlockBytes {
+	closeErr := reader.Close()
+	rowsStart := timing.start()
+	if timing != nil {
+		timing.TaskInflate = rowsStart.Sub(start)
+	}
+	if closeErr != nil || err != nil || size > maxBlockBytes {
 		return 0, false
 	}
 	n := min(bytes.Count(decoded.Bytes(), []byte{'\n'}), maxBlockBytes/256)
@@ -174,6 +183,9 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 		graph.add(refs)
 		selected = append(selected, candidateRow{fact, pos, overlap})
 	}
+	if timing != nil {
+		timing.TaskRows = time.Since(rowsStart)
+	}
 	first, found := graph.owners[key]
 	if !found {
 		return 0, false
@@ -186,11 +198,15 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 		}
 	}
 	if changed {
+		extendStart := timing.start()
 		extended, ok := candidate.delta.readTail(ctx, tx, visible, at, &graph, root, rows, timing, candidate.reuse)
 		candidate.method = "tail"
 		if !ok {
 			candidate.method = "delta"
 			extended, ok = candidate.delta.extend(ctx, tx, positions, at, &graph, root, rows)
+		}
+		if timing != nil {
+			timing.TaskExtend = time.Since(extendStart)
 		}
 		if !ok {
 			return 0, false
