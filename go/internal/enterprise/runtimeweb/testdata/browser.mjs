@@ -165,12 +165,27 @@ async function fieldJourney() {
   await wait("document.querySelector('#refund-examples').hidden && document.querySelector('#sample-query').hidden");
   emit("ready");
   await view("assets");
+  await wait(field("#desk")+".getAttribute('aria-busy')==='false'",12500);
   await command("seed");
-  await wait(text("#asset-list","owned-agent")+" && "+text("#asset-list","owned-accounting")+" && "+text("#asset-list","owned-host"),12500);
-  await wait(text("#asset-list","AI asset")+" && "+text("#asset-list","Non-AI asset")+" && "+text("#asset-list","Confirm lifecycle"));
-  await wait(text("#relation-list","owned-agent")+" && "+text("#relation-list","owned-model")+" && "+text("#relation-list","approved-model-relation"),12500);
+  const snapshotReady=[
+    text("#asset-list","owned-agent"),text("#asset-list","owned-accounting"),text("#asset-list","owned-host"),
+    text("#asset-list","AI asset"),text("#asset-list","Non-AI asset"),text("#asset-list","Confirm lifecycle"),
+    text("#relation-list","owned-agent"),text("#relation-list","owned-model"),text("#relation-list","approved-model-relation"),
+    "document.querySelector('#desk').getAttribute('aria-busy')==='false'"
+  ].join(" && ");
+  // A status refresh can clear both lists while a newer asset index catches
+  // up. Observe every required asset, label and relation in one idle snapshot.
+  await wait(snapshotReady,12500);
+  ensure(await evaluate(field("#poll")+".getAttribute('aria-pressed')==='true'"));
   await click("#poll");
-  await idle();
+  await wait(field("#poll")+".getAttribute('aria-pressed')==='false' && "+field("#desk")+".getAttribute('aria-busy')==='false'",12500);
+  // Drain any refresh already started, then use the ordinary refresh control
+  // with auto polling paused before inspecting the accessibility tree.
+  const beforeRefresh=counts.get("/v1/runtime/status");
+  const beforeRelations=counts.get("/v1/runtime/relations");
+  await click("#refresh");
+  await wait(snapshotReady+" && "+field("#poll")+".getAttribute('aria-pressed')==='false'",12500);
+  ensure(counts.get("/v1/runtime/status")>beforeRefresh && counts.get("/v1/runtime/relations")>beforeRelations);
   await size(1366);
   await evidenceAccessibility("AI asset inventory",["Asset and source","Type","Owner and version","Lifecycle","Review needs"],["Evidence references · owned-agent · directory"]);
   await evidenceAccessibility("Registered asset relations",["Relation","From","To","Evidence"],["Asset evidence · registered-model-edge · From · owned-agent · directory","Asset evidence · registered-model-edge · To · owned-model · model-directory"]);
