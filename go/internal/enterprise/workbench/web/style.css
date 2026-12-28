@@ -287,6 +287,42 @@ details[open] small { display: block; margin-top: 6px; }
 .action:active:not(:disabled), .top-actions button:active:not(:disabled), .nav-command:active {
   box-shadow: inset 0 0 0 2px var(--cc-control);
 }
+.action, .top-actions button, .nav-command, .nav-toggle {
+  transition: background-color var(--cc-speed) var(--cc-ease), color var(--cc-speed) var(--cc-ease), border-color var(--cc-speed) var(--cc-ease), box-shadow var(--cc-speed) var(--cc-ease), transform var(--cc-speed) var(--cc-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .action.primary:hover:not(:disabled) { box-shadow: 0 3px 10px color-mix(in srgb, var(--cc-accent) 21%, transparent); }
+}
+.action:active:not(:disabled), .top-actions button:active:not(:disabled), .nav-command:active, .nav-toggle:active { transform: scale(.98); }
+.action[aria-busy="true"]::after {
+  content: ""; width: 13px; height: 13px; flex: none;
+  border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+  animation: cc-spin var(--cc-cycle) linear infinite;
+}
+.desk-activity { position: absolute; inset-inline: 0; bottom: -1px; height: 3px; overflow: hidden; background: var(--cc-accent-soft); pointer-events: none; }
+.desk-activity span { display: block; width: 28%; height: 100%; border-radius: 999px; background: var(--cc-accent); animation: desk-sweep 1050ms var(--cc-ease) infinite; }
+@keyframes desk-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(460%); }
+}
+.route-enter { animation: cc-reveal var(--cc-enter) var(--cc-ease); }
+details.user-disclosure[open] > :not(summary) { animation: cc-fade var(--cc-enter) var(--cc-ease); }
+.sidebar a[aria-current] { box-shadow: inset 2px 0 var(--cc-accent); }
+.nav-section summary::after { transition: transform var(--cc-speed) var(--cc-ease); }
+.badge.risk::before { transform: rotate(45deg); border-radius: 1px; }
+.badge.pending::before { background: transparent; border: 1.5px solid currentColor; }
+.badge.ok::before { width: 7px; height: 5px; background: transparent; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; border-radius: 0; transform: rotate(-45deg); }
+[data-motion-status] { --cc-outcome-tint: var(--cc-accent); animation: desk-outcome var(--cc-feedback) var(--cc-ease); }
+[data-motion-status="error"] { --cc-outcome-tint: var(--cc-danger); }
+[data-motion-status="warning"] { --cc-outcome-tint: var(--cc-warning); }
+[data-motion-status="success"] { --cc-outcome-tint: var(--cc-success); }
+@keyframes desk-outcome {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc-outcome-tint) 42%, transparent); }
+  to { box-shadow: 0 0 0 7px transparent; }
+}
+:root[data-theme-switching], :root[data-theme-switching] :is(.top, .sidebar, .panel, .stat, .notice, .receipt, .badge, th) {
+  transition: background-color var(--cc-speed) var(--cc-ease), border-color var(--cc-speed) var(--cc-ease), color var(--cc-speed) var(--cc-ease);
+}
 .page-search-dialog[open], .clock-dialog[open], .brief[open] {
   animation: cc-reveal var(--cc-enter) var(--cc-ease) both;
 }
@@ -296,7 +332,13 @@ details[open] small { display: block; margin-top: 6px; }
 summary { transition: color var(--cc-speed) var(--cc-ease); }
 summary:hover { color: var(--accent); }
 @media (max-width: 810px) {
+  .top { position: relative; }
   .nav-toggle[aria-expanded="true"] + .nav-panel { animation: cc-reveal var(--cc-enter) var(--cc-ease) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action:active, .top-actions button:active, .nav-command:active, .nav-toggle:active { transform: none; }
+  .desk-activity span { animation: none; width: 100%; }
+  .action[aria-busy="true"]::after { animation: none; }
 }
 .refund-entry > :not(summary) { margin-block: 8px; }
 .refund-comparison .actions { align-items: end; }

@@ -34,6 +34,7 @@ function displayPreferences(search, languages) {
 const display = displayPreferences(location.search, navigator.languages?.length ? navigator.languages : [navigator.language]);
 let localClock;
 let deskTheme = "light";
+let themeTimer;
 
 function themeControl() {
   const control = byId("theme");
@@ -45,8 +46,11 @@ function themeControl() {
   control.setAttribute("aria-label", label);
   control.setAttribute("aria-pressed", String(dark));
   control.onclick = () => {
+    clearTimeout(themeTimer);
+    document.documentElement.dataset.themeSwitching = "true";
     deskTheme = dark ? "light" : "dark";
     themeControl();
+    themeTimer = setTimeout(() => delete document.documentElement.dataset.themeSwitching, 180);
   };
 }
 

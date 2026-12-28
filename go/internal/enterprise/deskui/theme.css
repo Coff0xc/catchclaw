@@ -55,6 +55,8 @@
   --cc-gap: 16px;
   --cc-speed: 150ms;
   --cc-enter: 180ms;
+  --cc-feedback: 580ms;
+  --cc-cycle: 900ms;
   --cc-ease: cubic-bezier(.2, .7, .2, 1);
 }
 :root[data-theme="dark"] {
@@ -127,6 +129,9 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes cc-spin {
+  to { transform: rotate(360deg); }
+}
 @media (prefers-reduced-motion: reduce) {
-  :root { --cc-speed: 0ms; --cc-enter: 0ms; }
+  :root { --cc-speed: 0ms; --cc-enter: 0ms; --cc-feedback: 0ms; --cc-cycle: 0ms; }
 }

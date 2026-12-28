@@ -5,8 +5,25 @@ let accessError = false;
 let accessGeneration = 0;
 let accessTimer;
 let sessionRequests = new AbortController();
+const deskActivities = new Set();
+let activityTimer;
 const copy = (en, zh) => lang === "zh" ? zh : en;
 const permitted = permission => workspace?.permissions?.includes(permission) === true;
+
+// An indeterminate indicator exists only while real foreground work is active.
+// Delay its appearance so fast requests do not flash a progress bar.
+function beginDeskActivity() {
+  const operation = Symbol();
+  deskActivities.add(operation);
+  if (deskActivities.size === 1) {
+    activityTimer = setTimeout(() => { byId("desk-activity").hidden = false; }, 120);
+  }
+  return () => {
+    if (!deskActivities.delete(operation) || deskActivities.size) return;
+    clearTimeout(activityTimer);
+    byId("desk-activity").hidden = true;
+  };
+}
 
 function rotateAccess(token) {
   accessGeneration++;
@@ -16,6 +33,9 @@ function rotateAccess(token) {
   accessToken = token;
   busy = false;
   feedback = verification = undefined;
+  deskActivities.clear();
+  clearTimeout(activityTimer);
+  byId("desk-activity").hidden = true;
 }
 
 function requireCurrentAccess(generation) {
@@ -34,7 +54,13 @@ async function localRequest(path, init = {}) {
   const headers = new Headers(init.headers);
   const generation = accessGeneration;
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
-  const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
+  const finish = init.method === "POST" ? beginDeskActivity() : () => {};
+  let response;
+  try {
+    response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
+  } finally {
+    finish();
+  }
   requireCurrentAccess(generation);
   if (response.status === 401) {
     directorySignIn = response.headers.get("X-CatchClaw-Identity") === "oidc";
@@ -125,6 +151,7 @@ function loginPage() {
     rotateAccess(input.value.trim());
     input.value = "";
     enter.disabled = true;
+    enter.setAttribute("aria-busy", "true");
     render();
   });
   p.append(form);
