@@ -22,6 +22,10 @@
 
 Run in the repository’s `go` directory. The example uses local synthetic paths without site restrictions. Substitute your own authorized paths and keep token contents out of command arguments.
 
+**身份目录独立校验。** 使用身份目录的工作区可在预检和恢复命令中附加 `--expect-directory "$EXPECTED_DIRECTORY_DIGEST"`。预期值应由独立目录保管人通过获准的 [directory-sync --status](directory-sync.md) 等受信流程记录当前有效目录的 `directory_digest`，连同范围和代次独立保存。恢复时直接使用该保留值。若现行目录摘要不同、目录失效、权限撤销，或未启用身份目录，命令停止且不创建目标。读取备份前核对摘要，发布前继续核对现行授权和目录版本。仅 JSON 格式变化不影响规范化摘要。
+
+**Independent identity-directory check.** For an identity-backed workspace, append `--expect-directory "$EXPECTED_DIRECTORY_DIGEST"` to inspection and restore. Obtain the current, valid `directory_digest` from the independent directory custodian via an approved [directory-sync --status](directory-sync.md) or equivalent trusted process, retaining it with its scope and generation. Use that independently retained value during recovery. The operation stops if the current digest differs, the directory or authorization is inactive, or the workspace uses local policy without a directory. The digest is compared before reading the backup, and authorization and directory version are rechecked before publication. Formatting-only changes preserve the canonical digest.
+
 ```sh
 go run -mod=readonly ./cmd/catchclaw-workbench --recovery inspect \
   --source ./backup-001 --target ./restored-001 \
@@ -44,12 +48,15 @@ Standard output contains one `catchclaw.recovery-preview/v1` JSON document. It o
 | `will_reassign`, `overdue_after_sweep`, `will_reopen_leads` | 启动后首次处理将新增的转派、处理后的逾期总量、排除到期后会回到待认领队列的线索。已经转派的任务可以逾期，但不会因此再次转派。 / New timeout transfers, total overdue tasks after the first sweep, and excluded leads returning to the queue. An already escalated task can become overdue without another transfer. |
 | `current_receipt`, `expired_archived_receipts` | 当前合成外部观测回执窗口与已截止的旧请求数。`expired` 不会解除待补证。没有适用窗口、暂不可用、等待、已收到分别显示 `none`、`unavailable`、`waiting`、`received`。 / Current synthetic external-observation receipt status and number of expired retained windows. An expired request can still need evidence. Other statuses are none, unavailable, waiting and received. |
 | `unacknowledged_audit_events`, `pending_audit_page` | 从已确认位置到本次备份末尾的可导出事件数，含冻结页之后的新增事件，排除投递控制记录。未决页显示 `pending`、`failed`、`retried` 或 `none`。 / Exportable events after the confirmed cursor, including newer events beyond a frozen page. Delivery controls are excluded. The outstanding page may be pending, failed, retried or absent. |
+| `directory_anchor_matched`, `directory_generation` | 提供 `--expect-directory` 时返回 `true` 与已核对的目录代次。预检未传该参数时省略这两个字段，原有恢复报告的目录代次仍按原契约返回。 / With `--expect-directory`, a successful result returns `true` and the matched directory generation. Unpinned previews omit both fields. Existing recovery reports retain their original directory generation behavior. |
 
 ## 可选比对与回退 / Optional comparison and rollback
 
 确认摘要和积压后，如要在恢复时复核本次结果，将 `preview_digest` 赋给 `PREVIEW_DIGEST`，保留相同的源、目标、策略和范围。两条命令都必须提供独立的 `--expect`。预检没有批准效力，也不是普通恢复的必经步骤。普通恢复可省略整个 `--expect-preview` 选项。
 
 After reviewing the counts, optionally set `PREVIEW_DIGEST` to the returned `preview_digest`. Reuse the same source, destination, policy and scope. Both operations require the independent `--expect` digest. The comparison grants no authority. Ordinary restore remains available without a prior inspection by omitting the entire `--expect-preview` option.
+
+如果预检指定 `--expect-directory`，结合 `--expect-preview` 恢复时须使用同一个独立目录摘要。目录发生真实变化时，由独立保管人重新确认后再预检。If inspection used `--expect-directory`, retain the same independently supplied directory digest for a restore matched to `--expect-preview`. For a changed directory, obtain an updated independent anchor and inspect again.
 
 ```sh
 go run -mod=readonly ./cmd/catchclaw-workbench --recovery restore \
@@ -66,7 +73,7 @@ A bound restore replays the backup again. Changes to the snapshot, local file or
 ## 本机验证 / Local verification
 
 ```sh
-go test -mod=readonly ./internal/enterprise/workbench -run '^TestRecoveryPreview' -count=1 -v
+go test -mod=readonly ./internal/enterprise/workbench -run '^Test(RecoveryPreview|IdentityRecoveryPinsIndependentlyRetainedDirectory|RecoveryDirectoryPinRequiresIdentityAndSupportedMode)' -count=1 -v
 CATCHCLAW_RESIDENCY_SMOKE=1 go test -mod=readonly ./internal/enterprise/workbench -run '^TestResidencyStandalone$' -count=1 -v
 ```
 
