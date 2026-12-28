@@ -13,7 +13,7 @@ button, summary { cursor: pointer; }
 button {
   min-height: 36px; padding: .45rem .85rem; border: 1px solid var(--cc-control);
   border-radius: var(--cc-r-sm); background: var(--cc-surface); font-weight: 550;
-  transition: background var(--cc-speed), border-color var(--cc-speed);
+  transition: background-color var(--cc-speed) var(--cc-ease,ease), border-color var(--cc-speed) var(--cc-ease,ease), color var(--cc-speed) var(--cc-ease,ease);
 }
 button:hover:not(:disabled) { border-color: var(--cc-accent); background: var(--cc-accent-soft); }
 button:disabled { opacity: .58; cursor: default; }
@@ -82,6 +82,7 @@ form > .primary { width: 100%; }
 .login-box details { border-top: 1px solid var(--cc-line); padding-top: 1rem; }
 details { min-width: 0; }
 summary { color: var(--cc-accent-text); font-weight: 600; font-size: .9rem; }
+summary:hover { text-decoration: underline; text-underline-offset: .2em; }
 details > p { color: var(--cc-muted); font-size: .86rem; margin-top: .6rem; }
 #desk { display: grid; grid-template-columns: var(--cc-sidebar) minmax(0,1fr); align-items: start; }
 .desk-sidebar {
@@ -162,6 +163,17 @@ dd { font-variant-numeric: tabular-nums; }
 #receipts > .warning { margin-top: 1rem; }
 #source-list > p, #receipts > p { margin-top: 1rem; }
 :lang(zh-Hans) h1, :lang(zh-Hans) h2 { letter-spacing: .005em; }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color var(--cc-speed) var(--cc-ease,ease), border-color var(--cc-speed) var(--cc-ease,ease), color var(--cc-speed) var(--cc-ease,ease), transform var(--cc-speed) var(--cc-ease,ease); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  .login-box details[open] > p, .theme-toggle[aria-pressed="true"] .theme-sun {
+    animation: runtime-reveal var(--cc-speed) var(--cc-ease,ease-out) both;
+  }
+  @keyframes runtime-reveal {
+    from { opacity: 0; transform: translateY(-3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
 @media (max-width: 1000px) {
   .columns { grid-template-columns: minmax(0,1fr); }
   .right { text-align: left; }

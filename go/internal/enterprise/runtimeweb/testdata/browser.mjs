@@ -267,6 +267,12 @@ async function journey() {
   ensure(counts.get("/runtime/design.css")>=1 && counts.get("/runtime/inter.woff2")>=1);
   await click("#theme");
   await wait("document.documentElement.dataset.theme==='dark' && getComputedStyle(document.documentElement).colorScheme==='dark' && document.querySelector('#theme').getAttribute('aria-pressed')==='true'");
+  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  await wait("getComputedStyle(document.querySelector('#theme')).transitionDuration.split(',').every(value=>value.trim()==='0s') && getComputedStyle(document.querySelector('.theme-sun')).animationName==='none'");
+  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+  await click("#login summary");
+  await wait("document.querySelector('#login details').open && getComputedStyle(document.querySelector('#login details > p')).animationName==='runtime-reveal'");
+  await click("#login summary");
   if (fieldMode) {
     await click("#theme");
     await wait("document.documentElement.dataset.theme==='light' && document.querySelector('#theme').getAttribute('aria-pressed')==='false'");
