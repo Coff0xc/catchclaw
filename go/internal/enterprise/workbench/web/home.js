@@ -409,6 +409,7 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
         const index=Array.from(row.parentElement.children).indexOf(row);
         n.unread=false;
         refresh({id:c.id,subject:c.subject,focus,index});
+        showDeskFeedback("success");
       }
     } catch {
       if (generation!==accessGeneration || !row.isConnected) return;
@@ -417,6 +418,7 @@ function inboxRow({n,c,a,overdue,delivery},names,refresh) {
       const error=make("p",copy("Could not save. Refresh and check the latest update.","保存失败，请刷新后核对最新变化。"),"notice");
       error.setAttribute("role","alert");
       info.append(error);
+      showDeskFeedback("error");
     }
   });
   mark.dataset.action="mark-read";

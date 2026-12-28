@@ -1940,8 +1940,10 @@ async function personal() {
   const subject=await textOf(".inbox-item:first-child .case-link");
   await click(mark);
   await wait("personal read","!"+exists(mark)+" && "+exists(".inbox-item .seen svg"));
+  await wait("confirmed operation toast", "!byId('desk-feedback').hidden && byId('desk-feedback').dataset.tone==='success'");
   assert.equal(await total(),12);
   await click("#logout");
+  assert(await js("byId('desk-feedback').hidden"),"Outcome feedback must clear on logout");
   await login("operator");
   assert.equal(await total(),13);
   assert(await js(exists(mark)));

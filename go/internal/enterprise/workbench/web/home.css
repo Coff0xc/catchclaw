@@ -91,6 +91,7 @@
 .guided-breakdown { border-inline-start: 0; }
 .guided-breakdown :is(h3,h4,strong) { color: var(--cc-ink); }
 .guided-breakdown .guided-metrics strong { color: var(--cc-accent); }
+.guided-breakdown small, .workload-overview small { color: var(--cc-muted); }
 .guided-preview-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 7px; }
 .guided-preview-heading h3 { font-size: .98rem; font-weight: 650; }
 .guided-preview-heading > span { font-size: .72rem; color: var(--cc-muted); }
