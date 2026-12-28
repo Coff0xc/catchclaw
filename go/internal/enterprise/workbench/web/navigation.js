@@ -36,6 +36,10 @@ const navPaths = {
   reload:"M4 11a8 8 0 1 1 2 7M4 5v6h5",
   search:"M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5",
   moon:"M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z",
+  sun:"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+  rail:"M4 4h16v16H4zM9 4v16M13.5 9l-2.5 3 2.5 3",
+  alert:"M12 3l9 17H3zM12 9v5m0 3h.01",
+  info:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 11v6m0-10h.01",
   close:"M6 6l12 12M18 6 6 18",
   menu:"M4 6h16M4 12h16M4 18h16",
   arrow:"M4 12h15m-6-6 6 6-6 6",
@@ -117,6 +121,25 @@ function navGroups() {
   return groups;
 }
 
+// The desktop rail is a display preference for this tab. Its contents and
+// keyboard order remain available through the command palette while hidden.
+let railCollapsed=false;
+const desktopRail=matchMedia("(min-width: 811px)");
+function updateRail(live=Boolean(workspace?.interactive)) {
+  const control=byId("rail-control");
+  const collapsed=live && desktopRail.matches && railCollapsed;
+  const label=collapsed?copy("Show navigation","展开导航"):copy("Hide navigation","收起导航");
+  control.hidden=!live;
+  control.title=label;
+  control.setAttribute("aria-label",label);
+  control.setAttribute("aria-expanded",String(!collapsed));
+  control.replaceChildren(glyph("rail"));
+  byId("nav").inert=collapsed;
+  document.documentElement.toggleAttribute("data-rail-collapsed",collapsed);
+  control.onclick=()=>{railCollapsed=!railCollapsed;updateRail();};
+}
+desktopRail.addEventListener("change",()=>updateRail());
+
 function navigation(route) {
   closePageSearch(false);
   const live=workspace.interactive;
@@ -133,6 +156,7 @@ function navigation(route) {
   toggle.append(glyph("menu"),copy("Menu","导航"));
   toggle.onclick=()=>toggle.setAttribute("aria-expanded",String(toggle.getAttribute("aria-expanded")!=="true"));
   const groups=[];
+  let selectedLabel="";
   for (const [title,items] of navGroups()) {
     const group=make(live ? "details" : "div",undefined,"nav-section");
     const matched=items.some(([id])=>id===selected);
@@ -151,6 +175,7 @@ function navigation(route) {
       if (id===selected) {
         item.setAttribute("aria-current","page");
         toggle.append(make("span",label));
+        selectedLabel=label;
       }
       item.addEventListener("click",()=>toggle.setAttribute("aria-expanded","false"));
       group.append(item);
@@ -162,6 +187,10 @@ function navigation(route) {
   links.append(...groups.map(v=>v.group));
   if (workspace.scope) links.append(make("small",[workspace.scope.tenant_id,workspace.scope.region,workspace.scope.environment].join(" / "),"scope-note"));
   nav.replaceChildren(toggle,links);
+  const breadcrumb=byId("workspace-route");
+  breadcrumb.textContent=selectedLabel;
+  breadcrumb.hidden=!selectedLabel;
+  updateRail(live);
   const command=byId("nav-command");
   command.hidden=!live;
   command.replaceChildren(glyph("search"),make("span",copy("Find a page","查找页面")),make("kbd","Ctrl/⌘ K"));
@@ -327,6 +356,7 @@ document.addEventListener("keydown",e=>{
   const field=byId("nav-search");
   if (!field) return;
   e.preventDefault();
+  if (railCollapsed && desktopRail.matches) { railCollapsed=false; updateRail(); }
   byId("nav-toggle").setAttribute("aria-expanded","true");
   field.focus();
   field.select();

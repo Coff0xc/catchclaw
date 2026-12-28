@@ -28,8 +28,9 @@
   <a class="skip" id="skip" href="#content">Skip to content</a>
   <header class="top">
     <div class="top-inner">
-      <div class="brand"><span class="cc-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11 11 0 1 0 0 16M24 8l-7 7 5 2-6 7"/></svg></span><strong>CatchClaw</strong></div>
-      <span class="workspace-name" id="workspace-name">Risk workbench</span>
+      <div class="brand-slot"><a class="brand" href="#home" aria-label="CatchClaw"><span class="cc-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M24 8a11.5 11.5 0 1 0 0 16M19 8l-6 9M24 11l-6 9M28 14l-5 8"/></svg></span><strong>CatchClaw</strong></a><button type="button" id="rail-control" class="rail-control" aria-controls="nav" aria-expanded="true" hidden></button></div>
+      <div class="workbar">
+      <div class="workspace-path"><span class="workspace-name" id="workspace-name">Risk workbench</span><span id="workspace-route" class="workspace-route" hidden></span></div>
       <button type="button" id="nav-command" class="nav-command" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" hidden><span>Find a page</span></button>
       <div class="top-actions">
         <span class="environment" id="environment">Local synthetic data</span>
@@ -37,6 +38,7 @@
         <button type="button" id="clock" aria-haspopup="dialog">UTC</button>
         <button type="button" id="language">中文</button>
         <button type="button" id="logout" hidden>Sign out</button>
+      </div>
       </div>
     </div>
     <div class="desk-activity" id="desk-activity" aria-hidden="true" hidden><span></span></div>
@@ -49,6 +51,7 @@
     </nav>
     <main id="content" tabindex="-1" aria-busy="true"><p role="status">Loading reports…</p></main>
   </div>
+  <div class="desk-feedback" id="desk-feedback" hidden aria-hidden="true"></div>
   <noscript>Enable JavaScript to open the local report workspace.</noscript>
 </body>
 </html>

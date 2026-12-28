@@ -7,6 +7,7 @@ let accessTimer;
 let sessionRequests = new AbortController();
 const deskActivities = new Set();
 let activityTimer;
+let deskFeedbackTimer;
 const copy = (en, zh) => lang === "zh" ? zh : en;
 const permitted = permission => workspace?.permissions?.includes(permission) === true;
 
@@ -25,6 +26,21 @@ function beginDeskActivity() {
   };
 }
 
+// Only a semantic state is repeated here. Original labels, subjects and
+// evidence stay in their scoped outcome element and are never copied to the toast.
+function showDeskFeedback(tone) {
+  const toast=byId("desk-feedback");
+  clearTimeout(deskFeedbackTimer);
+  const labels={success:copy("Operation confirmed","操作已确认"),warning:copy("Review the notice","请查看提示"),error:copy("Operation needs attention","操作需要处理"),updated:copy("Workspace updated","工作区已更新")};
+  const icons={success:"seen",warning:"alert",error:"alert",updated:"info"};
+  toast.dataset.tone=tone;
+  const message=make("div",undefined,"desk-feedback-message");
+  message.append(glyph(icons[tone]),make("span",labels[tone]));
+  toast.replaceChildren(message,make("div",undefined,"desk-feedback-time"));
+  toast.hidden=false;
+  deskFeedbackTimer=setTimeout(()=>{toast.hidden=true;toast.replaceChildren();},2800);
+}
+
 function rotateAccess(token) {
   accessGeneration++;
   clearTimeout(accessTimer);
@@ -36,6 +52,9 @@ function rotateAccess(token) {
   deskActivities.clear();
   clearTimeout(activityTimer);
   byId("desk-activity").hidden = true;
+  clearTimeout(deskFeedbackTimer);
+  byId("desk-feedback").hidden=true;
+  byId("desk-feedback").replaceChildren();
 }
 
 function requireCurrentAccess(generation) {
@@ -116,6 +135,9 @@ function clearAccess() {
   workspace = undefined;
   closePageSearch(false);
   byId("nav-command").hidden = true;
+  byId("workspace-route").hidden=true;
+  railCollapsed=false;
+  updateRail(false);
   byId("nav").replaceChildren();
   byId("environment").textContent = copy("Local access", "本机访问");
   byId("logout").hidden = true;

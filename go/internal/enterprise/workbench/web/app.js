@@ -223,14 +223,25 @@ function listPage(reviews) {
   const { wrap } = start ? page(t.start, t.intro) : page(reviews ? t.reviews : t.cases, reviews ? t.reviewsIntro : t.casesIntro);
   if (workspace.interactive && permitted("operate") && (!reviews || start)) importPanel(wrap);
   if (start) return wrap;
+  wrap.classList.add("case-list-page");
   const items = workspace.cases.filter(c => !reviews || c.reviewed).sort((a, b) => priority(a) - priority(b));
-  const stats = make("div", undefined, "stats");
-  for (const [label, count] of [
-    [t.total, items.length], [t.open, items.filter(c => matchState(c, "open")).length],
-    [t.pending, items.filter(c => matchState(c, "pending")).length], [t.reopened, items.filter(c => c.decision === "reopened").length]
+  const stats = make("div", undefined, "stats list-metrics");
+  const metricButtons=[];
+  for (const [key,label,count,icon] of [
+    ["",t.total,items.length,"cases"], ["open",t.open,items.filter(c=>matchState(c,"open")).length,"alert"],
+    ["pending",t.pending,items.filter(c=>matchState(c,"pending")).length,"sources"], ["reopened",t.reopened,items.filter(c=>c.decision==="reopened").length,"rehearsal"]
   ]) {
-    const card = make("div", undefined, "stat");
-    card.append(make("strong", count), make("span", label));
+    const card=button("",()=>{state.field.value=key;filterRows(true)});
+    card.classList.add("stat","list-metric");
+    card.dataset.listMetric=key||"all";
+    const caption=make("span",undefined,"metric-label");
+    caption.append(glyph(icon),make("span",label));
+    const meter=make("progress");
+    meter.max=items.length||1;
+    meter.value=count;
+    meter.setAttribute("aria-hidden","true");
+    card.append(caption,make("strong",count),meter);
+    metricButtons.push({card,key});
     stats.append(card);
   }
   const panel = make("section", undefined, "panel");
@@ -266,20 +277,21 @@ function listPage(reviews) {
     const id = workspace.deployments?.[c.id];
     return query && id?.toLowerCase().includes(query) ? id : "";
   }
-  function filterRows() {
+  function filterRows(animate=false) {
     query = search.value.trim().toLowerCase();
     visible = items.filter(c => (!kind.field.value || c.kind === kind.field.value) && matchState(c, state.field.value) &&
       (deploymentMatch(c) || [c.subject, c.context, c.owner, currentAssignment(c, workspace.assignments?.[c.id])?.assignee,
         t[c.kind], scope(c.scope)].join(" ").toLowerCase().includes(query)));
     offset = 0;
-    renderRows();
+    for (const {card,key} of metricButtons) card.setAttribute("aria-pressed",String(key===state.field.value));
+    renderRows(animate);
   }
 
   function turn(delta, below) {
     const position = offset + delta * size;
     if (position < 0 || position >= visible.length) return;
     offset = position;
-    renderRows();
+    renderRows(true);
     if (below) {
       results.tabIndex = -1;
       results.focus({preventScroll:true});
@@ -289,8 +301,9 @@ function listPage(reviews) {
     }
   }
 
-  function renderRows() {
+  function renderRows(animate=false) {
     grid.body.replaceChildren();
+    grid.body.classList.toggle("filtered",animate);
     const end = Math.min(visible.length, offset + size);
     for (const c of visible.slice(offset, end)) {
       const row = grid.body.insertRow();
@@ -322,9 +335,9 @@ function listPage(reviews) {
     empty.hidden = visible.length !== 0;
   }
 
-  search.addEventListener("input", filterRows);
-  kind.field.addEventListener("change", filterRows);
-  state.field.addEventListener("change", filterRows);
+  search.addEventListener("input",()=>filterRows());
+  kind.field.addEventListener("change",()=>filterRows(true));
+  state.field.addEventListener("change",()=>filterRows(true));
   filterRows();
   return wrap;
 }
@@ -622,6 +635,8 @@ function reportStatus(wrap, c, event) {
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
+  wrap.classList.add("case-detail");
+  head.classList.add("case-heading");
   head.prepend(link(reviewing ? t.reviews : t.cases, reviewing ? "#reviews" : "#cases", "breadcrumb"));
   const title = head.querySelector("h1");
   const heading = make("div", undefined, "page-title");
@@ -678,6 +693,7 @@ function focusOutcome(node) {
   if (!node?.isConnected || node.hidden) return;
   node.dataset.motionStatus = node.getAttribute("role") === "alert" ? "error" :
     node.classList.contains("notice") ? "warning" : node.classList.contains("receipt") ? "success" : "updated";
+  showDeskFeedback(node.dataset.motionStatus);
   node.tabIndex = -1;
   const name = Array.from(node.childNodes, item => item.textContent.trim()).filter(Boolean).join(" ");
   node.setAttribute("aria-label", name);
