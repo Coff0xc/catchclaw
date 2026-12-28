@@ -817,7 +817,7 @@ byId("language").addEventListener("click", () => {
 byId("skip").addEventListener("click", e => { e.preventDefault(); main.focus(); });
 // Only explicit pointer or keyboard activation animates a disclosure. Opening
 // groups during rendering, evidence updates or navigation stays instantaneous.
-document.addEventListener("click", event => {
+addEventListener("click", event => {
   const details = event.target.closest?.("summary")?.parentElement;
   if (details?.tagName === "DETAILS") details.classList.toggle("user-disclosure", !details.open);
 });
