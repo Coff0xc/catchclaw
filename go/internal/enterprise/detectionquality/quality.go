@@ -100,7 +100,8 @@ type Report struct {
 }
 
 // Evaluate runs the real authorized runtime normalization and asset projection
-// for every submission independently. Labels are joined only after projection.
+// for every submission, retaining the accepted observation identities across
+// the corpus. Labels are joined only after projection.
 func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, error) {
 	if err := thresholds.validate(); err != nil {
 		return Report{}, err
@@ -134,13 +135,14 @@ func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, err
 	}
 	byID := make(map[string]sourceAssetKey)
 	bySource := make(map[sourceAssetKey]string)
+	observations := make(map[string]string)
 	received := make(map[string]bool)
 	expected := make(map[string]string, len(l.Submissions))
 	for _, label := range l.Submissions {
 		expected[label.ID] = label.Expectation
 	}
 	for _, s := range c.Submissions {
-		projected, status := project(policy, s, c.AsOf)
+		projected, status := project(policy, s, c.AsOf, observations)
 		r.Submissions = append(r.Submissions, SubmissionResult{s.ID, s.SourceID, expected[s.ID], status, len(projected)})
 		if status != "accepted" {
 			continue
@@ -235,7 +237,7 @@ func metadataChecks(expected, actual metadataLabel) []MetadataResult {
 	return results
 }
 
-func project(policy ingest.Policy, s submission, asOf time.Time) ([]assetgraph.Asset, string) {
+func project(policy ingest.Policy, s submission, asOf time.Time, observations map[string]string) ([]assetgraph.Asset, string) {
 	route, err := policy.AuthorizeRuntime(s.SourceID, policy.Region)
 	if err != nil {
 		return nil, failureCode(err)
@@ -247,6 +249,22 @@ func project(policy ingest.Policy, s submission, asOf time.Time) ([]assetgraph.A
 	projected, err := assetgraph.ProjectBatch(batch)
 	if err != nil {
 		return nil, "projection_failed"
+	}
+	// Register only complete accepted batches. As in live intake, an existing
+	// source/revision observation identity cannot acquire changed facts. A
+	// rejected batch contributes neither projections nor new identities.
+	fingerprints := make([]string, len(batch.Observations))
+	for i, obs := range batch.Observations {
+		fingerprints[i], err = ingest.ObservationContentDigest(obs)
+		if err != nil {
+			return nil, "projection_failed"
+		}
+		if prior, exists := observations[obs.ID]; exists && prior != fingerprints[i] {
+			return nil, "observation_conflict"
+		}
+	}
+	for i, obs := range batch.Observations {
+		observations[obs.ID] = fingerprints[i]
 	}
 	return projected, "accepted"
 }
