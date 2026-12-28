@@ -75,15 +75,11 @@ func rememberEvents(ctx context.Context, tx *bolt.Tx, batch ingest.Batch) error 
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw, err := json.Marshal(struct {
-			Kind  string
-			At    *time.Time
-			Facts json.RawMessage
-		}{obs.Kind, obs.ObservedAt, obs.Facts})
+		fingerprint, err := ingest.ObservationContentDigest(obs)
 		if err != nil {
 			return err
 		}
-		id, digest := []byte(obs.ID), []byte(evidence.HashBytes(raw))
+		id, digest := []byte(obs.ID), []byte(fingerprint)
 		if old := b.Get(id); old != nil {
 			if !bytes.Equal(old, digest) {
 				return errEvent

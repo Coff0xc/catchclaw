@@ -14,7 +14,9 @@ go -C go run -mod=readonly ./cmd/catchclaw-quality --help
 go -C go run -mod=readonly ./cmd/catchclaw-quality --corpus internal/enterprise/detectionquality/testdata/corpus.json --labels internal/enterprise/detectionquality/testdata/labels.json
 ```
 
-默认运行随程序内置的合成基准。提交证据在固定的接收时点经历 `ingest.AuthorizeRuntime`、`ingest.NormalizeRuntime`、`assetgraph.ProjectBatch`，然后才与标签按 submission ID 和来源本地 native ID 核对。拒绝提交在归一化前或归一化阶段终止，不能进入资产分类。不同来源相同 ID 的两条样例分别保留。输出中只保留合成 ID、分类、理由码和已标注的元数据状态，没有传播原始观测正文。
+默认运行随程序内置的合成基准。提交证据在固定的接收时点经历 `ingest.AuthorizeRuntime`、`ingest.NormalizeRuntime`、`assetgraph.ProjectBatch`，然后才与标签按 submission ID 和来源本地 native ID 核对。授权、归一化或观测一致性拒绝的提交不会进入实际评分。不同来源相同 ID 的两条样例分别保留。输出中只保留合成 ID、分类、理由码和已标注的元数据状态，没有传播原始观测正文。
+
+两种质量入口按照语料声明的提交顺序，维持已接收观测的内容指纹。相同的来源范围、事件身份和版本产生同一观测 ID，其归一化的事实、类型及观察时刻必须一致。该指纹和实际持久化接收端共享，兼容原有事件摘要。相同事实在新批次重投仍可接收，合法的新版本及不同授权来源范围使用各自的身份。一批中的任一观测出现内容冲突时，整批返回 `observation_conflict`，不登记新的观测、不产生资产和复核样本。独立标签要求接收时，此拒绝触发候选硬门禁；明确标注为拒绝的合成用例仍可通过验收。被拒绝的观测不会扩大来源或分组样本支持。
 
 ### 本轮样例与结果
 
@@ -61,6 +63,8 @@ go -C go run ./cmd/catchclaw-quality --min-source-coverage 0.61
 
 The first AP05 harness evaluates the source-local asset classification contract from AP01. It accepts a bounded synthetic corpus separately from a versioned labels document. Every authorized submission passes through the product's runtime intake authorization, normalization and asset projection at a fixed receipt clock before labels are joined. The command is local and works with an embedded benchmark or the two fixture files supplied explicitly. Use the three commands above.
 
+Both quality modes process submissions in the corpus's declared order and retain a content fingerprint for every accepted observation. The same source scope, event identity and revision must keep its normalized facts, kind and effective observation clock consistent. The fingerprint is shared with durable live intake and preserves the existing stored event digest encoding. Identical facts may be re-exported in a new batch. Legitimate revisions or distinct authorized scopes retain their own observation identities. An inconsistent observation rejects the complete submission with `observation_conflict`, leaving the prior observation ledger intact and contributing no new asset or review samples. If the independent labels required an accepted submission, the candidate gate fails. A deliberately rejected synthetic fixture can still satisfy its independently recorded expectation. Rejected rows contribute no new source or grouped sample support.
+
 The table records the synthetic results. Twenty assets have sufficient category evidence (7 AI, 2 non-AI, 11 supporting). Sixteen genuinely unknown and three conflicting labels remained in their expected states. Fourteen metadata checks preserved owner availability, version availability and active/retired/unknown lifecycle. Three of five authorized registered sources delivered a complete usable page. A withheld source and a wrong-tenant source remain in the 60% denominator. Six denied attempts cover unregistered source, tenant, region, scope, data class and incomplete pagination. Same native IDs in different sources are kept separate.
 
 Known classes use one-vs-rest confusion matrices on sufficient labels. An incorrect abstention on a sufficient positive counts as a false negative, including a missing prediction. A known negative that abstains is binary TN for the other class, while the abstention is separately charged to its true class. Unknown and conflicting ground truth is excluded from conclusive matrices and reported separately. A concrete classification where evidence should remain unknown or conflicting is a hard failure. Precision and recall are null with zero denominators. Micro totals pool the three matrices, and unique asset totals have separate counters. Unlabeled projections, missing predictions, rejected source mismatches and metadata disagreements are hard failures.
@@ -85,6 +89,10 @@ go -C go vet -mod=readonly ./internal/enterprise/detectionquality ./cmd/catchcla
 ```
 
 回归测试包含原始报告的确定性复跑、独立标签更改不影响预测、明确标签被错误挂起时计漏检、未知类型被输出为确定类别时硬失败、缺失或未标注的预测、来源比例/授权预期、元数据不符、非法语料、非法参数及门禁失败退出。The tests exercise deterministic replay, labels independent of predictions, false negatives due to abstention, unsafe classification of unknown evidence, missing or extra labels, authorization and source coverage, metadata contradictions, malformed input and the CLI failure path.
+
+`TestClassificationObservationConsistency` 和 `TestReviewObservationConsistency` 分别复投同一观测并修改资产身份、事实字段及观察时钟；旧实现的六项反向对照均接收，修复后全部拒绝。合法同事实新批次和新版本四项对照通过。两种入口的原始来源分母、正反支持分组保持一致；明确冲突拒绝标签的基准矩阵不变。`TestQualityObservationHistoryAtomicAndScoped` 验证整批拒绝不会占用新观测身份，并核对不同已授权租户、地域、范围和来源的身份独立性。`TestObservationContentDigestPreservesStoredEncoding` 核对现有持久化摘要的字节编码。Windows 原生命令验证中，两种内置基准均退出 0，两种外部冲突语料均输出失败 JSON 并退出 1，冲突提交返回 `observation_conflict`、投影数为零且分组支持不变。所有材料均为本机合成语料，独立留出、真实样本数量和现场验收条件仍按既有流程确定。
+
+`TestClassificationObservationConsistency` and `TestReviewObservationConsistency` replay the same observation while changing its native asset identity, a fact or the effective clock. All six negative controls were accepted by the preceding implementation and are refused with the shared check. Four valid repeat/new-revision controls pass. Each report retains the original source denominator and grouped sample support. Expected rejections preserve the original raw confusion matrix. `TestQualityObservationHistoryAtomicAndScoped` verifies that a rejected batch leaves fresh observation identities available and legitimate tenant, region, scope and source identities separate. `TestObservationContentDigestPreservesStoredEncoding` verifies the stored fingerprint encoding. The Windows native command exercise also returned exit 0 for each embedded baseline and exit 1 with a failed JSON report (`observation_conflict`, zero projected assets and unchanged support groups) for each conflicting supplied corpus. These are local synthetic measurements; independent holdout and field acceptance retain their separate criteria.
 
 ## 资产证据缺口规则验收 / Evidence review quality
 

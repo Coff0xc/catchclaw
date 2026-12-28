@@ -236,6 +236,22 @@ type Batch struct {
 	Observations []Observation `json:"observations"`
 }
 
+// ObservationContentDigest binds the immutable facts of a normalized
+// observation to its effective clock and kind. A repeat export may have a
+// different run and receiver clock. Keep this encoding identical to the
+// existing durable receiver event fingerprint.
+func ObservationContentDigest(obs Observation) (string, error) {
+	raw, err := json.Marshal(struct {
+		Kind  string
+		At    *time.Time
+		Facts json.RawMessage
+	}{obs.Kind, obs.ObservedAt, obs.Facts})
+	if err != nil {
+		return "", err
+	}
+	return evidence.HashBytes(raw), nil
+}
+
 type export struct {
 	Schema    string            `json:"schema"`
 	TenantID  string            `json:"tenant_id"`

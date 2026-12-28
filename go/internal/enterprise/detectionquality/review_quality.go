@@ -114,8 +114,9 @@ func EvaluateReview(corpusData, labelsData []byte, thresholds Thresholds) (Revie
 	}
 	identityByFinding := map[string]string{}
 	findingByIdentity := map[string]string{}
+	observations := make(map[string]string)
 	for _, s := range c.Submissions {
-		projected, status := project(policy, s, c.AsOf)
+		projected, status := project(policy, s, c.AsOf, observations)
 		r.Submissions = append(r.Submissions, SubmissionResult{s.ID, s.SourceID, expectedSubmissions[s.ID], status, len(projected)})
 		if status != expectedSubmissions[s.ID] {
 			r.Failures = append(r.Failures, "submission_expectation:"+s.ID)

@@ -11,10 +11,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 var importTime = time.Date(2026, 12, 20, 11, 0, 0, 0, time.UTC)
+
+func TestObservationContentDigestPreservesStoredEncoding(t *testing.T) {
+	at := importTime
+	obs := Observation{Kind: AssetInventoryKind, ObservedAt: &at, IngestedAt: at, Facts: json.RawMessage(`{"native_id":"a"}`)}
+	// This is the exact existing livefeed receipt fingerprint encoding.
+	want := evidence.HashBytes([]byte(`{"Kind":"asset_inventory","At":"2026-12-20T11:00:00Z","Facts":{"native_id":"a"}}`))
+	for _, run := range []string{"first-run", "later-run"} {
+		obs.SourceRunID, obs.IngestedAt = run, obs.IngestedAt.Add(time.Minute)
+		got, err := ObservationContentDigest(obs)
+		if err != nil || got != want {
+			t.Fatal("existing persisted observation fingerprint changed", err)
+		}
+	}
+}
 
 func fixture(t testing.TB, name string) []byte {
 	t.Helper()
