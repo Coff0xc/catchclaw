@@ -18,11 +18,13 @@ type receipt struct {
 }
 
 type receiptGroup struct {
-	terminal    *entity[receipt]
-	lastPending time.Time
-	attempt     string
-	relevant    bool
-	conflict    bool
+	terminal        *entity[receipt]
+	lastPending     time.Time
+	pendingRows     []record
+	pendingConflict bool
+	attempt         string
+	relevant        bool
+	conflict        bool
 }
 
 func (p *platform) outcomes(index calls, rows []record) map[string]bool {
@@ -53,8 +55,16 @@ func (p *platform) outcomes(index calls, rows []record) map[string]bool {
 			group.conflict = true
 		}
 		if r.status == "pending" {
-			if row.proof.At.After(group.lastPending) {
+			if len(group.pendingRows) == 0 || row.proof.At.After(group.lastPending) {
 				group.lastPending = row.proof.At
+				group.pendingRows = []record{row}
+				group.pendingConflict = false
+			} else if row.proof.At.Equal(group.lastPending) {
+				if sameRecord(group.pendingRows[0], row) {
+					group.pendingRows = append(group.pendingRows, row)
+				} else {
+					group.pendingConflict = true
+				}
 			}
 			continue
 		}
@@ -77,6 +87,13 @@ func (p *platform) outcomes(index calls, rows []record) map[string]bool {
 		}
 		if group.terminal == nil {
 			p.reasons["outcome_pending"] = true
+			if len(group.pendingRows) > 0 && !group.pendingConflict {
+				call := index.items[group.attempt].value
+				p.report.PendingOutcomes = append(p.report.PendingOutcomes, Outcome{
+					Evidence: p.cite(group.pendingRows), TaskID: call.TaskID, AttemptID: group.attempt,
+					TransactionID: key, Status: "pending",
+				})
+			}
 			continue
 		}
 		t := group.terminal
