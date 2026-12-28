@@ -225,7 +225,7 @@ function inboxPanel(rows,inspections) {
       if (!n) continue;
       const portion=n/rows.length*100;
       const segment=circle("ring-segment");
-      segment.dataset.segment=id;
+      segment.dataset.ringSegment=id;
       segment.setAttribute("stroke-dasharray",portion+" "+(100-portion));
       segment.setAttribute("stroke-dashoffset",String(-position));
       position+=portion;
@@ -272,7 +272,7 @@ function inboxPanel(rows,inspections) {
     const groupSelected=groups.includes(filter);
     distribution.classList.toggle("group-selected",groupSelected);
     ring.classList.toggle("group-selected",groupSelected);
-    for (const segment of ring.querySelectorAll(".ring-segment")) segment.classList.toggle("chosen",segment.dataset.segment===filter);
+    for (const segment of ring.querySelectorAll(".ring-segment")) segment.classList.toggle("chosen",segment.dataset.ringSegment===filter);
     for (const b of distribution.querySelectorAll("button")) b.setAttribute("aria-pressed",String(b.dataset.segment===filter));
     unread.textContent=copy("Unread","我的未读")+" · "+rows.filter(matches.unread).length;
     count.textContent=["latest","all"].includes(filter)

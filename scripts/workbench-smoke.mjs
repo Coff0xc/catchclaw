@@ -1513,6 +1513,9 @@ async function timedHome(width,lang) {
   const w=await api("/api/home");
   assert.equal(w.reports,10);
   assert.equal(w.cases.length,14);
+  const ringValues=await js("Array.from(document.querySelectorAll('.workload-ring .ring-segment'),segment=>[segment.dataset.ringSegment,Number(segment.getAttribute('stroke-dasharray').split(' ')[0])])");
+  assert(Math.abs(ringValues.reduce((sum,[,value])=>sum+value,0)-100)<.001,"Ring must represent the complete real workload");
+  assert(Math.abs(ringValues.find(([key])=>key==='critical')[1]-100*3/14)<.001,"Critical ring segment must use the real denominator");
   assert.deepEqual(w.overview.notices.slice(0,3).map(n=>n.reason),["recurrence","recurrence","business"]);
   const top=await js("Array.from(document.querySelectorAll('.inbox-item .case-link'),a=>a.textContent).slice(0,3)");
   assert.deepEqual(top,["support-mcp","mcp-live","T-17"]);
@@ -1533,6 +1536,7 @@ async function timedHome(width,lang) {
       await new Promise(requestAnimationFrame);
       const count=document.querySelectorAll(".inbox-item").length;
       if(count!==(i%2?7:3)||target.getAttribute("aria-pressed")!=="true")return [];
+      if(i%2?document.querySelector('.workload-ring.group-selected'):!document.querySelector('[data-ring-segment=critical].chosen'))return [];
       values.push(performance.now()-start);
     }
     return values;

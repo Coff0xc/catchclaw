@@ -174,11 +174,11 @@
 .workload-ring { width: 88px; height: 88px; overflow: visible; }
 .ring-track { stroke: var(--cc-fill); stroke-width: 11px; }
 .ring-segment { stroke-width: 11px; transition: stroke-width var(--cc-enter) var(--cc-ease), opacity var(--cc-speed); }
-.ring-segment[data-segment="critical"] { stroke: var(--cc-danger); }
-.ring-segment[data-segment="confirmed"] { stroke: color-mix(in srgb,var(--cc-danger) 55%,var(--cc-warning)); }
-.ring-segment[data-segment="incomplete"] { stroke: var(--cc-warning); }
-.ring-segment[data-segment="review"] { stroke: var(--cc-secondary); }
-.ring-segment[data-segment="other"] { stroke: var(--cc-control); }
+.ring-segment[data-ring-segment="critical"] { stroke: var(--cc-danger); }
+.ring-segment[data-ring-segment="confirmed"] { stroke: color-mix(in srgb,var(--cc-danger) 55%,var(--cc-warning)); }
+.ring-segment[data-ring-segment="incomplete"] { stroke: var(--cc-warning); }
+.ring-segment[data-ring-segment="review"] { stroke: var(--cc-secondary); }
+.ring-segment[data-ring-segment="other"] { stroke: var(--cc-control); }
 .workload-ring.group-selected .ring-segment:not(.chosen) { opacity: .34; }
 .workload-ring.group-selected .ring-segment.chosen { stroke-width: 14px; }
 .workload-number { display: grid; gap: 5px; min-width: 0; }
