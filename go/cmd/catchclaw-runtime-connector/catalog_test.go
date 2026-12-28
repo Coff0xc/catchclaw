@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
 func TestAssetCatalogCommand(t *testing.T) {
@@ -73,5 +76,56 @@ func TestAssetCatalogCommand(t *testing.T) {
 				t.Fatal("held batch left a partial output")
 			}
 		})
+	}
+}
+
+func TestDockerImagePinCommand(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	fixture := func(name string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "..", "internal", "enterprise", "runtimeconnector", "testdata", "asset-catalog", name+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	var registration runtimeconnector.AssetCatalogRegistration
+	if err := json.Unmarshal(fixture("docker-registration"), &registration); err != nil {
+		t.Fatal(err)
+	}
+	const image = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	registration.Bindings[0].ExpectedDigest = image
+	writePair := func(raw []byte) {
+		t.Helper()
+		registration.ExportDigest = evidence.HashBytes(raw)
+		manifest, err := json.Marshal(registration)
+		if err != nil || root.WriteFile("registration.json", manifest, 0o600) != nil || root.WriteFile("docker.json", raw, 0o600) != nil {
+			t.Fatal("could not write approved local fixture")
+		}
+	}
+	if err := root.WriteFile("policy.json", fixture("policy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw := fixture("docker")
+	writePair(raw)
+	args := []string{"--asset-catalog", "--policy", "policy.json", "--registration", "registration.json", "--input", "docker.json", "--output", "assets.json"}
+	if err := dispatch(t.Context(), root, args, io.Discard, syntheticTime); err != nil {
+		t.Fatal(err)
+	}
+	data, err := root.ReadFile("assets.json")
+	if err != nil || bytes.Contains(data, []byte(image)) || bytes.Contains(data, []byte("PRIVATE-FIXTURE")) {
+		t.Fatal("image digest or private input escaped local projection")
+	}
+	writePair(bytes.ReplaceAll(raw, []byte(image), []byte("sha256:"+strings.Repeat("b", 64))))
+	args[len(args)-1] = "held.json"
+	if err := dispatch(t.Context(), root, args, io.Discard, syntheticTime); err == nil || !strings.Contains(err.Error(), "asset_catalog_version_mismatch") {
+		t.Fatalf("mismatched authorized bytes not held: %v", err)
+	}
+	if _, err := root.Stat("held.json"); !os.IsNotExist(err) {
+		t.Fatal("mismatched image produced a partial export")
 	}
 }

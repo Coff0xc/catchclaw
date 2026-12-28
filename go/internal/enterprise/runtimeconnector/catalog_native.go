@@ -115,7 +115,7 @@ func kubernetesRows(doc any, r AssetCatalogRegistration) ([]catalogRow, error) {
 	return rows, nil
 }
 
-func dockerRows(doc any, r AssetCatalogRegistration) ([]catalogRow, error) {
+func dockerRows(doc any, r AssetCatalogRegistration, bindings map[string]CatalogBinding) ([]catalogRow, error) {
 	entries, ok := doc.([]any)
 	if !ok || len(entries) > ingest.MaxRuntimeRecords {
 		return nil, errCatalogIncomplete
@@ -129,6 +129,13 @@ func dockerRows(doc any, r AssetCatalogRegistration) ([]catalogRow, error) {
 		uid, name := asString(entry["Id"]), asString(entry["Name"])
 		if !r.validIdentity(uid, name) {
 			return nil, errCatalogBinding
+		}
+		// The top-level Image content ID is distinct from Config.Image,
+		// which can contain a tag or registry address. Keep both local.
+		if expected := bindings[uid].ExpectedDigest; expected != "" {
+			if !exactNativeKeys(entry, "Image") || asString(entry["Image"]) != expected {
+				return nil, errCatalogVersion
+			}
 		}
 		if _, ok := catalogTime(entry["Created"], r.WindowEnd); !ok {
 			return nil, errCatalogTime
@@ -184,6 +191,11 @@ func dnsLabel(value string) bool {
 }
 
 func dockerID(value string) bool { return validID(value, 64) && strings.ToLower(value) == value }
+
+func dockerImageDigest(value string) bool {
+	hex, ok := strings.CutPrefix(value, evidence.HashPrefix)
+	return ok && dockerID(hex)
+}
 
 func dockerName(value string) bool {
 	name, ok := strings.CutPrefix(value, "/")

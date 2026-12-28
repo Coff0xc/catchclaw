@@ -49,8 +49,8 @@ type AssetCatalogRegistration struct {
 }
 
 // CatalogBinding is one independently authorized asset identity. Type,
-// ownership and release claims use independent operator evidence; model
-// catalogs additionally match an expected native content digest.
+// ownership and release claims use independent operator evidence. Model
+// catalogs match native content digests; Docker bindings can pin an image ID.
 type CatalogBinding struct {
 	UID            string `json:"uid"`
 	Name           string `json:"name"`
@@ -162,7 +162,10 @@ func catalogManifestFields(fields object, format string) bool {
 			return false
 		}
 		for key, field := range binding {
-			if field == nil || (key == "expected_digest" && format != OllamaModelList) || (key == "transport" && !mcpCatalogFormat(format)) {
+			if field == nil || (key == "transport" && !mcpCatalogFormat(format)) {
+				return false
+			}
+			if key == "expected_digest" && format != OllamaModelList && (format != DockerContainerInspect || !dockerImageDigest(asString(field))) {
 				return false
 			}
 		}
@@ -256,7 +259,7 @@ func (c *AssetCatalog) Convert(raw []byte, now time.Time) (AssetCatalogResult, e
 	case KubernetesDeploymentList:
 		rows, err = kubernetesRows(doc, c.registration)
 	case DockerContainerInspect:
-		rows, err = dockerRows(doc, c.registration)
+		rows, err = dockerRows(doc, c.registration, c.bindings)
 	case OllamaModelList:
 		rows, err = ollamaRows(doc, c.registration, c.bindings)
 	case VSCodeMCPConfig, CopilotMCPConfig:

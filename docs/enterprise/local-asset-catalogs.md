@@ -44,6 +44,10 @@ go -C go run -mod=readonly ./cmd/catchclaw-runtime-connector --asset-catalog --p
 | `kubernetes_deployment_list` | Kubernetes `apps/v1` `DeploymentList` object; explicitly registered `namespace`, `list_resource_version`, exact workload `metadata.uid` and `metadata.name`; list continuation empty, remaining count absent or zero; each deployment has `resourceVersion` and creation time. |
 | `docker_container_inspect` | Docker container inspect JSON array, exact full lowercase 64-hex `Id`, `Name` with leading slash, `Created`, known `State.Status`. All container IDs/names must match the operator manifest for one registered engine. |
 
+Docker 登记可选地在各容器 `bindings` 项填写 `expected_digest`，其值为标准小写 `sha256:<64位十六进制>` 镜像内容 ID。若填写，适配器只核对该容器原生顶层 `Image`，缺失、别名、非法或不一致的 ID 均拒收整批。`Config.Image` 中的标签或地址不用于核对。未填写 pin 的 v1 登记兼容原有行为。内容 ID、登记 pin 和原始地址均保留在本机；输出的 `version` 仍来自独立运营方登记。
+
+Docker container bindings may optionally include `expected_digest`, the canonical lowercase `sha256:<64 hex>` image content ID. A pin requires an exact matching native top-level `Image`; missing, aliased, malformed or conflicting IDs withhold the entire batch. `Config.Image` can contain a tag or address and is excluded from matching. Unpinned v1 registrations retain their old behavior. The image ID, pin and native addresses remain local. The export's `version` still comes from the independent operator registration. This comparison establishes the approved export's image ID, while actual running image, signer and inventory coverage require independent evidence.
+
 Kubernetes 列表项可有或省略自身 `apiVersion` 和 `kind`；存在时必须是 `apps/v1`、`Deployment`。非空继续令牌、剩余记录、错命名空间或列表版本、任何漏项和新增项都拒收。原始 `resourceVersion` 不作为业务发布版本。Docker 的容器退出及 Kubernetes 缩容到零不等同于退役；删除进行中、`dead`、`removing` 仍返回对象但生命周期为 `unknown`。其他已存在工作负载标记 `active`，只描述资产对象仍存在。真实退役需独立目录观察证据。
 
 Kubernetes list items may omit their own `apiVersion` and `kind`; if supplied, these must be `apps/v1` and `Deployment`. Continuation, remaining items, mismatched namespace/list revision, missing or new identities withhold the batch. The native `resourceVersion` is not a software release. An exited Docker container or scaled-to-zero deployment is still an existing object. Pending deletion, `dead` and `removing` yield `unknown` lifecycle. Other present workloads yield `active`, meaning the asset object was observed to exist. Actual retirement needs a separate inventory observation.
@@ -87,6 +91,7 @@ try {
 | --- | --- |
 | `invalid_registration`, `registration_inactive`, `source_not_authorized`, `invalid_binding` | Independent manifest, activation, scope or proof rejected |
 | `asset_catalog_digest_mismatch` | Native bytes differ from the approved export |
+| `asset_catalog_version_mismatch` | A pinned Docker image ID is missing, malformed, aliased or conflicts with its independent registration |
 | `invalid_asset_catalog`, `asset_catalog_scope_mismatch` | Native source shape/metadata or target scope differs |
 | `asset_catalog_incomplete`, `asset_catalog_binding_mismatch` | Truncated or paginated input, missing/new object, wrong UID/name or duplicate |
 | `asset_catalog_time_invalid`, `document_limit_exceeded` | Creation/deletion timestamp or byte limit invalid |
