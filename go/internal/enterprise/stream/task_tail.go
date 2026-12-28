@@ -219,6 +219,7 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 		added = append(added, candidateRow{fact: item.fact, pos: item.pos})
 	}
 	var known map[runKey]bool
+	packedRead := false
 	if tail == nil {
 		start := timing.start()
 		// Verification is complete before the first packed row can reach the
@@ -226,9 +227,7 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 		var packed []tailFact
 		packed, known = d.readPackedTail(ctx, tx, visible.positions, &at)
 		if known != nil {
-			if timing != nil {
-				timing.TailPackState = "read"
-			}
+			packedRead = true
 			for _, item := range packed {
 				if ctx.Err() != nil {
 					return nil, false
@@ -279,6 +278,11 @@ func (d *taskDelta) readTail(ctx context.Context, tx *bolt.Tx, visible *runSnaps
 		if graph.root(i+1) == main {
 			rows = append(rows, row)
 		}
+	}
+	// Record a successful packed path only after both independent content
+	// verification and the original graph boundary proof have passed.
+	if packedRead && timing != nil {
+		timing.TailPackState = "read"
 	}
 	return rows, true
 }

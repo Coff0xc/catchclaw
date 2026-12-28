@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -83,6 +84,55 @@ func TestRiskStreamPackedTailCLI(t *testing.T) {
 	var timing stream.QueryTiming
 	if _, err := reader.QueryWithOptions(t.Context(), "T-17", historyTime("10:10:00"), historyTime("10:13:00"), stream.QueryOptions{CompareFull: true, Timing: &timing}); err != nil || timing.Path != "tail" || timing.TailPackState != "read" || timing.TailState != "" || timing.TaskCompactState == "" {
 		t.Fatal("ordinary reader did not select the verified independent layout", timing, err)
+	}
+}
+
+func TestPackedTailBridgeFallbackDoesNotReportRead(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	path := filepath.Join(t.TempDir(), "refund.db")
+	store := seedRefundDelta(t, path)
+	bridge := refundExport(t, policy, "business-ledger", "bridge", historyTime("10:12:00"), []any{
+		map[string]any{"event_id": "bridge", "task_id": scaleTask(0) + "/child", "transaction_id": "tx-1",
+			"observed_at": historyTime("10:08:00"), "status": "settled", "object_ref": "order-other",
+			"currency": "CNY", "amount_minor": 6000, "fields": []string{"refund_amount"}},
+	})
+	appendRefund(t, store, "business-ledger", bridge)
+	if report, err := store.RepackTaskTail(t.Context()); err != nil || report.Runs != 1 || report.Facts != 1 {
+		t.Fatal("valid bridge tail was not packed", report, err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// Reopen without a preloaded index. The same run is visible at both
+	// knowledge cutoffs, but its bridge changes only the later event view.
+	reader, err := stream.Open(path, policy, refundScope, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	for _, test := range []struct{ at, path, pack string }{
+		{"10:07:00", "tail", "read"},
+		{"10:10:00", "delta", ""},
+	} {
+		var timing stream.QueryTiming
+		got, err := reader.QueryWithOptions(t.Context(), "T-17", historyTime(test.at), historyTime("10:12:00"),
+			stream.QueryOptions{CompareFull: true, Timing: &timing})
+		if err != nil || timing.Path != test.path || timing.TailPackState != test.pack || timing.TailState != "" {
+			t.Fatalf("bridge tail path at %s: %+v %v", test.at, timing, err)
+		}
+		want, err := reader.QueryWithOptions(t.Context(), "T-17", historyTime(test.at), historyTime("10:12:00"),
+			stream.QueryOptions{CompareFull: true, EventOnly: true})
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatal("bridge fallback changed selected observations or full report", err)
+		}
+		page, err := got.FirstPageWithTiming(&timing, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected, err := want.FirstPage()
+		if err != nil || !reflect.DeepEqual(page, expected) {
+			t.Fatal("bridge fallback changed checked page", err)
+		}
 	}
 }
 

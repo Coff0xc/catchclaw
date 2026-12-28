@@ -58,7 +58,7 @@ retains the independent mixed-write and cold-file performance gates.
 只有 `--repack-task-tail` 显式维护成功才为当前库生成顺序布局。常规查询每次独立
 校验原 run 的摘要及双时点，完整验证之前不会将顺序块的任何局部记录加入图。普通
 真实提交会使顺序块失效，旧查询按原索引读取。模式选择不增加公开业务回执字段；
-诊断量 `tail_pack_state=read` 表示当次完整顺序读取验证成功，`tail_scan_ns` 与
+诊断量 `tail_pack_state=read` 表示当次完整顺序读取、图边界证明及尾部选择均成功，`tail_scan_ns` 与
 `tail_boundary_ns` 分别反映普通尾部读取及后续边界检查时间。
 
 ## 小型实测及下一步 / Small-store evidence and next measurement
@@ -73,7 +73,13 @@ raw fact with a checksum-valid outer seal) fall back to the original path
 without publishing partial rows. Cancellation, the fact-byte bound,
 checkpoint guards, unchanged original fact/run digests, normal rebuild
 withdrawal and the actual CLI maintenance/page path are exercised. The
-Windows small-store initial strict-positive subphase timing assertion exposed
+cross-component bridge regression uses a valid physical tail whose observation
+is initially filtered by the business cutoff and later causes the original
+boundary check to fall back to `delta`. At the later cutoff the successful
+packed-read marker remains empty and the full checked page matches independent
+event replay. The earlier marker implementation reproduced a false `read`
+on this same fallback before the correction.
+The Windows small-store initial strict-positive subphase timing assertion exposed
 zero-duration timer granularity; the corrected tests check nested nonnegative
 phase bounds while verifying selection and exact output independently.
 
