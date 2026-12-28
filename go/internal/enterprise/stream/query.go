@@ -77,6 +77,10 @@ type QueryTiming struct {
 	TailWait    time.Duration `json:"tail_wait_ns,omitempty"`
 	TailRead    time.Duration `json:"tail_read_ns,omitempty"`
 	TailCheck   time.Duration `json:"tail_check_ns,omitempty"`
+	// Ordinary tail queries independently read and validate each time.
+	TailPackState string        `json:"tail_pack_state,omitempty"`
+	TailScan      time.Duration `json:"tail_scan_ns,omitempty"`
+	TailBoundary  time.Duration `json:"tail_boundary_ns,omitempty"`
 	// Page construction runs after QueryWithOptions. ReportDigest is
 	// included in FirstPage and measures the full canonical report hash.
 	FirstPage    time.Duration `json:"first_page_ns,omitempty"`
