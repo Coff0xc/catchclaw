@@ -28,6 +28,7 @@ let socket, check=0, serial=0, unsafe=false, jsError=false, failStatus=false, br
 const pending=new Map(), counts=new Map();
 const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
+  ["/runtime/design.css","GET"],["/runtime/inter.woff2","GET"],["/runtime/mono.woff2","GET"],
   ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
   ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"]
 ]);
@@ -102,7 +103,12 @@ async function click(selector) {
   await wait(field(selector)+"?.getClientRects().length && !"+field(selector)+".disabled");
   await evaluate(field(selector)+".click()");
 }
-const view=name=>click('[data-view="'+name+'"]');
+async function view(name) {
+  const selector='[data-view="'+name+'"]';
+  await click(selector);
+  await wait(field(selector)+".getAttribute('aria-current')==='page' && "+
+    field("#desk-heading")+".textContent==="+field(selector)+".textContent.trim()");
+}
 const idle=()=>wait("document.querySelector('#desk').getAttribute('aria-busy')==='false'");
 async function key(key,code) {
   const params={key,code:key,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code};
@@ -257,12 +263,23 @@ async function journey() {
   await wait("document.activeElement.matches('.skip')");
   await key("Enter",13);
   await wait("document.activeElement.id==='main'");
+  await wait("document.documentElement.dataset.theme==='light' && [...document.fonts].some(font=>font.family==='Inter' && font.status==='loaded')");
+  ensure(counts.get("/runtime/design.css")>=1 && counts.get("/runtime/inter.woff2")>=1);
+  await click("#theme");
+  await wait("document.documentElement.dataset.theme==='dark' && getComputedStyle(document.documentElement).colorScheme==='dark' && document.querySelector('#theme').getAttribute('aria-pressed')==='true'");
+  if (fieldMode) {
+    await click("#theme");
+    await wait("document.documentElement.dataset.theme==='light' && document.querySelector('#theme').getAttribute('aria-pressed')==='false'");
+  }
+  await cleared();
   if (fieldMode) return fieldJourney();
   await login("crm-reader",tokens["reviewer-demo"]);
   await wait(text("#login-error","rejected"));
   await cleared();
   await login("reviewer-demo",tokens["reviewer-demo"]);
   await wait("document.querySelectorAll('#source-list [data-state=waiting]').length===10");
+  await wait("[...document.fonts].some(font=>font.family.includes('JetBrains Mono') && font.status==='loaded')");
+  ensure(counts.get("/runtime/mono.woff2")>=1);
   await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
   await size(1366);
   await evidenceAccessibility("Evidence sources",["Source","Scope","State","Sequence","Received (UTC)"]);
@@ -404,7 +421,7 @@ async function journey() {
   await view("audit");
   await wait("document.querySelectorAll('#receipts .record').length===7");
   await send("Page.reload",{ignoreCache:true});
-  await wait("document.readyState==='complete' && document.querySelector('#p-request_id') && !document.querySelector('#welcome').hidden");
+  await wait("document.readyState==='complete' && document.querySelector('#p-request_id') && !document.querySelector('#welcome').hidden && document.documentElement.dataset.theme==='light'");
   await cleared();
   ensure(!unsafe && !jsError);
   emit("done");

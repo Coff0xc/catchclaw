@@ -892,6 +892,15 @@ function bindReviews() {
       if (btn.dataset.view===name) btn.setAttribute("aria-current","page");
       else btn.removeAttribute("aria-current");
     }
+    $("desk-heading").textContent=tabs.find(button=>button.dataset.view===name).textContent.trim();
+  }
+
+  function updateTheme() {
+    const dark=document.documentElement.dataset.theme==="dark";
+    $("theme").setAttribute("aria-pressed",String(dark));
+    const label=tr("Dark theme","深色主题");
+    $("theme").setAttribute("aria-label",label);
+    $("theme").title=label;
   }
 
   function leaveUnavailableAssets() {
@@ -1263,6 +1272,8 @@ function bindReviews() {
     $("views").setAttribute("aria-label",tr("Views","工作台视图"));
     $("language").textContent=tr("简体中文","English");
     $("language").lang=tr("zh-Hans","en");
+    showTab(tab);
+    updateTheme();
     showLogin(loginMessage);
     updateControls(s);
     if (s?.connected) {
@@ -1277,6 +1288,10 @@ function bindReviews() {
   $("language").addEventListener("click",()=>{
     document.documentElement.lang=zh()?"en":"zh-Hans";
     translate();
+  });
+  $("theme").addEventListener("click",()=>{
+    document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
+    updateTheme();
   });
   $("login").addEventListener("submit",event=>{
     event.preventDefault();

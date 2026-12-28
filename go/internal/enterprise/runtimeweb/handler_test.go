@@ -15,9 +15,14 @@ import (
 func TestEmbeddedRuntimeAssets(t *testing.T) {
 	handler := runtimeweb.Handler()
 	for _, asset := range []struct{ url, filename, mime string }{
-		{"/runtime/", "web/index.html", "text/html"},
-		{"/runtime/runtime.css", "web/runtime.css", "text/css"},
-		{"/runtime/runtime.js", "web/runtime.js", "text/javascript"},
+		{"/runtime/", "web/index.html", "text/html; charset=utf-8"},
+		{"/runtime/runtime.css", "web/runtime.css", "text/css; charset=utf-8"},
+		{"/runtime/runtime.js", "web/runtime.js", "text/javascript; charset=utf-8"},
+		{"/runtime/design.css", "../deskui/theme.css", "text/css; charset=utf-8"},
+		{"/runtime/inter.woff2", "../deskui/inter.woff2", "font/woff2"},
+		{"/runtime/mono.woff2", "../deskui/mono.woff2", "font/woff2"},
+		{"/runtime/inter-license.txt", "../deskui/inter-license.txt", "text/plain; charset=utf-8"},
+		{"/runtime/mono-license.txt", "../deskui/mono-license.txt", "text/plain; charset=utf-8"},
 	} {
 		t.Run(asset.filename, func(t *testing.T) {
 			want, err := os.ReadFile(asset.filename)
@@ -31,14 +36,14 @@ func TestEmbeddedRuntimeAssets(t *testing.T) {
 				res := httptest.NewRecorder()
 				handler.ServeHTTP(res, req)
 				h := res.Header()
-				if res.Code != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), asset.mime+";") ||
+				if res.Code != http.StatusOK || h.Get("Content-Type") != asset.mime ||
 					h.Get("Content-Length") != strconv.Itoa(len(want)) || h.Get("Set-Cookie") != "" ||
 					h.Get("Cache-Control") != "no-store" || h.Get("Referrer-Policy") != "no-referrer" ||
 					h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Access-Control-Allow-Origin") != "" ||
 					h.Get("Cross-Origin-Resource-Policy") != "same-origin" {
 					t.Fatalf("%s: unexpected static response %d", method, res.Code)
 				}
-				for _, directive := range []string{"default-src 'none'", "connect-src 'self'", "frame-ancestors 'none'", "form-action 'none'", "script-src 'self'", "base-uri 'none'"} {
+				for _, directive := range []string{"default-src 'none'", "connect-src 'self'", "frame-ancestors 'none'", "form-action 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "base-uri 'none'"} {
 					if !strings.Contains(h.Get("Content-Security-Policy"), directive) {
 						t.Errorf("missing %s", directive)
 					}
@@ -66,6 +71,9 @@ func TestOnlyStaticLoopbackPaths(t *testing.T) {
 		{"no-directory", "GET", "/runtime/web/", host, remote, "", "", 404},
 		{"no-credentials", "GET", "/runtime/demo-credentials.json", host, remote, "", "", 404},
 		{"no-alias", "GET", "/runtime/%72untime.js", host, remote, "", "", 400},
+		{"no-font-alias", "GET", "/runtime/%69nter.woff2", host, remote, "", "", 400},
+		{"no-font-query", "GET", "/runtime/mono.woff2?x=1", host, remote, "", "", 400},
+		{"same-font-site", "GET", "/runtime/inter.woff2", host, remote, "", "cross-site", 403},
 		{"no-query", "GET", "/runtime/?language=en", host, remote, "", "", 400},
 		{"no-empty-query", "GET", "/runtime/?", host, remote, "", "", 400},
 		{"no-POST", "POST", "/runtime/", host, remote, "", "", 405},
