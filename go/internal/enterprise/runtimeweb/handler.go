@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/deskui"
 )
 
 //go:embed web/index.html
@@ -40,7 +42,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	scheme := "http://"
 	if r.TLS != nil {
 		scheme = "https://"
@@ -72,6 +74,21 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	case "/runtime/runtime.js":
 		h.Set("Content-Type", "text/javascript; charset=utf-8")
 		body = script
+	case "/runtime/design.css":
+		h.Set("Content-Type", "text/css; charset=utf-8")
+		body = deskui.Theme
+	case "/runtime/inter.woff2":
+		h.Set("Content-Type", "font/woff2")
+		body = deskui.Inter
+	case "/runtime/mono.woff2":
+		h.Set("Content-Type", "font/woff2")
+		body = deskui.Mono
+	case "/runtime/inter-license.txt":
+		h.Set("Content-Type", "text/plain; charset=utf-8")
+		body = deskui.InterLicense
+	case "/runtime/mono-license.txt":
+		h.Set("Content-Type", "text/plain; charset=utf-8")
+		body = deskui.MonoLicense
 	default:
 		w.WriteHeader(http.StatusNotFound)
 		return

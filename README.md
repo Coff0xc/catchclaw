@@ -25,6 +25,8 @@ The source tree now builds a versioned suite containing the desktop workbench, d
 
 **Already have the full sample?** **Load sample** opens 14 recorded cases with their later outcomes. Choose **Open support-mcp** for its verification history. Start another empty session for a step-by-step exercise. [MCP cases and Shared service](docs/enterprise/guided-exercise.md) trace actual calls and business effects. You can also [import your own synthetic Go reports](examples/enterprise/workbench/README.md).
 
+Use **Find a page** or `Ctrl/⌘ + K` to navigate the permitted workspace, and the theme button to switch between light and dark. Progress indicators follow real operation and evidence counts. The interface respects your system's reduced-motion preference.
+
 <details>
 <summary>Run from source or open the static viewer</summary>
 

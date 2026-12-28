@@ -39,6 +39,7 @@ export async function shiftJourney({runtime,samples,stage,issueLocalTokens,serve
     assert(!await js(exists(failure)),"Step "+n+" was rejected. The shift still used an old revision.");
     const v=await api("/api/shift");
     assert.equal(v.done,n);
+    assert.deepEqual(await js("(()=>{const meter=document.querySelector('.shift-meter');return [meter.value,meter.max]})()"),[n,steps.length]);
     assert.equal(v.next,steps[n]);
     assert.equal(Boolean(v.revision),n!==7);
     if (n) assert(await js(exists("[data-outcome=shift]:focus")));

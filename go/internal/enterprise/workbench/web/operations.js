@@ -5,8 +5,25 @@ let accessError = false;
 let accessGeneration = 0;
 let accessTimer;
 let sessionRequests = new AbortController();
+const deskActivities = new Set();
+let activityTimer;
 const copy = (en, zh) => lang === "zh" ? zh : en;
 const permitted = permission => workspace?.permissions?.includes(permission) === true;
+
+// An indeterminate indicator exists only while real foreground work is active.
+// Delay its appearance so fast requests do not flash a progress bar.
+function beginDeskActivity() {
+  const operation = Symbol();
+  deskActivities.add(operation);
+  if (deskActivities.size === 1) {
+    activityTimer = setTimeout(() => { byId("desk-activity").hidden = false; }, 120);
+  }
+  return () => {
+    if (!deskActivities.delete(operation) || deskActivities.size) return;
+    clearTimeout(activityTimer);
+    byId("desk-activity").hidden = true;
+  };
+}
 
 function rotateAccess(token) {
   accessGeneration++;
@@ -16,6 +33,9 @@ function rotateAccess(token) {
   accessToken = token;
   busy = false;
   feedback = verification = undefined;
+  deskActivities.clear();
+  clearTimeout(activityTimer);
+  byId("desk-activity").hidden = true;
 }
 
 function requireCurrentAccess(generation) {
@@ -34,7 +54,13 @@ async function localRequest(path, init = {}) {
   const headers = new Headers(init.headers);
   const generation = accessGeneration;
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);
-  const response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
+  const finish = init.method === "POST" ? beginDeskActivity() : () => {};
+  let response;
+  try {
+    response = await fetch(path, { ...init, headers, redirect: "error", credentials: "omit", signal: sessionRequests.signal });
+  } finally {
+    finish();
+  }
   requireCurrentAccess(generation);
   if (response.status === 401) {
     directorySignIn = response.headers.get("X-CatchClaw-Identity") === "oidc";
@@ -88,6 +114,8 @@ function clearAccess() {
   request++;
   rotateAccess("");
   workspace = undefined;
+  closePageSearch(false);
+  byId("nav-command").hidden = true;
   byId("nav").replaceChildren();
   byId("environment").textContent = copy("Local access", "本机访问");
   byId("logout").hidden = true;
@@ -96,9 +124,15 @@ function clearAccess() {
 }
 
 function loginPage() {
+  const shell = make("section", undefined, "login-shell");
+  const intro = make("div", undefined, "login-intro");
+  const title = make("h1", copy("AI security workbench", "AI 安全工作台"));
+  title.id = "page-heading";
+  intro.append(title, make("p", copy("Review authorized assets, risk cases and supporting evidence in your local workspace.", "在本地工作区核对获准资产、风险案件及证据。")));
   const p = panel(copy("Open your workspace", "打开工作区"));
   p.classList.add("login");
-  if (directorySignIn) return identityForm(p);
+  shell.append(intro,p);
+  if (directorySignIn) { identityForm(p); return shell; }
   p.append(make("p", copy("Use the temporary token provided by the local operator. Refreshing this page clears it.", "请输入本机管理员提供的临时访问令牌。刷新页面会清除令牌。")));
   const form = make("form", undefined, "actions");
   const label = make("label", copy("Access token", "访问令牌"), "filter");
@@ -117,11 +151,12 @@ function loginPage() {
     rotateAccess(input.value.trim());
     input.value = "";
     enter.disabled = true;
+    enter.setAttribute("aria-busy", "true");
     render();
   });
   p.append(form);
   if (accessError) p.append(make("p", copy("Access expired, was revoked or is unavailable. Request a current token.", "令牌无效、已过期或访问已撤销。请获取有效令牌。"), "notice"));
-  return p;
+  return shell;
 }
 
 function workspaceNav(route) {

@@ -6,52 +6,160 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>CatchClaw | Supply patch review / 供应链补丁核对</title>
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #17252e; background: #f3f6f6; }
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+      --cc-canvas: #f3f5f7; --cc-surface: #fff; --cc-subtle: #f8fafb; --cc-fill: #edf1f3; --cc-hover: #e5ebee;
+      --cc-line: #e0e6e9; --cc-control: #c9d3d8; --cc-ink: #172b35; --cc-secondary: #3f535e; --cc-muted: #586c78;
+      --cc-accent: #0b7169; --cc-accent-text: #0b655f; --cc-accent-soft: #e7f3f1; --cc-accent-fill: #d5eae6;
+      --cc-brand-fg: #fff; --cc-focus: #177e79; --cc-danger: #a13730; --cc-danger-bg: #fceceb;
+      --cc-warning: #855315; --cc-warning-bg: #fbf2e3; --cc-success: #176b46; --cc-success-bg: #e6f4ed;
+      --cc-shadow: 0 1px 3px rgb(23 43 53 / 5%);
+      color: var(--cc-ink); background: var(--cc-canvas);
+      font-size: 14px; line-height: 1.57; font-variant-numeric: tabular-nums;
+    }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    main { max-width: 1400px; margin: auto; padding: 28px; }
-    h1 { font-size: clamp(24px, 4vw, 38px); line-height: 1.15; margin: 0 0 12px; color: #143b3c; }
-    h2 { font-size: 22px; margin: 0 0 14px; }
-    h3 { font-size: 17px; margin: 17px 0 8px; }
-    .card { background: #fff; border: 1px solid #cfdddd; border-radius: 12px; padding: 20px; margin: 0 0 20px; }
-    p { line-height: 1.55; margin: 8px 0; }
-    .muted { color: #415862; }
-    .scope { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
-    .scope div, .counts li { border: 1px solid #dbe6e5; border-radius: 8px; padding: 10px 12px; background: #f6fafa; }
-    dt { font-size: 12px; font-weight: 650; color: #415862; margin: 0 0 4px; }
-    dd { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
-    .counts { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    .counts li { min-width: 112px; font-size: 13px; }
-    .counts strong { display: block; font-size: 23px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.45; }
-    th, td { text-align: left; border-bottom: 1px solid #dbe6e5; vertical-align: top; padding: 10px; overflow-wrap: anywhere; }
-    th { background: #e9f2f1; font-weight: 650; color: #1c403e; }
-    .scroll { overflow-x: auto; }
-    .findings { min-width: 860px; }
-    .findings td:nth-child(1) { min-width: 180px; }
-    .findings td:nth-child(2), .findings td:nth-child(3) { min-width: 145px; }
-    .findings td:nth-child(4) { min-width: 220px; }
-    .findings td:nth-child(5) { min-width: 210px; }
-    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; word-break: break-all; }
-    .status { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 650; background: #e4e9eb; color: #23363d; margin-bottom: 4px; }
-    .affected { background: #ffe2df; color: #7f2019; }
-    .fixed, .unaffected { background: #d9efdf; color: #245a32; }
-    .needs_evidence, .recommended_for_review { background: #fff0cf; color: #6e4a0f; }
-    .tag { display: inline-block; font-weight: 650; margin: 3px 0; color: #143b3c; }
-    details { margin-top: 5px; }
-    summary { color: #174e50; cursor: pointer; font-weight: 650; }
-    ul.proofs { margin: 8px 0; padding-left: 16px; }
-    .proofs li { margin-bottom: 11px; }
-    .subtle { font-size: 12px; color: #415862; }
-    @media (max-width: 660px) { main { padding: 12px; } .card { padding: 14px; } }
-    @media print { :root { background: #fff; } main { padding: 0; } .card { break-inside: avoid; } .findings { min-width: 0; font-size: 10px; } th, td { padding: 5px; } }
+    p { margin: 0 0 8px; }
+    p:last-child { margin-bottom: 0; }
+    h1, h2, h3 { color: var(--cc-ink); overflow-wrap: anywhere; }
+    h1 { font-size: clamp(24px, 3.2vw, 34px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; margin: 0; }
+    h2 { font-size: 18px; font-weight: 650; line-height: 1.4; margin: 0; }
+    h3 { font-size: 15px; margin: 0 0 12px; font-weight: 650; }
+    .muted { color: var(--cc-muted); }
+    .topbar { background: var(--cc-surface); border-bottom: 1px solid var(--cc-line); }
+    .topbar-inner { min-height: 60px; max-width: 1440px; padding: 12px 28px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 680; letter-spacing: -.025em; }
+    .brand-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--cc-accent); color: var(--cc-brand-fg); }
+    .brand-mark svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    .report-kind { color: var(--cc-muted); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+    main { max-width: 1440px; margin: auto; padding: 28px 28px 40px; min-width: 0; }
+    .report-title { margin: 0 0 20px; }
+    .card { background: var(--cc-surface); border-radius: 14px; padding: 22px; margin: 0 0 16px; box-shadow: var(--cc-shadow); min-width: 0; }
+    .overview-heading { margin-bottom: 14px; }
+    .scope { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0 0 16px; background: var(--cc-line); border: 1px solid var(--cc-line); border-radius: 8px; overflow: hidden; }
+    .scope div { min-width: 0; padding: 12px 14px; background: var(--cc-surface); }
+    dt { font-size: 12px; font-weight: 550; color: var(--cc-muted); margin: 0 0 4px; }
+    dd { margin: 0; color: var(--cc-ink); overflow-wrap: anywhere; font-weight: 550; }
+    .identity { padding: 12px 14px; border-radius: 8px; background: var(--cc-subtle); border: 1px solid var(--cc-line); }
+    .identity dl { margin: 12px 0 0; }
+    .identity dd + dt { margin-top: 12px; }
+    .checkpoint-header { padding-bottom: 14px; border-bottom: 1px solid var(--cc-line); }
+    .checkpoint-header h2 { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; }
+    .checkpoint-header h2 span { font-size: 14px; font-family: ui-monospace, Consolas, monospace; font-weight: 550; }
+    .checkpoint-header p { font-size: 13px; margin-top: 5px; }
+    .counts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 0 0 16px; margin: 16px 0 0; list-style: none; }
+    .counts li { min-width: 0; border-radius: 8px; background: var(--cc-subtle); padding: 10px 12px; color: var(--cc-muted); font-size: 12px; overflow-wrap: anywhere; }
+    .counts strong { display: block; margin-bottom: 3px; font-size: 24px; line-height: 1.33; color: var(--cc-ink); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+    .counts .count-danger strong { color: var(--cc-danger); }
+    .counts .count-warning strong { color: var(--cc-warning); }
+    .counts .count-success strong { color: var(--cc-success); }
+    .counts .count-unknown strong { font-size: 16px; color: var(--cc-muted); }
+    .report-section { padding-top: 18px; border-top: 1px solid var(--cc-line); }
+    .report-section + .report-section { margin-top: 20px; }
+    .scroll { min-width: 0; overflow-x: auto; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 1.5; text-align: left; }
+    th, td { text-align: left; border-bottom: 1px solid var(--cc-line); vertical-align: top; padding: 12px 10px; overflow-wrap: anywhere; }
+    th { background: var(--cc-subtle); font-size: 12px; font-weight: 600; color: var(--cc-secondary); }
+    th:first-child { border-radius: 6px 0 0 6px; }
+    th:last-child { border-radius: 0 6px 6px 0; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: var(--cc-subtle); }
+    .findings th:nth-child(1) { width: 22%; }
+    .findings th:nth-child(2) { width: 15%; }
+    .findings th:nth-child(3) { width: 17%; }
+    .findings th:nth-child(4) { width: 23%; }
+    .findings th:nth-child(5) { width: 23%; }
+    code { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12px; color: var(--cc-secondary); overflow-wrap: anywhere; }
+    .cell-label { display: none; }
+    .status { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--cc-fill); color: var(--cc-secondary); margin-bottom: 4px; max-width: 100%; }
+    .status::before { content: ""; flex: 0 0 6px; height: 6px; border-radius: 50%; background: currentColor; align-self: center; }
+    .affected, .confirmed_risk { background: var(--cc-danger-bg); color: var(--cc-danger); }
+    .fixed, .unaffected, .expected { background: var(--cc-success-bg); color: var(--cc-success); }
+    .needs_evidence, .recommended_for_review { background: var(--cc-warning-bg); color: var(--cc-warning); }
+    .tag { display: inline-block; font-weight: 600; margin: 3px 0; color: var(--cc-success); }
+    details { margin-top: 6px; min-width: 0; }
+    summary { color: var(--cc-accent-text); cursor: pointer; font-weight: 600; border-radius: 4px; overflow-wrap: anywhere; padding: 4px 0; }
+    summary:focus-visible { outline: 2px solid var(--cc-focus); outline-offset: 3px; }
+    summary:hover { color: var(--cc-accent); }
+    details[open] > summary { margin-bottom: 6px; }
+    .receipt-disclosure { padding: 10px 12px; border: 1px solid var(--cc-line); border-radius: 8px; margin-top: 12px; }
+    ul.proofs, ul.reasons { margin: 6px 0; padding-left: 16px; }
+    .proofs li + li, .reasons li + li { margin-top: 8px; }
+    .empty { padding: 16px; border-radius: 8px; background: var(--cc-subtle); color: var(--cc-muted); }
+    .report-footer { color: var(--cc-muted); font-size: 12px; margin: 4px 0 0; padding: 14px 3px 0; border-top: 1px solid var(--cc-line); }
+    @media (max-width: 1100px) { .scope { grid-template-columns: repeat(2, minmax(0, 1fr)); } .counts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 820px) {
+      main { padding: 20px 16px 28px; }
+      .topbar-inner { padding: 10px 16px; }
+      .card { padding: 16px; }
+      .scroll { overflow: visible; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      tbody tr { border: 1px solid var(--cc-line); border-radius: 8px; overflow: hidden; margin: 0 0 10px; }
+      tbody tr:last-child { margin-bottom: 0; }
+      tbody tr:hover { background: transparent; }
+      tbody td { border: 0; padding: 10px 12px; }
+      tbody td + td { border-top: 1px solid var(--cc-line); }
+      .cell-label { display: block; font-size: 12px; color: var(--cc-muted); font-weight: 600; margin-bottom: 5px; }
+      .findings td:first-child { background: var(--cc-subtle); }
+    }
+    @media (max-width: 460px) {
+      main { padding: 18px 12px 24px; }
+      .topbar-inner { gap: 6px; padding: 10px 12px; }
+      .topbar-inner .report-kind { flex-basis: 100%; }
+      .card { padding: 14px; }
+      .scope, .counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scope div { padding: 10px; }
+      .counts li { padding: 9px 10px; }
+      .counts strong { font-size: 21px; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --cc-canvas: #11191e; --cc-surface: #19242b; --cc-subtle: #1d2b32; --cc-fill: #24343d; --cc-hover: #2c3e47;
+        --cc-line: #34454e; --cc-control: #536872; --cc-ink: #edf3f5; --cc-secondary: #c5d1d7; --cc-muted: #a9bbc4;
+        --cc-accent: #83d3c7; --cc-accent-text: #94ddd1; --cc-accent-soft: #203b3c; --cc-accent-fill: #29494a;
+        --cc-brand-fg: #112b29; --cc-focus: #91ddd1; --cc-danger: #ffbbb5; --cc-danger-bg: #422c2c;
+        --cc-warning: #f2cc90; --cc-warning-bg: #3d3223; --cc-success: #a4dbbe; --cc-success-bg: #234036;
+        --cc-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+      }
+    }
+    @media print {
+      :root { color-scheme: light; background: #fff; --cc-canvas: #fff; --cc-surface: #fff; --cc-subtle: #f8fafb; --cc-fill: #edf1f3; --cc-line: #c9d3d8; --cc-ink: #172b35; --cc-secondary: #3f535e; --cc-muted: #586c78; --cc-accent: #0b7169; --cc-accent-text: #0b655f; --cc-brand-fg: #fff; --cc-danger: #a13730; --cc-danger-bg: #fceceb; --cc-warning: #855315; --cc-warning-bg: #fbf2e3; --cc-success: #176b46; --cc-success-bg: #e6f4ed; --cc-shadow: none; }
+      body { font-size: 10pt; }
+      .topbar-inner { padding: 0 0 8px; min-height: 0; }
+      main { padding: 12px 0 0; max-width: none; }
+      .card { margin-bottom: 12px; padding: 12px; border: 1px solid var(--cc-line); }
+      .scope, .counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .counts strong { font-size: 16px; }
+      table { display: table; width: 100%; font-size: 9pt; }
+      thead { display: table-header-group; position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+      tbody { display: table-row-group; }
+      tr { display: table-row; break-inside: avoid; }
+      tbody tr { border: 0; border-radius: 0; margin: 0; overflow: visible; }
+      tbody td, tbody td + td { border: 0; border-bottom: 1px solid var(--cc-line); }
+      th, td { display: table-cell; padding: 6px; font-size: 9pt; }
+      code { font-size: 8pt; }
+      .cell-label { display: none; }
+      .scroll { overflow: visible; }
+      h2, h3, summary { break-after: avoid; }
+      details::details-content { content-visibility: visible; }
+      .brand-mark, .status { print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 8a11 11 0 1 0 0 16M24 8l-7 7 5 2-6 7"/></svg></span>CatchClaw</div>
+    <p class="report-kind">Authorized local evidence report <span lang="zh-Hans">/ 获准本机证据报告</span></p>
+  </div>
+</header>
 <main>
-  <header class="card">
-    <h1>Supply patch review <span lang="zh-Hans">/ 供应链补丁核对</span></h1>
-    <p class="muted">Authorized local evidence report <span lang="zh-Hans">/ 获准本机证据报告</span></p>
+  <div class="report-title"><h1>Supply patch review <span lang="zh-Hans">/ 供应链补丁核对</span></h1></div>
+  <section class="card" aria-labelledby="scope-title">
+    <h2 id="scope-title" class="overview-heading">Evidence scope / 证据范围</h2>
     <dl class="scope">
       <div><dt>Tenant / 租户</dt><dd>{{.TenantID}}</dd></div>
       <div><dt>Region / 地域</dt><dd>{{.Region}}</dd></div>
@@ -62,7 +170,7 @@
       <div><dt>Authorization ref / 授权引用</dt><dd>{{.AuthorizationRef}}</dd></div>
       <div><dt>Snapshot age limit (seconds) / 快照最大年龄（秒）</dt><dd>{{.MaxAgeSeconds}}</dd></div>
     </dl>
-    <details>
+    <details class="identity">
       <summary>Report identity / 报告身份</summary>
       <dl>
         <dt>Schema / 格式</dt><dd><code>{{.Schema}}</code></dd>
@@ -70,14 +178,20 @@
         <dt>Evidence digest / 证据摘要</dt><dd><code>{{.EvidenceDigest}}</code></dd>
       </dl>
     </details>
-  </header>
+  </section>
   {{if .RejectedCaptures}}
   <section class="card">
     <h2>Rejected captures / 被拒捕获</h2>
     <div class="scroll">
-      <table>
-        <thead><tr><th>Source / 来源</th><th>Receipt time / 接收时点</th><th>Reason / 拒绝理由</th></tr></thead>
-        <tbody>{{range .RejectedCaptures}}<tr><td>{{.SourceID}}</td><td>{{stamp .ReceivedAt}}</td><td><code>{{.Reason}}</code></td></tr>{{end}}</tbody>
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Source / 来源</th>
+            <th role="columnheader" scope="col">Receipt time / 接收时点</th>
+            <th role="columnheader" scope="col">Reason / 拒绝理由</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">{{range .RejectedCaptures}}<tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">Source / 来源</span>{{.SourceID}}</td><td role="cell"><span class="cell-label" aria-hidden="true">Receipt time / 接收时点</span>{{stamp .ReceivedAt}}</td><td role="cell"><span class="cell-label" aria-hidden="true">Reason / 拒绝理由</span><code>{{.Reason}}</code></td></tr>{{end}}</tbody>
       </table>
     </div>
   </section>
@@ -85,45 +199,79 @@
   {{range .Checkpoints}}
   {{$count := counts .}}
   <section class="card">
-    <h2>Effective cutoff / 有效截止 <span class="muted">{{stamp .At}}</span></h2>
-    <p class="muted">Knowledge cutoff / 已知截止 {{stamp .KnownAt}}</p>
+    <div class="checkpoint-header">
+      <h2>Effective cutoff / 有效截止 <span class="muted">{{stamp .At}}</span></h2>
+      <p class="muted">Knowledge cutoff / 已知截止 {{stamp .KnownAt}}</p>
+    </div>
     <ul class="counts">
       <li><strong>{{$count.Total}}</strong>Findings / 判断行</li>
-      <li><strong>{{$count.Affected}}</strong>Affected / 受影响</li>
-      <li><strong>{{$count.Fixed}}</strong>Fixed versions / 修复版本</li>
-      <li><strong>{{$count.Unaffected}}</strong>Unaffected / 未受影响</li>
-      <li><strong>{{$count.Pending}}</strong>Needs evidence / 待补证</li>
-      <li><strong>{{$count.Recommended}}</strong>Patch candidates / 补丁待审</li>
-      <li><strong>{{$count.Recurred}}</strong>Recurrences / 复发</li>
+      <li{{if $count.Affected}} class="count-danger"{{end}}><strong>{{$count.Affected}}</strong>Affected / 受影响</li>
+      <li{{if $count.Fixed}} class="count-success"{{end}}><strong>{{$count.Fixed}}</strong>Fixed versions / 修复版本</li>
+      <li{{if $count.Unaffected}} class="count-success"{{end}}><strong>{{$count.Unaffected}}</strong>Unaffected / 未受影响</li>
+      <li{{if $count.Pending}} class="count-warning"{{end}}><strong>{{$count.Pending}}</strong>Needs evidence / 待补证</li>
+      <li{{if $count.Recommended}} class="count-warning"{{end}}><strong>{{$count.Recommended}}</strong>Patch candidates / 补丁待审</li>
+      <li{{if $count.Recurred}} class="count-danger"{{end}}><strong>{{$count.Recurred}}</strong>Recurrences / 复发</li>
     </ul>
+    <section class="report-section">
     <h3>Authorized source coverage / 受权来源覆盖</h3>
     <div class="scroll">
-      <table>
-        <thead><tr><th>Role / 角色</th><th>Source / 来源</th><th>Authority / 主体</th><th>Coverage state / 覆盖状态</th><th>Source receipt / 来源回执</th></tr></thead>
-        <tbody>{{range .Coverage}}
-          <tr><td>{{.Role}}</td><td>{{if .SourceID}}{{.SourceID}}{{else}}—{{end}}</td><td>{{if .AuthorityRef}}{{.AuthorityRef}}{{else}}—{{end}}</td><td><code>{{.State}}</code></td><td>{{if .SourceRun}}<code>{{.SourceRun}}</code>{{else}}—{{end}}</td></tr>
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Role / 角色</th>
+            <th role="columnheader" scope="col">Source / 来源</th>
+            <th role="columnheader" scope="col">Authority / 主体</th>
+            <th role="columnheader" scope="col">Coverage state / 覆盖状态</th>
+            <th role="columnheader" scope="col">Source receipt / 来源回执</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">{{range .Coverage}}
+          <tr role="row">
+            <td role="cell"><span class="cell-label" aria-hidden="true">Role / 角色</span>{{.Role}}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Source / 来源</span>{{if .SourceID}}{{.SourceID}}{{else}}—{{end}}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Authority / 主体</span>{{if .AuthorityRef}}{{.AuthorityRef}}{{else}}—{{end}}</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Coverage state / 覆盖状态</span><code>{{.State}}</code></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Source receipt / 来源回执</span>{{if .SourceRun}}<code>{{.SourceRun}}</code>{{else}}—{{end}}</td>
+          </tr>
         {{end}}</tbody>
       </table>
     </div>
+    </section>
     {{if .Receipts}}
-    <details>
+    <details class="receipt-disclosure">
       <summary>Received export evidence / 接收导出证据</summary>
       <div class="scroll">
-        <table>
-          <thead><tr><th>Source / 来源</th><th>Received / 接收时间</th><th>Run / 回执</th><th>Input digest / 输入摘要</th></tr></thead>
-          <tbody>{{range .Receipts}}<tr><td>{{.SourceID}}</td><td>{{stamp .ReceivedAt}}</td><td><code>{{.SourceRun}}</code></td><td><code>{{.InputDigest}}</code></td></tr>{{end}}</tbody>
+        <table role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Source / 来源</th>
+              <th role="columnheader" scope="col">Received / 接收时间</th>
+              <th role="columnheader" scope="col">Run / 回执</th>
+              <th role="columnheader" scope="col">Input digest / 输入摘要</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">{{range .Receipts}}<tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">Source / 来源</span>{{.SourceID}}</td><td role="cell"><span class="cell-label" aria-hidden="true">Received / 接收时间</span>{{stamp .ReceivedAt}}</td><td role="cell"><span class="cell-label" aria-hidden="true">Run / 回执</span><code>{{.SourceRun}}</code></td><td role="cell"><span class="cell-label" aria-hidden="true">Input digest / 输入摘要</span><code>{{.InputDigest}}</code></td></tr>{{end}}</tbody>
         </table>
       </div>
     </details>
     {{end}}
+    <section class="report-section">
     <h3>Deployment findings / 部署判断</h3>
     {{if .Findings}}
     <div class="scroll">
-      <table class="findings">
-        <thead><tr><th>Deployment and component / 部署及组件</th><th>Effective version / 生效版本</th><th>Decision / 判断</th><th>Vendor patch and basis / 厂商补丁及依据</th><th>Observation evidence / 观测证据</th></tr></thead>
-        <tbody>{{range .Findings}}
-          <tr>
-            <td>
+      <table role="table" class="findings">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Deployment and component / 部署及组件</th>
+            <th role="columnheader" scope="col">Effective version / 生效版本</th>
+            <th role="columnheader" scope="col">Decision / 判断</th>
+            <th role="columnheader" scope="col">Vendor patch and basis / 厂商补丁及依据</th>
+            <th role="columnheader" scope="col">Observation evidence / 观测证据</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">{{range .Findings}}
+          <tr role="row">
+            <td role="cell"><span class="cell-label" aria-hidden="true">Deployment and component / 部署及组件</span>
               <strong>{{.DeploymentID}}</strong><br>Slot / 槽位 {{.DependencyID}}
               {{if .Dependency}}
               <br>Binding / 绑定 {{.Dependency.BindingID}}
@@ -145,7 +293,7 @@
               </details>{{end}}
               {{if .FindingID}}<details><summary>Finding ID / 风险引用</summary><code>{{.FindingID}}</code></details>{{end}}
             </td>
-            <td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Effective version / 生效版本</span>
               {{if .Runtime}}
               <strong>{{if .Runtime.ResolvedVersion}}{{.Runtime.ResolvedVersion}}{{else}}Unknown / 未解析{{end}}</strong>
               <br>Revision / 修订 <code>{{.Runtime.EffectiveRevision}}</code>
@@ -154,8 +302,8 @@
               {{if .ObservedFix}}<br><span class="tag">Fixed version observed after affected / 已观察到修复版本</span>{{end}}
               {{if .Recurred}}<br><span class="status affected">Affected version recurred / 已观察到受影响版本复发</span>{{end}}
             </td>
-            <td><span class="status {{.Decision}}">{{decision .Decision}}</span><br><code>{{.Reason}}</code></td>
-            <td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Decision / 判断</span><span class="status {{.Decision}}">{{decision .Decision}}</span><br><code>{{.Reason}}</code></td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Vendor patch and basis / 厂商补丁及依据</span>
               {{if .AdvisoryID}}Advisory / 公告 <strong>{{.AdvisoryID}}</strong><br>{{end}}
               {{if .NoticeRef}}Notice ref / 声明引用 <code>{{.NoticeRef}}</code><br>{{end}}
               {{if .VendorStatus}}Vendor state / 公告状态 <code>{{.VendorStatus}}</code><br>{{end}}
@@ -172,7 +320,7 @@
                 <ul>{{range .MatchedStatements}}<li>{{selector .SupplyVersionSelector}} · {{.State}}</li>{{end}}</ul>
               </details>{{end}}
             </td>
-            <td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Observation evidence / 观测证据</span>
               {{if .Evidence}}<details open><summary>{{if .Dependency}}Independent citations / 独立证据引用{{else}}Runtime observation citation / 运行观测引用{{end}}</summary>
                 <ul class="proofs">{{range .Evidence}}<li><strong>{{.Role}}</strong> {{stamp .ObservedAt}}<br>
                   Revision / 修订 <code>{{.Revision}}</code><br>
@@ -190,10 +338,11 @@
         {{end}}</tbody>
       </table>
     </div>
-    {{else}}<p>No deployment slot reported in scope at this cutoff. Inspect source coverage. / 本时点范围内无已报告部署槽位，请核对来源覆盖。</p>{{end}}
+    {{else}}<p class="empty">No deployment slot reported in scope at this cutoff. Inspect source coverage. / 本时点范围内无已报告部署槽位，请核对来源覆盖。</p>{{end}}
+    </section>
   </section>
   {{end}}
-  <footer class="card">
+  <footer class="report-footer">
     <p>This local report records observed release statements, evidence gaps and proposed vendor patch targets for review. Actual authorization, vendor provenance, patch compatibility, business checks and deployment acceptance require independent verification.</p>
     <p lang="zh-Hans">本机报告记录所观察的版本声明、证据缺口与待审核的厂商补丁目标。实际授权、厂家来源、补丁兼容性、业务复核和部署验收均需另行独立验证。</p>
   </footer>

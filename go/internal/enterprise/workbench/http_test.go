@@ -20,6 +20,12 @@ func TestHandlerServesReportsOnlyToItsLocalOrigin(t *testing.T) {
 	}{
 		{name: "application", method: "GET", path: "/", wantCode: 200, wantBody: "/assets/app.js"},
 		{name: "script", method: "GET", path: "/assets/app.js", wantCode: 200, wantBody: "/api/cases"},
+		{name: "design theme", method: "GET", path: "/assets/design.css", wantCode: 200, wantBody: "--cc-accent"},
+		{name: "local Inter", method: "GET", path: "/assets/inter.woff2", wantCode: 200, wantBody: "wOF2"},
+		{name: "local mono", method: "GET", path: "/assets/mono.woff2", wantCode: 200, wantBody: "wOF2"},
+		{name: "Inter license", method: "GET", path: "/assets/inter-license.txt", wantCode: 200, wantBody: "SIL OPEN FONT LICENSE"},
+		{name: "mono license", method: "GET", path: "/assets/mono-license.txt", wantCode: 200, wantBody: "SIL OPEN FONT LICENSE"},
+		{name: "foreign font request", method: "GET", path: "/assets/inter.woff2", origin: "http://127.0.0.1:8050", wantCode: 403},
 		{name: "list", method: "GET", path: "/api/cases", wantCode: 200, wantBody: `"subject":"T-17"`},
 		{name: "detail", method: "GET", path: "/api/cases/case-1", wantCode: 200, wantBody: `"filename":"refund.json"`},
 		{name: "original", method: "GET", path: "/api/reports/r1", wantCode: 200, wantBody: original},
@@ -43,6 +49,9 @@ func TestHandlerServesReportsOnlyToItsLocalOrigin(t *testing.T) {
 			}
 			if res.Header().Get("Cache-Control") != "no-store" || !strings.Contains(res.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 				t.Fatal("missing local workspace response headers")
+			}
+			if !strings.Contains(res.Header().Get("Content-Security-Policy"), "font-src 'self'") {
+				t.Fatal("local font policy missing")
 			}
 		})
 	}

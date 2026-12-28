@@ -153,7 +153,13 @@ function button(label, action, primary = false) {
   const b = make("button", label, primary ? "action primary" : "action");
   b.type = "button";
   b.disabled = busy;
-  b.addEventListener("click", action);
+  b.addEventListener("click", event => {
+    const result = action.call(b, event);
+    if (result && typeof result.then === "function" && b.isConnected) {
+      b.setAttribute("aria-busy", "true");
+      Promise.resolve(result).finally(() => b.removeAttribute("aria-busy"));
+    }
+  });
   return b;
 }
 
@@ -670,6 +676,8 @@ function reportPanels(c, events, event, reviewing, path) {
 // a document-level announcement after a session or role change.
 function focusOutcome(node) {
   if (!node?.isConnected || node.hidden) return;
+  node.dataset.motionStatus = node.getAttribute("role") === "alert" ? "error" :
+    node.classList.contains("notice") ? "warning" : node.classList.contains("receipt") ? "success" : "updated";
   node.tabIndex = -1;
   const name = Array.from(node.childNodes, item => item.textContent.trim()).filter(Boolean).join(" ");
   node.setAttribute("aria-label", name);
@@ -693,6 +701,9 @@ function finishView(intent) {
 
 async function render(intent = "") {
   const seq = ++request;
+  const finishActivity = intent || !workspace ? beginDeskActivity() : () => {};
+  const previousMeters = new Map(Array.from(main.querySelectorAll("progress[data-desk-progress]"),
+    meter => [meter.dataset.deskProgress, [meter.value, meter.max]]));
   const t = strings[lang];
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
   document.documentElement.dir = "ltr";
@@ -778,7 +789,17 @@ async function render(intent = "") {
     } else {
       view = listPage(reviewing);
     }
-    if (seq === request) main.replaceChildren(view);
+    if (seq === request) {
+      if (intent === "route") view.classList.add("route-enter");
+      for (const meter of view.querySelectorAll("progress[data-desk-progress]")) {
+        const previous = previousMeters.get(meter.dataset.deskProgress);
+        if (previous && (meter.value !== previous[0] || meter.max !== previous[1])) {
+          meter.classList.add("progress-updated");
+          if (meter.dataset.deskProgress === "shift") view.classList.add("step-updated");
+        }
+      }
+      main.replaceChildren(view);
+    }
   } catch {
     if (seq === request) {
       const message = make("div", undefined, "panel message");
@@ -788,6 +809,7 @@ async function render(intent = "") {
       main.replaceChildren(message);
     }
   } finally {
+    finishActivity();
     if (seq === request) {
       main.setAttribute("aria-busy", "false");
       finishView(intent);
@@ -802,6 +824,12 @@ byId("language").addEventListener("click", () => {
   render();
 });
 byId("skip").addEventListener("click", e => { e.preventDefault(); main.focus(); });
+// Only explicit pointer or keyboard activation animates a disclosure. Opening
+// groups during rendering, evidence updates or navigation stays instantaneous.
+addEventListener("click", event => {
+  const details = event.target.closest?.("summary")?.parentElement;
+  if (details?.tagName === "DETAILS") details.classList.toggle("user-disclosure", !details.open);
+});
 addEventListener("hashchange", () => {
   const verified = verification?.destination === location.hash;
   if (verification) delete verification.destination;

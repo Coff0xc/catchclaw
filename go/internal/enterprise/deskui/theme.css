@@ -1,0 +1,137 @@
+/* CatchClaw shared desk design. All font assets are served locally. */
+@font-face {
+  font-family: Inter;
+  src: url("./inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --cc-font: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --cc-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --cc-canvas: #f3f5f7;
+  --cc-surface: #fff;
+  --cc-subtle: #f8fafb;
+  --cc-fill: #edf1f3;
+  --cc-hover: #e5ebee;
+  --cc-line: #e0e6e9;
+  --cc-control: #c9d3d8;
+  --cc-ink: #172b35;
+  --cc-secondary: #3f535e;
+  --cc-muted: #586c78;
+  --cc-accent: #0b7169;
+  --cc-accent-hover: #095e58;
+  --cc-accent-text: #0b655f;
+  --cc-accent-soft: #e7f3f1;
+  --cc-accent-fill: #d5eae6;
+  --cc-on-accent: #fff;
+  --cc-focus: #177e79;
+  --cc-danger: #a13730;
+  --cc-danger-bg: #fceceb;
+  --cc-warning: #855315;
+  --cc-warning-bg: #fbf2e3;
+  --cc-success: #176b46;
+  --cc-success-bg: #e6f4ed;
+  --cc-info: #285975;
+  --cc-info-bg: #e9f2f7;
+  --cc-brand-mark: #0b7169;
+  --cc-brand-fg: #fff;
+  --cc-shadow: 0 1px 3px rgb(23 43 53 / 5%);
+  --cc-float: 0 8px 28px rgb(23 43 53 / 15%);
+  --cc-overlay: rgb(17 34 44 / 42%);
+  --cc-r-sm: 6px;
+  --cc-r-md: 8px;
+  --cc-r-card: 14px;
+  --cc-header: 60px;
+  --cc-sidebar: 232px;
+  --cc-gap: 16px;
+  --cc-speed: 150ms;
+  --cc-enter: 180ms;
+  --cc-feedback: 580ms;
+  --cc-cycle: 900ms;
+  --cc-ease: cubic-bezier(.2, .7, .2, 1);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cc-canvas: #11191e;
+  --cc-surface: #19242b;
+  --cc-subtle: #1d2b32;
+  --cc-fill: #24343d;
+  --cc-hover: #2c3e47;
+  --cc-line: #34454e;
+  --cc-control: #536872;
+  --cc-ink: #edf3f5;
+  --cc-secondary: #c5d1d7;
+  --cc-muted: #a9bbc4;
+  --cc-accent: #83d3c7;
+  --cc-accent-hover: #a1e1d6;
+  --cc-accent-text: #94ddd1;
+  --cc-accent-soft: #203b3c;
+  --cc-accent-fill: #29494a;
+  --cc-on-accent: #112b29;
+  --cc-focus: #91ddd1;
+  --cc-danger: #ffbbb5;
+  --cc-danger-bg: #422c2c;
+  --cc-warning: #f2cc90;
+  --cc-warning-bg: #3d3223;
+  --cc-success: #a4dbbe;
+  --cc-success-bg: #234036;
+  --cc-info: #a2d0e7;
+  --cc-info-bg: #253b48;
+  --cc-brand-mark: #83d3c7;
+  --cc-brand-fg: #112b29;
+  --cc-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  --cc-float: 0 10px 32px rgb(0 0 0 / 45%);
+  --cc-overlay: rgb(0 0 0 / 65%);
+}
+.cc-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--cc-brand-mark);
+  color: var(--cc-brand-fg);
+}
+.cc-brand-mark svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cc-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes cc-reveal {
+  from { opacity: .65; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes cc-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cc-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --cc-speed: 0ms; --cc-enter: 0ms; --cc-feedback: 0ms; --cc-cycle: 0ms; }
+}

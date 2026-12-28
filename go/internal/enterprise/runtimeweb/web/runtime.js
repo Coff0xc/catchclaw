@@ -877,21 +877,55 @@ function bindReviews() {
   const tabs=[...document.querySelectorAll("#views [data-view]")];
   const kinds=["authorize","correlate"];
   const text=[...document.querySelectorAll("[data-zh]")].map(node=>[node,node.textContent,node.dataset.zh]);
+  const activities={
+    connect:["Connecting locally…","正在连接本机…"], refresh:["Refreshing evidence…","正在刷新证据…"],
+    "run-authorize":["Checking authorization…","正在核对授权…"],
+    "run-correlate":["Tracing the task…","正在核对任务…"],
+    "asset-query":["Reading assets…","正在读取资产…"], "asset-first":["Reading assets…","正在读取资产…"],
+    "asset-prev":["Reading assets…","正在读取资产…"], "asset-next":["Reading assets…","正在读取资产…"]
+  };
+
+  function motionAllowed() {
+    return !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function pulse(node,tone) {
+    if (motionAllowed()) node.dataset.feedback=tone;
+  }
 
   function showLogin(code) {
+    const changed=loginMessage!==code;
     loginMessage=code;
     $("login-error").hidden=!code;
-    $("login-error").className=code==="signed_out"?"info":"error";
+    $("login-error").className=["signed_out","checking"].includes(code)?"info":"error";
     $("login-error").textContent=code?explain(code):"";
+    if (changed) {
+      delete $("login-error").dataset.feedback;
+      if (code && !["signed_out","checking"].includes(code)) pulse($("login-error"),"danger");
+    }
   }
 
   function showTab(name) {
+    const changed=tab!==name;
     tab=name;
-    for (const view of choices) $(view).hidden=view!==name;
+    for (const view of choices) {
+      $(view).hidden=view!==name;
+      if (view!==name) delete $(view).dataset.enter;
+    }
+    if (changed && motionAllowed()) $(name).dataset.enter="true";
     for (const btn of tabs) {
       if (btn.dataset.view===name) btn.setAttribute("aria-current","page");
       else btn.removeAttribute("aria-current");
     }
+    $("desk-heading").textContent=tabs.find(button=>button.dataset.view===name).textContent.trim();
+  }
+
+  function updateTheme() {
+    const dark=document.documentElement.dataset.theme==="dark";
+    $("theme").setAttribute("aria-pressed",String(dark));
+    const label=tr("Dark theme","深色主题");
+    $("theme").setAttribute("aria-label",label);
+    $("theme").title=label;
   }
 
   function leaveUnavailableAssets() {
@@ -916,6 +950,10 @@ function bindReviews() {
     $("notice").textContent=!auto?explain("paused"):"";
     $("notice").hidden=auto;
     $("desk").setAttribute("aria-busy",String(!!s?.busy));
+    const active=s?.busy?s.activity:null;
+    for (const button of Object.keys(activities)) $(button).setAttribute("aria-busy",String(active===button));
+    const message=active?tr(...activities[active]):"";
+    if ($("request-state").textContent!==message) $("request-state").textContent=message;
   }
 
   function disconnect(code="") {
@@ -945,6 +983,7 @@ function bindReviews() {
       $(name).replaceChildren();
       delete $(name).dataset.decision;
     }
+    for (const name of ["health","asset-notice","authorize-result","correlate-result","login-error"]) delete $(name).dataset.feedback;
     renderAssets(null,"",0);
     $("desk").hidden=$("logout").hidden=true;
     $("welcome").hidden=false;
@@ -978,14 +1017,25 @@ function bindReviews() {
       if (!report.sources.length) flags.push(tr("No registered sources are visible.","当前没有可见的登记来源。"));
       renderSources(report);
     }
-    $("health").hidden=!flags.length;
-    $("health").textContent=flags.join(" ");
+    const health=$("health"), previous=health.textContent;
+    health.hidden=!flags.length;
+    health.textContent=flags.join(" ");
+    if (health.textContent!==previous) {
+      delete health.dataset.feedback;
+      if (flags.length) pulse(health,"warning");
+    }
   }
 
   function review(s,kind,value) {
     if (kind==="authorize") clearTimeout(s.expiry);
+    const previous=s.views[kind];
     s.views[kind]=value;
     renderReview(kind,value);
+    const output=$(kind+"-result");
+    delete output.dataset.feedback;
+    const decision=value?.data?.result.decision;
+    if (decision) pulse(output,["allow","linked"].includes(decision)?"success":decision==="deny"?"danger":"warning");
+    else if (value?.error && value.error!=="checking" && value.error!==previous?.error) pulse(output,"warning");
   }
 
   function setReport(s,report) {
@@ -1041,10 +1091,11 @@ function bindReviews() {
     for (const kind of kinds) review(s,kind,{error:"unverified"});
   }
 
-  async function run(s,work) {
+  async function run(s,activity,work) {
     if (!s || s!==session || s.busy) return;
     clearTimeout(s.timer);
     s.busy=true;
+    s.activity=activity;
     updateControls(s);
     try {
       await work();
@@ -1053,6 +1104,7 @@ function bindReviews() {
     } finally {
       if (s===session) {
         s.busy=false;
+        s.activity=null;
         updateControls(s);
         if (s.queued) {
           s.queued=false;
@@ -1154,12 +1206,12 @@ function bindReviews() {
     }
   }
 
-  async function navigateAssetPage(direction) {
+  async function navigateAssetPage(direction,activity) {
     const s=session;
     if (!s?.report || !canViewAssets(s.report) || s.busy) return;
     const trigger=document.activeElement;
     const navigating=["asset-query","asset-first","asset-prev","asset-next"].includes(trigger?.id);
-    await run(s,async ()=>{
+    await run(s,activity,async ()=>{
       s.assetDirty=false;
       if (direction==="first") { await firstAssetPage(s); return; }
       const page=s.assetPage;
@@ -1175,12 +1227,15 @@ function bindReviews() {
         {after_id:page.next_after,generation:page.generation,config_revision:page.config_revision});
       await readAssetPage(s,request,s.assetHistory);
     });
-    if (navigating && s===session && tab==="assets" && (document.activeElement===document.body || document.activeElement===trigger)) $("asset-heading").focus();
+    if (s===session && tab==="assets") {
+      pulse($("asset-notice"),s.assetPage?.coverage_fresh && s.assetPage.index_ready && !s.assetError && !s.relationError?"success":"warning");
+      if (navigating && (document.activeElement===document.body || document.activeElement===trigger)) $("asset-heading").focus();
+    }
   }
 
   async function refresh(s) {
     if (s.busy) { s.queued=true; return; }
-    await run(s,async ()=>{
+    await run(s,s.connected?"refresh":"connect",async ()=>{
       const report=checkStatus(await exchange(s,"status"));
       if (session!==s) return;
       setReport(s,report);
@@ -1218,7 +1273,7 @@ function bindReviews() {
     if (!s?.report || s.busy) return;
     const form=kind==="authorize"?$("proposal"):$("query");
     const output=$(kind+"-result");
-    await run(s,async ()=>{
+    await run(s,"run-"+kind,async ()=>{
       const started=performance.now();
       review(s,kind,{error:"checking"});
       const controls=[...form.elements].filter(control=>control.type!=="submit");
@@ -1263,6 +1318,8 @@ function bindReviews() {
     $("views").setAttribute("aria-label",tr("Views","工作台视图"));
     $("language").textContent=tr("简体中文","English");
     $("language").lang=tr("zh-Hans","en");
+    showTab(tab);
+    updateTheme();
     showLogin(loginMessage);
     updateControls(s);
     if (s?.connected) {
@@ -1277,6 +1334,10 @@ function bindReviews() {
   $("language").addEventListener("click",()=>{
     document.documentElement.lang=zh()?"en":"zh-Hans";
     translate();
+  });
+  $("theme").addEventListener("click",()=>{
+    document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
+    updateTheme();
   });
   $("login").addEventListener("submit",event=>{
     event.preventDefault();
@@ -1311,7 +1372,7 @@ function bindReviews() {
   $("refresh").addEventListener("click",()=>void refresh(session));
   $("attention").addEventListener("change",()=>{if (session?.report) renderSources(session.report);});
   $("local-time").addEventListener("change",()=>$("desk").classList.toggle("show-local-time",$("local-time").checked));
-  $("asset-form").addEventListener("submit",event=>{event.preventDefault(); void navigateAssetPage("first");});
+  $("asset-form").addEventListener("submit",event=>{event.preventDefault(); void navigateAssetPage("first","asset-query");});
   $("asset-form").addEventListener("input",()=>{
     if (!session) return;
     session.assetDirty=true;
@@ -1323,9 +1384,13 @@ function bindReviews() {
     renderAssets(null,"",0);
     updateControls(session);
   });
-  $("asset-first").addEventListener("click",()=>void navigateAssetPage("first"));
-  $("asset-prev").addEventListener("click",()=>void navigateAssetPage("previous"));
-  $("asset-next").addEventListener("click",()=>void navigateAssetPage("next"));
+  $("asset-first").addEventListener("click",()=>void navigateAssetPage("first","asset-first"));
+  $("asset-prev").addEventListener("click",()=>void navigateAssetPage("previous","asset-prev"));
+  $("asset-next").addEventListener("click",()=>void navigateAssetPage("next","asset-next"));
+  $("main").addEventListener("animationend",event=>{
+    if (event.animationName==="runtime-feedback") delete event.target.dataset.feedback;
+    if (event.animationName==="runtime-enter") delete event.target.dataset.enter;
+  });
   for (const kind of kinds) {
     const form=kind==="authorize"?$("proposal"):$("query");
     form.addEventListener("submit",event=>{
