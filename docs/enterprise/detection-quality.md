@@ -51,6 +51,10 @@ go -C go run ./cmd/catchclaw-quality --min-source-coverage 0.61
 
 [规划第 7 节](ai-security-platform-plan.md) 的公开支持目标为每个准备声明支持的关键分类至少 100 个独立留出正样例、100 个独立留出反样例及另外的未知、矛盾、边界集。本轮三类正样例分别为 7/2/11，反样例分别为 13/18/9，远小于目标，存在样本量不足和共享分类规则导致的关联性。本轮是固定开发回归语料，无法估计现场总体置信区间。机器报告的 `support_claim.sample_size_met` 和 `public_claim_eligible` 均为 false；本地候选门禁通过后仍保持限定支持等级。禁止复制相同样例以虚增独立样本量。
 
+`support_claim.groups` 按 `group_basis: source_scoped_asset_id` 单独计算每类样本支持上限。通过实际归一化取得的稳定、来源范围绑定资产身份只计一次，同一资产的重复提交和历史修订都归入同组。对同一类别同时存在正反标签的组计为 `mixed_groups`；包含未知或矛盾标签的组计为 `unresolved_groups`。这两种组都不计入正反支持下限。没有实际资产身份或观测引用的行也不计入支持。`sample_size_met` 现在要求每类 `positive_groups` 和 `negative_groups` 均达到 100，原逐行混淆矩阵、候选门禁和 v1 报告入口继续适用。
+
+来源范围内的资产组只能给出独立样本量的上限。相同逻辑资产的跨来源关联、共享场景、校准与保留集分割、冻结时点以及审阅者实际独立性仍需独立证据。现有语料及标签摘要与门槛记录支持复跑核对；摘要本身无法证明先于评测冻结或与校准集分离。机器报告的 `independent_holdout_verified` 与 `public_claim_eligible` 始终为 false，即使分组样本数达到数值下限。
+
 本阶段评估来源本地的类型判断和注册边界。组织实际归属、全量资产发现、未登记资产、跨源身份融合、实时攻击检测、外部覆盖及客户真实业务结果仍需各自的独立验收。未知所有者、未知版本、退役状态和未提供来源是补证或运营状态，不推导存在漏洞。已有客户授权、实际独立来源和有效期、双人盲标、校准/保留集、语言/区域和组件覆盖是进入真实现场及扩大公开支持的必备证据。
 
 ## English
@@ -68,6 +72,10 @@ Each actual classification and evidence-review row also carries the authorized s
 The fixture data and separately authored labels are MIT-licensed project regression materials. They have documented roles and reasons for each label. No independent human holdout review has been performed yet. Users may supply their own independent manually labeled synthetic files. Keep source evidence, calibration material, blind holdout labels and reconciliation records separate. Label two independent reviews before seeing the candidate results, preserve disputed labels and record source authority and licensing.
 
 The roadmap's aspirational minimum for a public supported classification is 100 applicable independently labeled holdout positives and 100 negatives per critical class, in addition to separate missing-evidence, conflict and boundary sets. This benchmark falls well short at 7/2/11 positives and 13/18/9 negatives. Scenarios share deterministic classification rules, so a field confidence interval cannot be estimated from these fixed regression rows. The machine report records the minimum counts and explicitly withholds eligibility for a public claim. Its passing development gate supports bounded synthetic acceptance only. A field decision requires separately authorized sources, independent blinded labels, actual population and coverage evidence, and operational validation. Missing owner/version, retired life cycle and absent evidence remain evidence or operational states; the harness issues no vulnerability or exploit verdict.
+
+The additive `support_claim.groups` records per-class support by `group_basis: source_scoped_asset_id`. A stable asset identity from actual authorized normalization contributes at most one group to each class, including repeated submissions and historical revisions. A group with both positive and negative labels for that class is mixed; one containing unknown or conflicting ground truth is unresolved. Neither counts toward the positive or negative support floor. Rows without actual asset and observation identities contribute no support. The `sample_size_met` screen now requires 100 positive and 100 negative groups for every class. Row-level confusion matrices, the candidate gate and v1 report entry points retain their existing contracts.
+
+Source-scoped asset groups are an upper bound on independent samples. Cross-source aliases, common scenario design, calibration/holdout disjointness, the time of label freezing and actual reviewer independence require separate evidence. The existing corpus and label digests and thresholds allow reproducibility checks. They cannot establish prior freezing or partition separation. Both `independent_holdout_verified` and `public_claim_eligible` remain false even if the grouped numeric sample floor is met.
 
 ## 检查 / Validation
 
@@ -105,3 +113,20 @@ Nineteen labeled synthetic observations include a positive and negative for ever
 机器报告额外绑定补证规则及所依赖的资产分类规则的实际摘要，按 Code 计算二元矩阵。Code 存在但状态错误有独立硬失败，未知/矛盾应补证却缺少对应项时即使降低数值阈值也失败。默认参数与原分类入口相同。正反样例数量远不足每项 100+100 的独立留出目标，机器报告保持限定支持。复发三条共享同一资产身份且具有逻辑关联，不是三份独立现场样本。
 
 The report binds the actual review-rule digest and its upstream classification-rule digest. The binary matrices measure rule-code presence, and a wrong state is a separate hard failure. Omitting the expected unknown/conflict item cannot be waived with lower numeric thresholds. The existing candidate threshold flags apply. The sample remains well below the 100+100 independent holdout floor for each rule and cannot substantiate a public or field quality claim. The three recurrence observations share an asset and are correlated.
+
+### 分组样本支持核验 / Grouped sample support verification
+
+| 分类或规则 / Class or rule | 正组 / Positive | 反组 / Negative | 混合 / Mixed | 未判定 / Unresolved |
+| --- | ---: | ---: | ---: | ---: |
+| AI | 7 | 13 | 0 | 19 |
+| Non-AI | 2 | 18 | 0 | 19 |
+| Supporting | 11 | 9 | 0 | 19 |
+| `classification_unresolved` | 1 | 16 | 0 | 0 |
+| `classification_conflict` | 1 | 16 | 0 | 0 |
+| `ownership_unresolved` | 12 | 5 | 0 | 0 |
+| `version_unknown` | 3 | 13 | 1 | 0 |
+| `lifecycle_unknown` | 7 | 10 | 0 | 0 |
+
+回归测试在两个已受权的分类提交上分别复制 50 次，复核基准材料复制 100 次。原逐行矩阵的全部类别或规则均超过正反样本数下限，分组计数仍与上表一致；候选门禁保持原结果，公开支持和独立留出验收继续未达。复发的三个观测只形成一个 `version_unknown` 混合组。另验证 100 个确定的正组和反组达到数值筛选后，混合、未知及缺少身份的证据不会虚增计数，公开支持仍为 false。
+
+The regression tests repeat each of two authorized classification submissions 50 times and the base evidence-review submission 100 times. Every row-based class or rule passes the old numeric sample floor, while grouped counts remain those in the table. The regression gate retains its original result and independent holdout acceptance and public eligibility remain withheld. The three recurrence observations form a single mixed `version_unknown` group. A separate threshold test reaches 100 conclusive positive and negative groups, then verifies that contrary, unresolved and missing-identity evidence does not inflate support. Public eligibility remains false.

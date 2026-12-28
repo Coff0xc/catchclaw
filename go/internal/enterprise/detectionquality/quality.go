@@ -47,15 +47,6 @@ type sourceAssetKey struct {
 	Scope    ingest.Scope
 }
 
-// SupportClaim records whether the synthetic matrix even meets the candidate
-// sample-size floor. Held-out and independent evaluation are separate gates.
-type SupportClaim struct {
-	MinimumPositivesPerClass int  `json:"minimum_positives_per_class"`
-	MinimumNegativesPerClass int  `json:"minimum_negatives_per_class"`
-	SampleSizeMet            bool `json:"sample_size_met"`
-	PublicClaimEligible      bool `json:"public_claim_eligible"`
-}
-
 type SubmissionResult struct {
 	ID        string `json:"submission_id"`
 	SourceID  string `json:"source_id"`
@@ -218,12 +209,7 @@ func Evaluate(corpusData, labelsData []byte, thresholds Thresholds) (Report, err
 	})
 	r.Coverage = sourceCoverage(policy, l.Sources, received)
 	r.Classes, r.Total, r.Summary = summarize(r.Assets)
-	r.SupportClaim = SupportClaim{MinimumPositivesPerClass: 100, MinimumNegativesPerClass: 100, SampleSizeMet: true}
-	for _, score := range r.Classes {
-		if score.ExpectedPositives < r.SupportClaim.MinimumPositivesPerClass || score.ExpectedNegatives < r.SupportClaim.MinimumNegativesPerClass {
-			r.SupportClaim.SampleSizeMet = false
-		}
-	}
+	r.SupportClaim = classificationSupport(r.Assets)
 	r.checkGate()
 	return r, nil
 }

@@ -20,7 +20,9 @@ func TestCLIReportAndGateExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var report detectionquality.Report
-	if err := json.Unmarshal(output.Bytes(), &report); err != nil || !report.Passed || report.DataClass != "synthetic" {
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil || !report.Passed || report.DataClass != "synthetic" ||
+		report.SupportClaim.GroupBasis != "source_scoped_asset_id" || len(report.SupportClaim.Groups) != 3 ||
+		report.SupportClaim.IndependentHoldoutVerified || report.SupportClaim.PublicClaimEligible {
 		t.Fatal("default quality report failed", err)
 	}
 	defaultReport := bytes.Clone(output.Bytes())
@@ -70,7 +72,9 @@ func TestCLIReviewMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	var report detectionquality.ReviewReport
-	if err := json.Unmarshal(out.Bytes(), &report); err != nil || !report.Passed || report.Total.TP != 28 {
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil || !report.Passed || report.Total.TP != 28 ||
+		report.SupportClaim.GroupBasis != "source_scoped_asset_id" || len(report.SupportClaim.Groups) != 5 ||
+		report.SupportClaim.IndependentHoldoutVerified || report.SupportClaim.PublicClaimEligible {
 		t.Fatal("review report failed", err)
 	}
 	embedded := bytes.Clone(out.Bytes())
