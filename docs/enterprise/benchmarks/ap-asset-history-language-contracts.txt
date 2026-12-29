@@ -1,0 +1,22 @@
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeweb	0.177s
+go vet passed
+✔ Local evidence time includes the offset at the historical instant and falls back safely (17.3497ms)
+✔ Only seven fixed API paths, no executable strings or saved identity (7.4362ms)
+✔ Relation responses pin both clocks, scopes and current authorization (1.4196ms)
+✔ Asset requests and responses remain scoped, paged and version-bound (0.8583ms)
+✔ Asset history pins exact source identity, receipt clocks and decimal revisions (1.0191ms)
+✔ Integer proposals, exact decoded money and revisions, no lossy formatting (0.9616ms)
+✔ Cutoffs default to service time and respect both clocks (0.3024ms)
+✔ Freshness, gap, scope heads and raw completeness are separate (0.3088ms)
+✔ A fixed asset view keeps historical data across freshness changes but invalidates changed authority or source heads (0.4262ms)
+✔ Field workspaces never get synthetic defaults, including matching tenant names (0.2722ms)
+✔ A personal receipt cannot stand in for a different review, scope or permission (0.5431ms)
+✔ A correlation cannot disclose outcomes outside the reviewed scopes (0.4582ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 130.3118

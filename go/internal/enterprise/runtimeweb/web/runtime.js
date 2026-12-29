@@ -774,7 +774,22 @@ function renderAssetNotice(page,report) {
   notice.className=fresh?"info":"warning";
 }
 
-function renderAssets(page,error,historyLength,report) {
+// A history result belongs to its rendered, validated asset disclosure.
+// Detached outputs and their results can be collected on page replacement.
+const assetHistoryViews=new WeakMap();
+
+function assetDisclosures() {
+  const disclosures=new Map();
+  for (const button of $("asset-list").querySelectorAll("button[data-asset-history]:not([data-before])")) {
+    const detail=button.closest("details"), output=detail.querySelector("[data-asset-history-output]");
+    disclosures.set(button.dataset.assetHistory,{open:detail.open,historyDisabled:button.disabled,
+      history:assetHistoryViews.get(output),receipts:[...output.querySelectorAll("details")].map(ref=>ref.open),
+      olderDisabled:output.querySelector("button[data-before]")?.disabled});
+  }
+  return disclosures;
+}
+
+function renderAssets(page,error,historyLength,report,disclosures) {
   const summary=$("asset-summary"), notice=$("asset-notice"), coverage=$("asset-coverage"), list=$("asset-list");
   if ([coverage,list,$("asset-pagination")].some(container=>container.contains(document.activeElement))) $("asset-heading").focus();
   summary.textContent="";
@@ -829,6 +844,17 @@ function renderAssets(page,error,historyLength,report) {
       historyOutput.dataset.assetHistoryOutput="";
       historyOutput.tabIndex=-1;
       detail.append(history,historyOutput);
+      const prior=disclosures?.get(asset.asset_id);
+      if (prior) {
+        detail.open=prior.open;
+        history.disabled=prior.historyDisabled;
+        if (prior.history) {
+          renderAssetHistory(historyOutput,prior.history.page,prior.history.error);
+          historyOutput.querySelectorAll("details").forEach((ref,i)=>{ref.open=prior.receipts[i];});
+          const older=historyOutput.querySelector("button[data-before]");
+          if (older) older.disabled=!!prior.olderDisabled;
+        }
+      }
       identity.append(detail);
       const type=element("div");
       type.append(element("span",tr(...assetClassLabels[asset.classification]),"pill "+(["unknown","conflicting"].includes(asset.classification)?"warn":"")),element("p",asset.kind,"muted"));
@@ -848,6 +874,7 @@ function renderAssets(page,error,historyLength,report) {
 }
 
 function renderAssetHistory(output,page,error) {
+  assetHistoryViews.set(output,{page,error});
   output.replaceChildren();
   const notice=element("p",error?explain(error):
     !page?.index_ready?tr("Asset index is catching up. Retry this history query.","资产索引正在补齐，请重新查询历史。"):
@@ -1405,23 +1432,35 @@ function bindReviews() {
     const output=button.closest("details")?.querySelector("[data-asset-history-output]");
     // The next-page control is in the same evidence disclosure.
     if (!asset || !output) return;
+    const currentOutput=()=>{
+      if (session!==s || s.assetDirty || s.assetPage!==page) return null;
+      if (output.isConnected) return output;
+      // A language-only redraw may replace the output while a read is pending.
+      const current=[...$("asset-list").querySelectorAll("button[data-asset-history]:not([data-before])")]
+        .find(control=>control.dataset.assetHistory===asset.asset_id);
+      return current?.closest("details")?.querySelector("[data-asset-history-output]");
+    };
     const before=button.dataset.before;
     button.disabled=true;
     await run(s,"asset-query",async ()=>{
       const request=assetHistoryQuery(page,asset,before);
       try {
         const response=await exchange(s,"assetHistory",JSON.stringify(request));
-        if (session!==s || s.assetDirty || s.assetPage!==page || !output.isConnected) return;
-        renderAssetHistory(output,checkAssetHistory(response,s.report,request,asset),"");
+        const target=currentOutput();
+        if (!target) return;
+        renderAssetHistory(target,checkAssetHistory(response,s.report,request,asset),"");
       } catch (e) {
-        if (session!==s || s.assetDirty || s.assetPage!==page || !output.isConnected) return;
+        const target=currentOutput();
+        if (!target) return;
         const code=errorCode(e);
         if (["unauthorized","revoked","denied","changed"].includes(code)) throw e;
-        renderAssetHistory(output,null,code);
+        renderAssetHistory(target,null,code);
       }
     });
+    const target=currentOutput();
+    if (target) target.closest("details").querySelectorAll("button[data-asset-history]").forEach(control=>{control.disabled=false;});
     if (button.isConnected) button.disabled=false;
-    else if (s===session && output.isConnected && document.activeElement===document.body) output.focus();
+    else if (target && document.activeElement===document.body) target.focus();
   }
 
   async function refresh(s) {
@@ -1517,7 +1556,7 @@ function bindReviews() {
       displayStatus(s);
       for (const kind of kinds) renderReview(kind,s.views[kind]);
       renderAudit(s.audit,s.auditError);
-      renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0,s.report);
+      renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0,s.report,assetDisclosures());
       renderAssetRelations(s.relationPage,s.relationError);
     }
   }

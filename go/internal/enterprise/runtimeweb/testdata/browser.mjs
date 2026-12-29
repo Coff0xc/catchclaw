@@ -245,9 +245,40 @@ async function fieldJourney() {
   await wait(text("[data-asset-history-output]","Reported versions in this page"));
   await click("[data-asset-history-output] summary");
   await wait(text("[data-asset-history-output]","Sequence"));
+  await idle();
+  const firstHistory=field("[data-asset-history-output]");
+  const historyWitnessExpression="JSON.stringify([..."+firstHistory+".querySelectorAll('time')].map(node=>node.dateTime).concat([..."+firstHistory+".querySelectorAll(':scope details p:not(:first-of-type)')].map(node=>node.textContent)))";
+  const historyWitness=await evaluate(historyWitnessExpression);
+  const assetReads=counts.get("/v1/runtime/assets"), historyReads=counts.get("/v1/runtime/assets/history");
+  emit("history-loaded");
   await size(320);
   await click("#language");
   await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
+  await wait(text("[data-asset-history-output]","本页来源报告版本"));
+  ensure(await evaluate("document.querySelector('#asset-list details').open && document.querySelector('[data-asset-history-output] details').open && "+
+    historyWitnessExpression+"==="+JSON.stringify(historyWitness)));
+  ensure(counts.get("/v1/runtime/assets")===assetReads && counts.get("/v1/runtime/assets/history")===historyReads);
+  emit("history-localized");
+  await click("#language");
+  await wait(text("[data-asset-history-output]","Reported versions in this page")+" && document.querySelector('[data-asset-history-output] details').open");
+  // Hold the first history read for a different asset, so previously cached
+  // output cannot mask a response discarded during the language change.
+  const secondAsset="#asset-list tbody tr:nth-child(2)", secondHistory=secondAsset+" [data-asset-history-output]";
+  const secondButton=field(secondAsset+" button[data-asset-history]");
+  await click(secondAsset+" summary");
+  ensure(await evaluate("!"+field(secondHistory)+".childElementCount"));
+  holdRoute="/v1/runtime/assets/history";
+  await click(secondAsset+" button[data-asset-history]");
+  await wait(secondButton+".disabled && document.querySelector('#desk').getAttribute('aria-busy')==='true'");
+  await click("#language");
+  await wait(text("[data-asset-history-output]","本页来源报告版本")+" && "+secondButton+".disabled && !"+field(secondHistory)+".childElementCount");
+  await releaseHeldRequest();
+  await idle();
+  await wait(text(secondHistory,"本页来源报告版本")+" && !"+secondButton+".disabled");
+  ensure(await evaluate("document.querySelector('#asset-list details').open && "+firstHistory+".querySelector('details').open && "+
+    historyWitnessExpression+"==="+JSON.stringify(historyWitness)+" && "+field(secondHistory)+".querySelector(':scope details p:last-of-type').textContent!=="+firstHistory+".querySelector(':scope details p:last-of-type').textContent"));
+  ensure(counts.get("/v1/runtime/assets")===assetReads && counts.get("/v1/runtime/assets/history")===historyReads+1);
+  emit("history-inflight");
   await wait(text("#relation-list","已关联（来源报告）"));
   await wait("document.activeElement.id==='asset-heading'");
   await evidenceAccessibility("AI 资产与证据",["资产及来源","分类","责任人与版本","生命周期","证据待核"],["证据引用 · owned-agent · directory"]);
@@ -256,6 +287,7 @@ async function fieldJourney() {
   await key("Enter",13);
   await idle();
   await wait("document.activeElement.id==='asset-heading' && "+text("#asset-list","owned-agent"));
+  ensure(await evaluate("[...document.querySelectorAll('[data-asset-history-output]')].every(output=>!output.childElementCount)"));
   await evaluate("document.querySelector('#relation-list summary').focus()");
   await key("Enter",13);
   await command("revoke-model");
