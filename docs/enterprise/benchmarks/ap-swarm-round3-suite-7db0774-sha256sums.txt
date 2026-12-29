@@ -1,0 +1,6 @@
+763a5ac1637e129e134c4902df9f2f54057ac3142f4b1ea668fbce3571014dfc  catchclaw-suite-7.4.0-darwin-amd64.zip
+0f4558897778bc0f70cba2cf413398ac285688ae53a9e2b1c2794eec14c26afc  catchclaw-suite-7.4.0-darwin-arm64.zip
+7f46a6e57158dfc2c458f71fc389ecb1d018a9e3b102522b0c36571ebdd1c250  catchclaw-suite-7.4.0-linux-amd64.zip
+5302f92bc43c3c9eb7488ef1f7001e1f8d8a3f736d41e438e6aee778faa47cf0  catchclaw-suite-7.4.0-linux-arm64.zip
+fcd49f9ab3e76687607f25afdd0b857346e0b78b8ef8fbd08a8548a4c0d53a85  catchclaw-suite-7.4.0-windows-amd64.zip
+d96005638c5530e94541adb3fa736b22f7cc801b1b6380fde594fab7ae96010f  catchclaw-suite-7.4.0-windows-arm64.zip
