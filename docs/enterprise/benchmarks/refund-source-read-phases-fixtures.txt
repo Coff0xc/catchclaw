@@ -1,0 +1,49 @@
+> go -C go test -mod=readonly -count=1 -v -run ^TestSourceHeaderLayout ./internal/enterprise/stream
+=== RUN   TestSourceHeaderLayoutPreservesPackedReaders
+    source_layout_test.go:87: synthetic runs=128 db_bytes=524288
+    source_layout_test.go:118: original source rows=133 clock rows=133 content bytes=84488 ordered digest=sha256:eb32c5351e5dc9204674b611fe951531a3c1165566bbb6ebbc4da9647851ff3f; logical seeks 133 -> 1 and 132 next
+--- PASS: TestSourceHeaderLayoutPreservesPackedReaders (0.09s)
+=== RUN   TestSourceHeaderLayoutDenseAndSparseClockWitness
+    source_layout_test.go:209: synthetic runs=428 db_bytes=2097152
+    source_layout_test.go:219: targeted source miss: clock=0s lookup=513.9µs decode=1.0589ms total=1.5728ms
+    source_layout_test.go:234: prepared dense source miss: clock=0s lookup=0s decode=639.6µs total=1.65ms
+--- PASS: TestSourceHeaderLayoutDenseAndSparseClockWitness (0.05s)
+=== RUN   TestSourceHeaderLayoutRejectsInvalidOriginalAndKeepsErrorOrder
+    source_layout_test.go:255: synthetic runs=428 db_bytes=2097152
+    source_layout_test.go:255: synthetic runs=428 db_bytes=2097152
+--- PASS: TestSourceHeaderLayoutRejectsInvalidOriginalAndKeepsErrorOrder (0.10s)
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/compact
+    source_layout_test.go:322: synthetic runs=128 db_bytes=524288
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/tail
+    source_layout_test.go:322: synthetic runs=128 db_bytes=524288
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/base
+    source_layout_test.go:322: synthetic runs=128 db_bytes=524288
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/seal
+    source_layout_test.go:322: synthetic runs=128 db_bytes=524288
+=== RUN   TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/future-seal
+    source_layout_test.go:322: synthetic runs=128 db_bytes=524288
+--- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts (0.20s)
+    --- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/compact (0.04s)
+    --- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/tail (0.04s)
+    --- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/base (0.04s)
+    --- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/seal (0.04s)
+    --- PASS: TestSourceHeaderLayoutRejectsDamagedOptionalLayouts/future-seal (0.04s)
+=== RUN   TestSourceHeaderLayoutRejectsMaterializedCheckpoint
+    source_layout_test.go:367: synthetic runs=128 db_bytes=524288
+--- PASS: TestSourceHeaderLayoutRejectsMaterializedCheckpoint (0.07s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	1.348s
+
+exit=0
+> go -C go test -mod=readonly -count=1 ./internal/enterprise/stream
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	6.262s
+
+exit=0
+> go -C go test -mod=readonly -count=1 -run TestRiskStream|TestRefundTaskVisibilityEvidence|TestRefundPhaseEvidence|TestRefundTaskDynamicEvidence|TestPackedTailBridge|TestRefundAP80TailPackEvidence|TestRefundPhaseReplaySmall ./internal/cli
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	2.470s
+
+exit=0
+> go -C go vet ./internal/enterprise/stream ./internal/cli
+
+exit=0

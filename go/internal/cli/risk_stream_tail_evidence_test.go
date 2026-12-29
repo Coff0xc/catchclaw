@@ -84,8 +84,11 @@ func checkTailSample(t *testing.T, sample tailSample, candidate bool) {
 
 func validQueryTiming(q stream.QueryTiming, total time.Duration) bool {
 	stages := []time.Duration{q.SourceRead, q.SourceWait, q.TailRead, q.TailWait, q.TailCheck,
-		q.Sources, q.Relationships, q.Evaluation, q.FirstPage, q.ReportDigest, q.SegmentDirectory, q.SegmentPayload}
+		q.Sources, q.Relationships, q.Evaluation, q.FirstPage, q.ReportDigest, q.SegmentDirectory, q.SegmentPayload,
+		q.SourceClockPrefix, q.SourceHeaderLookup, q.SourceHeaderDecode}
+	sourcePhases := q.SourceClockPrefix + q.SourceHeaderLookup + q.SourceHeaderDecode
 	return slices.Min(stages) >= 0 && q.SourceRead+q.SourceWait <= q.Sources &&
+		sourcePhases <= q.SourceRead && (q.SourceHeaderOrder != "" || sourcePhases == 0) &&
 		q.TailRead+q.TailWait+q.TailCheck+q.SegmentDirectory+q.SegmentPayload <= q.Relationships &&
 		q.ReportDigest <= q.FirstPage && q.Sources+q.Relationships+q.Evaluation+q.FirstPage <= total
 }
