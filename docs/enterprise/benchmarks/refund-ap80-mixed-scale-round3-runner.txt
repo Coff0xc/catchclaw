@@ -1,0 +1,98 @@
+param(
+    [Parameter(Mandatory)][ValidateSet('base','candidate')][string]$Arm,
+    [Parameter(Mandatory)][string]$Binary,
+    [Parameter(Mandatory)][string]$Verifier,
+    [Parameter(Mandatory)][string]$SourceDirectory,
+    [Parameter(Mandatory)][string]$Reference,
+    [Parameter(Mandatory)][string]$ReferenceSHA256
+)
+
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar
+$folder = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $Arm))
+$copy = Join-Path $folder 'mixed-next-428.db'
+$sample = Join-Path $folder 'mixed-samples.json'
+$log = Join-Path $folder 'runlog.txt'
+if (-not $folder.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $folder)) {
+    throw 'Mixed evidence destination must be new and inside this evidence directory.'
+}
+New-Item -ItemType Directory -Path $folder | Out-Null
+$referenceInfo = Get-Item -LiteralPath $Reference
+$binaryPath = (Get-Item -LiteralPath $Binary).FullName
+$verifyPath = (Get-Item -LiteralPath $Verifier).FullName
+function Log($message) { $message | Tee-Object -FilePath $log -Append | Write-Output }
+function Record-Disk($stage) {
+    try {
+        $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name = 'D:'"
+        Log "$stage utc=$([DateTime]::UtcNow.ToString('o')) queue=$($disk.CurrentDiskQueueLength) read_bps=$($disk.DiskReadBytesPersec) write_bps=$($disk.DiskWriteBytesPersec)"
+    } catch { Log "$stage disk_counter_error=$($_.Exception.Message)" }
+}
+
+Log "arm=$Arm source=$($referenceInfo.FullName) bytes=$($referenceInfo.Length) mtime=$($referenceInfo.LastWriteTimeUtc.ToString('o')) sha256=$ReferenceSHA256"
+Log "binary=$binaryPath sha256=$((Get-FileHash -LiteralPath $binaryPath -Algorithm SHA256).Hash.ToLowerInvariant()) verifier=$verifyPath verifier_sha256=$((Get-FileHash -LiteralPath $verifyPath -Algorithm SHA256).Hash.ToLowerInvariant())"
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_MIXED_NEXT_READERS = '20'
+$env:CATCHCLAW_REFUND_MIXED_NEXT_SOURCE = $referenceInfo.FullName
+$env:CATCHCLAW_REFUND_TASK_MIXED_COPY = $copy
+$env:CATCHCLAW_REFUND_MIXED_NEXT_SAMPLES = $sample
+
+Push-Location -LiteralPath $SourceDirectory
+try {
+    Record-Disk 'before_mixed'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    & $binaryPath '-test.count=1' '-test.v' '-test.timeout=30m' '-test.run=^TestMeasureRefundMixedNext$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw "Mixed measurement failed; retain the arm directory for inspection." }
+    Log "mixed_process_seconds=$($timer.Elapsed.TotalSeconds)"
+    Record-Disk 'after_mixed'
+    $data = Get-Content -LiteralPath $sample -Raw | ConvertFrom-Json
+    if ($data.mode -ne 'scale-copy-event-index' -or $data.readers_per_wave -ne 20 -or $data.gomaxprocs -ne 16 -or $data.waves.Count -ne 72 -or
+        $data.reference_by_generation_and_case.Count -ne 73 -or $data.final_after_reopen.Count -ne 4 -or
+        $data.ordered_exports_sha256 -notmatch '^[0-9a-f]{64}$' -or $data.ordered_reference_pages_sha256 -notmatch '^[0-9a-f]{64}$') {
+        throw 'Unexpected mixed benchmark workload or witness.'
+    }
+    $oldReads = 0
+    $newReads = 0
+    for ($i = 0; $i -lt 72; $i++) {
+        $wave = $data.waves[$i]
+        if ($wave.commit.generation -ne (429 + $i) -or $wave.reads.Count -ne 20) { throw "Unexpected wave $i" }
+        foreach ($read in $wave.reads) {
+            if ($read.generation -eq (428 + $i)) { $oldReads++ }
+            elseif ($read.generation -eq (429 + $i)) { $newReads++ }
+            else { throw 'Reader observed a generation outside its wave' }
+        }
+    }
+    for ($i = 0; $i -lt 73; $i++) {
+        $row = $data.reference_by_generation_and_case[$i]
+        if ($row.Count -ne 4) { throw 'Missing reference case' }
+        foreach ($witness in $row) { if ($witness.generation -ne (428 + $i)) { throw 'Unexpected reference generation' } }
+    }
+    foreach ($row in $data.final_after_reopen) { if ($row.generation -ne 500) { throw 'Final generation differs' } }
+    Log "waves=72 reads=1440 old_generation_reads=$oldReads new_generation_reads=$newReads writes=72 reference_witnesses=292 p95_read_ms=$($data.read_p95_ns/1e6) p95_write_ms=$($data.write_p95_ns/1e6) reads_per_second=$($data.reads_per_second) writes_per_second=$($data.writes_per_second) allocation=$($data.wave_alloc_bytes) gc=$($data.wave_gc_cycles) max_boundary_heap=$($data.max_boundary_heap_alloc_bytes) exports_sha256=$($data.ordered_exports_sha256) reference_sha256=$($data.ordered_reference_pages_sha256)"
+    $closed = Get-Item -LiteralPath $copy
+    $beforeReplaySHA = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant()
+    Log "closed_mixed_copy=$($closed.FullName) bytes=$($closed.Length) mtime=$($closed.LastWriteTimeUtc.ToString('o')) sha256=$beforeReplaySHA"
+    $env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY = $copy
+    Record-Disk 'before_full_replay'
+    & $verifyPath '-test.count=1' '-test.v' '-test.timeout=15m' '-test.run=^TestVerifyRefundMixedNextScale$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Independent full replay failed; retain the arm directory.' }
+    Record-Disk 'after_full_replay'
+    foreach ($slot in @(0, 3)) {
+        $final = $data.final_after_reopen[$slot]
+        $witness = $data.reference_by_generation_and_case[72][$slot]
+        if ($final.page_sha256 -ne $witness.page_sha256 -or $final.full_report_digest -ne $witness.full_report_digest) { throw 'Final reference witness differs' }
+        $task = if ($slot -eq 0) { 'scale-task-00001' } else { 'scale-task-00002' }
+        $matching = @(Get-Content -LiteralPath $log | Where-Object {$_ -like "*task=$task generation=500*" -and $_ -like "*checked_page_sha256=$($final.page_sha256)*" -and $_ -like "*full_report_digest=$($final.full_report_digest)*"})
+        if ($matching.Count -ne 1) { throw 'Independent full replay does not match this mixed arm witness' }
+    }
+    $afterReplay = Get-Item -LiteralPath $copy
+    $afterReplaySHA = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($afterReplaySHA -ne $beforeReplaySHA -or $afterReplay.Length -ne $closed.Length -or $afterReplay.LastWriteTimeUtc -ne $closed.LastWriteTimeUtc) { throw 'Read-only verification changed the disposable copy' }
+    Log "independent_replay_bound_to_final_witnesses=true copy_sha256_unchanged=$afterReplaySHA"
+} finally {
+    Pop-Location
+    $after = Get-Item -LiteralPath $referenceInfo.FullName
+    if ($after.Length -ne $referenceInfo.Length -or $after.LastWriteTimeUtc -ne $referenceInfo.LastWriteTimeUtc) { throw 'Reference metadata changed.' }
+}
+if ((Get-Item -LiteralPath $copy).FullName -ne $copy -or -not $copy.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected disposable copy path' }
+Remove-Item -LiteralPath $copy
+Log "arm_complete=true cleanup_confirmed=$(-not(Test-Path -LiteralPath $copy)) reference_metadata_unchanged=true"
