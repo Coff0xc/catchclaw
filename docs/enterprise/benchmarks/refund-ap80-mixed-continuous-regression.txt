@@ -1,0 +1,19 @@
+=== RUN   TestRefundMixedContinuousOracleValidation
+    risk_stream_mixed_continuous_oracle_test.go:163: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_continuous_oracle_test.go:163: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_continuous_oracle_test.go:163: mode=small-independent-full-replay waves=4 read=16 p95_read_ms=7.8987 p95_write_ms=8.0183 reads/s=422.42 writes/s=105.60 bytes=16777216->16777216 alloc=34039528 gc=10 boundary_heap=7528616 sha256=68f6988a8d1d70f6dff41ffafd93b4ddc969ecbd3e4f3fdd34543b5b8666d93e
+--- PASS: TestRefundMixedContinuousOracleValidation (1.07s)
+=== RUN   TestRefundMixedContinuousIntervalAccounting
+--- PASS: TestRefundMixedContinuousIntervalAccounting (0.00s)
+=== RUN   TestRefundMixedNextChecked
+    risk_stream_mixed_next_test.go:397: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_test.go:397: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_test.go:397: mode=small-independent-full-replay waves=4 read=16 p95_read_ms=8.0015 p95_write_ms=6.0025 reads/s=429.49 writes/s=107.37 bytes=16777216->16777216 alloc=37023424 gc=10 boundary_heap=7852272 sha256=6b29699653b88604a38759d043b23a9936196910ca5946a19a3b415c377558eb
+--- PASS: TestRefundMixedNextChecked (1.04s)
+=== RUN   TestRefundMixedNextFinalWitness
+    risk_stream_mixed_next_verify_test.go:50: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_verify_test.go:66: task=scale-task-00001 generation=432 ordinary_path=tail event_path=event full_replay_observations=2446 selected=104 revoked=true checked_page_sha256=b44059cb23e0caea50fa66874a0b5e90c6f65ba82237c3bff4e203190e78bef4 full_report_digest=sha256:300603c930188d73f14c2f33578eedd4999411e9dfa2f8d10d6ff9285045f378 ordinary_ms=6.2233 event_and_full_replay_ms=31.0769
+    risk_stream_mixed_next_verify_test.go:66: task=scale-task-00002 generation=432 ordinary_path=block event_path=event full_replay_observations=2446 selected=100 revoked=false checked_page_sha256=d417e052fe6a62d9111bf4e46a42c50f4e5628e8a9ce6876cb60675253e7a9f2 full_report_digest=sha256:0d6852f716f229a3d777734189315649d68462d3f01e0cd31f884fb550fb8bd4 ordinary_ms=2.6079 event_and_full_replay_ms=27.0227
+--- PASS: TestRefundMixedNextFinalWitness (0.30s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	2.555s

@@ -1,0 +1,7 @@
+=== RUN   TestMeasureRefundMixedContinuous
+    risk_stream_mixed_continuous_test.go:408: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_continuous_test.go:415: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_continuous_test.go:439: mode=small-independent-full-replay wall=45.099593s reads=19236 writes=72 read_p95_ms=234.9771 read_p99_ms=397.5656 write_p95_ms=147.5823 write_p99_ms=176.4365 reads/s=426.52 writes/s=1.60 overlapped_read=2198 overlapped_write=72 old_pairs=2136 new_pairs=62 other_pairs=8
+--- PASS: TestMeasureRefundMixedContinuous (55.98s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	56.134s
