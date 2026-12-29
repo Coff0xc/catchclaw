@@ -1,0 +1,7 @@
+failure=continuous workload incomplete within its declared limits raw_sha256=c721218d1e5a5ea6556123e4529bb0af1985b35865351ca8136217d2b75f6719 copy=D:\Project\Github\catchclaw\dist\swarm-ap-round3-continuous-evidence\base\mixed-continuous-428.db bytes=3221225472 sha256=edaa0b7334e847e169cf931c19a2a9cf8f88e4dd5f769ec2b3f9640466ac0a5e
+=== RUN   TestVerifyRefundMixedNextScale
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00001 generation=500 ordinary_path=delta event_path=event full_replay_observations=1000397 selected=172 revoked=true checked_page_sha256=eff73d822d46c438091add1df188f9e8f99da2627759cfbb693d03fab59000eb full_report_digest=sha256:8f22efae7e7fdd6aa5c1f2b01062ca4e5d15ea874cd16bc92eb13828f17b96ba ordinary_ms=62.5005 event_and_full_replay_ms=10790.5425
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00002 generation=500 ordinary_path=block event_path=event full_replay_observations=1000397 selected=100 revoked=false checked_page_sha256=0f2eb1bc556d67ea89b4e8cb62c7515b3029c1a5a3820a9d3f449fdde09f5243 full_report_digest=sha256:bd5aca045ca2b2aa2aceecb8e5424b81718e4a58179b67c3e373ccca662d4895 ordinary_ms=2.1405 event_and_full_replay_ms=12317.5040
+--- PASS: TestVerifyRefundMixedNextScale (23.47s)
+PASS
+failed_experiment_preserved=true final_replay_matches_oracle=true copy_hash_unchanged=edaa0b7334e847e169cf931c19a2a9cf8f88e4dd5f769ec2b3f9640466ac0a5e cleanup_confirmed=True

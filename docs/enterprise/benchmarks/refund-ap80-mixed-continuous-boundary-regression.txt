@@ -1,0 +1,4 @@
+=== RUN   TestRefundMixedContinuousIntervalAccounting
+--- PASS: TestRefundMixedContinuousIntervalAccounting (0.00s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	0.135s

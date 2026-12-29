@@ -1,0 +1,94 @@
+param(
+    [Parameter(Mandatory)][ValidateSet('base','candidate')][string]$Arm,
+    [Parameter(Mandatory)][string]$Binary,
+    [Parameter(Mandatory)][string]$Verifier,
+    [Parameter(Mandatory)][string]$SourceDirectory,
+    [Parameter(Mandatory)][string]$Reference,
+    [Parameter(Mandatory)][string]$ReferenceSHA256,
+    [Parameter(Mandatory)][string]$Oracle,
+    [Parameter(Mandatory)][string]$OracleSHA256
+)
+
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar
+$folder = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $Arm))
+$copy = Join-Path $folder 'mixed-continuous-428.db'
+$sample = Join-Path $folder 'continuous.json'
+$log = Join-Path $folder 'runlog.txt'
+if (-not $folder.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or (Test-Path -LiteralPath $folder)) { throw 'Existing or unsafe continuous destination' }
+New-Item -ItemType Directory -Path $folder | Out-Null
+$referenceInfo = Get-Item -LiteralPath $Reference
+$oracleInfo = Get-Item -LiteralPath $Oracle
+$binaryPath = (Get-Item -LiteralPath $Binary).FullName
+$verifyPath = (Get-Item -LiteralPath $Verifier).FullName
+function Log($message) { $message | Tee-Object -FilePath $log -Append | Write-Output }
+function Record-Disk($stage) {
+    try {
+        $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name = 'D:'"
+        Log "$stage utc=$([DateTime]::UtcNow.ToString('o')) queue=$($disk.CurrentDiskQueueLength) read_bps=$($disk.DiskReadBytesPersec) write_bps=$($disk.DiskWriteBytesPersec)"
+    } catch { Log "$stage disk_counter_error=$($_.Exception.Message)" }
+}
+if ((Get-FileHash -LiteralPath $oracleInfo.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $OracleSHA256) { throw 'Oracle SHA differs' }
+Log "arm=$Arm reference=$($referenceInfo.FullName) bytes=$($referenceInfo.Length) mtime=$($referenceInfo.LastWriteTimeUtc.ToString('o')) sha256=$ReferenceSHA256 oracle=$($oracleInfo.FullName) oracle_sha256=$OracleSHA256"
+Log "binary_sha256=$((Get-FileHash -LiteralPath $binaryPath -Algorithm SHA256).Hash.ToLowerInvariant()) verifier_sha256=$((Get-FileHash -LiteralPath $verifyPath -Algorithm SHA256).Hash.ToLowerInvariant())"
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_SOURCE = $referenceInfo.FullName
+$env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE = $oracleInfo.FullName
+$env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE_SHA256 = $OracleSHA256
+$env:CATCHCLAW_REFUND_TASK_MIXED_COPY = $copy
+$env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_SAMPLES = $sample
+
+Push-Location -LiteralPath $SourceDirectory
+try {
+    Record-Disk 'before_continuous'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    & $binaryPath '-test.count=1' '-test.v' '-test.timeout=15m' '-test.run=^TestMeasureRefundMixedContinuous$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Continuous measurement failed, preserve the raw sample and copy.' }
+    Log "continuous_process_seconds=$($timer.Elapsed.TotalSeconds)"
+    Record-Disk 'after_continuous'
+    $data = Get-Content -LiteralPath $sample -Raw | ConvertFrom-Json
+    $stats = $data.stats
+    if ($data.failure -or $data.mode -ne 'scale-frozen-wave-oracle' -or $data.gomaxprocs -ne 16 -or $data.config.readers -ne 20 -or
+        $data.config.reader_window_ns -ne 45000000000 -or $data.config.writer_interval_ns -ne 500000000 -or
+        $data.config.hard_limit_ns -ne 60000000000 -or $data.config.max_requests_per_reader -ne 2048 -or
+        $data.reads_by_worker.Count -ne 20 -or $data.writes.Count -ne 72 -or $stats.committed_writes -ne 72 -or
+        $data.reference_by_generation_and_case.Count -ne 73 -or $data.final_after_reopen.Count -ne 4 -or
+        $data.oracle_input_sha256 -ne $OracleSHA256 -or $data.ordered_exports_sha256 -ne '4ad382d55602b48c1a24b340386e8ef7a801e35b64eb150cac521339640c0b02' -or
+        $data.ordered_reference_pages_sha256 -ne '8e6146c67b43fd17d7a44cecad0ea0e9e2c2dba634c99cf841f346aa23961af0') { throw 'Unexpected continuous workload, reference oracle or failure state' }
+    $readCount = 0
+    foreach ($worker in $data.reads_by_worker) {
+        if ($worker.Count -gt 2048) { throw 'Read cap exceeded' }
+        $readCount += $worker.Count
+    }
+    if ($readCount -lt 1 -or $readCount -ne $stats.checked_reads) { throw 'Read count differs' }
+    for ($i = 0; $i -lt 72; $i++) { if ($data.writes[$i].commit.generation -ne (429 + $i)) { throw 'Write generation differs' } }
+    Log "wall_ms=$($data.measured_wall_ns/1e6) reads=$readCount writes=$($stats.committed_writes) read_p95_ms=$($stats.read_p95_ns/1e6) read_p99_ms=$($stats.read_p99_ns/1e6) write_p95_ms=$($stats.write_p95_ns/1e6) write_p99_ms=$($stats.write_p99_ns/1e6) reads_per_second=$($stats.reads_per_second) writes_per_second=$($stats.writes_per_second) overlapping_reads=$($stats.reads_overlapping_a_write) overlapping_writes=$($stats.writes_overlapping_a_read) old_pairs=$($stats.old_generation_overlap_pairs) new_pairs=$($stats.new_generation_overlap_pairs) other_pairs=$($stats.other_generation_overlap_pairs) clock_boundary_pairs=$($stats.boundary_tie_pairs) alloc=$($stats.allocated_bytes) gc=$($stats.gc_cycles) max_sampled_heap=$($stats.max_sampled_heap_alloc_bytes) max_sampled_goroutines=$($stats.max_sampled_goroutines) raw_sha256=$((Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash.ToLowerInvariant())"
+    $closed = Get-Item -LiteralPath $copy
+    $beforeReplaySHA = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant()
+    Log "closed_continuous_copy=$($closed.FullName) bytes=$($closed.Length) mtime=$($closed.LastWriteTimeUtc.ToString('o')) sha256=$beforeReplaySHA"
+    $env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY = $copy
+    Record-Disk 'before_full_replay'
+    & $verifyPath '-test.count=1' '-test.v' '-test.timeout=15m' '-test.run=^TestVerifyRefundMixedNextScale$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Independent full replay failed; retain the arm directory.' }
+    Record-Disk 'after_full_replay'
+    foreach ($slot in @(0, 3)) {
+        $final = $data.final_after_reopen[$slot]
+        $witness = $data.reference_by_generation_and_case[72][$slot]
+        if ($final.page_sha256 -ne $witness.page_sha256 -or $final.full_report_digest -ne $witness.full_report_digest) { throw 'Final witness differs' }
+        $task = if ($slot -eq 0) { 'scale-task-00001' } else { 'scale-task-00002' }
+        $matching = @(Get-Content -LiteralPath $log | Where-Object {$_ -like "*task=$task generation=500*" -and $_ -like "*checked_page_sha256=$($final.page_sha256)*" -and $_ -like "*full_report_digest=$($final.full_report_digest)*"})
+        if ($matching.Count -ne 1) { throw 'Independent full replay does not match this arm witness' }
+    }
+    $afterReplay = Get-Item -LiteralPath $copy
+    $afterReplaySHA = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($afterReplaySHA -ne $beforeReplaySHA -or $afterReplay.Length -ne $closed.Length -or $afterReplay.LastWriteTimeUtc -ne $closed.LastWriteTimeUtc) { throw 'Read-only verification changed the disposable copy' }
+    Log "independent_replay_bound_to_final_witnesses=true copy_sha256_unchanged=$afterReplaySHA"
+} finally {
+    Pop-Location
+    $after = Get-Item -LiteralPath $referenceInfo.FullName
+    if ($after.Length -ne $referenceInfo.Length -or $after.LastWriteTimeUtc -ne $referenceInfo.LastWriteTimeUtc) { throw 'Source reference metadata changed' }
+    if ((Get-FileHash -LiteralPath $oracleInfo.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $OracleSHA256) { throw 'Oracle input changed' }
+}
+if ((Get-Item -LiteralPath $copy).FullName -ne $copy -or -not $copy.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected disposable copy path' }
+Remove-Item -LiteralPath $copy
+Log "arm_complete=true cleanup_confirmed=$(-not(Test-Path -LiteralPath $copy)) reference_metadata_unchanged=true"
