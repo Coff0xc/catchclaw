@@ -53,8 +53,13 @@ type QueryTiming struct {
 	SegmentPayload   time.Duration `json:"segment_payload_ns,omitempty"`
 	// Disjoint subsets of Sources. ReplayObservations is counted only
 	// for an explicit full comparison, before the evaluator filters rows.
-	SourceWait         time.Duration `json:"source_wait_ns,omitempty"`
-	SourceRead         time.Duration `json:"source_read_ns,omitempty"`
+	SourceWait time.Duration `json:"source_wait_ns,omitempty"`
+	SourceRead time.Duration `json:"source_read_ns,omitempty"`
+	// Lookup order and logical accesses for a bounded source-directory
+	// miss. Cache hits and the original fallback reader leave them empty.
+	SourceHeaderOrder  string        `json:"source_header_order,omitempty"`
+	SourceHeaderSeeks  int           `json:"source_header_seeks,omitempty"`
+	SourceHeaderNext   int           `json:"source_header_next,omitempty"`
 	Coverage           time.Duration `json:"coverage_ns,omitempty"`
 	Configuration      time.Duration `json:"configuration_ns,omitempty"`
 	ReplayObservations int           `json:"replay_observations,omitempty"`
@@ -293,7 +298,7 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 		return visible, nil
 	}
 	start := timing.start()
-	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff)
+	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff, timing)
 	if timing != nil {
 		timing.SourceRead = time.Since(start)
 	}
