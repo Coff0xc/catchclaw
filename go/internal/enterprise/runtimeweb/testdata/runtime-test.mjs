@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,assetHistoryQuery,assetQuery,canUseDemoExamples,checkAssetHistory,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,formattedLocalTime,localTimeFormatter,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetHistoryQuery,assetQuery,assetViewState,canUseDemoExamples,checkAssetHistory,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,formattedLocalTime,localTimeFormatter,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -179,6 +179,27 @@ test("Freshness, gap, scope heads and raw completeness are separate",()=>{
   for (const changes of [{active:false},{gap:true},{fresh:false},{last_sequence:2}]) {
     assert.notEqual(sourceHeads({...report,sources:[{...row,...changes}]},[scope]),before);
   }
+});
+
+test("A fixed asset view keeps historical data across freshness changes but invalidates changed authority or source heads",()=>{
+  const selected={source_id:row.source_id,active:true,gap:false,last_sequence:"1",last_received_at:at};
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:3});
+  const page={...base,scope,data_class:"field",captured_at:at,generation:"5",config_revision:"3",coverage_fresh:true,sources:[selected]};
+  assert.equal(assetViewState(page,status),"fresh");
+  const later={...status,captured_at:"2026-12-20T10:06:00Z"};
+  assert.equal(assetViewState(page,{...later,sources:[{...row,fresh:false}]}),"stale");
+  assert.equal(page.coverage_fresh,true); // The digest still describes the original page.
+  assert.equal(assetViewState(page,{...later,sources:[row,{...row,source_id:"other-source",scope:otherScope,fresh:false}]}),"fresh");
+  assert.equal(assetViewState({...page,coverage_fresh:false},later),"stale");
+  for (const change of [
+    {active:false},{gap:true},{last_sequence:2},{last_received_at:"2026-12-20T10:01:00Z"},{scope:otherScope}
+  ]) assert.equal(assetViewState(page,{...later,sources:[{...row,...change}]}),"changed");
+  for (const change of [{capabilities:["status"]},{config_revision:4},{generation:6},{sources:[]},{tenant_id:"other-tenant"}]) {
+    assert.equal(assetViewState(page,{...later,...change}),"changed");
+  }
+  const inactive={...selected,active:false,last_sequence:"0",last_received_at:undefined};
+  assert.equal(assetViewState({...page,coverage_fresh:false,sources:[inactive]},
+    {...later,sources:[{...row,active:false,fresh:false}]}),"stale");
 });
 
 test("Field workspaces never get synthetic defaults, including matching tenant names",()=>{

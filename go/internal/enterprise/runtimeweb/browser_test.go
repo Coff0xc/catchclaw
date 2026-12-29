@@ -49,7 +49,7 @@ func newBrowserFixture(t *testing.T) *browserFixture {
 	return f
 }
 
-func newFieldBrowserFixture(t *testing.T) *browserFixture {
+func newFieldBrowserFixture(t *testing.T, maxSourceAgeSeconds int) *browserFixture {
 	t.Helper()
 	now := time.Now().UTC()
 	scope := ingest.Scope{Environment: "development", Connector: "owned-inventory"}
@@ -64,7 +64,7 @@ func newFieldBrowserFixture(t *testing.T) *browserFixture {
 		AssetRelations: []assetgraph.RelationMapping{{Schema: assetgraph.RelationMappingSchema, RelationID: "registered-model-edge", Revision: 1, Kind: assetgraph.UsesModel,
 			From: assetgraph.RelationEndpoint{SourceID: source.ID, Scope: scope, NativeID: "owned-agent"}, To: assetgraph.RelationEndpoint{SourceID: modelSource.ID, Scope: modelScope, NativeID: "owned-model"},
 			ProofRef: "approved-model-relation", ValidFrom: now.Add(-time.Minute), ValidUntil: now.Add(time.Hour), KnownAt: now.Add(-time.Minute)}},
-		MaxSourceAgeSeconds: 300, MaxAuditEntries: 100, EnableFieldWorkspace: true, BackgroundAssetIntervalMS: 100,
+		MaxSourceAgeSeconds: maxSourceAgeSeconds, MaxAuditEntries: 100, EnableFieldWorkspace: true, BackgroundAssetIntervalMS: 100,
 	}
 	root := t.TempDir()
 	regPath := filepath.Join(root, "registration.json")
@@ -201,17 +201,21 @@ func (f *browserFixture) step(t *testing.T, cmd string) {
 			}
 		}
 		t.Fatal("no restricted demo consumer")
-	case "revoke-model":
+	case "revoke-model", "revoke-directory":
+		sourceID := "model-directory"
+		if cmd == "revoke-directory" {
+			sourceID = "directory"
+		}
 		f.demo.Config.Revision++
 		for i, grant := range f.demo.Config.Feed.Grants {
-			if grant.SourceID == "model-directory" {
+			if grant.SourceID == sourceID {
 				f.demo.Config.Feed.Grants[i].Generation++
 				f.demo.Config.Feed.Grants[i].Revoked = true
 				f.save(t)
 				return
 			}
 		}
-		t.Fatal("no registered model source")
+		t.Fatal("no registered inventory source")
 	default:
 		t.Fatal("unrecognized browser fixture step")
 	}
@@ -227,15 +231,18 @@ func TestRuntimeBrowser(t *testing.T) {
 	if !filepath.IsAbs(browser) {
 		t.Fatal("set CATCHCLAW_RUNTIME_CHROME to an installed Chrome or Chromium executable")
 	}
-	t.Run("synthetic", func(t *testing.T) { runBrowserJourney(t, newBrowserFixture(t), false, 10) })
-	t.Run("field_assets", func(t *testing.T) { runBrowserJourney(t, newFieldBrowserFixture(t), true, 3) })
+	t.Run("synthetic", func(t *testing.T) { runBrowserJourney(t, newBrowserFixture(t), "synthetic", 10) })
+	t.Run("field_assets", func(t *testing.T) { runBrowserJourney(t, newFieldBrowserFixture(t, 300), "field_assets", 3) })
+	t.Run("field_asset_freshness", func(t *testing.T) {
+		runBrowserJourney(t, newFieldBrowserFixture(t, 15), "field_asset_freshness", 5)
+	})
 }
 
-func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints int) {
+func runBrowserJourney(t *testing.T, f *browserFixture, mode string, checkpoints int) {
 	t.Helper()
-	if runBrowserAttempt(t, f, field, checkpoints) {
+	if runBrowserAttempt(t, f, mode, checkpoints) {
 		t.Log("isolated Chromium did not reach DevTools; retrying once with a new private browser profile")
-		if runBrowserAttempt(t, f, field, checkpoints) {
+		if runBrowserAttempt(t, f, mode, checkpoints) {
 			t.Fatal("isolated Chromium did not reach DevTools on either startup attempt")
 		}
 	}
@@ -245,7 +252,7 @@ func runBrowserJourney(t *testing.T, f *browserFixture, field bool, checkpoints 
 // has opened a test tab or the fixture has accepted any producer request.
 // Every started journey, and every failure after reaching DevTools, retains
 // the ordinary checkpoint assertions and is never retried.
-func runBrowserAttempt(t *testing.T, f *browserFixture, field bool, checkpoints int) bool {
+func runBrowserAttempt(t *testing.T, f *browserFixture, mode string, checkpoints int) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 	defer cancel()
@@ -271,7 +278,7 @@ func runBrowserAttempt(t *testing.T, f *browserFixture, field bool, checkpoints 
 	}()
 	encoder := json.NewEncoder(in)
 	if err := encoder.Encode(map[string]any{
-		"origin": f.server.URL, "tokens": f.demo.Secrets.Consumers, "profile": t.TempDir(), "field": field,
+		"origin": f.server.URL, "tokens": f.demo.Secrets.Consumers, "profile": t.TempDir(), "mode": mode,
 	}); err != nil {
 		t.Fatal("could not initialize the private browser exercise")
 	}
@@ -280,12 +287,12 @@ func runBrowserAttempt(t *testing.T, f *browserFixture, field bool, checkpoints 
 	for scanner.Scan() {
 		line := scanner.Text()
 		switch line {
-		case "seed", "gap", "revoke", "revoke-model":
+		case "seed", "gap", "revoke", "revoke-model", "revoke-directory":
 			f.step(t, line)
 			if err := encoder.Encode(true); err != nil {
 				t.Fatal("could not signal browser exercise")
 			}
-		case "ready", "missing", "review", "conflict", "effects", "receipts", "disconnected", "limited", "revoked", "done":
+		case "ready", "missing", "review", "conflict", "effects", "receipts", "disconnected", "limited", "revoked", "fresh", "source-stale", "stale", "done":
 			t.Logf("browser checkpoint %d (%s)", stage, line)
 			stage++
 		default:

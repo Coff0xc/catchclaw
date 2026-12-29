@@ -17,9 +17,11 @@ For an authorized deployment, follow [field provisioning](field-workspace.md). R
 - 选择已授权的范围。资产记录包含来源、原生标识、类型、分类理由、生命周期、已报责任人、运行版本、观测和收据时间，以及不可变来源运行引用。
 - 可选填写 UTC 业务截止时间与获知截止时间，后者需不早于前者。页面以固定的两时钟截止时间、收据代次和配置修订分页。来源或授权发生变化时，重新读取第一页。每个来源的积压、授权、缺页和新鲜度单独展示。
 - 内核对未能判定 AI 属性、分类证据冲突、责任人未获确认、AI 或支撑组件版本缺失及生命周期未知给出补证事项。规则有确定的版本和摘要；资产及规则的组合构成稳定事项 ID。修订本身保留当前观测引用。退役状态和缺证不自动推断漏洞修复。
-- `complete`、`index_ready` 与 `coverage_fresh` 分别说明接收范围、投影进度和当前新鲜度。只有当前授权来源的连续已接收证据可用于页面，未知的资产或源数据仍需独立补齐。
+- `complete`、`index_ready` 与 `coverage_fresh` 分别说明接收范围、投影进度和本次页面采集时的新鲜度。后续手动或自动状态刷新还会核对当前授权、来源进度和新鲜度。仅新鲜度过期时更新资产覆盖提示，保留已选择的历史截止、观测、收据详情和键盘焦点；授权、来源头或视图变化则撤下原页面并按当前权限重新读取。只有当前授权来源的连续已接收证据可用于页面，未知的资产或源数据仍需独立补齐。
 
 The asset desk shows source, native identity, type, classification reason, lifecycle, reported owner, running version, observation and receipt times, and source-run references. It exposes effective and knowledge cutoffs, fixed-generation pagination, and source-specific freshness and incomplete-state notices. The review profile identifies unresolved classifications, classification conflicts, unconfirmed ownership, unknown versions of AI/supporting assets and unknown lifecycle. Each item has a stable asset-and-rule identifier and a current observation reference. Confirm the corresponding evidence with an accountable operator before using it for remediation. The result digest identifies the returned result; it is not a source signature.
+
+The asset page's `coverage_fresh` describes its capture time. On each subsequent automatic or manual status refresh, the desk checks the selected scope and source heads against the current registration and status. When the receipt age alone exceeds the configured bound, the asset coverage notice changes to stale while the selected history and its original receipts stay visible under the current grant. The pinned page and its digest remain the original result. If current authorization, source heads or the view revision changes, the desk removes affected rows and history and reads the currently permitted view again. As with other live indicators, pause automatic refresh only while carrying out a deliberate review and use manual refresh for the latest status.
 
 ## HTTP API
 

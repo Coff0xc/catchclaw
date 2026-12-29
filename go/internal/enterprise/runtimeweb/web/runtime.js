@@ -270,6 +270,29 @@ export function canUseDemoExamples(report) {
 
 function canViewAssets(report) { return !!report?.capabilities?.includes("assets") && digits.test(report.config_revision); }
 
+// A fixed historical observation can remain valid while the source receipt
+// crosses the current freshness boundary without a new receiver generation.
+// Recheck current source authority and heads separately from freshness.
+export function assetViewState(page,report) {
+  if (!canViewAssets(report) || page.tenant_id!==report.tenant_id || page.region!==report.region || page.data_class!==report.data_class ||
+      String(page.generation)!==String(report.generation) || String(page.config_revision)!==String(report.config_revision)) return "changed";
+  const current=new Map(report.sources.filter(source=>key(source.scope)===key(page.scope)).map(source=>[source.source_id,source]));
+  for (const source of page.sources) {
+    const state=current.get(source.source_id);
+    // An inactive inventory source hides its head; status may retain that
+    // metadata. Only compare the head of an active source.
+    if (!state || source.active!==state.active || (source.active && (source.gap!==state.gap ||
+        String(source.last_sequence)!==String(state.last_sequence) || source.last_received_at!==state.last_received_at))) return "changed";
+  }
+  return page.coverage_fresh && page.sources.length && page.sources.every(source=>current.get(source.source_id).fresh)?"fresh":"stale";
+}
+
+function currentAssetFreshness(page,report) {
+  // An asset query can finish after the last status request. Use its own
+  // capture-time freshness until a newer status has actually been accepted.
+  return page.coverage_fresh && (!report || utcKey(report.captured_at)<utcKey(page.captured_at) || assetViewState(page,report)==="fresh");
+}
+
 export function receiptValid(r, consumer) {
   return r && r.consumer_id===consumer && validDate(r.at) && digest.test(r.receipt_id) && digest.test(r.result_ref) &&
     Array.isArray(r.scopes) && r.scopes.length>0 && r.scopes.every(scoped) && reference.test(r.subject_ref) &&
@@ -739,7 +762,19 @@ const assetCheckLabels={
   ownership_unresolved:["Confirm accountable owner","核实责任归属"],version_unknown:["Confirm running version","补充运行版本"],lifecycle_unknown:["Confirm lifecycle","核实生命周期"]
 };
 
-function renderAssets(page,error,historyLength) {
+function renderAssetNotice(page,report) {
+  const fresh=currentAssetFreshness(page,report), notice=$("asset-notice"), messages=[];
+  if (!page.index_ready) messages.push(tr("Index is catching up. Pending source batches: ","索引正在补齐，待处理来源批次：")+page.pending_batches);
+  if (page.query_budget_exceeded) messages.push(tr("The historical read budget was reached. Shorten the requested window and retry.","历史读取达到预算，请缩短查询窗口后重试。"));
+  if (!page.complete) messages.push(tr("Source coverage is incomplete or unknown.","来源覆盖不完整或未知。"));
+  if (page.complete && !fresh) messages.push(tr("Some source observations are stale or missing.","部分来源观测已过时或缺失。"));
+  if (fresh) messages.push(tr("Registered-source coverage is recent. These are reported facts, subject to independent confirmation.","已登记来源的覆盖近期有效；这些为来源报告事实，仍需独立确认。"));
+  const message=messages.join(" ");
+  if (notice.textContent!==message) notice.textContent=message;
+  notice.className=fresh?"info":"warning";
+}
+
+function renderAssets(page,error,historyLength,report) {
   const summary=$("asset-summary"), notice=$("asset-notice"), coverage=$("asset-coverage"), list=$("asset-list");
   if ([coverage,list,$("asset-pagination")].some(container=>container.contains(document.activeElement))) $("asset-heading").focus();
   summary.textContent="";
@@ -754,14 +789,7 @@ function renderAssets(page,error,historyLength) {
   }
   const reports=page.assets.length;
   summary.textContent=tr("Snapshot ","快照 ")+page.generation+" · "+tr("Visible rows ","本页条目 ")+reports;
-  const messages=[];
-  if (!page.index_ready) messages.push(tr("Index is catching up. Pending source batches: ","索引正在补齐，待处理来源批次：")+page.pending_batches);
-  if (page.query_budget_exceeded) messages.push(tr("The historical read budget was reached. Shorten the requested window and retry.","历史读取达到预算，请缩短查询窗口后重试。"));
-  if (!page.complete) messages.push(tr("Source coverage is incomplete or unknown.","来源覆盖不完整或未知。"));
-  if (page.complete && !page.coverage_fresh) messages.push(tr("Some source observations are stale or missing.","部分来源观测已过时或缺失。"));
-  if (page.coverage_fresh) messages.push(tr("Registered-source coverage is recent. These are reported facts, subject to independent confirmation.","已登记来源的覆盖近期有效；这些为来源报告事实，仍需独立确认。"));
-  notice.textContent=messages.join(" ");
-  notice.className=page.coverage_fresh?"info":"warning";
+  renderAssetNotice(page,report);
   const sources=element("details"), header=element("summary",tr("Source coverage and retrieval clocks","来源覆盖与查询时钟"));
   sources.append(header,timeLine(tr("Effective ","业务截止 "),page.at),timeLine(tr("Known ","获知截止 "),page.known_at),timeLine(tr("Captured ","采集 "),page.captured_at));
   for (const source of page.sources) {
@@ -1184,15 +1212,14 @@ function bindReviews() {
     s.report=report;
     s.error="";
     setScopes(scopes);
-    if (!canViewAssets(report) || (s.assetPage && (String(s.assetPage.generation)!==String(report.generation) ||
-        String(s.assetPage.config_revision)!==String(report.config_revision)))) {
+    if (!canViewAssets(report) || (s.assetPage && assetViewState(s.assetPage,report)==="changed")) {
       if (!canViewAssets(report)) leaveUnavailableAssets();
       s.assetPage=null;
       s.relationPage=null;
       s.relationError="";
       s.assetHistory=[];
       renderAssets(null,canViewAssets(report)?"changed":"denied",0);
-    }
+    } else if (s.assetPage) renderAssetNotice(s.assetPage,report);
     if (s.restoreScope && scopes.has(s.restoreScope)) $("scope").value=s.restoreScope;
     s.restoreScope="";
     for (const kind of kinds) {
@@ -1292,7 +1319,7 @@ function bindReviews() {
       s.assetError="";
       s.relationPage=null;
       s.relationError="";
-      renderAssets(page,"",s.assetHistory.length);
+      renderAssets(page,"",s.assetHistory.length,s.report);
       await readRelationPage(s,page);
     } catch (e) {
       if (session!==s) return;
@@ -1366,7 +1393,7 @@ function bindReviews() {
       await readAssetPage(s,request,s.assetHistory);
     });
     if (s===session && tab==="assets") {
-      pulse($("asset-notice"),s.assetPage?.coverage_fresh && s.assetPage.index_ready && !s.assetError && !s.relationError?"success":"warning");
+      pulse($("asset-notice"),s.assetPage?.index_ready && currentAssetFreshness(s.assetPage,s.report) && !s.assetError && !s.relationError?"success":"warning");
       if (navigating && (document.activeElement===document.body || document.activeElement===trigger)) $("asset-heading").focus();
     }
   }
@@ -1490,7 +1517,7 @@ function bindReviews() {
       displayStatus(s);
       for (const kind of kinds) renderReview(kind,s.views[kind]);
       renderAudit(s.audit,s.auditError);
-      renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0);
+      renderAssets(s.assetPage,s.assetError,s.assetHistory?.length||0,s.report);
       renderAssetRelations(s.relationPage,s.relationError);
     }
   }

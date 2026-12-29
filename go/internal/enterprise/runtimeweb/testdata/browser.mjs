@@ -13,7 +13,8 @@ const next=async()=>JSON.parse((await lines.next()).value);
 function emit(name) { process.stdout.write(name+"\n"); }
 function ensure(condition) { if (!condition) throw new Error("check failed"); }
 async function command(name) { emit(name); ensure(await next()===true); }
-const {origin,tokens,profile,field:fieldMode}=await next();
+const {origin,tokens,profile,mode}=await next();
+const fieldMode=mode!=="synthetic";
 ensure(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
 const chrome=spawn(process.env.CATCHCLAW_RUNTIME_CHROME,[
   "--headless=new","--incognito","--disable-background-networking","--disable-default-apps",
@@ -284,6 +285,65 @@ async function fieldJourney() {
   emit("done");
 }
 
+async function assetFreshnessJourney() {
+  await login("asset-reviewer",tokens["asset-reviewer"]);
+  await wait("document.querySelectorAll('#source-list [data-state=waiting]').length===2");
+  await click("#poll");
+  await idle();
+  await view("assets");
+  await idle();
+  emit("ready");
+  await command("seed");
+  await click("#refresh");
+  await wait(text("#asset-list","owned-agent")+" && "+text("#asset-notice","Registered-source coverage is recent"));
+  await idle();
+  await size(320);
+  await evaluate("document.querySelector('#asset-list summary').focus()");
+  await key("Enter",13);
+  await wait("document.querySelector('#asset-list details').open");
+  await click("#asset-list button[data-asset-history]");
+  await wait(text("[data-asset-history-output]","Reported versions in this page"));
+  await idle();
+  await evaluate("document.querySelector('[data-asset-history-output] summary').focus()");
+  await key("Enter",13);
+  await wait("document.querySelector('[data-asset-history-output] details').open");
+  const summary=await evaluate(field("#asset-summary")+".textContent");
+  const references=await evaluate(field("[data-asset-history-output]")+".textContent");
+  const assetReads=counts.get("/v1/runtime/assets"), historyReads=counts.get("/v1/runtime/assets/history");
+  emit("fresh");
+  // The service's 15-second source age bound passes without a new receipt,
+  // configuration change or system-clock adjustment. Keep the original
+  // history disclosure and keyboard selection while refreshing real status.
+  const deadline=Date.now()+22000;
+  while (Date.now()<deadline) {
+    await sleep(500);
+    await click("#refresh");
+    await idle();
+    if (await evaluate("document.querySelectorAll('#source-list [data-state=stale]').length===2")) break;
+  }
+  await wait("document.querySelectorAll('#source-list [data-state=stale]').length===2");
+  emit("source-stale");
+  await wait(text("#asset-notice","Some source observations are stale")+" && !"+text("#asset-notice","Registered-source coverage is recent"));
+  ensure(await evaluate(field("#asset-summary")+".textContent==="+JSON.stringify(summary)));
+  ensure(await evaluate(field("[data-asset-history-output]")+".textContent==="+JSON.stringify(references)+" && "+
+    field("[data-asset-history-output] details")+".open && document.activeElement==="+field("[data-asset-history-output] summary")));
+  ensure(counts.get("/v1/runtime/assets")===assetReads && counts.get("/v1/runtime/assets/history")===historyReads);
+  await size(1366);
+  emit("stale");
+  // Withdrawal changes current authority and must remove the old history,
+  // even though the focused reference and its original receipt still exist.
+  await command("revoke-directory");
+  await click("#refresh");
+  await idle();
+  await wait("!"+text("#asset-list","owned-agent")+" && !document.querySelector('[data-asset-history-output]') && document.activeElement.id==='asset-heading'");
+  await click("#language");
+  await wait(text("#asset-notice","来源覆盖不完整或未知"));
+  await click("#logout");
+  await cleared();
+  ensure(!unsafe && !jsError);
+  emit("done");
+}
+
 async function journey() {
   await connect();
   socket.addEventListener("message",event=>{
@@ -325,6 +385,7 @@ async function journey() {
     await wait("document.documentElement.dataset.theme==='light' && document.querySelector('#theme').getAttribute('aria-pressed')==='false'");
   }
   await cleared();
+  if (mode==="field_asset_freshness") return assetFreshnessJourney();
   if (fieldMode) return fieldJourney();
   await login("crm-reader",tokens["reviewer-demo"]);
   await wait(text("#login-error","rejected"));
