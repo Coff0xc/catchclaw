@@ -1,0 +1,14 @@
+source=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\tail-reference-428.db mtime=2026-12-28T10:15:14.2139319Z bytes=3221225472 expected_sha256=714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3
+binary=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\maintainer-test.exe binary_sha256=6acae57229044fef7d944deb1c66871d2487d2817622806cea9a01ec5d4b299a
+before_copy utc=2026-12-29T00:46:18.8112647Z queue=0 read_bps=0 write_bps=161976
+copy_seconds=69.4332366 bytes=3221225472
+after_copy utc=2026-12-29T00:47:28.6526870Z queue=0 read_bps=0 write_bps=0
+candidate_before sha256=714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3 seconds=25.0450064
+before_maintenance utc=2026-12-29T00:47:53.9909845Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestRepackRefundBasePack
+    risk_stream_base_pack_test.go:122: maintenance_ms=1294.675 report={"schema":"catchclaw.refund-task-base-pack/v1","generation":428,"index_generation":403,"tasks":20000,"segments":35,"packed_bytes":71513865,"directory_bytes":1440,"payload_digest":"sha256:ecd09def3c0e1e9125bc6ad060b212ac02eac2f638c046f0fed064faedc609ae","directory_digest":"sha256:aa7cd56ad76ed78e6028ecae2c0a8bd67c7738bb701da0f1fa452f52dff6f2f3","preserved_packed_tail":true}
+--- PASS: TestRepackRefundBasePack (1.30s)
+PASS
+after_maintenance utc=2026-12-29T00:47:56.1049714Z queue=0 read_bps=0 write_bps=0
+candidate_after sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 seconds=4.0121852
+prepared=true baseline_metadata_unchanged=true

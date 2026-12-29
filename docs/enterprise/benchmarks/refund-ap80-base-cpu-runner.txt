@@ -1,0 +1,142 @@
+param(
+    [Parameter(Mandatory)][ValidateRange(1,3)][int]$Round,
+    [Parameter(Mandatory)][string]$BaselineBinary,
+    [Parameter(Mandatory)][string]$CandidateBinary,
+    [Parameter(Mandatory)][string]$BaselineReference,
+    [Parameter(Mandatory)][string]$CandidateReference,
+    [Parameter(Mandatory)][string]$BaselineSHA256,
+    [Parameter(Mandatory)][string]$CandidateSHA256,
+    [Parameter(Mandatory)][string]$SourceDirectory,
+    [Parameter(Mandatory)][string]$WitnessDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$seeds = @('1582236524', '857089304', '1064129939')
+$expectedTail = @(6, 4, 4)
+$expectedPage = @(
+    'b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8',
+    '7d05cc0206f1373ed5a6bd12c2dd62c83d032ad1e847eb5855d108df7ec999a1',
+    '55e2e4dc7956c3353a0b0c4636da79e81d9d1b142abae54ff4d514365fb744bd'
+)
+$witnessPath = Join-Path $WitnessDirectory "refund-phases-checked${Round}-fresh.json"
+$witness = Get-Content -LiteralPath $witnessPath -Raw | ConvertFrom-Json
+if ($witness.pages_sha256 -ne $expectedPage[$Round - 1] -or $witness.task_numbers.Count -ne 500) {
+    throw 'Archived witness differs from the frozen workload.'
+}
+$log = Join-Path $PSScriptRoot "pair${Round}-runlog.txt"
+$copy = Join-Path $PSScriptRoot 'working-copy.db'
+if ((Test-Path -LiteralPath $log) -or (Test-Path -LiteralPath $copy)) {
+    throw 'Existing log or working copy; use a fresh evidence directory instead of overwriting evidence.'
+}
+$root = [IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar
+$copy = [IO.Path]::GetFullPath($copy)
+if (-not $copy.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Working copy outside evidence directory.'
+}
+
+function Log($message) {
+    $message | Tee-Object -FilePath $log -Append | Write-Output
+}
+
+function Record-Disk($stage) {
+    try {
+        $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name = 'D:'"
+        if ($null -eq $disk) { Log "$stage disk=unavailable" }
+        else { Log "$stage utc=$([DateTime]::UtcNow.ToString('o')) queue=$($disk.CurrentDiskQueueLength) read_bps=$($disk.DiskReadBytesPersec) write_bps=$($disk.DiskWriteBytesPersec)" }
+    } catch { Log "$stage disk_counter_error=$($_.Exception.Message)" }
+}
+
+function AssertMetadata($prior) {
+    $actual = Get-Item -LiteralPath $prior.FullName
+    if ($actual.Length -ne $prior.Length -or $actual.LastWriteTimeUtc -ne $prior.LastWriteTimeUtc) {
+        throw "Reference metadata changed: $($prior.FullName)"
+    }
+}
+
+function Copy-ClosedFile($source, $destination) {
+    $info = Get-Item -LiteralPath $source
+    Record-Disk 'before_copy'
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $inputStream = [IO.File]::Open($source, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $outputStream = [IO.File]::Open($destination, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $inputStream.CopyTo($outputStream, 1048576); $outputStream.Flush($true) }
+        finally { $outputStream.Dispose() }
+    } finally { $inputStream.Dispose() }
+    if ((Get-Item -LiteralPath $destination).Length -ne $info.Length) { throw 'Wrong copy size' }
+    Log "copy_seconds=$($timer.Elapsed.TotalSeconds) bytes=$($info.Length) destination=$destination"
+    AssertMetadata $info
+    Record-Disk 'after_copy'
+}
+
+$references = @{
+    base = Get-Item -LiteralPath $BaselineReference
+    candidate = Get-Item -LiteralPath $CandidateReference
+}
+$binaries = @{
+    base = (Get-Item -LiteralPath $BaselineBinary).FullName
+    candidate = (Get-Item -LiteralPath $CandidateBinary).FullName
+}
+$referenceHashes = @{ base = $BaselineSHA256; candidate = $CandidateSHA256 }
+$arms = @('base', 'candidate')
+if ($Round -eq 2) { $arms = @('candidate', 'base') }
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_VISIBILITY = 'fixed'
+$env:CATCHCLAW_REFUND_DIGEST = 'checked'
+$env:CATCHCLAW_REFUND_REUSE_TAIL = '0'
+$env:CATCHCLAW_REFUND_PREPARE_DYNAMIC = '0'
+$env:CATCHCLAW_REFUND_CHECKPOINT_MODE = 'block-reference'
+$env:CATCHCLAW_REFUND_CHECKPOINT_SEED = $seeds[$Round - 1]
+$env:CATCHCLAW_REFUND_CHECKPOINT_DB = $copy
+
+Log 'method=one newly flushed file per arm; no target pre-read, query-copy reuse, preload, shared tail reuse, explicit reader preparation or cache flush; fixed dual cutoffs and checked complete reports'
+foreach ($arm in @('base', 'candidate')) {
+    $ref = $references[$arm]
+    if ($ref.Length -lt 1 -or $ref.FullName -eq $copy) { throw 'Invalid reference' }
+    Log "arm=$arm binary=$($binaries[$arm]) binary_sha256=$((Get-FileHash -LiteralPath $binaries[$arm] -Algorithm SHA256).Hash.ToLowerInvariant()) source=$($ref.FullName) bytes=$($ref.Length) mtime=$($ref.LastWriteTimeUtc.ToString('o')) reference_sha256=$($referenceHashes[$arm])"
+}
+
+Push-Location -LiteralPath $SourceDirectory
+try {
+    foreach ($arm in $arms) {
+        $sample = Join-Path $PSScriptRoot "${arm}${Round}-fresh.json"
+        if (Test-Path -LiteralPath $sample) { throw 'Existing measurement' }
+        $env:CATCHCLAW_REFUND_CHECKPOINT_SAMPLES = $sample
+        $ref = $references[$arm]
+        Log "start_arm=$arm seed=$env:CATCHCLAW_REFUND_CHECKPOINT_SEED"
+        try {
+            Copy-ClosedFile $ref.FullName $copy
+            & $binaries[$arm] '-test.count=1' '-test.v' '-test.timeout=8m' '-test.run=^TestMeasureRefundCheckpoint$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+            if ($LASTEXITCODE -ne 0) { throw "Benchmark failed for $arm" }
+            $data = Get-Content -LiteralPath $sample -Raw | ConvertFrom-Json
+            if ($data.total_ns.Count -ne 500 -or $data.pages_sha256 -ne $expectedPage[$Round - 1] -or
+                $data.workers -ne 20 -or $data.gomaxprocs -ne 16 -or $data.mode -ne 'block-reference' -or
+                $data.digest_mode -ne 'checked' -or $data.visibility -ne 'fixed' -or
+                $data.query_details.Count -ne 500 -or $data.paths.Count -ne 500 -or
+                ($data.task_numbers -join ',') -ne ($witness.task_numbers -join ',') -or
+                $data.preloaded_bytes -or $data.prepare_dynamic_ns) { throw 'Frozen workload mismatch' }
+            $loaded = @($data.query_details | Where-Object {$_.task_compact_state -eq 'load'}).Count
+            $reused = @($data.query_details | Where-Object {$_.task_compact_state -eq 'reuse'}).Count
+            $tails = @($data.paths | Where-Object {$_ -eq 'tail'}).Count
+            $tailReads = @($data.query_details | Where-Object {$_.tail_pack_state -eq 'read'}).Count
+            $tailReuse = @($data.query_details | Where-Object {$_.tail_state}).Count
+            $basePackReads = @($data.query_details | Where-Object {$_.task_base_pack_state -eq 'read'}).Count
+            $expectedBasePack = if ($arm -eq 'base') { 0 } else { 500 }
+            if ($loaded -ne 1 -or $reused -ne 499 -or $tails -ne $expectedTail[$Round - 1] -or $tailReads -ne $tails -or $tailReuse -ne 0 -or $basePackReads -ne $expectedBasePack) {
+                throw "Frozen tail selection mismatch: $tails/$tailReads/$tailReuse"
+            }
+            $ordered = @($data.total_ns | Sort-Object)
+            $slow = @($data.total_ns | Where-Object {$_ -gt 100000000}).Count
+            Log "compact_loaded=$loaded compact_reused=$reused base_pack_reads=$basePackReads tails=$tails packed_tail_reads=$tailReads shared_tail_reuse=$tailReuse ordered_sha256=$($data.pages_sha256) p95_ms=$($ordered[474]/1e6) over_100=$slow"
+            Record-Disk 'after_query'
+        } finally {
+            if (Test-Path -LiteralPath $copy) { Remove-Item -LiteralPath $copy }
+            AssertMetadata $references.base
+            AssertMetadata $references.candidate
+            Log "arm=$arm cleanup_confirmed=$(-not(Test-Path -LiteralPath $copy)) source_metadata_unchanged=true"
+        }
+    }
+} finally {
+    Pop-Location
+}
+Log 'pair_complete=true'
