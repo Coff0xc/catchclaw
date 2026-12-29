@@ -29,8 +29,9 @@ func (s *behaviorSession) evaluateEffects(events []behaviorEvent[ingest.Behavior
 			}
 		}
 	}
-	groups := map[string][]behaviorEvent[ingest.BehaviorEffect]{}
-	for _, event := range events {
+	groups := map[string][]*behaviorEvent[ingest.BehaviorEffect]{}
+	for i := range events {
+		event := &events[i]
 		v := event.Value
 		if v.TransactionID == "" {
 			if s.relatesToTask(v, hints) {
@@ -46,7 +47,7 @@ func (s *behaviorSession) evaluateEffects(events []behaviorEvent[ingest.Behavior
 	progress := map[string]operationEffects{}
 	for _, id := range sortedKeys(groups) {
 		items := groups[id]
-		model := slices.IndexFunc(items, func(e behaviorEvent[ingest.BehaviorEffect]) bool { return s.relatesToTask(e.Value, hints) })
+		model := slices.IndexFunc(items, func(e *behaviorEvent[ingest.BehaviorEffect]) bool { return s.relatesToTask(e.Value, hints) })
 		if model < 0 {
 			continue
 		}
@@ -133,7 +134,7 @@ func (s *behaviorSession) operationFor(v ingest.BehaviorEffect) *behaviorOperati
 	return nil
 }
 
-func (s *behaviorSession) attributeEffect(event behaviorEvent[ingest.BehaviorEffect], hints map[string][]string) (*behaviorOperation, string) {
+func (s *behaviorSession) attributeEffect(event *behaviorEvent[ingest.BehaviorEffect], hints map[string][]string) (*behaviorOperation, string) {
 	v := event.Value
 	op := s.operationFor(v)
 	if op == nil {
@@ -160,10 +161,9 @@ func (s *behaviorSession) attributeEffect(event behaviorEvent[ingest.BehaviorEff
 	return op, ""
 }
 
-func terminalEffect(items []behaviorEvent[ingest.BehaviorEffect]) (behaviorEvent[ingest.BehaviorEffect], string) {
+func terminalEffect(items []*behaviorEvent[ingest.BehaviorEffect]) (*behaviorEvent[ingest.BehaviorEffect], string) {
 	var selected *behaviorEvent[ingest.BehaviorEffect]
-	for i := range items {
-		event := &items[i]
+	for _, event := range items {
 		if event.Conflict {
 			return items[0], "transaction_terminal_conflict"
 		}
@@ -172,7 +172,7 @@ func terminalEffect(items []behaviorEvent[ingest.BehaviorEffect]) (behaviorEvent
 		}
 		if selected == nil {
 			selected = event
-		} else if !sameTerminalEffect(*selected, *event) {
+		} else if !sameTerminalEffect(selected, event) {
 			return items[0], "transaction_terminal_conflict"
 		}
 	}
@@ -183,13 +183,13 @@ func terminalEffect(items []behaviorEvent[ingest.BehaviorEffect]) (behaviorEvent
 	// its occurrence time cannot legitimately supersede the terminal event.
 	for _, event := range items {
 		if event.Value.Status == "pending" && (event.At == nil || selected.At == nil || event.At.After(*selected.At)) {
-			return *selected, "transaction_terminal_conflict"
+			return selected, "transaction_terminal_conflict"
 		}
 	}
-	return *selected, ""
+	return selected, ""
 }
 
-func sameTerminalEffect(a, b behaviorEvent[ingest.BehaviorEffect]) bool {
+func sameTerminalEffect(a, b *behaviorEvent[ingest.BehaviorEffect]) bool {
 	x, y := a.Value, b.Value
 	// A correlation hint is not an ownership claim. The source may revise it
 	// without changing the transaction or another independent identifier.
@@ -204,7 +204,7 @@ func sameAmount(a, b *int64) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
-func (s *behaviorSession) recordUnresolved(event behaviorEvent[ingest.BehaviorEffect], proof []BehaviorCitation, reason, strength string, candidates []string) {
+func (s *behaviorSession) recordUnresolved(event *behaviorEvent[ingest.BehaviorEffect], proof []BehaviorCitation, reason, strength string, candidates []string) {
 	v := event.Value
 	item := BehaviorEffectResult{BehaviorEffect: v, At: event.At, Attribution: "unresolved",
 		Candidates: sortedUnique(slices.Clone(candidates)), Citations: proof}

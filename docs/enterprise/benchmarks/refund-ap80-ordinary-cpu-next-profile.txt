@@ -1,0 +1,228 @@
+Same host and GOMAXPROCS=2, 428-run fixture, 160 fixed iterations on each executable. pprof samples include process setup. Local filesystem paths in pprof Build ID headers are omitted. Raw profile binary files and unedited logs are retained in the local evidence directory.
+
+===== baseline-profile-run.txt =====
+
+go: downloading github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+go: downloading go.etcd.io/bbolt v1.5.1
+go: downloading github.com/BurntSushi/toml v1.6.0
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading golang.org/x/text v0.45.0
+go: downloading github.com/coder/websocket v1.8.17
+go: downloading golang.org/x/sys v0.45.0
+go: downloading github.com/coreos/go-oidc/v3 v3.22.0
+go: downloading github.com/go-jose/go-jose/v4 v4.1.9
+go: downloading golang.org/x/oauth2 v0.38.0
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     160	   3210248 ns/op	    844608 digest-ns/op	   1168651 evaluation-ns/op	    868485 page-ns/op	    966309 relationship-ns/op	 2217425 B/op	    5715 allocs/op
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	1.145s
+
+===== candidate-profile-run.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     160	   2803756 ns/op	    770474 digest-ns/op	    923636 evaluation-ns/op	    805237 page-ns/op	    873262 relationship-ns/op	 2080525 B/op	    4880 allocs/op
+PASS
+
+===== baseline-eval-top.txt =====
+
+File: baseline-cli.test.exe
+Build ID: [local build path omitted]
+Type: cpu
+Time: 2026-12-29 08:36:29 CST
+Duration: 962.93ms, Total samples = 1.16s (120.47%)
+Active filters:
+   focus=verification
+Showing nodes accounting for 0.04s, 3.45% of 1.16s total
+Showing top 45 nodes out of 109
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      0.21s 18.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).QueryWithOptions (inline)
+         0     0%     0%      0.21s 18.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions
+         0     0%     0%      0.21s 18.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions.func1
+         0     0%     0%      0.21s 18.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.AnalyzeBehavior
+         0     0%     0%      0.21s 18.10%  go.etcd.io/bbolt.(*DB).View
+         0     0%     0%      0.21s 18.10%  testing.(*B).run1.func1
+         0     0%     0%      0.21s 18.10%  testing.(*B).runN
+         0     0%     0%      0.19s 16.38%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1.1
+         0     0%     0%      0.10s  8.62%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).load
+         0     0%     0%      0.07s  6.03%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).bindInvocations
+         0     0%     0%      0.07s  6.03%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.cbc04bdc5da0e79f704a465bf4eabae2b2c24caa5504d3ae4b7a10c35452f06c]
+         0     0%     0%      0.06s  5.17%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.DecodeDocument
+         0     0%     0%      0.05s  4.31%  encoding/json.(*Decoder).Decode
+         0     0%     0%      0.05s  4.31%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.decodeCanonical
+         0     0%     0%      0.04s  3.45%  runtime.systemstack
+         0     0%     0%      0.03s  2.59%  encoding/json/jsontext.(*Decoder).ReadValue (inline)
+         0     0%     0%      0.03s  2.59%  encoding/json/jsontext.(*decoderState).ReadValue
+         0     0%     0%      0.03s  2.59%  encoding/json/jsontext.(*decoderState).consumeObject
+         0     0%     0%      0.03s  2.59%  encoding/json/jsontext.(*decoderState).consumeValue
+         0     0%     0%      0.03s  2.59%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkAttempt
+         0     0%     0%      0.03s  2.59%  runtime.growslice
+         0     0%     0%      0.03s  2.59%  runtime.mallocgc
+         0     0%     0%      0.03s  2.59%  runtime.wbBufFlush
+         0     0%     0%      0.03s  2.59%  runtime.wbBufFlush.func1
+     0.02s  1.72%  1.72%      0.03s  2.59%  runtime.wbBufFlush1
+     0.02s  1.72%  3.45%      0.02s  1.72%  encoding/json/internal/jsonwire.ConsumeWhitespace (inline)
+         0     0%  3.45%      0.02s  1.72%  encoding/json/v2.Unmarshal
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure.Assess
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).Query
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).addInvocationTimeline (inline)
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkEffectivePermission
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).countAmounts
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).evaluateEffects
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).finish
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).finish.func1
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.citations
+         0     0%  3.45%      0.02s  1.72%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.d0a0936c610b42b9d0974bd22b4dd51dcf5ddb0277bd62894539e85047d9b853]
+         0     0%  3.45%      0.02s  1.72%  runtime.(*wbBuf).get1 (inline)
+         0     0%  3.45%      0.02s  1.72%  runtime.bulkBarrierPreWrite
+         0     0%  3.45%      0.02s  1.72%  runtime.bulkBarrierPreWriteSrcOnly
+         0     0%  3.45%      0.02s  1.72%  runtime.makeslice
+         0     0%  3.45%      0.02s  1.72%  slices.SortFunc[go.shape.[]github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.BehaviorFinding,go.shape.struct { Control string "json:\"control\""; Subject string "json:\"subject_ref\""; Conclusion string "json:\"conclusion\""; Evidence string "json:\"evidence\""; Reason string "json:\"reason_code\""; SourceFormat string "json:\"source_format,omitempty\""; Owner string "json:\"owner_ref,omitempty\""; Fields []string "json:\"fields,omitempty\""; Citations []github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.BehaviorCitation "json:\"evidence_refs\"" }] (inline)
+         0     0%  3.45%      0.02s  1.72%  slices.pdqsortCmpFunc[go.shape.struct { Control string "json:\"control\""; Subject string "json:\"subject_ref\""; Conclusion string "json:\"conclusion\""; Evidence string "json:\"evidence\""; Reason string "json:\"reason_code\""; SourceFormat string "json:\"source_format,omitempty\""; Owner string "json:\"owner_ref,omitempty\""; Fields []string "json:\"fields,omitempty\""; Citations []github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.BehaviorCitation "json:\"evidence_refs\"" }]
+         0     0%  3.45%      0.01s  0.86%  cmp.Compare[go.shape.string] (inline)
+
+===== candidate-eval-top.txt =====
+
+File: candidate-cli.test.exe
+Build ID: [local build path omitted]
+Type: cpu
+Time: 2026-12-29 08:44:35 CST
+Duration: 843.67ms, Total samples = 980ms (116.16%)
+Active filters:
+   focus=verification
+Showing nodes accounting for 120ms, 12.24% of 980ms total
+Showing top 45 nodes out of 76
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%      190ms 19.39%  github.com/Coff0xc/catchclaw/go/internal/cli.BenchmarkRefundPhasePage.func1.1
+         0     0%     0%      190ms 19.39%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).QueryWithOptions (inline)
+         0     0%     0%      190ms 19.39%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions
+         0     0%     0%      190ms 19.39%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*Store).queryWithOptions.func1
+         0     0%     0%      190ms 19.39%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.AnalyzeBehavior
+         0     0%     0%      190ms 19.39%  go.etcd.io/bbolt.(*DB).View
+         0     0%     0%      190ms 19.39%  testing.(*B).run1.func1
+         0     0%     0%      190ms 19.39%  testing.(*B).runN
+         0     0%     0%      110ms 11.22%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).load
+         0     0%     0%      100ms 10.20%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.DecodeDocument
+         0     0%     0%       80ms  8.16%  encoding/json/v2.Unmarshal
+         0     0%     0%       80ms  8.16%  encoding/json/v2.makeStructArshaler.func3
+         0     0%     0%       80ms  8.16%  encoding/json/v2.unmarshalDecode
+         0     0%     0%       70ms  7.14%  encoding/json.(*Decoder).Decode
+         0     0%     0%       70ms  7.14%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.decodeCanonical
+         0     0%     0%       50ms  5.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).bindInvocations
+         0     0%     0%       50ms  5.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkAttempt
+         0     0%     0%       50ms  5.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.cbc04bdc5da0e79f704a465bf4eabae2b2c24caa5504d3ae4b7a10c35452f06c]
+      10ms  1.02%  1.02%       50ms  5.10%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.f9986a5e1e712d36097270635b926515f5311be9c68591d79a4ae28a64c2905c]
+      10ms  1.02%  2.04%       40ms  4.08%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkEffectivePermission
+         0     0%  2.04%       30ms  3.06%  encoding/json/jsontext.(*decoderState).ReadValue
+         0     0%  2.04%       30ms  3.06%  encoding/json/v2.makeStringArshaler.func2
+         0     0%  2.04%       30ms  3.06%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.(*canonicalReader).object
+         0     0%  2.04%       30ms  3.06%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.(*canonicalReader).value
+         0     0%  2.04%       30ms  3.06%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.plainCanonicalJSON
+      20ms  2.04%  4.08%       20ms  2.04%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.(*canonicalReader).string
+         0     0%  4.08%       20ms  2.04%  github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory.At
+         0     0%  4.08%       20ms  2.04%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).evaluateEffects
+         0     0%  4.08%       20ms  2.04%  runtime.growslice
+         0     0%  4.08%       10ms  1.02%  encoding/json.(*Decoder).Token
+         0     0%  4.08%       10ms  1.02%  encoding/json.Unmarshal (inline)
+      10ms  1.02%  5.10%       10ms  1.02%  encoding/json/internal/jsonwire.ConsumeWhitespace (inline)
+      10ms  1.02%  6.12%       10ms  1.02%  encoding/json/jsontext.(*Decoder).PeekKind
+      10ms  1.02%  7.14%       10ms  1.02%  encoding/json/jsontext.(*Decoder).ReadToken (inline)
+      10ms  1.02%  8.16%       10ms  1.02%  encoding/json/jsontext.(*decoderState).consumeValue
+      10ms  1.02%  9.18%       10ms  1.02%  encoding/json/jsontext.(*objectNameStack).ReplaceLastQuotedOffset (inline)
+         0     0%  9.18%       10ms  1.02%  encoding/json/v2.makePointerArshaler.func3
+      10ms  1.02% 10.20%       10ms  1.02%  encoding/json/v2.makeString
+         0     0% 10.20%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure.(*authorizationTable).addFact
+         0     0% 10.20%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure.Assess
+         0     0% 10.20%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/exposure.buildTable
+      10ms  1.02% 11.22%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest.(*canonicalReader).take (inline)
+      10ms  1.02% 12.24%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory.Snapshot.Resolve (inline)
+         0     0% 12.24%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory.activeDeployment
+         0     0% 12.24%       10ms  1.02%  github.com/Coff0xc/catchclaw/go/internal/enterprise/inventory.addDirectoryBatch
+
+===== baseline-alloc-top.txt =====
+
+File: baseline-cli.test.exe
+Build ID: [local build path omitted]
+Type: alloc_objects
+Time: 2026-12-29 08:36:30 CST
+Showing nodes accounting for 2678980, 93.31% of 2870977 total
+Dropped 143 nodes (cum <= 14354)
+Showing top 30 nodes out of 151
+      flat  flat%   sum%        cum   cum%
+    425988 14.84% 14.84%     686904 23.93%  encoding/json.(*Decoder).Token
+    338873 11.80% 26.64%    1271127 44.28%  github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence.encodeObject
+    258868  9.02% 35.66%     258868  9.02%  encoding/json/jsontext.Token.String (inline)
+    167434  5.83% 41.49%     167434  5.83%  reflect.unsafe_New
+    163846  5.71% 47.20%     202871  7.07%  bytes.(*Buffer).grow
+    155102  5.40% 52.60%     155102  5.40%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.relation (inline)
+    150734  5.25% 57.85%     150734  5.25%  encoding/json/v2.makeString
+     95247  3.32% 61.17%      95247  3.32%  encoding/json/jsontext.(*decoderState).fetch
+     82907  2.89% 64.05%      82907  2.89%  encoding/json/jsontext.(*Value).UnmarshalJSON
+     64256  2.24% 66.29%     393028 13.69%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).bindInvocations
+     57806  2.01% 68.31%     229292  7.99%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.links
+     55458  1.93% 70.24%      77304  2.69%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).ancestry
+     55123  1.92% 72.16%      55123  1.92%  go.etcd.io/bbolt.(*node).dereference
+     54615  1.90% 74.06%      54615  1.90%  internal/reflectlite.Swapper
+     48066  1.67% 75.73%      48066  1.67%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).approvedGrant
+     47397  1.65% 77.39%      47397  1.65%  reflect.unsafe_NewArray
+     46388  1.62% 79.00%     183666  6.40%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.cbc04bdc5da0e79f704a465bf4eabae2b2c24caa5504d3ae4b7a10c35452f06c]
+     43692  1.52% 80.52%      78101  2.72%  encoding/json.NewDecoder
+     43692  1.52% 82.04%      43692  1.52%  slices.Clone[go.shape.[]github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.BehaviorCitation,go.shape.struct { ObservationRef string "json:\"observation_ref\""; SourceRunRef string "json:\"source_run_ref\""; Revision string "json:\"source_revision\"" }] (inline)
+     43690  1.52% 83.57%      91087  3.17%  reflect.MakeSlice
+     39025  1.36% 84.93%      39025  1.36%  bytes.growSlice
+     35500  1.24% 86.16%      35500  1.24%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.citations
+     34409  1.20% 87.36%      34409  1.20%  encoding/json/jsontext.NewDecoder (inline)
+     32768  1.14% 88.50%      32768  1.14%  go.etcd.io/bbolt.(*Cursor).search
+     32768  1.14% 89.64%      32768  1.14%  regexp.mergeRuneSets.func2
+     28087  0.98% 90.62%      28087  0.98%  encoding/json/v2.JoinOptions (inline)
+     22430  0.78% 91.40%      75688  2.64%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.collectGroups
+     21846  0.76% 92.16%      21846  0.76%  bytes.NewReader (inline)
+     16580  0.58% 92.74%     173709  6.05%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkEffectivePermission
+     16385  0.57% 93.31%      16385  0.57%  compress/flate.(*huffmanDecoder).init
+
+===== candidate-alloc-top.txt =====
+
+File: candidate-cli.test.exe
+Build ID: [local build path omitted]
+Type: alloc_objects
+Time: 2026-12-29 08:44:36 CST
+Showing nodes accounting for 2439231, 95.05% of 2566231 total
+Dropped 117 nodes (cum <= 12831)
+Showing top 30 nodes out of 144
+      flat  flat%   sum%        cum   cum%
+    491524 19.15% 19.15%     790942 30.82%  encoding/json.(*Decoder).Token
+    367695 14.33% 33.48%    1374095 53.55%  github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence.encodeObject
+    252314  9.83% 43.31%     252314  9.83%  encoding/json/jsontext.Token.String (inline)
+    221732  8.64% 51.95%     221732  8.64%  encoding/json/v2.makeString
+    172038  6.70% 58.66%     196888  7.67%  bytes.(*Buffer).grow
+     96786  3.77% 62.43%      96786  3.77%  encoding/json/jsontext.(*decoderState).fetch
+     90476  3.53% 65.96%      90476  3.53%  go.etcd.io/bbolt.(*node).dereference
+     83738  3.26% 69.22%      83738  3.26%  reflect.unsafe_New
+     78644  3.06% 72.28%      78644  3.06%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.relation (inline)
+     65538  2.55% 74.84%      86836  3.38%  encoding/json.NewDecoder
+     43692  1.70% 76.54%      43692  1.70%  bytes.NewReader
+     43692  1.70% 78.24%      43692  1.70%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.eventCitations[go.shape.f9986a5e1e712d36097270635b926515f5311be9c68591d79a4ae28a64c2905c]
+     43691  1.70% 79.94%      43691  1.70%  go.etcd.io/bbolt.(*Cursor).search
+     37866  1.48% 81.42%      92914  3.62%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.persistRun
+     37322  1.45% 82.87%     132350  5.16%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.links
+     32768  1.28% 84.15%      32768  1.28%  encoding/json/jsontext.(*stateMachine).pushObject (inline)
+     27375  1.07% 85.22%      27375  1.07%  encoding/json/jsontext.(*Value).UnmarshalJSON
+     24850  0.97% 86.19%      24850  0.97%  bytes.growSlice
+     23666  0.92% 87.11%      23666  0.92%  github.com/santhosh-tekuri/jsonschema/v6.SchemaPath.collect
+     23406  0.91% 88.02%      23406  0.91%  encoding/json/v2.JoinOptions (inline)
+     21846  0.85% 88.87%      21846  0.85%  internal/reflectlite.unsafe_New
+     21845  0.85% 89.72%      36363  1.42%  reflect.MakeSlice
+     21298  0.83% 90.55%      21298  0.83%  encoding/json/jsontext.NewDecoder (inline)
+     19792  0.77% 91.32%     195844  7.63%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).bindInvocations
+     18208  0.71% 92.03%     285005 11.11%  github.com/Coff0xc/catchclaw/go/internal/enterprise/stream.(*taskCandidate).selectBlock-range1
+     16873  0.66% 92.69%     146109  5.69%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.(*behaviorSession).checkEffectivePermission
+     16384  0.64% 93.33%      16384  0.64%  encoding/hex.EncodeToString (inline)
+     16384  0.64% 93.97%      16384  0.64%  github.com/Coff0xc/catchclaw/go/internal/cli.scaleFacts
+     14518  0.57% 94.53%      14518  0.57%  reflect.unsafe_NewArray
+     13270  0.52% 95.05%     131020  5.11%  github.com/Coff0xc/catchclaw/go/internal/enterprise/verification.collectBehavior[go.shape.cbc04bdc5da0e79f704a465bf4eabae2b2c24caa5504d3ae4b7a10c35452f06c]
