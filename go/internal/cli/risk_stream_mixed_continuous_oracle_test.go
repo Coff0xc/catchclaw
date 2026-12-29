@@ -181,7 +181,11 @@ func TestValidateRefundMixedContinuousScaleOracle(t *testing.T) {
 		t.Skip("select the independently recorded wave sample JSON")
 	}
 	_, policy := readRefundPolicy(t)
-	oracle := loadContinuousOracle(t, file, os.Getenv("CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE_SHA256"), policy, 72)
+	_, rounds, err := mixedMeasurementProfile(os.Getenv("CATCHCLAW_REFUND_MIXED_PROFILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	oracle := loadContinuousOracle(t, file, os.Getenv("CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE_SHA256"), policy, rounds)
 	t.Logf("validated %d generations with four cases, oracle_sha256=%s ordered_exports_sha256=%s ordered_reference_pages_sha256=%s",
 		len(oracle.Pages), oracle.InputSHA256, oracle.ExportsSHA256, oracle.ReferenceSHA256)
 }

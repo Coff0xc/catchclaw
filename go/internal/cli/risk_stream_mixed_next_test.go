@@ -408,7 +408,10 @@ func TestMeasureRefundMixedNext(t *testing.T) {
 	if _, err := os.Lstat(out); !os.IsNotExist(err) {
 		t.Fatal("sample destination must be unused")
 	}
-	const rounds = 72
+	_, rounds, err := mixedMeasurementProfile(os.Getenv("CATCHCLAW_REFUND_MIXED_PROFILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	workers := 4
 	switch os.Getenv("CATCHCLAW_REFUND_MIXED_NEXT_READERS") {
 	case "", "4":

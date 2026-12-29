@@ -26,6 +26,42 @@ type continuousMixedConfig struct {
 	WritePhases  bool          `json:"write_phases,omitempty"`
 }
 
+// Keep the archived 45-second workload available verbatim. The extended
+// profile retains the reader count and 500 ms durable write schedule, with
+// sufficient bounded time and requests to cover 216 independent commits.
+func mixedMeasurementProfile(profile string) (continuousMixedConfig, int, error) {
+	config := continuousMixedConfig{Readers: 20, Window: 45 * time.Second,
+		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 4096}
+	switch profile {
+	case "":
+		return config, 72, nil
+	case "extended":
+		config.Window = 120 * time.Second
+		config.HardLimit = 150 * time.Second
+		config.MaxReaderOps = 16384
+		return config, 216, nil
+	default:
+		return continuousMixedConfig{}, 0, fmt.Errorf("unknown mixed measurement profile %q", profile)
+	}
+}
+
+func TestRefundMixedMeasurementProfiles(t *testing.T) {
+	legacy, rounds, err := mixedMeasurementProfile("")
+	if err != nil || rounds != 72 || legacy.Readers != 20 || legacy.Window != 45*time.Second ||
+		legacy.Interval != 500*time.Millisecond || legacy.HardLimit != time.Minute || legacy.MaxReaderOps != 4096 {
+		t.Fatalf("archived workload changed: %+v %d %v", legacy, rounds, err)
+	}
+	extended, rounds, err := mixedMeasurementProfile("extended")
+	if err != nil || rounds != 216 || extended.Readers != 20 || extended.Interval != legacy.Interval ||
+		extended.Window != 120*time.Second || extended.HardLimit != 150*time.Second || extended.MaxReaderOps != 16384 ||
+		time.Duration(rounds)*extended.Interval >= extended.Window {
+		t.Fatalf("extended workload differs: %+v %d %v", extended, rounds, err)
+	}
+	if _, _, err := mixedMeasurementProfile("unsupported"); err == nil {
+		t.Fatal("unsupported measurement profile accepted")
+	}
+}
+
 type continuousMixedRead struct {
 	Ready time.Duration `json:"ready_ns"`
 	Start time.Duration `json:"start_ns"`
@@ -410,9 +446,11 @@ func TestMeasureRefundMixedContinuous(t *testing.T) {
 	if writePhases != "" && writePhases != "1" {
 		t.Fatal("set CATCHCLAW_REFUND_MIXED_WRITE_PHASES=1 to record per-write phase evidence")
 	}
-	config := continuousMixedConfig{Readers: 20, Window: 45 * time.Second,
-		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 4096, WritePhases: writePhases == "1"}
-	const rounds = 72
+	config, rounds, err := mixedMeasurementProfile(os.Getenv("CATCHCLAW_REFUND_MIXED_PROFILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.WritePhases = writePhases == "1"
 	_, policy := readRefundPolicy(t)
 	var oracle mixedContinuousOracle
 	var path string
