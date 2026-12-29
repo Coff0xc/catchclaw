@@ -1,0 +1,50 @@
+=== RUN   TestLegacyOTLPSpoolCursorCompatibility
+--- PASS: TestLegacyOTLPSpoolCursorCompatibility (0.05s)
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/future_field
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/duplicate_sequence
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/case_alias
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/fractional_generation
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/future_field
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/duplicate_sequence
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/case_alias
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/fractional_generation
+--- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope (0.27s)
+    --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp (0.14s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/future_field (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/duplicate_sequence (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/case_alias (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/fractional_generation (0.02s)
+    --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog (0.13s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/future_field (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/duplicate_sequence (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/case_alias (0.02s)
+        --- PASS: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/fractional_generation (0.02s)
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/missing_pending_state
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/null_pending_state
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/missing_pending_state
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/null_pending_state
+--- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection (0.17s)
+    --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp (0.09s)
+        --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/missing_pending_state (0.02s)
+        --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/null_pending_state (0.02s)
+    --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog (0.08s)
+        --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/missing_pending_state (0.02s)
+        --- PASS: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/null_pending_state (0.02s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector	0.624s
+=== RUN   TestAssetCatalogWatch
+=== RUN   TestAssetCatalogWatch/future_field
+=== RUN   TestAssetCatalogWatch/missing_pending_state
+=== RUN   TestAssetCatalogWatch/null_pending_state
+--- PASS: TestAssetCatalogWatch (0.40s)
+    --- PASS: TestAssetCatalogWatch/future_field (0.02s)
+    --- PASS: TestAssetCatalogWatch/missing_pending_state (0.02s)
+    --- PASS: TestAssetCatalogWatch/null_pending_state (0.02s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/cmd/catchclaw-runtime-connector	1.558s

@@ -2,12 +2,15 @@ package runtimeconnector_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 
+	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	rc "github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 	bolt "go.etcd.io/bbolt"
@@ -90,6 +93,114 @@ func TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope(t *testing.T) {
 			snapshot, err := f.store.Snapshot(t.Context(), 4)
 			if err != nil || !snapshot.Complete || len(snapshot.Batches) != 2 || snapshot.Sources[0].LastSequence != 2 {
 				t.Fatal("receiver did not retain the two original ordered receipts")
+			}
+		})
+	}
+}
+
+// A restored v1 cursor must explicitly identify whether a projection is
+// pending. The original writer always emits that field, even when empty.
+func TestSpoolRecoveryRequiresExplicitPendingProjection(t *testing.T) {
+	for _, profile := range []string{"otlp", "catalog"} {
+		t.Run(profile, func(t *testing.T) {
+			var requests atomic.Int32
+			var firstReceipt atomic.Value
+			wrap := func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if requests.Add(1) == 1 {
+						result := httptest.NewRecorder()
+						next.ServeHTTP(result, r)
+						firstReceipt.Store(result.Body.String())
+						w.WriteHeader(http.StatusServiceUnavailable)
+						return
+					}
+					next.ServeHTTP(w, r)
+				})
+			}
+			var f *spoolFixture
+			if profile == "otlp" {
+				f = newSpool(t, wrap)
+				f.publish(t, 1, 1)
+			} else {
+				var catalog catalogFixture
+				f, catalog = newCatalogSpool(t, "docker", wrap)
+				publishAssetCatalog(t, f, catalog, 1)
+			}
+			s := f.open(t)
+			step(t, s, "receiver_unavailable", 1, true)
+			var accepted livefeed.Receipt
+			receipt, ok := firstReceipt.Load().(string)
+			if !ok || json.Unmarshal([]byte(receipt), &accepted) != nil || accepted.Code != "accepted" || accepted.Sequence != 1 || accepted.ReceivedAt.IsZero() {
+				t.Fatal("receiver did not commit the original pending batch")
+			}
+			if err := s.Close(); err != nil || requests.Load() != 1 {
+				t.Fatal("could not close the pending cursor")
+			}
+			const cursorFile = "state/cursor.db"
+			original, err := f.root.ReadFile(cursorFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				name        string
+				replacement json.RawMessage
+			}{{"missing pending state", nil}, {"null pending state", json.RawMessage("null")}} {
+				t.Run(tc.name, func(t *testing.T) {
+					f.write(t, cursorFile, original)
+					editClosedCursor(t, f.path, func(raw []byte) []byte {
+						var fields map[string]json.RawMessage
+						var pending string
+						if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["pending_projection"], &pending) != nil || !evidence.IsHash(pending) {
+							t.Fatal("original cursor lacks its sealed pending digest")
+						}
+						if tc.replacement == nil {
+							delete(fields, "pending_projection")
+						} else {
+							fields["pending_projection"] = tc.replacement
+						}
+						return encode(t, fields)
+					})
+					before, err := f.root.ReadFile(cursorFile)
+					if err != nil {
+						t.Fatal(err)
+					}
+					candidate, err := rc.OpenSpool(f.root, nil)
+					if err == nil {
+						_ = candidate.Close()
+						t.Error("ambiguous pending cursor accepted on restart")
+					} else if err.Error() != "spool_cursor_unavailable" {
+						t.Fatalf("unexpected cursor refusal: %v", err)
+					}
+					after, err := f.root.ReadFile(cursorFile)
+					if err != nil || !bytes.Equal(before, after) || requests.Load() != 1 {
+						t.Fatal("rejected cursor changed durable bytes or initiated delivery")
+					}
+				})
+			}
+			// The retained compatible pending copy still uses current local
+			// authorization; only its original receiver acknowledgement advances it.
+			f.write(t, cursorFile, original)
+			s = f.open(t)
+			manifestFile := "registrations/" + batchFile(1)
+			manifest, err := f.root.ReadFile(manifestFile)
+			var withdrawn map[string]json.RawMessage
+			if err != nil || json.Unmarshal(manifest, &withdrawn) != nil {
+				t.Fatal("could not retain the original registration")
+			}
+			withdrawn["revoked"] = json.RawMessage("true")
+			f.write(t, manifestFile, encode(t, withdrawn))
+			step(t, s, "registration_inactive", 1, true)
+			if requests.Load() != 1 {
+				t.Fatal("withdrawn pending registration initiated delivery")
+			}
+			f.write(t, manifestFile, manifest)
+			replayed := step(t, s, "replayed", 2, false)
+			if err := s.Close(); err != nil || requests.Load() != 2 || !replayed.ReceivedAt.Equal(accepted.ReceivedAt) {
+				t.Fatal("compatible original cursor did not recover the exact receipt")
+			}
+			snapshot, err := f.store.Snapshot(t.Context(), 4)
+			if err != nil || !snapshot.Complete || len(snapshot.Batches) != 1 || snapshot.Sources[0].LastSequence != 1 {
+				t.Fatal("receiver did not retain exactly the original accepted sequence")
 			}
 		})
 	}

@@ -105,38 +105,61 @@ func TestAssetCatalogWatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A test-owned closed recovery copy carries a future field while retaining
-	// a valid checksum. The CLI must stop without a progress claim or rewrite.
-	db, err := bolt.Open(filepath.Join(root.Name(), filepath.FromSlash(cursorPath)), 0o600, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = db.Update(func(tx *bolt.Tx) error {
-		b := tx.Bucket([]byte("otlp-spool/v1"))
-		value := b.Get([]byte("cursor"))
-		if len(value) < 2 || value[len(value)-1] != '}' {
-			return errors.New("unexpected cursor fixture")
-		}
-		future := append(bytes.Clone(value[:len(value)-1]), []byte(`,"receipt_contract":{"revision":2}}`)...)
-		if err := b.Put([]byte("cursor"), future); err != nil {
-			return err
-		}
-		return b.Put([]byte("checksum"), []byte(evidence.HashBytes(future)))
-	})
-	if closeErr := db.Close(); err != nil || closeErr != nil {
-		t.Fatal("could not prepare incompatible closed cursor")
-	}
-	before, err := root.ReadFile(cursorPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out.Reset()
-	if err := dispatch(t.Context(), root, args, &out, syntheticTime); err == nil || err.Error() != "spool_cursor_unavailable" || out.Len() != 0 {
-		t.Fatal("catalog watch did not refuse unsupported recovered cursor")
-	}
-	after, err := root.ReadFile(cursorPath)
-	if err != nil || !bytes.Equal(before, after) {
-		t.Fatal("CLI rewrote the incompatible cursor")
+	// Test-owned closed recovery copies retain valid checksums. The CLI must
+	// reject unsupported envelopes without a progress claim or rewrite.
+	for _, tc := range []struct {
+		name string
+		edit func([]byte) []byte
+	}{
+		{"future field", func(value []byte) []byte {
+			return append(bytes.Clone(value[:len(value)-1]), []byte(`,"receipt_contract":{"revision":2}}`)...)
+		}},
+		{"missing pending state", func(value []byte) []byte {
+			return bytes.Replace(value, []byte(`,"pending_projection":""`), nil, 1)
+		}},
+		{"null pending state", func(value []byte) []byte {
+			return bytes.Replace(value, []byte(`"pending_projection":""`), []byte(`"pending_projection":null`), 1)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := root.WriteFile(cursorPath, retained, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			db, err := bolt.Open(filepath.Join(root.Name(), filepath.FromSlash(cursorPath)), 0o600, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = db.Update(func(tx *bolt.Tx) error {
+				b := tx.Bucket([]byte("otlp-spool/v1"))
+				value := b.Get([]byte("cursor"))
+				if len(value) < 2 || value[len(value)-1] != '}' {
+					return errors.New("unexpected cursor fixture")
+				}
+				changed := tc.edit(value)
+				if bytes.Equal(changed, value) || !json.Valid(changed) {
+					return errors.New("recovery fixture did not change cursor envelope")
+				}
+				if err := b.Put([]byte("cursor"), changed); err != nil {
+					return err
+				}
+				return b.Put([]byte("checksum"), []byte(evidence.HashBytes(changed)))
+			})
+			if closeErr := db.Close(); err != nil || closeErr != nil {
+				t.Fatal("could not prepare incompatible closed cursor")
+			}
+			before, err := root.ReadFile(cursorPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.Reset()
+			if err := dispatch(t.Context(), root, args, &out, syntheticTime); err == nil || err.Error() != "spool_cursor_unavailable" || out.Len() != 0 {
+				t.Fatal("catalog watch did not refuse unsupported recovered cursor")
+			}
+			after, err := root.ReadFile(cursorPath)
+			if err != nil || !bytes.Equal(before, after) {
+				t.Fatal("CLI rewrote the incompatible cursor")
+			}
+		})
 	}
 	if err := root.WriteFile(cursorPath, retained, 0o600); err != nil {
 		t.Fatal(err)

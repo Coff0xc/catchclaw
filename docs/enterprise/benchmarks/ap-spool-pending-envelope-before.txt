@@ -1,0 +1,21 @@
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/missing_pending_state
+    spool_state_recovery_test.go:170: ambiguous pending cursor accepted on restart
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/null_pending_state
+    spool_state_recovery_test.go:170: ambiguous pending cursor accepted on restart
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/missing_pending_state
+    spool_state_recovery_test.go:170: ambiguous pending cursor accepted on restart
+=== RUN   TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/null_pending_state
+    spool_state_recovery_test.go:170: ambiguous pending cursor accepted on restart
+--- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection (0.29s)
+    --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp (0.16s)
+        --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/missing_pending_state (0.02s)
+        --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/otlp/null_pending_state (0.02s)
+    --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog (0.13s)
+        --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/missing_pending_state (0.02s)
+        --- FAIL: TestSpoolRecoveryRequiresExplicitPendingProjection/catalog/null_pending_state (0.02s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector	0.461s
+FAIL

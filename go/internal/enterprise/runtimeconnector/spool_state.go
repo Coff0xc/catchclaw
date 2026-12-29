@@ -102,7 +102,11 @@ func readCursor(tx *bolt.Tx) (spoolCursor, error) {
 	// writer cannot be silently interpreted and rewritten as v1 state.
 	// Also retain the raw integer decoding rules of the original reader:
 	// canonicalization must not round or coerce a fractional sequence.
-	if _, ok := localDocument(data, &c); !ok || json.Unmarshal(data, &c) != nil || !c.valid() {
+	fields, ok := localDocument(data, &c)
+	// Every v1 writer explicitly records a string even when nothing is
+	// pending. Missing or null cannot attest that a lost seal was empty.
+	_, pendingPresent := fields["pending_projection"].(string)
+	if !ok || !pendingPresent || json.Unmarshal(data, &c) != nil || !c.valid() {
 		return spoolCursor{}, errSpoolState
 	}
 	return c, nil
