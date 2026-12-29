@@ -171,10 +171,19 @@ type sourceMaintenanceSeals struct {
 // same-transaction generation/sequence mismatch fails maintenance closed.
 func sourceMaintenanceSeal(tx *bolt.Tx, name []byte, d *taskDelta) (*compactSeal, error) {
 	b := tx.Bucket(name)
-	if b == nil {
-		return nil, nil
+	var raw []byte
+	if bytes.Equal(name, compactTaskBucket) {
+		var separated bool
+		raw, separated = compactDirectorySealRaw(tx, b)
+		if b == nil && !separated {
+			return nil, nil
+		}
+	} else {
+		if b == nil {
+			return nil, nil
+		}
+		raw = b.Get(compactTaskState)
 	}
-	raw := b.Get(compactTaskState)
 	if len(raw) != compactSealSize {
 		return nil, fmt.Errorf("malformed refund optional layout seal")
 	}
@@ -189,7 +198,7 @@ func sourceMaintenanceSeal(tx *bolt.Tx, name []byte, d *taskDelta) (*compactSeal
 	if token < previous {
 		return nil, nil
 	}
-	seal, ok := readCompactSeal(b, tx.ID()-1, d.base, d.through)
+	seal, ok := decodeCompactSeal(b, raw, tx.ID()-1, d.base, d.through)
 	if !ok {
 		return nil, fmt.Errorf("refund optional layout generation changed")
 	}
@@ -270,7 +279,13 @@ func (s sourceMaintenanceSeals) rebind(ctx context.Context, tx *bolt.Tx) error {
 		}
 		seal := *item.seal
 		seal.transaction = tx.ID()
-		if err := tx.Bucket(item.bucket).Put(compactTaskState, seal.encode()); err != nil {
+		var err error
+		if bytes.Equal(item.bucket, compactTaskBucket) {
+			err = writeCompactDirectorySeal(tx, seal)
+		} else {
+			err = tx.Bucket(item.bucket).Put(compactTaskState, seal.encode())
+		}
+		if err != nil {
 			return err
 		}
 	}

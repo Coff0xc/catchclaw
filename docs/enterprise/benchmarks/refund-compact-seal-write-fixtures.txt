@@ -1,0 +1,42 @@
+> go -C go test -mod=readonly -count=1 -v -run TestCompact(SealSeparatesDurableWriteAmplification|SeparatedSeal|BadLegacySeal) ./internal/enterprise/stream
+=== RUN   TestCompactSealSeparatesDurableWriteAmplification
+    task_compact_seal_test.go:87: synthetic runs=0 db_bytes=32768
+    task_compact_seal_test.go:131: compact references=20000 bytes=1480136 original_leaf_overflow=361 digest=20372a60d80253f4e1e5956961913a191645cb71efaf395794566fb419e844db
+    task_compact_seal_test.go:150: round=1 generation=2 durable={Rebalance:0s Spill:566.8µs Write:58.1012ms AllocatedPages:399 AllocatedBytes:1634304 Writes:39} separated={Rebalance:0s Spill:0s Write:39.4409ms AllocatedPages:37 AllocatedBytes:151552 Writes:38}
+    task_compact_seal_test.go:150: round=2 generation=3 durable={Rebalance:0s Spill:516.2µs Write:3.7011ms AllocatedPages:399 AllocatedBytes:1634304 Writes:39} separated={Rebalance:0s Spill:0s Write:2.677ms AllocatedPages:38 AllocatedBytes:155648 Writes:39}
+--- PASS: TestCompactSealSeparatesDurableWriteAmplification (3.12s)
+=== RUN   TestCompactSeparatedSealLifecycle
+    task_compact_seal_test.go:220: synthetic runs=128 db_bytes=524288
+--- PASS: TestCompactSeparatedSealLifecycle (0.04s)
+=== RUN   TestCompactSeparatedSealDoesNotReviveLegacy
+=== RUN   TestCompactSeparatedSealDoesNotReviveLegacy/empty
+    task_compact_seal_test.go:301: synthetic runs=128 db_bytes=524288
+=== RUN   TestCompactSeparatedSealDoesNotReviveLegacy/checksum
+    task_compact_seal_test.go:301: synthetic runs=128 db_bytes=524288
+=== RUN   TestCompactSeparatedSealDoesNotReviveLegacy/stale
+    task_compact_seal_test.go:301: synthetic runs=128 db_bytes=524288
+=== RUN   TestCompactSeparatedSealDoesNotReviveLegacy/bucket
+    task_compact_seal_test.go:301: synthetic runs=128 db_bytes=524288
+--- PASS: TestCompactSeparatedSealDoesNotReviveLegacy (0.14s)
+    --- PASS: TestCompactSeparatedSealDoesNotReviveLegacy/empty (0.04s)
+    --- PASS: TestCompactSeparatedSealDoesNotReviveLegacy/checksum (0.03s)
+    --- PASS: TestCompactSeparatedSealDoesNotReviveLegacy/stale (0.04s)
+    --- PASS: TestCompactSeparatedSealDoesNotReviveLegacy/bucket (0.03s)
+=== RUN   TestCompactBadLegacySealIsNotMigrated
+    task_compact_seal_test.go:373: synthetic runs=128 db_bytes=524288
+--- PASS: TestCompactBadLegacySealIsNotMigrated (0.03s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	3.998s
+
+exit=0
+> go -C go test -mod=readonly -count=1 ./internal/enterprise/stream
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	8.830s
+
+exit=0
+> go -C go test -mod=readonly -count=1 -run TestRiskStream|TestRefundMixed(Next|Continuous)|TestRefundPhaseEvidence|TestRefundTaskVisibilityEvidence ./internal/cli
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	3.791s
+
+exit=0
+> go -C go vet ./internal/enterprise/stream ./internal/cli
+
+exit=0

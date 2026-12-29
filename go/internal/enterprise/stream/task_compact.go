@@ -20,7 +20,10 @@ var (
 	compactTaskBucket = []byte("refund-task-compact/v1")
 	compactTaskData   = []byte("references")
 	compactTaskState  = []byte("state")
-	errCompactLimit   = errors.New("compact task directory exceeds its reference limit")
+	// The v2 seal lives in the existing small metadata tree, away from
+	// the immutable overflow pages containing the compact references.
+	compactDirectorySealKey = []byte("refund-task-compact-seal/v2")
+	errCompactLimit         = errors.New("compact task directory exceeds its reference limit")
 )
 
 const (
@@ -48,10 +51,16 @@ func (s compactSeal) encode() []byte {
 }
 
 func readCompactSeal(b *bolt.Bucket, token int, base, through uint64) (compactSeal, bool) {
+	if b == nil {
+		return compactSeal{}, false
+	}
+	return decodeCompactSeal(b, b.Get(compactTaskState), token, base, through)
+}
+
+func decodeCompactSeal(b *bolt.Bucket, raw []byte, token int, base, through uint64) (compactSeal, bool) {
 	if b == nil || b.Sequence() != base || token <= 0 || through < base {
 		return compactSeal{}, false
 	}
-	raw := b.Get(compactTaskState)
 	if len(raw) != compactSealSize || binary.BigEndian.Uint64(raw) != uint64(token) ||
 		binary.BigEndian.Uint64(raw[8:]) != base || binary.BigEndian.Uint64(raw[16:]) != through {
 		return compactSeal{}, false
@@ -61,6 +70,31 @@ func readCompactSeal(b *bolt.Bucket, token int, base, through uint64) (compactSe
 		return compactSeal{}, false
 	}
 	return compactSeal{token, base, through, [sha256.Size]byte(raw[24 : 24+sha256.Size])}, true
+}
+
+// A present v2 key owns seal selection even if it is stale or malformed.
+// Never let a damaged or replaced v2 seal revive an older v1 seal. A cursor
+// distinguishes an absent key from an empty value or unexpected sub-bucket.
+func compactDirectorySealRaw(tx *bolt.Tx, b *bolt.Bucket) ([]byte, bool) {
+	if meta := tx.Bucket(metaBucket); meta != nil {
+		key, raw := meta.Cursor().Seek(compactDirectorySealKey)
+		if bytes.Equal(key, compactDirectorySealKey) {
+			return raw, true
+		}
+	}
+	if b == nil {
+		return nil, false
+	}
+	return b.Get(compactTaskState), false
+}
+
+func readCompactDirectorySeal(tx *bolt.Tx, b *bolt.Bucket, token int, base, through uint64) (compactSeal, bool) {
+	raw, _ := compactDirectorySealRaw(tx, b)
+	return decodeCompactSeal(b, raw, token, base, through)
+}
+
+func writeCompactDirectorySeal(tx *bolt.Tx, seal compactSeal) error {
+	return tx.Bucket(metaBucket).Put(compactDirectorySealKey, seal.encode())
 }
 
 func encodeCompactReferences(ctx context.Context, directory *bolt.Bucket) ([]byte, int, error) {
@@ -154,6 +188,20 @@ func writeCompactReferences(ctx context.Context, tx *bolt.Tx, base, through uint
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// A fresh build/repack supersedes both layouts. Publish the original
+	// v1 data and seal together for old readers until the next feed carry.
+	if meta := tx.Bucket(metaBucket); meta != nil {
+		var err error
+		if meta.Bucket(compactDirectorySealKey) != nil {
+			// Explicit rebuilding replaces even a malformed optional seal.
+			err = meta.DeleteBucket(compactDirectorySealKey)
+		} else {
+			err = meta.Delete(compactDirectorySealKey)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	if tx.Bucket(compactTaskBucket) != nil {
 		if err := tx.DeleteBucket(compactTaskBucket); err != nil {
 			return err
@@ -183,7 +231,7 @@ func carryCompactReferences(tx *bolt.Tx, previous *taskDelta) error {
 		return nil
 	}
 	b := tx.Bucket(compactTaskBucket)
-	seal, ok := readCompactSeal(b, tx.ID()-1, previous.base, previous.through)
+	seal, ok := readCompactDirectorySeal(tx, b, tx.ID()-1, previous.base, previous.through)
 	if !ok {
 		return nil
 	}
@@ -192,7 +240,9 @@ func carryCompactReferences(tx *bolt.Tx, previous *taskDelta) error {
 		return nil
 	}
 	seal.transaction, seal.through = tx.ID(), current.through
-	return b.Put(compactTaskState, seal.encode())
+	// Updating the old state key dirtied its two-entry overflow leaf,
+	// serializing the entire reference value on every real commit.
+	return writeCompactDirectorySeal(tx, seal)
 }
 
 type TaskDirectoryReport struct {
@@ -275,7 +325,7 @@ func (r *compactReferenceReads) lookup(ctx context.Context, tx *bolt.Tx, delta *
 		return nil
 	}
 	b := tx.Bucket(compactTaskBucket)
-	seal, ok := readCompactSeal(b, tx.ID(), delta.base, delta.through)
+	seal, ok := readCompactDirectorySeal(tx, b, tx.ID(), delta.base, delta.through)
 	if !ok {
 		return nil
 	}
