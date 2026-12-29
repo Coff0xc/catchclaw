@@ -23,6 +23,8 @@ func TestRefundAP80DenseColdScaleEvidence(t *testing.T) {
 		{"candidate2", "a38ea880f56047ae0fcd75ac380df45e989c4eb639b6eb5a835ee33ea98a4fc3", 2, 4, 0, true, 25318700, 25769600, 24887900, 2867400},
 		{"base3", "32cb571bf26fff6f31a33baacdd4d12e1402764154c50f64581b9d13b8a7fe80", 3, 4, 0, false, 35224200, 39981300, 34737600, 3844800},
 		{"candidate3", "90cf25726d85a7303be18ef7f26aea191cdb0dd4a21d174c5b75adf1b9c3f028", 3, 4, 0, true, 31120800, 36166000, 30474600, 2670600},
+		{"integrated-base", "3c7ca408779163cfffb8339bc05473ea1de823e03461c1d13404ca9808449bab", 1, 6, 20, false, 19021000, 695777200, 15984400, 642004500},
+		{"integrated-candidate", "12ed83453d9ed5e1c08cca9755e7dbf01a279aa80e1cff5c60c3d37af27222eb", 1, 6, 0, true, 16811200, 18609700, 14996700, 2710200},
 	}
 	for _, trial := range trials {
 		t.Run(trial.name, func(t *testing.T) {

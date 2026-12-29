@@ -18,6 +18,10 @@ Windows amd64, Go 1.27.3, `GOMAXPROCS=16`, 20 readers × 25 distinct frozen hist
 
 All candidates had zero requests over 100 ms. Open times varied from 18.7295 to 311.0370 ms, and separately measured copies took approximately 63–71 seconds. The previous small warmed-directory diagnostic retained a roughly 10% higher median elapsed cost with the option. The measured first request gate under these recorded new-file conditions is reached in all three candidate trials. The option remains explicit and opt-in because the device/cache conditions and other workloads vary.
 
+## Integrated product confirmation
+
+The independently combined read-transaction release and dense-source implementation plus initial archive test were built from clean source `25951731d3155e1336195645ebd8f8f1b4db1608`, tree `043aca1b625d5f96d59b18f66eab9f56ac4550d8`, binary SHA-256 `3fd8a7a88f960d0d65b20856fa93720a797e23532b7afaa50ee8105082330722`. A separate same-reference A→B new-file pair reran frozen seed 1582236524. All 1,000 exact checked original page witnesses matched with the same verified layouts. The first 20 P95 improved from 695.7772 to 18.6097 ms and overall P95 from 19.0210 to 16.8112 ms. Candidate over 100 ms count was zero. Source read time was 642.0045/2.7102 ms, with the same exact 428→1 seek count. The physical reference remains 3 GiB. The [combined run log](benchmarks/refund-ap80-dense-cold-integrated-runlog.txt) and the original samples below retain the independent fourth candidate burst. This combined source also preserves the separate managed read-transaction release and its checked-snapshot contract.
+
 ## Original raw evidence
 
 | Arm | Raw JSON | SHA-256 |
@@ -28,6 +32,8 @@ All candidates had zero requests over 100 ms. Open times varied from 18.7295 to 
 | 2 B | [data](benchmarks/refund-ap80-dense-cold-candidate2.json) | `a38ea880f56047ae0fcd75ac380df45e989c4eb639b6eb5a835ee33ea98a4fc3` |
 | 3 A | [data](benchmarks/refund-ap80-dense-cold-base3.json) | `32cb571bf26fff6f31a33baacdd4d12e1402764154c50f64581b9d13b8a7fe80` |
 | 3 B | [data](benchmarks/refund-ap80-dense-cold-candidate3.json) | `90cf25726d85a7303be18ef7f26aea191cdb0dd4a21d174c5b75adf1b9c3f028` |
+| Integrated A | [data](benchmarks/refund-ap80-dense-cold-integrated-base.json) | `3c7ca408779163cfffb8339bc05473ea1de823e03461c1d13404ca9808449bab` |
+| Integrated B | [data](benchmarks/refund-ap80-dense-cold-integrated-candidate.json) | `12ed83453d9ed5e1c08cca9755e7dbf01a279aa80e1cff5c60c3d37af27222eb` |
 
 The [runner](benchmarks/refund-ap80-dense-cold-runner.txt) and original logs [1](benchmarks/refund-ap80-dense-cold-pair1-runlog.txt), [2](benchmarks/refund-ap80-dense-cold-pair2-runlog.txt) and [3](benchmarks/refund-ap80-dense-cold-pair3-runlog.txt) retain source metadata, copied-file sizes, actual disk counters, raw outcomes and per-arm cleanup. The archive test checks exact original byte hashes, historical frozen page witnesses, selection layout and traversal, and recomputed timings.
 

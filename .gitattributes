@@ -4,3 +4,4 @@ go/internal/enterprise/workbench/material/*.json text eol=lf
 go.mod text eol=lf
 go.sum text eol=lf
 .github/workflows/*.yml text eol=lf
+docs/enterprise/benchmarks/refund-ap80-dense-cold-*.json -text
