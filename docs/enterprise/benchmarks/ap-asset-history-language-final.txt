@@ -1,0 +1,19 @@
+=== RUN   TestRuntimeBrowser
+=== RUN   TestRuntimeBrowser/field_assets
+    browser_test.go:235: browser checkpoint 0 (ready)
+    browser_test.go:235: browser checkpoint 1 (history-loaded)
+    browser_test.go:235: browser checkpoint 2 (history-localized)
+    browser_test.go:235: browser checkpoint 3 (history-inflight)
+    browser_test.go:235: browser checkpoint 4 (review)
+    browser_test.go:235: browser checkpoint 5 (done)
+=== RUN   TestRuntimeBrowser/field_asset_freshness
+    browser_test.go:237: browser checkpoint 0 (ready)
+    browser_test.go:237: browser checkpoint 1 (fresh)
+    browser_test.go:237: browser checkpoint 2 (source-stale)
+    browser_test.go:237: browser checkpoint 3 (stale)
+    browser_test.go:237: browser checkpoint 4 (done)
+--- PASS: TestRuntimeBrowser (25.78s)
+    --- PASS: TestRuntimeBrowser/field_assets (8.19s)
+    --- PASS: TestRuntimeBrowser/field_asset_freshness (17.59s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeweb	26.161s

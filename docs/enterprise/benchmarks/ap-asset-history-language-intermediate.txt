@@ -1,0 +1,17 @@
+=== RUN   TestRuntimeBrowser
+=== RUN   TestRuntimeBrowser/field_assets
+    browser_test.go:235: browser checkpoint 0 (ready)
+    browser_test.go:235: browser checkpoint 1 (history-loaded)
+    browser_test.go:235: browser journey stopped after 2 checkpoints (exit status 41)
+=== RUN   TestRuntimeBrowser/field_asset_freshness
+    browser_test.go:237: browser checkpoint 0 (ready)
+    browser_test.go:237: browser checkpoint 1 (fresh)
+    browser_test.go:237: browser checkpoint 2 (source-stale)
+    browser_test.go:237: browser checkpoint 3 (stale)
+    browser_test.go:237: browser checkpoint 4 (done)
+--- FAIL: TestRuntimeBrowser (23.16s)
+    --- FAIL: TestRuntimeBrowser/field_assets (6.49s)
+    --- PASS: TestRuntimeBrowser/field_asset_freshness (16.66s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeweb	23.310s
+FAIL

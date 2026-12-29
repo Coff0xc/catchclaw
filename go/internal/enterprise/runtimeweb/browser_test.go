@@ -232,7 +232,7 @@ func TestRuntimeBrowser(t *testing.T) {
 		t.Fatal("set CATCHCLAW_RUNTIME_CHROME to an installed Chrome or Chromium executable")
 	}
 	t.Run("synthetic", func(t *testing.T) { runBrowserJourney(t, newBrowserFixture(t), "synthetic", 10) })
-	t.Run("field_assets", func(t *testing.T) { runBrowserJourney(t, newFieldBrowserFixture(t, 300), "field_assets", 3) })
+	t.Run("field_assets", func(t *testing.T) { runBrowserJourney(t, newFieldBrowserFixture(t, 300), "field_assets", 6) })
 	t.Run("field_asset_freshness", func(t *testing.T) {
 		runBrowserJourney(t, newFieldBrowserFixture(t, 15), "field_asset_freshness", 5)
 	})
@@ -292,7 +292,7 @@ func runBrowserAttempt(t *testing.T, f *browserFixture, mode string, checkpoints
 			if err := encoder.Encode(true); err != nil {
 				t.Fatal("could not signal browser exercise")
 			}
-		case "ready", "missing", "review", "conflict", "effects", "receipts", "disconnected", "limited", "revoked", "fresh", "source-stale", "stale", "done":
+		case "ready", "missing", "review", "conflict", "effects", "receipts", "disconnected", "limited", "revoked", "fresh", "source-stale", "stale", "history-loaded", "history-localized", "history-inflight", "done":
 			t.Logf("browser checkpoint %d (%s)", stage, line)
 			stage++
 		default:
