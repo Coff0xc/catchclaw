@@ -15,6 +15,12 @@ type factKey [sha256.Size + 8]byte
 type relationKey [sha256.Size]byte
 
 func relation(kind byte, id string) relationKey {
+	var short [256]byte
+	if len(id) < len(short) {
+		short[0] = kind
+		copy(short[1:], id)
+		return sha256.Sum256(short[:len(id)+1])
+	}
 	return sha256.Sum256(append([]byte{kind}, id...))
 }
 
@@ -42,28 +48,45 @@ func relationships(o ingest.Observation) ([]relationKey, error) {
 	return refs, err
 }
 
+const relationCapacity = 9
+
+// Keep the unnamed decode shape, including its existing JSON error text.
+type relationFields = struct {
+	TaskID          string `json:"task_id"`
+	ParentTaskID    string `json:"parent_task_id"`
+	AuthorizationID string `json:"authorization_id"`
+	OperationID     string `json:"operation_id"`
+	AttemptID       string `json:"attempt_id"`
+	TransactionID   string `json:"transaction_id"`
+	ReversalOf      string `json:"reversal_of"`
+	CorrelationID   string `json:"correlation_id"`
+}
+
 // Task and parent identities precede the other edges, so a packed component
 // can be located by either without maintaining a second list of link fields.
 func links(o ingest.Observation) ([]relationKey, int, error) {
-	var facts struct {
-		TaskID          string `json:"task_id"`
-		ParentTaskID    string `json:"parent_task_id"`
-		AuthorizationID string `json:"authorization_id"`
-		OperationID     string `json:"operation_id"`
-		AttemptID       string `json:"attempt_id"`
-		TransactionID   string `json:"transaction_id"`
-		ReversalOf      string `json:"reversal_of"`
-		CorrelationID   string `json:"correlation_id"`
-	}
+	var facts relationFields
+	return linksInto(o, &facts, nil)
+}
+
+// The ordinary packed reader can reuse its local scratch because neither the
+// graph nor the delta check retains the returned slice. Reset fields before
+// decoding: an absent or null identity must never inherit a previous row.
+func linksInto(o ingest.Observation, facts *relationFields, refs []relationKey) ([]relationKey, int, error) {
+	*facts = relationFields{}
 	switch o.Kind {
 	case ingest.BehaviorTaskKind, ingest.BehaviorGrantKind, ingest.BehaviorInvocationKind, ingest.BehaviorEffectKind:
-		if err := json.Unmarshal(o.Facts, &facts); err != nil {
+		if err := json.Unmarshal(o.Facts, facts); err != nil {
 			return nil, 0, fmt.Errorf("decode stream relationship: %w", err)
 		}
 	default:
 		return nil, 0, nil
 	}
-	refs := make([]relationKey, 0, 9)
+	if refs == nil {
+		refs = make([]relationKey, 0, relationCapacity)
+	} else {
+		refs = refs[:0]
+	}
 	tasks := 0
 	for _, field := range []struct {
 		kind byte
