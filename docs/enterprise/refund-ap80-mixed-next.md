@@ -97,7 +97,10 @@ Remove-Item Env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY
 
 Retain the verifier output next to each copy's raw measurement. Its full
 replay operates on those two final-generation witnesses separately from
-the timed waves.
+the timed waves. Match its page SHA-256 and full report digest for cases 0
+and 3 to that particular measurement's `final_after_reopen` and
+`reference_by_generation_and_case[72]`. Record the path and digest of each
+closed disposable database alongside the corresponding measurement.
 
 ## Evidence interpretation
 
@@ -124,3 +127,93 @@ authorization and digest checks are engineering evidence. Stable hardware,
 a continuously arriving mixed workload, longer runtime, broader graphs,
 cross-platform service capacity and real deployment conditions still
 require independent measurement under #80.
+
+## Local measured evidence
+
+Windows amd64, Go 1.27.3, `GOMAXPROCS=2`, live shared development host,
+single local process per arm. The independently generated 428-generation
+databases each used 8 MiB after indexing. After compact/base preparation the
+candidate was 16 MiB and stayed 16 MiB after 72 durable writes. No scale
+reference was used by these four runs.
+
+The original product implementation was measured from
+`7626b2cd66b69657682e6ff3d5fdbe32526d8769`, which contains the measurement
+harness without a product change. The candidate
+`822faece9b08bc55e368077814f68948bb83609c` adds the source-directory cache
+ordering fix and uses the identical measurement harness.
+
+| Readers | Product | Read P95 (ms) | Write P95 (ms) | Reads >100 ms | Read/s | Write/s | Gated wall (s) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | baseline | 25.8189 | 38.6040 | 0/288 | 156.90 | 39.22 | 1.8356 |
+| 4 | candidate | 30.3535 | 28.6503 | 0/288 | 156.05 | 39.01 | 1.8456 |
+| 20 | baseline | 74.2231 | 41.8316 | 12/1,440 | 249.83 | 12.49 | 5.7640 |
+| 20 | candidate | 76.2398 | 56.5348 | 7/1,440 | 243.33 | 12.17 | 5.9178 |
+
+| Readers / product | Series (s) | Independent oracle (s) | Allocated bytes | GC cycles | Max sampled heap (bytes) | Max gate goroutines |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 / baseline | 1.8422 | 14.9115 | 1,437,657,320 | 131 | 28,874,992 | 7 |
+| 4 / candidate | 1.9101 | 17.0387 | 1,434,498,128 | 132 | 28,919,672 | 7 |
+| 20 / baseline | 5.7807 | 12.2078 | 6,657,896,952 | 308 | 72,420,272 | 23 |
+| 20 / candidate | 5.9453 | 12.7443 | 6,631,876,360 | 306 | 74,527,608 | 23 |
+
+These timings are a single four-reader and twenty-reader comparison under
+the stated local conditions. Both candidate read P95 values are under
+100 ms and both exceed their matched baseline. The measured differences do
+not establish a latency improvement or a stable service P95. The cache fix
+addresses a deterministic unnecessary invalidation demonstrated by the
+[baseline negative control](benchmarks/refund-ap80-mixed-next-cache-baseline-negative.txt)
+and the
+[candidate passing regression](benchmarks/refund-ap80-mixed-next-cache-candidate-regression.txt).
+An earlier read transaction can reach the source-directory mutex after a
+later transaction has already populated the checked directory. The earlier
+read still independently validates its own original snapshot. The revised
+publication condition preserves the later checked cache when this ordering
+occurs, keeping the scope, transaction identity and historical validation
+rules intact.
+
+| Readers / product | Prior / new generation reads | Base-block / tail / delta reads | Compact load / reuse | Packed-base reads |
+| --- | --- | --- | --- | ---: |
+| 4 / baseline | 246 / 42 | 75 / 190 / 23 | 71 / 217 | 4 |
+| 4 / candidate | 217 / 71 | 74 / 193 / 21 | 72 / 216 | 3 |
+| 20 / baseline | 576 / 864 | 373 / 952 / 115 | 127 / 1,313 | 17 |
+| 20 / candidate | 582 / 858 | 364 / 960 / 116 | 128 / 1,312 | 7 |
+
+Every measured read observed either its wave's initial or committed
+generation. Both occurred in every arm. The synchronization gate records
+concurrent readiness. Individual operations can still complete before the
+writer or after it, and the samples do not identify their full overlapping
+time intervals.
+
+All 3,456 measured pages across the four arms matched their exact independently
+replayed reference page. Independent verification of every recorded
+generation/case witness and every measured slot established identical
+ordered reference pages
+`4177b26b28aaf545f356efa0e410ffe72568189d83b9210b66780a7495eca6bf` and
+identical ordered native exports
+`4ad382d55602b48c1a24b340386e8ef7a801e35b64eb150cac521339640c0b02`.
+No result counted the rejected batch as a committed write. After restart,
+each arm reached generation 500 and selected 172, 100, 36 and 100
+observations for the four cases respectively. Paths were delta, delta, delta
+and block with complete report digest equality, and the affected current
+case was revoked while both earlier cutoffs and the unaffected task stayed
+unrevoked.
+
+The separately tested
+[read-only final verifier](benchmarks/refund-ap80-mixed-next-final-verifier-local.txt)
+checked the complete 2,446-observation replay after four small-file writes
+(generation 432) for the affected and unaffected roots. Its two ordinary
+pages matched the independent event/reference/full replay witnesses exactly.
+The selected scale verification uses this same entry with the final
+1,000,397-observation expectation. The full replay compares authoritative
+visible facts independently of the optional task projection and uses the
+same validated scope, source visibility and business rules as the product.
+
+Archived raw samples and execution logs (SHA-256 fingerprints of the exact
+JSON samples):
+
+| Sample | Raw output | SHA-256 |
+| --- | --- | --- |
+| Baseline, four readers | [JSON](benchmarks/refund-ap80-mixed-next-local-baseline4.json), [log](benchmarks/refund-ap80-mixed-next-local-baseline4.txt) | `a6e92ee5e77b9b8079ad5b7099d825032a244d889285ced80ce3cc0be11f60d2` |
+| Candidate, four readers | [JSON](benchmarks/refund-ap80-mixed-next-local-candidate4.json), [log](benchmarks/refund-ap80-mixed-next-local-candidate4.txt) | `1e47618e618e165c9d19f9d54db12e776c6aaa549a40cb21076a26350ac1e766` |
+| Baseline, twenty readers | [JSON](benchmarks/refund-ap80-mixed-next-local-baseline20.json), [log](benchmarks/refund-ap80-mixed-next-local-baseline20.txt) | `af83fdc8a12ac37e6ad9255d9894620ef466fa483a6c4d033e631ab04ef87a4f` |
+| Candidate, twenty readers | [JSON](benchmarks/refund-ap80-mixed-next-local-candidate20.json), [log](benchmarks/refund-ap80-mixed-next-local-candidate20.txt) | `9293cb8f85f6206b56fa3b66044edbcc7cddd4da202fa25381b879c718aa5917` |

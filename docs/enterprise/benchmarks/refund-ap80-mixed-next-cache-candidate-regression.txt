@@ -1,0 +1,48 @@
+=== RUN   TestRefundRedeliveryConcurrent
+    redelivery_test.go:206: synthetic runs=128 db_bytes=524288
+--- PASS: TestRefundRedeliveryConcurrent (0.08s)
+=== RUN   TestPackedBaseOrdinaryReplayAndMaintenance
+    task_base_pack_test.go:117: synthetic runs=128 db_bytes=524288
+    task_base_pack_test.go:154: prepared 129 tasks over 1 segments, 38977 payload bytes, 80 directory bytes, payload=sha256:b7fb0267fb872e5f0328b9ba4e6fe9ca20c8a2edd7b0a42f8797b558297727ae
+--- PASS: TestPackedBaseOrdinaryReplayAndMaintenance (0.16s)
+=== RUN   TestRefundVisibilityClockWindows
+=== RUN   TestRefundVisibilityClockWindows/0
+    visibility_test.go:49: synthetic runs=0 db_bytes=32768
+=== RUN   TestRefundVisibilityClockWindows/4
+    visibility_test.go:49: synthetic runs=4 db_bytes=65536
+=== RUN   TestRefundVisibilityClockWindows/428
+    visibility_test.go:49: synthetic runs=428 db_bytes=2097152
+=== RUN   TestRefundVisibilityClockWindows/3007
+    visibility_test.go:49: synthetic runs=3007 db_bytes=16777216
+--- PASS: TestRefundVisibilityClockWindows (0.43s)
+    --- PASS: TestRefundVisibilityClockWindows/0 (0.01s)
+    --- PASS: TestRefundVisibilityClockWindows/4 (0.01s)
+    --- PASS: TestRefundVisibilityClockWindows/428 (0.06s)
+    --- PASS: TestRefundVisibilityClockWindows/3007 (0.36s)
+=== RUN   TestRefundVisibilityLateOldTransaction
+    visibility_test.go:83: synthetic runs=428 db_bytes=2097152
+--- PASS: TestRefundVisibilityLateOldTransaction (0.03s)
+=== RUN   TestRefundVisibilityInvalidatedHeaders
+    visibility_test.go:119: synthetic runs=1032 db_bytes=4194304
+=== RUN   TestRefundVisibilityInvalidatedHeaders/foreign
+=== RUN   TestRefundVisibilityInvalidatedHeaders/wrong-clock
+=== RUN   TestRefundVisibilityInvalidatedHeaders/missing
+=== RUN   TestRefundVisibilityInvalidatedHeaders/duplicate
+=== RUN   TestRefundVisibilityInvalidatedHeaders/several
+=== RUN   TestRefundVisibilityInvalidatedHeaders/malformed
+--- PASS: TestRefundVisibilityInvalidatedHeaders (0.15s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/foreign (0.02s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/wrong-clock (0.02s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/missing (0.02s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/duplicate (0.03s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/several (0.00s)
+    --- PASS: TestRefundVisibilityInvalidatedHeaders/malformed (0.02s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	1.681s
+=== RUN   TestRefundMixedNextChecked
+    risk_stream_mixed_next_test.go:373: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_test.go:373: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_test.go:373: mode=small-independent-full-replay waves=4 read=16 p95_read_ms=8.5972 p95_write_ms=9.4540 reads/s=338.76 writes/s=84.69 bytes=16777216->16777216 alloc=36971696 gc=9 boundary_heap=8324120 sha256=5b556a6c23619d53612fb8cfbb9f7a3f0042f8e1f889b921e2a775aafa42cc9c
+--- PASS: TestRefundMixedNextChecked (1.31s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	1.494s

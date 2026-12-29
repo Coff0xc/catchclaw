@@ -1,0 +1,7 @@
+=== RUN   TestRefundVisibilityLateOldTransaction
+    visibility_test.go:83: synthetic runs=428 db_bytes=2097152
+    visibility_test.go:112: old reader evicted the checked current directory
+--- FAIL: TestRefundVisibilityLateOldTransaction (0.04s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	0.897s
+FAIL
