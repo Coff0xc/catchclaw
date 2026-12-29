@@ -410,6 +410,21 @@ func (s *Store) AssetPage(ctx context.Context, scope ingest.Scope, query AssetQu
 }
 
 func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQuery, exact []assetgraph.RelationEndpoint) (AssetPage, error) {
+	return s.readAssetView(ctx, scope, query, exact, func(index assetIndex, policy ingest.Policy, page *AssetPage) error {
+		if !page.IndexReady {
+			return nil
+		}
+		if exact != nil {
+			return index.readExact(ctx, policy, exact, page)
+		}
+		return index.readPage(ctx, policy, query, page)
+	})
+}
+
+// All asset readers use the same authorized index transaction, cutoffs,
+// catch-up budget, and visibility recheck.
+func (s *Store) readAssetView(ctx context.Context, scope ingest.Scope, query AssetQuery, exact []assetgraph.RelationEndpoint,
+	project func(assetIndex, ingest.Policy, *AssetPage) error) (AssetPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -460,14 +475,8 @@ func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQu
 		if err := assetCoverage(m, policy, state, &page); err != nil {
 			return err
 		}
-		if page.IndexReady {
-			if exact != nil {
-				if err := index.readExact(ctx, policy, exact, &page); err != nil {
-					return err
-				}
-			} else if err := index.readPage(ctx, policy, query, &page); err != nil {
-				return err
-			}
+		if err := project(index, policy, &page); err != nil {
+			return err
 		}
 		return s.verifyAssetPage(ctx, m, page)
 	}
