@@ -1,0 +1,10 @@
+=== RUN   TestVerifyRefundBasePack
+    risk_stream_base_pack_test.go:153: task=scale-task-03800 compact=load base=read tail=read payload_ms=0.0000 scan_ms=0.0000 boundary_ms=0.0000
+    risk_stream_base_pack_test.go:156: task=scale-task-03800 generation=428 path=tail selected=101 replayed=1000109 reference_ms=107.5341 checked_ms=4.7207 event_and_full_replay_ms=30070.2658
+    risk_stream_base_pack_test.go:156: reference_sha256=18ffafebd4ba424bff71088dc30f12f459d4e3a825b55ced128d9d122121d1bb checked_sha256=18ffafebd4ba424bff71088dc30f12f459d4e3a825b55ced128d9d122121d1bb event_sha256=4df5207aec0b255f5b4749a21cc3a9f427f0b5da51c0a459386f8e43b013a4f8 normalized_event_sha256=18ffafebd4ba424bff71088dc30f12f459d4e3a825b55ced128d9d122121d1bb report_digest=sha256:254eaed6e2c0094a51906b90e59c200c63670a78c8ead19841329c8130ec9939
+--- PASS: TestVerifyRefundBasePack (31.45s)
+PASS
+path=D:\Project\Github\catchclaw\dist\ap80-verified-reference-20261227\reference-428.db bytes=3221225472 mtime=2026-12-27T17:09:07.5019002Z sha256=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c expected=0a897f3a2da3c8a727e4209c24b2ca75927659313e7d1102f7e6840fd3b8df6c seconds=29.4624696
+path=D:\Project\Github\catchclaw\dist\swarm-next-ap80-tail-evidence\tail-reference-428.db bytes=3221225472 mtime=2026-12-28T10:15:14.2139319Z sha256=714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3 expected=714d5d1342be9f3567947db08d1c6afce23a21f5574023460b130c939de891b3 seconds=38.3597366
+path=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 mtime=2026-12-29T00:47:55.7654876Z sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 expected=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 seconds=30.0985501
+finalized=true all_reference_hashes_unchanged=true

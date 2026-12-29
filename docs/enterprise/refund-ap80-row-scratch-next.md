@@ -88,4 +88,4 @@ go -C go test -mod=readonly -count=1 ./internal/enterprise/stream ./internal/ent
 go -C go test -mod=readonly -run '^$' -bench '^BenchmarkRefundRelationshipScratch$' -benchmem -benchtime=20000x -count=2 ./internal/enterprise/stream
 ```
 
-No million-observation database or timed fresh-file copy was used for this candidate. The existing large-scale evidence and any further integrated fresh-file comparisons are separate experiments.
+The measurements documented above used the independent small fixtures. The subsequent [million-observation same-reference verification](refund-ap80-row-scale.md) separately records all three fresh-file pairs, complete witnesses and the measured P95 threshold.
