@@ -43,6 +43,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	compactDirectory := set.Bool("compact-task-directory", false, "Explicitly request compact references with --build-task-index")
 	repackDirectory := set.Bool("repack-task-directory", false, "Create compact references for an existing valid packed task index")
 	repackTail := set.Bool("repack-task-tail", false, "Create a bounded sequential copy of a verified existing task tail")
+	repackBase := set.Bool("repack-task-base", false, "Create a bounded sequential copy of verified existing task base blocks")
 	buildCheckpoint := set.Bool("build-checkpoint", false, "Materialize all task first pages at --at and --known-at in an existing refund database")
 	repackCheckpoint := set.Bool("repack-checkpoint", false, "Repack a valid checkpoint and its two source header indexes at the same cutoffs")
 	checkpoint := set.Bool("checkpoint", false, "Read a matching first-page checkpoint, falling back to the current query")
@@ -77,6 +78,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	if *compactDirectory && !*build {
 		return fmt.Errorf("--compact-task-directory requires --build-task-index")
 	}
+	if *repackBase && (*repackDirectory || *repackTail || *build || maintain || *task != "" || *input != "" || *atFlag != "" || *knownFlag != "" || *compare || *eventOnly || *readSegments || *preload != 0 || *full || *checkpoint || *reuse || *checked) {
+		return fmt.Errorf("--repack-task-base cannot be combined with another action or query option")
+	}
 	if (*repackDirectory || *repackTail) && (*repackDirectory && *repackTail || *build || maintain || *task != "" || *input != "" || *atFlag != "" || *knownFlag != "" || *compare || *eventOnly || *readSegments || *preload != 0 || *full || *checkpoint || *reuse || *checked) {
 		if *repackTail {
 			return fmt.Errorf("--repack-task-tail cannot be combined with another action or query option")
@@ -96,9 +100,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		return fmt.Errorf("--checkpoint requires a read-only task query without preloading")
 	}
 	if set.NArg() != 0 || *policyPath == "" || *db == "" || *region == "" || *environment == "" || *connector == "" ||
-		(!*build && !*repackDirectory && !*repackTail && !maintain && *input == "" && (*task == "" || *atFlag == "")) ||
+		(!*build && !*repackDirectory && !*repackTail && !*repackBase && !maintain && *input == "" && (*task == "" || *atFlag == "")) ||
 		(!maintain && *task == "" && (*atFlag != "" || *knownFlag != "" || *full || *compare || *eventOnly)) {
-		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input, a timed --task, --build-task-index, --repack-task-directory, --repack-task-tail, --build-checkpoint or --repack-checkpoint")
+		return fmt.Errorf("risk stream requires --policy, --db, --region, --environment, --connector and --input, a timed --task, --build-task-index, --repack-task-directory, --repack-task-tail, --repack-task-base, --build-checkpoint or --repack-checkpoint")
 	}
 	if *build && (*input != "" || *task != "" || *preload != 0) {
 		return fmt.Errorf("--build-task-index cannot be combined with ingestion or queries")
@@ -130,12 +134,21 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	}
 	scope := ingest.Scope{Environment: *environment, Connector: *connector}
 	encoder := json.NewEncoder(output)
-	if *build || *repackDirectory || *repackTail || maintain {
+	if *build || *repackDirectory || *repackTail || *repackBase || maintain {
 		store, err := stream.OpenForTaskIndex(*db, policy, scope)
 		if err != nil {
 			return err
 		}
 		defer store.Close()
+		if *repackBase {
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+			defer stop()
+			report, err := store.RepackTaskBase(ctx)
+			if err != nil {
+				return err
+			}
+			return encoder.Encode(report)
+		}
 		if *repackTail {
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 			defer stop()

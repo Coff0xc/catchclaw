@@ -116,7 +116,14 @@ func (s *Store) timedTaskBlock(ctx context.Context, tx *bolt.Tx, key relationKey
 		ref = directory.Get(key[:])
 	}
 	payload := timing.start()
-	raw := blockAt(ref, blocks.Get)
+	raw := readPackedBaseBlock(ctx, tx, delta, ref)
+	if len(raw) != 0 {
+		if timing != nil {
+			timing.TaskBasePackState = "read"
+		}
+	} else {
+		raw = blockAt(ref, blocks.Get)
+	}
 	if timing != nil {
 		timing.TaskDirectory = payload.Sub(start)
 		timing.TaskDelta = directoryStart.Sub(start)

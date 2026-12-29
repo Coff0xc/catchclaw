@@ -62,9 +62,11 @@ func (s *Store) buildTaskIndex(ctx context.Context, compact bool) (TaskIndexRepo
 		if err := tx.Bucket(metaBucket).Delete(taskTailKey); err != nil {
 			return err
 		}
-		if tx.Bucket(packedTailBucket) != nil {
-			if err := tx.DeleteBucket(packedTailBucket); err != nil {
-				return err
+		for _, name := range [][]byte{packedTailBucket, packedBaseBucket} {
+			if tx.Bucket(name) != nil {
+				if err := tx.DeleteBucket(name); err != nil {
+					return err
+				}
 			}
 		}
 		groups, err := collectGroups(ctx, tx.Bucket(factBucket))
