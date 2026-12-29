@@ -73,8 +73,8 @@ func TestVerifyRefundMixedNextScale(t *testing.T) {
 	if path == "" {
 		t.Skip("select the closed mixed-next-428.db copy after the 72-wave experiment")
 	}
-	if filepath.Base(path) != "mixed-next-428.db" {
-		t.Fatal("verification requires the separate mixed-next-428.db copy")
+	if name := filepath.Base(path); name != "mixed-next-428.db" && name != "mixed-continuous-428.db" {
+		t.Fatal("verification requires the separate mixed-next-428.db or mixed-continuous-428.db copy")
 	}
 	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
 		t.Fatal("verification requires an existing regular file", err)

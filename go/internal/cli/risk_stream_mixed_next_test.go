@@ -120,11 +120,17 @@ func mixedNextReference(t *testing.T, store *stream.Store, cases []mixedNextCase
 
 func checkMixedNext(t *testing.T, got, want mixedNextRead) {
 	t.Helper()
-	if got.Generation != want.Generation || got.Selected != want.Selected || got.Revoked != want.Revoked ||
-		!bytes.Equal(got.raw, want.raw) || got.ReportDigest != want.ReportDigest || got.PageSHA256 != want.PageSHA256 {
-		t.Fatalf("generation %d: checked page %s (%d facts, %s) differs from reference %s (%d facts)",
+	if err := compareMixedNext(got, want, true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func compareMixedNext(got, want mixedNextRead, exactBytes bool) error {
+	if got.mixedNextWitness != want.mixedNextWitness || exactBytes && !bytes.Equal(got.raw, want.raw) {
+		return fmt.Errorf("generation %d: checked page %s (%d facts, %s) differs from reference %s (%d facts)",
 			got.Generation, got.PageSHA256, got.Selected, got.Timing.Path, want.PageSHA256, want.Selected)
 	}
+	return nil
 }
 
 type mixedNextWave struct {
@@ -301,47 +307,9 @@ func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, pol
 	result.ReadsPerSec = float64(len(readTimes)) / result.Wall.Seconds()
 	result.WritesPerSec = float64(len(writeTimes)) / result.Wall.Seconds()
 
-	// Put a previously unseen native export before a conflicting redelivery;
-	// rollback must undo the first item, its generation and directory seal.
-	conflict := bytes.Replace(exports[0], []byte(scaleTask(1)+"/approval"), []byte("different-approval"), 1)
-	if commits, err := store.AppendBatch([]stream.Export{{Source: "business-approvals", Data: exports[rounds]},
-		{Source: "business-approvals", Data: conflict}}, historyTime("10:20:00")); err == nil || commits != nil || !strings.Contains(err.Error(), "different evidence") {
-		t.Fatalf("partial batch did not roll back: %+v %v", commits, err)
-	}
-	if _, err := store.Append("unknown-source", exports[rounds], historyTime("10:20:00")); err == nil {
-		t.Fatal("unauthorized source was accepted")
-	}
-	for i, c := range cases {
-		got, err := readMixedNext(t.Context(), store, c, false, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		checkMixedNext(t, got, expected[rounds][i])
-	}
-	if err := store.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := stream.OpenForTaskIndex(path, policy, refundScope)
+	result.Final, err = finishMixedNext(t.Context(), path, store, policy, exports, expected[rounds], true)
 	if err != nil {
 		t.Fatal(err)
-	}
-	defer reopened.Close()
-	replay := appendRefund(t, reopened, "business-approvals", exports[rounds-1])
-	if !replay.Replayed || replay.Generation != mixedNextBase+uint64(rounds) || replay.Observations != 0 {
-		t.Fatalf("restart lost redelivery identity: %+v", replay)
-	}
-	for i, c := range cases {
-		got, err := readMixedNext(t.Context(), reopened, c, false, false)
-		if err != nil || got.Timing.TaskCompactState == "" || got.Timing.TaskBasePackState != "" {
-			t.Fatalf("restart lost compact seal or reused stale base: %+v %v", got.Timing, err)
-		}
-		checkMixedNext(t, got, expected[rounds][i])
-		result.Final = append(result.Final, got)
-	}
-	// Passing the 64-run journal bound must retain the exact result via
-	// ordinary graph extension. Other roots may still use their base block.
-	if rounds > 64 && result.Final[0].Timing.Path != "delta" {
-		t.Fatal("expected the bounded tail to fall back to checked delta")
 	}
 	info, err = os.Stat(path)
 	if err != nil {
@@ -352,6 +320,62 @@ func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, pol
 		result.Mode, rounds, len(readTimes), ms(result.P95Read), ms(result.P95Write), result.ReadsPerSec,
 		result.WritesPerSec, result.BeforeBytes, result.AfterBytes, result.Allocated, result.GCs, result.MaxSampledHeap, result.PagesSHA256)
 	return result
+}
+
+// Both mixed harnesses retain the same transactional rollback, authorization,
+// restart and redelivery checks. The frozen JSON oracle carries exact page
+// and complete report digests; a live reference also carries the page bytes.
+func finishMixedNext(ctx context.Context, path string, store *stream.Store, policy ingest.Policy, exports [][]byte, expected []mixedNextRead, exactBytes bool) ([]mixedNextRead, error) {
+	rounds := len(exports) - 1
+	cases := mixedNextCases()
+	// Put a previously unseen native export before a conflicting redelivery.
+	// Rollback must undo the first item, its generation and directory seal.
+	conflict := bytes.Replace(exports[0], []byte(scaleTask(1)+"/approval"), []byte("different-approval"), 1)
+	if commits, err := store.AppendBatch([]stream.Export{{Source: "business-approvals", Data: exports[rounds]},
+		{Source: "business-approvals", Data: conflict}}, historyTime("10:20:00")); err == nil || commits != nil || !strings.Contains(err.Error(), "different evidence") {
+		return nil, fmt.Errorf("partial batch did not roll back: %+v %v", commits, err)
+	}
+	if _, err := store.Append("unknown-source", exports[rounds], historyTime("10:20:00")); err == nil {
+		return nil, fmt.Errorf("unauthorized source was accepted")
+	}
+	for i, c := range cases {
+		got, err := readMixedNext(ctx, store, c, false, false)
+		if err != nil {
+			return nil, err
+		}
+		if err := compareMixedNext(got, expected[i], exactBytes); err != nil {
+			return nil, err
+		}
+	}
+	if err := store.Close(); err != nil {
+		return nil, err
+	}
+	reopened, err := stream.OpenForTaskIndex(path, policy, refundScope)
+	if err != nil {
+		return nil, err
+	}
+	defer reopened.Close()
+	replay, err := reopened.Append("business-approvals", exports[rounds-1], historyTime("10:20:00"))
+	if err != nil || !replay.Replayed || replay.Generation != mixedNextBase+uint64(rounds) || replay.Observations != 0 {
+		return nil, fmt.Errorf("restart lost redelivery identity: %+v %v", replay, err)
+	}
+	final := make([]mixedNextRead, 0, len(cases))
+	for i, c := range cases {
+		got, err := readMixedNext(ctx, reopened, c, false, false)
+		if err != nil || got.Timing.TaskCompactState == "" || got.Timing.TaskBasePackState != "" {
+			return nil, fmt.Errorf("restart lost compact seal or reused stale base: %+v %v", got.Timing, err)
+		}
+		if err := compareMixedNext(got, expected[i], exactBytes); err != nil {
+			return nil, err
+		}
+		final = append(final, got)
+	}
+	// Passing the 64-run journal bound must retain the exact result via
+	// ordinary graph extension. Other roots may still use their base block.
+	if rounds > 64 && final[0].Timing.Path != "delta" {
+		return nil, fmt.Errorf("expected the bounded tail to fall back to checked delta")
+	}
+	return final, nil
 }
 
 func mixedNextLocal(t *testing.T, rounds, workers int) mixedNextResult {
