@@ -1,0 +1,116 @@
+Windows amd64, Intel i7-11800H, Go 1.27.3, GOMAXPROCS=2. Source reference 69c117f1fda08ddf3291143680b7250002bcfa31. All inputs were temporary synthetic small stores or in-memory rows. Original command output follows; the first correctness run exposed named-struct JSON error text and was corrected before the final tests and measurements.
+
+===== relationship-correctness.txt =====
+
+=== RUN   TestRefundRelationKeyShortAndLongInputs
+--- PASS: TestRefundRelationKeyShortAndLongInputs (0.00s)
+=== RUN   TestRefundRelationshipScratchResetsFields
+    relation_scratch_test.go:87: row 7 changed relationship selection: decode stream relationship: json: cannot unmarshal number into Go struct field .transaction_id of type string/decode stream relationship: json: cannot unmarshal number into Go struct field relationFields.transaction_id of type string/decode stream relationship: json: cannot unmarshal number into Go struct field relationFields.transaction_id of type string, counts 0/0/0
+--- FAIL: TestRefundRelationshipScratchResetsFields (0.00s)
+=== RUN   TestRefundRelationshipScratchGraphOwnsKeys
+--- PASS: TestRefundRelationshipScratchGraphOwnsKeys (0.00s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	1.055s
+FAIL
+
+===== relationship-correctness-final.txt =====
+
+=== RUN   TestRefundRelationKeyShortAndLongInputs
+--- PASS: TestRefundRelationKeyShortAndLongInputs (0.00s)
+=== RUN   TestRefundRelationshipScratchResetsFields
+--- PASS: TestRefundRelationshipScratchResetsFields (0.00s)
+=== RUN   TestRefundRelationshipScratchGraphOwnsKeys
+--- PASS: TestRefundRelationshipScratchGraphOwnsKeys (0.00s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	0.917s
+
+===== targeted-go-tests.txt =====
+
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	8.179s
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/verification	4.184s
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/refundreview	1.424s
+
+===== relationship-microbenchmark.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/enterprise/stream
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundRelationshipScratch/AB/fresh-2         	   20000	      1736 ns/op	     584 B/op	       8 allocs/op
+BenchmarkRefundRelationshipScratch/AB/fresh-2         	   20000	      1679 ns/op	     584 B/op	       8 allocs/op
+BenchmarkRefundRelationshipScratch/AB/scratch-2       	   20000	      1545 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRefundRelationshipScratch/AB/scratch-2       	   20000	      1330 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRefundRelationshipScratch/BA/scratch-2       	   20000	      1374 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRefundRelationshipScratch/BA/scratch-2       	   20000	      1377 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRefundRelationshipScratch/BA/fresh-2         	   20000	      1982 ns/op	     584 B/op	       8 allocs/op
+BenchmarkRefundRelationshipScratch/BA/fresh-2         	   20000	      1695 ns/op	     584 B/op	       8 allocs/op
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	1.537s
+
+===== baseline-complete-witness.txt =====
+
+=== RUN   TestRefundCanonicalReadWitness
+=== RUN   TestRefundCanonicalReadWitness/428
+    risk_stream_phase_benchmark_test.go:30: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_phase_benchmark_test.go:51: runs=428 complete-replay-page-sha256=8c80c3bdf21d18764b309d36dc25a7df298e2032de857fbd5366829ec17aa678
+=== RUN   TestRefundCanonicalReadWitness/3007
+    risk_stream_phase_benchmark_test.go:30: runs=3007 database_bytes=16777216 observations=5009
+    risk_stream_phase_benchmark_test.go:51: runs=3007 complete-replay-page-sha256=8597a09a50fee7a0b6bed40d47b298f832a11ee8c0369ba4e3d241e6699e6621
+--- PASS: TestRefundCanonicalReadWitness (2.90s)
+    --- PASS: TestRefundCanonicalReadWitness/428 (0.98s)
+    --- PASS: TestRefundCanonicalReadWitness/3007 (1.75s)
+PASS
+
+===== candidate-complete-witness.txt =====
+
+=== RUN   TestRefundCanonicalReadWitness
+=== RUN   TestRefundCanonicalReadWitness/428
+    risk_stream_phase_benchmark_test.go:30: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_phase_benchmark_test.go:51: runs=428 complete-replay-page-sha256=8c80c3bdf21d18764b309d36dc25a7df298e2032de857fbd5366829ec17aa678
+=== RUN   TestRefundCanonicalReadWitness/3007
+    risk_stream_phase_benchmark_test.go:30: runs=3007 database_bytes=16777216 observations=5009
+    risk_stream_phase_benchmark_test.go:51: runs=3007 complete-replay-page-sha256=8597a09a50fee7a0b6bed40d47b298f832a11ee8c0369ba4e3d241e6699e6621
+--- PASS: TestRefundCanonicalReadWitness (1.98s)
+    --- PASS: TestRefundCanonicalReadWitness/428 (0.61s)
+    --- PASS: TestRefundCanonicalReadWitness/3007 (1.37s)
+PASS
+
+===== pair-1-baseline.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3409604 ns/op	    862830 digest-ns/op	   1216128 evaluation-ns/op	    878928 page-ns/op	   1094037 relationship-ns/op	 2088120 B/op	    4899 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   5144718 ns/op	   1563172 digest-ns/op	   1702713 evaluation-ns/op	   1595035 page-ns/op	    945918 relationship-ns/op	 4142373 B/op	    4887 allocs/op
+PASS
+
+===== pair-2-candidate.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   2988845 ns/op	    820915 digest-ns/op	   1045752 evaluation-ns/op	    826394 page-ns/op	    923511 relationship-ns/op	 2001075 B/op	    4237 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   5854254 ns/op	   1826274 digest-ns/op	   1897340 evaluation-ns/op	   1842390 page-ns/op	   1059564 relationship-ns/op	 4082780 B/op	    4231 allocs/op
+PASS
+
+===== pair-3-candidate.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3338347 ns/op	    862928 digest-ns/op	   1206151 evaluation-ns/op	    868372 page-ns/op	   1039898 relationship-ns/op	 2020271 B/op	    4240 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   4737061 ns/op	   1409895 digest-ns/op	   1547117 evaluation-ns/op	   1416339 page-ns/op	    924609 relationship-ns/op	 4083312 B/op	    4230 allocs/op
+PASS
+
+===== pair-4-baseline.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3244376 ns/op	    888226 digest-ns/op	   1073660 evaluation-ns/op	    903406 page-ns/op	   1083917 relationship-ns/op	 2088049 B/op	    4899 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   5080458 ns/op	   1481321 digest-ns/op	   1741326 evaluation-ns/op	   1502145 page-ns/op	    991385 relationship-ns/op	 4142501 B/op	    4891 allocs/op
+PASS

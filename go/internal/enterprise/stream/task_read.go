@@ -164,6 +164,8 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 	selected := make([]candidateRow, 0, n)
 	changed := false
 	graph := components{owners: make(map[relationKey]int, 2*n), parent: make([]int, 0, n)}
+	var fields relationFields
+	var relationScratch [relationCapacity]relationKey
 	for line := range bytes.Lines(decoded.Bytes()) {
 		var fact ingest.Observation
 		if ctx.Err() != nil || json.Unmarshal(line, &fact) != nil {
@@ -177,7 +179,7 @@ func (candidate *taskCandidate) selectBlock(ctx context.Context, tx *bolt.Tx, ke
 		if _, err := hex.Decode(run[:], []byte(digest)); err != nil {
 			return 0, false
 		}
-		refs, err := relationships(fact)
+		refs, _, err := linksInto(fact, &fields, relationScratch[:0])
 		if err != nil || len(refs) == 0 {
 			return 0, false
 		}
