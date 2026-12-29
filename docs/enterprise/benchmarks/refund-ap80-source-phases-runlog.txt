@@ -1,0 +1,28 @@
+method=one newly flushed file per arm; no target pre-read, query-copy reuse, preload, shared tail reuse, explicit reader preparation or cache flush; fixed dual cutoffs and checked complete reports
+arm=base binary=D:\Project\Github\catchclaw\dist\swarm-ap-round3-phase-evidence\phase-test.exe binary_sha256=63f9665542e8a814d744b977c21220e2a0d918b80220bc4444c529b5a9ea91bf source=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 mtime=2026-12-29T00:47:55.7654876Z reference_sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629
+arm=candidate binary=D:\Project\Github\catchclaw\dist\swarm-ap-round3-phase-evidence\phase-test.exe binary_sha256=63f9665542e8a814d744b977c21220e2a0d918b80220bc4444c529b5a9ea91bf source=D:\Project\Github\catchclaw\dist\swarm-ap-round3-evidence\source-reference-428.db bytes=4294967296 mtime=2026-12-29T05:16:15.8347547Z reference_sha256=29efe7fa288b6c8466a7a7f69044b4f1549449cf282e3b0c5184420520d53cfe
+start_arm=base seed=1582236524
+before_copy utc=2026-12-29T05:35:02.7343961Z queue=0 read_bps=0 write_bps=509798
+copy_seconds=59.1097461 bytes=3221225472 destination=D:\Project\Github\catchclaw\dist\swarm-ap-round3-phase-evidence\working-copy.db
+after_copy utc=2026-12-29T05:36:02.1534287Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1582236524 open_ms=6.626 ready_ms=0.000 preloaded_bytes=0 slot0_ms=81.844 p95_ms=15.871 max_ms=85.303 wall_ms=327.714 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.37s)
+PASS
+source_clock_prefix_ms=0.5201 source_header_lookup_ms=0 source_header_decode_ms=3.1587 source_residual_ms=0
+compact_loaded=1 compact_reused=499 base_pack_reads=500 tails=6 packed_tail_reads=6 shared_tail_reuse=0 ordered_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8 p95_ms=15.8707 first_group_p95_ms=83.8416 later_p95_ms=14.3441 source_loads=1 source_read_ms=3.6788 source_header_order=targeted source_header_seeks=428 source_header_next= over_100=0
+after_query utc=2026-12-29T05:36:03.6425064Z queue=0 read_bps=0 write_bps=0
+arm=base cleanup_confirmed=True source_metadata_unchanged=true
+start_arm=candidate seed=1582236524
+before_copy utc=2026-12-29T05:36:04.2466323Z queue=0 read_bps=0 write_bps=0
+copy_seconds=70.5105203 bytes=4294967296 destination=D:\Project\Github\catchclaw\dist\swarm-ap-round3-phase-evidence\working-copy.db
+after_copy utc=2026-12-29T05:37:15.8865878Z queue=0 read_bps=0 write_bps=186655
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1582236524 open_ms=21.260 ready_ms=0.000 preloaded_bytes=0 slot0_ms=77.618 p95_ms=15.186 max_ms=80.131 wall_ms=307.517 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.33s)
+PASS
+source_clock_prefix_ms=0 source_header_lookup_ms=57.2416 source_header_decode_ms=1.9916 source_residual_ms=0
+compact_loaded=1 compact_reused=499 base_pack_reads=500 tails=6 packed_tail_reads=6 shared_tail_reuse=0 ordered_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8 p95_ms=15.1861 first_group_p95_ms=79.123 later_p95_ms=13.1389 source_loads=1 source_read_ms=59.2332 source_header_order=prepared_dense source_header_seeks=1 source_header_next=427 over_100=0
+after_query utc=2026-12-29T05:37:17.3017131Z queue=0 read_bps=0 write_bps=1346002
+arm=candidate cleanup_confirmed=True source_metadata_unchanged=true
+pair_complete=true
