@@ -1,0 +1,37 @@
+=== RUN   TestRefundPhaseEventFallbackAndReplay
+    query_phases_test.go:65: synthetic runs=128 db_bytes=524288
+--- PASS: TestRefundPhaseEventFallbackAndReplay (0.12s)
+=== RUN   TestRefundReadInputsSurviveCommitAndClose
+    query_snapshot_release_test.go:17: synthetic runs=128 db_bytes=524288
+    query_snapshot_release_test.go:94: old_generation=135 new_generation=136 old_views=4 reopened_generation=136 durable_write={Rebalance:0s Spill:0s Write:2.885ms AllocatedPages:12 AllocatedBytes:49152 Writes:13}
+--- PASS: TestRefundReadInputsSurviveCommitAndClose (0.10s)
+=== RUN   TestRefundReadTransactionHoldComparison
+    query_snapshot_release_test.go:101: synthetic runs=128 db_bytes=524288
+    query_snapshot_release_test.go:151: pair=01 queries_per_arm=12 old_views_ns=1117000 new_views_ns=1144100 evaluation_after_view_ns=1588300
+    query_snapshot_release_test.go:151: pair=02 queries_per_arm=12 old_views_ns=2164800 new_views_ns=1600700 evaluation_after_view_ns=607200
+    query_snapshot_release_test.go:151: pair=03 queries_per_arm=12 old_views_ns=2124500 new_views_ns=3270300 evaluation_after_view_ns=1051700
+    query_snapshot_release_test.go:151: pair=04 queries_per_arm=12 old_views_ns=3157300 new_views_ns=7333700 evaluation_after_view_ns=1734100
+    query_snapshot_release_test.go:151: pair=05 queries_per_arm=12 old_views_ns=2120600 new_views_ns=563700 evaluation_after_view_ns=2093600
+    query_snapshot_release_test.go:151: pair=06 queries_per_arm=12 old_views_ns=2687400 new_views_ns=1652000 evaluation_after_view_ns=1071100
+    query_snapshot_release_test.go:151: pair=07 queries_per_arm=12 old_views_ns=3128600 new_views_ns=2654300 evaluation_after_view_ns=531800
+    query_snapshot_release_test.go:151: pair=08 queries_per_arm=12 old_views_ns=2792100 new_views_ns=1064400 evaluation_after_view_ns=2664300
+    query_snapshot_release_test.go:151: pair=09 queries_per_arm=12 old_views_ns=11008700 new_views_ns=1749000 evaluation_after_view_ns=2644300
+    query_snapshot_release_test.go:151: pair=10 queries_per_arm=12 old_views_ns=14162100 new_views_ns=1554500 evaluation_after_view_ns=2982500
+    query_snapshot_release_test.go:151: pair=11 queries_per_arm=12 old_views_ns=3153200 new_views_ns=1577000 evaluation_after_view_ns=0
+    query_snapshot_release_test.go:151: pair=12 queries_per_arm=12 old_views_ns=2615000 new_views_ns=1566700 evaluation_after_view_ns=528400
+    query_snapshot_release_test.go:151: pair=13 queries_per_arm=12 old_views_ns=14789900 new_views_ns=526800 evaluation_after_view_ns=1661300
+    query_snapshot_release_test.go:151: pair=14 queries_per_arm=12 old_views_ns=2830500 new_views_ns=1596300 evaluation_after_view_ns=2097000
+    query_snapshot_release_test.go:151: pair=15 queries_per_arm=12 old_views_ns=2673400 new_views_ns=543900 evaluation_after_view_ns=1575700
+    query_snapshot_release_test.go:151: pair=16 queries_per_arm=12 old_views_ns=10893600 new_views_ns=2104400 evaluation_after_view_ns=0
+    query_snapshot_release_test.go:151: pair=17 queries_per_arm=12 old_views_ns=1504700 new_views_ns=2608800 evaluation_after_view_ns=523100
+    query_snapshot_release_test.go:151: pair=18 queries_per_arm=12 old_views_ns=3998200 new_views_ns=3000400 evaluation_after_view_ns=0
+    query_snapshot_release_test.go:151: pair=19 queries_per_arm=12 old_views_ns=998400 new_views_ns=512600 evaluation_after_view_ns=1569300
+    query_snapshot_release_test.go:151: pair=20 queries_per_arm=12 old_views_ns=2289300 new_views_ns=8207000 evaluation_after_view_ns=1106500
+    query_snapshot_release_test.go:151: pair=21 queries_per_arm=12 old_views_ns=2582500 new_views_ns=1578800 evaluation_after_view_ns=1117600
+    query_snapshot_release_test.go:151: pair=22 queries_per_arm=12 old_views_ns=2801500 new_views_ns=2378800 evaluation_after_view_ns=0
+    query_snapshot_release_test.go:151: pair=23 queries_per_arm=12 old_views_ns=3983700 new_views_ns=20163400 evaluation_after_view_ns=522300
+    query_snapshot_release_test.go:151: pair=24 queries_per_arm=12 old_views_ns=3173200 new_views_ns=1581900 evaluation_after_view_ns=1590600
+    query_snapshot_release_test.go:153: pairs=24 queries_per_arm=288 old_view_sum_ns=102750200 new_view_sum_ns=70533500 evaluation_after_view_sum_ns=29260700
+--- PASS: TestRefundReadTransactionHoldComparison (0.30s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	1.787s
