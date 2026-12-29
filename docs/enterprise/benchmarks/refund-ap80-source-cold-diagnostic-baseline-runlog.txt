@@ -1,0 +1,11 @@
+method=independent exploratory new file; source=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 baseline_binary_sha256=bb7007d121677ee4069fd0d7715dffaa1ee9b86b4ea343eaaea2bfb06eb107f5
+before_copy utc=2026-12-29T05:06:34.0812936Z queue=0 read_bps=0 write_bps=0
+copy_seconds=61.4701786
+after_copy utc=2026-12-29T05:07:35.8596714Z queue=0 read_bps=3328314 write_bps=0
+=== RUN   TestMeasureRefundCheckpoint
+    risk_stream_checkpoint_scale_test.go:382: mode=block-reference seed=1582236524 open_ms=32.553 ready_ms=0.000 preloaded_bytes=0 slot0_ms=615.929 p95_ms=24.567 max_ms=622.905 wall_ms=914.792 pages_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+--- PASS: TestMeasureRefundCheckpoint (0.99s)
+PASS
+first_p95_ms=622.9054 total_p95_ms=24.5671 source_loads=1 source_read_ms=532.3624 page_sha256=b8a885a3d79a5238e8dc99086dbaf434921127c5f01fe776639f3cdf3b6e42b8
+after_query utc=2026-12-29T05:07:37.8295379Z queue=4 read_bps=10844649 write_bps=0
+cleanup_confirmed=True source_metadata_unchanged=true

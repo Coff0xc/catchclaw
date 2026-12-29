@@ -1,0 +1,53 @@
+=== RUN   TestRefundAP80BaseCPUEvidence
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base1-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=716.293 p95_ms=38.168 max_ms=716.293 above_100ms=20
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=38.1683 first_p95_ms=716.2927 later_p95_ms=27.2493 over100=20 mean_alloc=2136101
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate1-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=893.149 p95_ms=888.718 max_ms=1016.925 above_100ms=59
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=888.7176 first_p95_ms=893.1486 later_p95_ms=348.2632 over100=59 mean_alloc=2004489
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base2-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=166.130 p95_ms=97.447 max_ms=231.378 above_100ms=23
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=97.4471 first_p95_ms=166.1304 later_p95_ms=80.9642 over100=23 mean_alloc=2145580
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate2-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=37.432 p95_ms=34.900 max_ms=62.669 above_100ms=0
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=34.9000 first_p95_ms=37.4323 later_p95_ms=30.5423 over100=0 mean_alloc=2010573
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base3-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=300.881 p95_ms=330.812 max_ms=744.854 above_100ms=240
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=330.8119 first_p95_ms=300.8810 later_p95_ms=330.8119 over100=240 mean_alloc=2110853
+=== RUN   TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate3-fresh
+    risk_stream_base_cpu_evidence_test.go:35: requests=500 first_group_p95_ms=51.373 p95_ms=59.165 max_ms=161.408 above_100ms=14
+    risk_stream_base_cpu_evidence_test.go:77: p95_ms=59.1651 first_p95_ms=51.3731 later_p95_ms=59.7595 over100=14 mean_alloc=1986328
+--- PASS: TestRefundAP80BaseCPUEvidence (1.12s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base1-fresh (0.17s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate1-fresh (0.02s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base2-fresh (0.43s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate2-fresh (0.02s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-base3-fresh (0.10s)
+    --- PASS: TestRefundAP80BaseCPUEvidence/ap80-base-cpu-candidate3-fresh (0.01s)
+=== RUN   TestRefundAP80RowScaleEvidence
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-base1-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=1456.758 p95_ms=103.710 max_ms=1457.431 above_100ms=27
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=103.7096 first_p95_ms=1456.7583 later_p95_ms=74.8177 over100=27 mean_alloc=1990853
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate1-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=736.751 p95_ms=38.135 max_ms=736.751 above_100ms=20
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=38.1351 first_p95_ms=736.7511 later_p95_ms=28.4728 over100=20 mean_alloc=1950625
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-base2-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=1127.918 p95_ms=34.158 max_ms=1128.477 above_100ms=20
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=34.1583 first_p95_ms=1127.9178 later_p95_ms=25.0024 over100=20 mean_alloc=2001468
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate2-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=48.370 p95_ms=41.118 max_ms=57.632 above_100ms=0
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=41.1176 first_p95_ms=48.3700 later_p95_ms=33.2831 over100=0 mean_alloc=1925024
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-base3-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=417.666 p95_ms=22.365 max_ms=418.706 above_100ms=20
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=22.3649 first_p95_ms=417.6656 later_p95_ms=18.3035 over100=20 mean_alloc=1983805
+=== RUN   TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate3-fresh
+    risk_stream_row_scale_evidence_test.go:35: requests=500 first_group_p95_ms=26.454 p95_ms=25.289 max_ms=111.073 above_100ms=20
+    risk_stream_row_scale_evidence_test.go:72: p95_ms=25.2888 first_p95_ms=26.4540 later_p95_ms=19.7067 over100=20 mean_alloc=1919508
+--- PASS: TestRefundAP80RowScaleEvidence (0.95s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-base1-fresh (0.13s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate1-fresh (0.07s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-base2-fresh (0.24s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate2-fresh (0.04s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-base3-fresh (0.20s)
+    --- PASS: TestRefundAP80RowScaleEvidence/ap80-row-scale-candidate3-fresh (0.26s)
+PASS
