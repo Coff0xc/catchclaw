@@ -81,11 +81,23 @@ Remove-Item Env:CATCHCLAW_REFUND_TASK_MIXED_COPY
 Remove-Item Env:CATCHCLAW_REFUND_MIXED_NEXT_SAMPLES
 ```
 
-The scale variant uses the ordinary event-index/reference encoder at each
+The scale variant checks the ordinary event-index/reference encoder at each
 quiescent generation on the new copy. These checks sit outside timed waves.
-It does not replay the million observations for every generation. Perform
-separate independent full replay at the selected final-generation witnesses
-when using scale results as acceptance evidence.
+After the completed measurement closes its copy, verify an affected root
+and an unaffected root independently against all 1,000,397 visible
+observations at generation 500. The test opens the disposable copy
+read-only and compares the ordinary checked page, complete report digest
+and event-index/reference page with full replay.
+
+```powershell
+$env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY = '<completed copy directory>/mixed-next-428.db'
+go -C go test -mod=readonly -count=1 -v -run '^TestVerifyRefundMixedNextScale$' ./internal/cli
+Remove-Item Env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY
+```
+
+Retain the verifier output next to each copy's raw measurement. Its full
+replay operates on those two final-generation witnesses separately from
+the timed waves.
 
 ## Evidence interpretation
 
@@ -102,7 +114,7 @@ uses the sum of gated wave intervals, starting when all readers and the writer a
 ready and ending when all finish. Series wall time includes orchestration
 and, in the scale variant, the in-between reference queries. Reference
 building, baseline verification, rollback, restart and final validation
-are recorded independently from the mixed intervals. Allocation and GC
+take place outside the mixed intervals. Allocation and GC
 deltas are process-wide over the measured waves. Boundary heap and
 gate-goroutine counts are sampled values rather than process peaks. Database
 sizes describe the new candidate's file allocation.
