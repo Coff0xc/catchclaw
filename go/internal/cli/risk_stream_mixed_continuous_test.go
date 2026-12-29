@@ -175,7 +175,7 @@ func summarizeContinuous(result *continuousMixedResult, rounds int) error {
 		writerDelay = append(writerDelay, row.Start-row.Planned)
 	}
 	for worker, rows := range result.Reads {
-		if len(rows) == result.Config.MaxReaderOps && rows[len(rows)-1].End < result.Config.Window {
+		if len(rows) == result.Config.MaxReaderOps {
 			stats.CappedReaders++
 		}
 		for _, row := range rows {
@@ -212,7 +212,7 @@ func summarizeContinuous(result *continuousMixedResult, rounds int) error {
 	if failure != nil {
 		return failure
 	}
-	if stats.Writes != rounds || result.Wall > result.Config.HardLimit || stats.CappedReaders != 0 ||
+	if stats.Writes != rounds || result.Wall < result.Config.Window || result.Wall > result.Config.HardLimit || stats.CappedReaders != 0 ||
 		result.Writes[rounds-1].End >= result.Config.Window || stats.ReadsPerGeneration[0] == 0 ||
 		stats.ReadsPerGeneration[rounds] == 0 || stats.OverlappingReads == 0 {
 		return fmt.Errorf("continuous workload incomplete within its declared limits")
@@ -380,7 +380,7 @@ func TestMeasureRefundMixedContinuous(t *testing.T) {
 		t.Fatal("sample destination must be unused")
 	}
 	config := continuousMixedConfig{Readers: 20, Window: 45 * time.Second,
-		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 2048}
+		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 4096}
 	const rounds = 72
 	_, policy := readRefundPolicy(t)
 	var oracle mixedContinuousOracle
@@ -475,5 +475,28 @@ func TestRefundMixedContinuousIntervalAccounting(t *testing.T) {
 	invalid.Generation = 428
 	if err := accountContinuousRead(invalid, writes, &stats); err == nil {
 		t.Fatal("accepted a generation older than the completed commit")
+	}
+}
+
+func TestRefundMixedContinuousRequestCap(t *testing.T) {
+	result := continuousMixedResult{
+		Config: continuousMixedConfig{Readers: 1, Window: 10, HardLimit: 20, MaxReaderOps: 3},
+		Wall:   10,
+		Writes: []continuousMixedWrite{{Planned: 3, Start: 3, End: 6, Commit: stream.Commit{Generation: 429}}},
+		Reads: [][]continuousMixedRead{{
+			{Start: 1, End: 4, mixedNextRead: mixedNextRead{mixedNextWitness: mixedNextWitness{Generation: 428}}},
+			{Start: 6, End: 10, mixedNextRead: mixedNextRead{mixedNextWitness: mixedNextWitness{Generation: 429}}},
+		}},
+		Resources: []continuousMixedResources{{At: 0}, {At: 10}},
+	}
+	capped := result
+	capped.Config.MaxReaderOps = 2
+	if err := summarizeContinuous(&result, 1); err != nil {
+		t.Fatalf("otherwise complete reader window rejected: %v", err)
+	}
+	// Even at exactly the declared window boundary, reaching the maximum
+	// request count must retain the cap failure for comparable workloads.
+	if err := summarizeContinuous(&capped, 1); err == nil || capped.Stats.CappedReaders != 1 {
+		t.Fatalf("request-cap run accepted: %v, %+v", err, capped.Stats)
 	}
 }

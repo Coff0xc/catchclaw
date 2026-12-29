@@ -10,9 +10,9 @@ same ordinary checked refund query and authorized native append APIs.
 
 - Twenty reader workers constantly serve four fixed task/cutoff cases,
   with at most one outstanding read per worker. The case is the worker
-  index modulo four. Readers stop issuing requests at 45 seconds or 2,048
-  requests per worker, whichever comes first. A cap reached early makes the
-  measured workload incomplete.
+  index modulo four. Readers stop issuing requests at 45 seconds or 4,096
+  requests per worker, whichever comes first (81,920 total maximum). A
+  reader reaching the request cap makes the measured workload incomplete.
 - One writer performs at most 72 native exports, with four late revocation
   observations per export. Its due times are 0.5, 1.0, 1.5 seconds through
   36 seconds. If the preceding commit runs late, the next write starts
@@ -137,6 +137,18 @@ operation, repeated stable-hardware runs and cross-platform capacity remain
 independent #80 conditions.
 
 ## Local measurements and clock-boundary regression
+
+These retained local runs used the original cap of 2,048 requests per
+reader. The first continuous scale baseline with that configuration stopped
+after 42.6729492 seconds, with every reader reaching the cap (40,960 matched
+pages), 72 committed writes, and all 72 writes overlapping reads. The
+reported read/write P95 values were 27.8033/238.0288 ms. It failed the
+declared 45-second workload condition. Its raw output and disposable copy
+were retained for separate validation. The subsequent configuration raises
+the fixed cap to 4,096; it retains the 45-second reader window, 500 ms
+writer cadence, 72 writes, and 60-second context limit. Compare scale arms
+only when they use the same request-cap configuration. Reaching the
+increased cap is still a failed run, even at the recorded window boundary.
 
 Two runs on Windows amd64, Go 1.27.3, `GOMAXPROCS=2`, created fresh
 2,430-observation local candidate/reference databases. Each candidate
