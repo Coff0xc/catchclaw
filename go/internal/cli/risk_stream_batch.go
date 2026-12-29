@@ -35,7 +35,7 @@ func selectRefundBatch(set *flag.FlagSet) (bool, error) {
 		case "tasks", "workers", "prepare-dynamic":
 			batch = true
 		case "policy", "db", "region", "environment", "connector", "at", "known-at",
-			"reuse-tail", "checked-digest", "event-index", "read-segments", "compare-full":
+			"reuse-tail", "checked-digest", "event-index", "read-segments", "read-dense-sources", "compare-full":
 		case "preload-task-index-mib":
 			if f.Value.String() == "0" {
 				incompatible = f.Name
@@ -84,6 +84,9 @@ func (p *refundBatchPlan) bind(tasks, at, known string) error {
 	}
 	if p.prepare && !p.reuse {
 		return fmt.Errorf("--prepare-dynamic requires --reuse-tail")
+	}
+	if p.prepare && p.options.PreferDenseSourceReads {
+		return fmt.Errorf("--read-dense-sources cannot be combined with --prepare-dynamic")
 	}
 	if p.reuse && p.checked || p.options.EventOnly && (p.reuse || p.options.ReadSegments || p.preloadMiB > 0) ||
 		p.options.ReadSegments && p.preloadMiB > 0 {

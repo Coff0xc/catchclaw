@@ -13,6 +13,26 @@ import (
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
 )
 
+func TestRiskStreamDenseSourcePreferenceCLI(t *testing.T) {
+	ids := []string{scaleTask(0), "T-17", scaleTask(0)}
+	f := newRefundBatchFiles(t, ids)
+	store := seedRefundDelta(t, f.db)
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want := f.reference(t, ids, "--checked-digest")
+	if got := f.reference(t, ids, "--checked-digest", "--read-dense-sources"); !bytes.Equal(got, want) {
+		t.Fatal("single-task preference changed the ordinary checked page bytes")
+	}
+	f.check(t, want, "--checked-digest", "--read-dense-sources", "--workers", "2")
+	for _, args := range [][]string{
+		{"--build-task-index"}, {"--repack-source-headers"}, {"--task", "T-17", "--checkpoint"},
+		{"--task", "T-17", "--input", "-"}, {"--tasks", f.tasks, "--reuse-tail", "--prepare-dynamic"},
+	} {
+		f.reject(t, append(args, "--read-dense-sources")...)
+	}
+}
+
 func TestRiskStreamSourceHeaderLayoutCLI(t *testing.T) {
 	dir := t.TempDir()
 	path, policyPath := filepath.Join(dir, "refund.db"), filepath.Join(dir, "policy.json")

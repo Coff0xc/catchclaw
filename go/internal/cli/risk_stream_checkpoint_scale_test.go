@@ -93,6 +93,7 @@ type checkpointSamples struct {
 	Mode           string                     `json:"mode"`
 	Visibility     string                     `json:"visibility,omitempty"`
 	DigestMode     string                     `json:"digest_mode,omitempty"`
+	DenseSources   bool                       `json:"dense_sources,omitempty"`
 	Seed           uint64                     `json:"seed"`
 	Workers        int                        `json:"workers"`
 	Go             string                     `json:"go"`
@@ -131,8 +132,12 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	visibility := os.Getenv("CATCHCLAW_REFUND_VISIBILITY")
 	reuse := os.Getenv("CATCHCLAW_REFUND_REUSE_TAIL") == "1"
 	prepare := os.Getenv("CATCHCLAW_REFUND_PREPARE_DYNAMIC") == "1"
+	denseSources := os.Getenv("CATCHCLAW_REFUND_DENSE_SOURCES")
 	if err := refundPhaseSettings(mode, digest, visibility, reuse, prepare); err != nil {
 		t.Fatal(err)
+	}
+	if denseSources != "" && (denseSources != "1" || mode != "block-reference" || visibility != "fixed" || digest != "checked" || reuse || prepare) {
+		t.Fatal("dense source comparison requires CATCHCLAW_REFUND_DENSE_SOURCES=1 with fixed ordinary checked queries")
 	}
 	_, policy := readRefundPolicy(t)
 	if mode == "phase-replay" {
@@ -194,6 +199,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 	ctx := t.Context()
 	dynamic := mode == "reference" || mode == "block-reference" || mode == "loaded-reference"
 	data.Visibility, data.DigestMode = visibility, digest
+	data.DenseSources = denseSources == "1"
 	if data.Visibility != "" && (mode != "block-reference" || reuse ||
 		(data.Visibility != "fixed" && data.Visibility != "moving")) {
 		t.Fatal("visibility requires fixed or moving cutoffs on the ordinary block reader")
@@ -253,7 +259,7 @@ func TestMeasureRefundCheckpoint(t *testing.T) {
 		var page stream.Page
 		if dynamic {
 			var err error
-			options := stream.QueryOptions{Timing: &timing, ReadSegments: mode == "reference"}
+			options := stream.QueryOptions{Timing: &timing, ReadSegments: mode == "reference", PreferDenseSourceReads: data.DenseSources}
 			if reuse {
 				page, err = store.PageWithReuse(ctx, task, at, at, options)
 			} else {

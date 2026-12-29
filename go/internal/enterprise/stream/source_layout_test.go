@@ -40,7 +40,7 @@ func sourceOrderWitness(t *testing.T, s *Store, known time.Time) (int, QueryTimi
 			return err
 		}
 		start := time.Now()
-		got, err := s.readDynamicRuns(t.Context(), tx, generation, cutoff, &timing)
+		got, err := s.readDynamicRuns(t.Context(), tx, generation, cutoff, &timing, false)
 		timing.SourceRead = time.Since(start)
 		if err != nil {
 			return err
@@ -287,7 +287,7 @@ func TestSourceHeaderLayoutRejectsInvalidOriginalAndKeepsErrorOrder(t *testing.T
 			cutoff := sortableTime(last.Add(time.Hour))
 			want, wantErr := s.readVisibleRuns(ctx, tx, generation, cutoff)
 			var timing QueryTiming
-			got, gotErr := s.readDynamicRuns(ctx, tx, generation, cutoff, &timing)
+			got, gotErr := s.readDynamicRuns(ctx, tx, generation, cutoff, &timing, false)
 			if want != nil || got != nil || gotErr == nil || wantErr == nil || gotErr.Error() != wantErr.Error() {
 				t.Fatal("marker hid or reordered original header error", gotErr, wantErr)
 			}
