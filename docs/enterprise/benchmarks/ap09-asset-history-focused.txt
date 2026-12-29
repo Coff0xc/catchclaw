@@ -1,0 +1,52 @@
+=== RUN   TestAssetHistoryExactIdentityCutoffsContinuationAndWithdrawal
+--- PASS: TestAssetHistoryExactIdentityCutoffsContinuationAndWithdrawal (0.05s)
+=== RUN   TestAssetHistoryBeyondRawSnapshotAgainstReplayAndRestart
+--- PASS: TestAssetHistoryBeyondRawSnapshotAgainstReplayAndRestart (1.67s)
+=== RUN   TestAssetHistoryLegacyIdentityOutsideReferenceProfile
+--- PASS: TestAssetHistoryLegacyIdentityOutsideReferenceProfile (0.02s)
+=== RUN   TestAssetHistoryRejectsReceiptBeyondVerifiedSourceHead
+--- PASS: TestAssetHistoryRejectsReceiptBeyondVerifiedSourceHead (0.03s)
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/tenant
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/region
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/native-identity
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/source-run-reference
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/reported-lineage
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/original-source-run
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-sequence
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/nonexistent-receipt-sequence
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-generation
+=== RUN   TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-time
+--- PASS: TestAssetPagesRejectInconsistentDerivedIdentity (0.24s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/tenant (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/region (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/native-identity (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/source-run-reference (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/reported-lineage (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/original-source-run (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-sequence (0.03s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/nonexistent-receipt-sequence (0.03s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-generation (0.02s)
+    --- PASS: TestAssetPagesRejectInconsistentDerivedIdentity/wrong-receipt-time (0.03s)
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/bound
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/bound/missing
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/bound/malformed
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/bound/foreign
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/standalone
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/standalone/malformed
+=== RUN   TestRunningStoreRetainsOriginalInstanceBinding/standalone/foreign
+--- PASS: TestRunningStoreRetainsOriginalInstanceBinding (0.19s)
+    --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/bound (0.08s)
+        --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/bound/missing (0.01s)
+        --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/bound/malformed (0.01s)
+        --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/bound/foreign (0.01s)
+    --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/standalone (0.11s)
+        --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/standalone/malformed (0.02s)
+        --- PASS: TestRunningStoreRetainsOriginalInstanceBinding/standalone/foreign (0.02s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed	2.487s
+=== RUN   TestAssetHistoryScopedAPIAndPinnedContinuation
+--- PASS: TestAssetHistoryScopedAPIAndPinnedContinuation (0.26s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeapi	0.585s

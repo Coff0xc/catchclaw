@@ -1,0 +1,19 @@
+✔ Local evidence time includes the offset at the historical instant and falls back safely (18.7649ms)
+✔ Only seven fixed API paths, no executable strings or saved identity (8.413ms)
+✔ Relation responses pin both clocks, scopes and current authorization (3.5258ms)
+✔ Asset requests and responses remain scoped, paged and version-bound (1.7298ms)
+✔ Asset history pins exact source identity, receipt clocks and decimal revisions (1.5761ms)
+✔ Integer proposals, exact decoded money and revisions, no lossy formatting (1.1017ms)
+✔ Cutoffs default to service time and respect both clocks (0.3705ms)
+✔ Freshness, gap, scope heads and raw completeness are separate (0.3121ms)
+✔ Field workspaces never get synthetic defaults, including matching tenant names (0.2297ms)
+✔ A personal receipt cannot stand in for a different review, scope or permission (0.6223ms)
+✔ A correlation cannot disclose outcomes outside the reviewed scopes (0.5352ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 157.5971

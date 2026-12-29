@@ -54,6 +54,22 @@ func validateAssetVersion(versions *bolt.Bucket, k, v []byte, id, source string,
 		return validatedAssetVersion{}, errCorrupt
 	}
 	sequence := binary.BigEndian.Uint64(v[assetRowDigestLen:valuePrefixLen])
+	// Both the current manifest and the verified index checkpoint bound
+	// receipt visibility. A valid old receipt cannot justify a remaining
+	// derived row beyond the current source's accepted/indexed head.
+	found := false
+	for _, coverage := range page.Sources {
+		if coverage.SourceID == source {
+			if sequence == 0 || sequence > coverage.LastSequence || sequence > coverage.IndexedThrough {
+				return validatedAssetVersion{}, errCorrupt
+			}
+			found = true
+			break
+		}
+	}
+	if !found {
+		return validatedAssetVersion{}, errCorrupt
+	}
 	receipt, err := readRecord(versions.Tx(), source, sequence)
 	if err != nil || receipt.Generation != generation || receipt.RunID != a.SourceRunID || !receipt.ReceivedAt.Equal(a.ReceivedAt) {
 		return validatedAssetVersion{}, errCorrupt

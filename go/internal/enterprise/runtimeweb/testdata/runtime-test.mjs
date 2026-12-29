@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {amount,assetQuery,canUseDemoExamples,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,formattedLocalTime,localTimeFormatter,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
+import {amount,assetHistoryQuery,assetQuery,canUseDemoExamples,checkAssetHistory,checkAssetPage,checkRelationPage,checkStatus,correlation,decode,formattedLocalTime,localTimeFormatter,proposal,receiptValid,relationQuery,reviewValid,sourceHeads,sourceState} from "../web/runtime.js";
 
 const scope={environment:"prod-sim",connector:"crm-a"}, base={tenant_id:"runtime-demo",region:"local-test"};
 const otherScope={...scope,connector:"billing-b"};
@@ -32,10 +32,10 @@ test("Local evidence time includes the offset at the historical instant and fall
   assert.equal(formattedLocalTime(original,null),null);
 });
 
-test("Only six fixed API paths, no executable strings or saved identity",async ()=>{
+test("Only seven fixed API paths, no executable strings or saved identity",async ()=>{
   const asset=name=>readFile(new URL("../web/"+name,import.meta.url),"utf8");
   const js=await asset("runtime.js"), html=await asset("index.html");
-  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+)"/g)].map(m=>m[1]).sort(),["assets","audit","authorize","correlate","relations","status"]);
+  assert.deepEqual([...js.matchAll(/"\/v1\/runtime\/([a-z]+(?:\/[a-z]+)?)"/g)].map(m=>m[1]).sort(),["assets","assets/history","audit","authorize","correlate","relations","status"]);
   assert.doesNotMatch(js,/\b(?:eval|Function|XMLHttpRequest|EventSource|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|localStorage|sessionStorage|indexedDB|console|cookie|sendBeacon|location|window\.name|clipboard|postMessage|window\.open|document\.write|window\.history)\b/);
   assert.doesNotMatch(html,/\b(?:src|href)=["'](https?:)?\/\/|<input\b[^>]*\bname=|\bon\w+=/i);
   assert.match(js,/redirect:"error"/);
@@ -98,6 +98,39 @@ test("Asset requests and responses remain scoped, paged and version-bound",()=>{
     {...page,review_items:[{...item,asset_id:"sha256:"+"b".repeat(64)}]},{...page,classification_rule_digest:"unknown"},
     {...page,review_rule_digest:"unknown"}
   ]) assert.throws(()=>checkAssetPage(changed,status,request));
+});
+
+test("Asset history pins exact source identity, receipt clocks and decimal revisions",()=>{
+  const generation="9007199254740993", configRevision="9007199254740994";
+  const status=checkStatus({...report,data_class:"field",capabilities:["status","assets"],config_revision:configRevision});
+  const asset={...base,scope,source_id:row.source_id,asset_id:hash,native_id:"legacy/中文 deployment",kind:"agent",classification:"ai",
+    reported_classification:"ai",reason:"kind_ai_component",trust:"reported",owner_status:"reported",owner_ref:"team-a",lifecycle:"retired",
+    observation_id:hash,source_run_id:hash,observed_at:at,received_at:at,revision:"r2"};
+  const current={...base,scope,generation,config_revision:configRevision,at,known_at:at,assets:[asset]};
+  const cursor="v1."+"a".repeat(206)+"."+"b".repeat(64);
+  const request=assetHistoryQuery(current,asset,cursor);
+  assert.equal(request.generation,generation);
+  assert.equal(request.config_revision,configRevision);
+  assert.equal(request.asset_id,asset.asset_id);
+  assert.equal(request.native_id,undefined);
+  assert.equal(request.before,cursor);
+  const source={source_id:row.source_id,active:true,gap:false,last_sequence:2,indexed_through:2,known_coverage:true,last_received_at:at};
+  const version={...asset,receipt_sequence:"2",receipt_generation:generation};
+  const result={...base,scope,schema:"catchclaw.runtime-asset-history/v1",data_class:"field",asset_id:hash,native_id:asset.native_id,source,
+    generation,config_revision:configRevision,captured_at:at,at,known_at:at,complete:true,index_ready:true,pending_batches:0,
+    query_budget_exceeded:false,coverage_fresh:true,max_source_age_seconds:300,classification_rule_digest:hash,result_digest:hash,
+    versions:[version],next_before:cursor};
+  assert.equal(checkAssetHistory(result,status,request,asset),result);
+  assert.equal(checkAssetHistory({...result,native_id:undefined,versions:[],next_before:undefined},status,request,asset).versions.length,0);
+  assert.throws(()=>assetHistoryQuery(current,{...asset,source_id:"unrelated"}));
+  assert.throws(()=>assetHistoryQuery({...current,generation:Number(generation)},asset,cursor));
+  for (const changed of [
+    {...result,asset_id:"sha256:"+"c".repeat(64)}, {...result,native_id:"another"}, {...result,config_revision:"9007199254740995"},
+    {...result,scope:otherScope}, {...result,source:{...source,active:false}}, {...result,next_before:"invalid"},
+    {...result,versions:[{...version,receipt_sequence:"3"}]}, {...result,versions:[{...version,receipt_generation:"9007199254740994"}]},
+    {...result,versions:[{...version,received_at:"2026-12-21T00:00:00Z"}]}, {...result,versions:[{...version,received_at:at.replace("Z",".000000001Z")}]},
+    {...result,versions:[version,version]}
+  ]) assert.throws(()=>checkAssetHistory(changed,status,request,asset));
 });
 
 test("Integer proposals, exact decoded money and revisions, no lossy formatting",()=>{

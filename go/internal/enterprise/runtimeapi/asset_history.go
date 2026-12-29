@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Coff0xc/catchclaw/go/internal/enterprise/assetgraph"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
@@ -17,7 +16,7 @@ type assetHistoryRequest struct {
 	Region         string       `json:"region"`
 	Scope          ingest.Scope `json:"scope"`
 	SourceID       string       `json:"source_id"`
-	NativeID       string       `json:"native_id"`
+	AssetID        string       `json:"asset_id"`
 	Limit          int          `json:"limit,omitempty"`
 	Before         string       `json:"before,omitempty"`
 	Generation     string       `json:"generation,omitempty"`
@@ -37,8 +36,8 @@ type assetHistoryResponse struct {
 	ResultDigest        string `json:"result_digest"`
 }
 
-func (r assetHistoryRequest) query(configRevision uint64) (assetgraph.RelationEndpoint, livefeed.AssetHistoryQuery, bool) {
-	ref := assetgraph.RelationEndpoint{SourceID: r.SourceID, Scope: r.Scope, NativeID: r.NativeID}
+func (r assetHistoryRequest) query(configRevision uint64) (livefeed.AssetHistoryReference, livefeed.AssetHistoryQuery, bool) {
+	ref := livefeed.AssetHistoryReference{SourceID: r.SourceID, Scope: r.Scope, AssetID: r.AssetID}
 	generation, genOK := exactRevision(r.Generation)
 	config, configOK := exactRevision(r.ConfigRevision)
 	if !ref.Valid() || !genOK || !configOK || (generation == 0) != (config == 0) ||
@@ -47,7 +46,7 @@ func (r assetHistoryRequest) query(configRevision uint64) (assetgraph.RelationEn
 		(generation != 0 && (r.At.IsZero() || r.KnownAt.IsZero())) || (r.Before != "" && generation == 0) {
 		return ref, livefeed.AssetHistoryQuery{}, false
 	}
-	return ref, livefeed.AssetHistoryQuery{Limit: r.Limit, Before: r.Before, Generation: generation, At: r.At, KnownAt: r.KnownAt}, true
+	return ref, livefeed.AssetHistoryQuery{Limit: r.Limit, Before: r.Before, Generation: generation, ConfigRevision: configRevision, At: r.At, KnownAt: r.KnownAt}, true
 }
 
 func (s *Service) assetHistory(w http.ResponseWriter, req *http.Request) {

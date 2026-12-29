@@ -1,0 +1,21 @@
+=== RUN   TestRuntimeBrowser
+=== RUN   TestRuntimeBrowser/synthetic
+    browser_test.go:230: browser checkpoint 0 (ready)
+    browser_test.go:230: browser checkpoint 1 (missing)
+    browser_test.go:230: browser checkpoint 2 (review)
+    browser_test.go:230: browser checkpoint 3 (conflict)
+    browser_test.go:230: browser checkpoint 4 (effects)
+    browser_test.go:230: browser checkpoint 5 (receipts)
+    browser_test.go:230: browser checkpoint 6 (disconnected)
+    browser_test.go:230: browser checkpoint 7 (limited)
+    browser_test.go:230: browser checkpoint 8 (revoked)
+    browser_test.go:230: browser checkpoint 9 (done)
+=== RUN   TestRuntimeBrowser/field_assets
+    browser_test.go:231: browser checkpoint 0 (ready)
+    browser_test.go:231: browser checkpoint 1 (review)
+    browser_test.go:231: browser checkpoint 2 (done)
+--- PASS: TestRuntimeBrowser (18.05s)
+    --- PASS: TestRuntimeBrowser/synthetic (11.06s)
+    --- PASS: TestRuntimeBrowser/field_assets (6.99s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeweb	18.213s

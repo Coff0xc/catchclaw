@@ -52,7 +52,9 @@ resolves the source and sequence to the durable receipt, checks its recorded
 run digest, and verifies that the source run, receipt generation and received
 time agree with the selected asset version. It reads receipt metadata directly
 from the current read transaction. The original batch bytes are validated at
-index advancement. An inconsistent derived row makes the page unavailable.
+index advancement. The receipt sequence must also remain within the verified
+indexed position and current head of the registered source. An inconsistent
+derived row makes the page unavailable.
 
 On an existing v1 store, the first v2 query advances a separate index from the
 preserved source receipts, using the same bounded catch-up and incomplete
@@ -72,6 +74,14 @@ query. Start a new query after a classification-rule change or service
 upgrade. The bounded history search reports `query_budget_exceeded` and
 `complete: false` if it cannot resolve the requested historical view within
 its work budget. A continuation is always a visible asset ID.
+
+The [source-local asset version history](runtime-assets.md#资产版本历史--asset-version-history)
+uses the same v2 version index and durable receipts. It visits the selected
+asset's source-local versions in reverse key order under the same two cutoffs.
+History continuations pin the exact target, both cutoffs, receiver generation,
+configuration revision and visible version anchor. The feature preserves the
+existing durable schema and original receipts, and uses the same bounded
+derived-index catch-up as the ordinary inventory query.
 
 `complete` describes the scope's currently authorized, unbroken and indexed
 receiver coverage with at least one receipt known by the requested cutoff for

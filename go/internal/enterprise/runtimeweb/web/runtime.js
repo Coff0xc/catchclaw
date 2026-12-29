@@ -1,7 +1,7 @@
 // A fixed, local API surface. Credentials never leave the active session.
 const routes = Object.freeze({
   status:"/v1/runtime/status", audit:"/v1/runtime/audit",
-  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate", assets:"/v1/runtime/assets", relations:"/v1/runtime/relations"
+  authorize:"/v1/runtime/authorize", correlate:"/v1/runtime/correlate", assets:"/v1/runtime/assets", relations:"/v1/runtime/relations", assetHistory:"/v1/runtime/assets/history"
 });
 const reference = {test: v => typeof v==="string" && /^[A-Za-z0-9_.:-]{1,128}$/.test(v)};
 const digits = {test: v => typeof v==="number" ? Number.isSafeInteger(v) && v>=0 :
@@ -60,11 +60,15 @@ export function proposal(base, fields) {
   return JSON.stringify({...base,...rest,fields:names}).slice(0,-1)+',"amount_minor":'+(minor||"null")+"}";
 }
 
+function utcKey(s) {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(s) || !validDate(s) ||
+      new Date(s).toISOString().slice(0,19)!==s.slice(0,19)) return "";
+  return s.slice(0,19)+(s.includes(".")?s.slice(20,-1):"").padEnd(9,"0");
+}
+
 function validateCutoffs(at, known) {
-  const validUTC=s=>/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(s) && validDate(s) &&
-    new Date(s).toISOString().slice(0,19)===s.slice(0,19);
-  const instant=s=>s.slice(0,19)+(s.includes(".")?s.slice(20,-1):"").padEnd(9,"0");
-  if ((at && !validUTC(at)) || (known && !validUTC(known)) || (known && at && instant(known)<instant(at))) invalid("cutoff_invalid");
+  const effective=utcKey(at), knowledge=utcKey(known);
+  if ((at && !effective) || (known && !knowledge) || (known && at && knowledge<effective)) invalid("cutoff_invalid");
 }
 
 export function correlation(base, root, at, known) {
@@ -89,6 +93,18 @@ const assetClasses=["ai","supporting","non_ai","unknown","conflicting"];
 const assetChecks=["classification_unresolved","classification_conflict","ownership_unresolved","version_unknown","lifecycle_unknown"];
 const assetText=value=>typeof value==="string" && value.length>0 && value.length<=65536;
 const optionalAssetText=value=>value===undefined || value==="" || assetText(value);
+const historyCursor=/^v1\.[a-f0-9]{206}\.[a-f0-9]{64}$/;
+
+function validAssetRow(asset,page,source) {
+  return !!source?.active && !source.gap && asset.tenant_id===page.tenant_id && asset.region===page.region &&
+    scoped(asset.scope) && key(asset.scope)===key(page.scope) &&
+    digest.test(asset.asset_id) && assetText(asset.native_id) && reference.test(asset.kind) &&
+    assetClasses.includes(asset.classification) && assetClasses.includes(asset.reported_classification) &&
+    optionalAssetText(asset.owner_ref) && optionalAssetText(asset.version) &&
+    ["active","reported","departed","unknown"].includes(asset.owner_status) && ["active","retired","unknown"].includes(asset.lifecycle) &&
+    reference.test(asset.reason) && asset.trust==="reported" && digest.test(asset.observation_id) && digest.test(asset.source_run_id) &&
+    validDate(asset.observed_at) && validDate(asset.received_at) && typeof asset.revision==="string" && asset.revision.length<=256;
+}
 
 export function checkAssetPage(page,report,request) {
   if (page?.schema!=="catchclaw.runtime-asset-page/v1" || page.tenant_id!==report.tenant_id || page.region!==report.region ||
@@ -114,12 +130,7 @@ export function checkAssetPage(page,report,request) {
   const assets=new Map();
   for (const asset of page.assets) {
     const source=sources.get(asset.source_id);
-    if (!source?.active || source.gap || asset.tenant_id!==page.tenant_id || asset.region!==page.region || !scoped(asset.scope) || key(asset.scope)!==key(page.scope) ||
-        !digest.test(asset.asset_id) || assets.has(asset.asset_id) || !assetText(asset.native_id) || !reference.test(asset.kind) ||
-        !assetClasses.includes(asset.classification) || !assetClasses.includes(asset.reported_classification) || !optionalAssetText(asset.owner_ref) || !optionalAssetText(asset.version) ||
-        !["active","reported","departed","unknown"].includes(asset.owner_status) || !["active","retired","unknown"].includes(asset.lifecycle) ||
-        !reference.test(asset.reason) || asset.trust!=="reported" || !digest.test(asset.observation_id) || !digest.test(asset.source_run_id) ||
-        !validDate(asset.observed_at) || !validDate(asset.received_at) || typeof asset.revision!=="string" || asset.revision.length>256) invalid();
+    if (!validAssetRow(asset,page,source) || assets.has(asset.asset_id)) invalid();
     assets.set(asset.asset_id,asset);
   }
   const seen=new Set();
@@ -128,6 +139,57 @@ export function checkAssetPage(page,report,request) {
         assets.get(item.asset_id).observation_id!==item.observation_id || !assetChecks.includes(item.code) ||
         !["review_required","needs_evidence"].includes(item.state)) invalid();
     seen.add(item.finding_id);
+  }
+  return page;
+}
+
+export function assetHistoryQuery(page,asset,before) {
+  const base=relationQuery(page);
+  if (!digest.test(asset?.asset_id) || !reference.test(asset.source_id) || !assetText(asset.native_id) ||
+      !page.assets.some(row=>row.asset_id===asset.asset_id && row.source_id===asset.source_id && row.native_id===asset.native_id) ||
+      (before && !historyCursor.test(before))) invalid("invalid_asset_query");
+  return {...base,source_id:asset.source_id,asset_id:asset.asset_id,limit:10,before:before||undefined};
+}
+
+export function checkAssetHistory(page,report,request,asset) {
+  const source=page?.source;
+  if (page?.schema!=="catchclaw.runtime-asset-history/v1" || page.tenant_id!==report.tenant_id || page.region!==report.region ||
+      page.data_class!==report.data_class || !scoped(page.scope) || key(page.scope)!==key(request.scope) ||
+      page.asset_id!==asset.asset_id || page.asset_id!==request.asset_id || source?.source_id!==request.source_id ||
+      !report.sources.some(row=>row.source_id===source.source_id && key(row.scope)===key(request.scope)) ||
+      !digits.test(page.generation) || !digits.test(page.config_revision) || String(page.generation)!==String(request.generation) ||
+      String(page.config_revision)!==String(request.config_revision) || String(page.config_revision)!==String(report.config_revision) ||
+      page.at!==request.at || page.known_at!==request.known_at || ![page.captured_at,page.at,page.known_at].every(validDate) ||
+      Date.parse(page.at)>Date.parse(page.known_at) || Date.parse(page.known_at)>Date.parse(page.captured_at) ||
+      ![page.complete,page.index_ready,page.query_budget_exceeded,page.coverage_fresh,source.active,source.gap,source.known_coverage].every(v=>typeof v==="boolean") ||
+      !digits.test(page.pending_batches) || !digits.test(source.last_sequence) || !digits.test(source.indexed_through) ||
+      BigInt(source.indexed_through)>BigInt(source.last_sequence) || (source.last_received_at && !validDate(source.last_received_at)) ||
+      !Number.isInteger(page.max_source_age_seconds) || page.max_source_age_seconds<1 || !digest.test(page.result_digest) ||
+      !digest.test(page.classification_rule_digest) || !Array.isArray(page.versions) || page.versions.length>request.limit ||
+      (page.next_before && (!historyCursor.test(page.next_before) || !page.versions.length)) ||
+      (page.versions.length ? page.native_id!==asset.native_id : !!page.native_id) ||
+      (page.versions.length && (!page.index_ready || page.query_budget_exceeded || !source.known_coverage ||
+        String(source.indexed_through)!==String(source.last_sequence)))) invalid();
+  const effective=utcKey(page.at), knowledge=utcKey(page.known_at), captured=utcKey(page.captured_at);
+  if (!effective || !knowledge || !captured || effective>knowledge || knowledge>captured) invalid();
+  const observations=new Set();
+  let previous=null;
+  for (const row of page.versions) {
+    const observed=utcKey(row.observed_at), received=utcKey(row.received_at);
+    if (!validAssetRow(row,page,source) || row.asset_id!==asset.asset_id || row.source_id!==source.source_id ||
+        row.native_id!==asset.native_id || observations.has(row.observation_id) ||
+        !observed || !received || observed>effective || received>knowledge || observed>received ||
+        typeof row.receipt_sequence!=="string" || !digits.test(row.receipt_sequence) || BigInt(row.receipt_sequence)===0n ||
+        BigInt(row.receipt_sequence)>BigInt(source.last_sequence) ||
+        typeof row.receipt_generation!=="string" || !digits.test(row.receipt_generation) || BigInt(row.receipt_generation)===0n ||
+        BigInt(row.receipt_generation)>BigInt(page.generation)) invalid();
+    const order=[observed,received,BigInt(row.receipt_generation),row.observation_id];
+    if (previous) {
+      const firstDifference=order.findIndex((part,i)=>part!==previous[i]);
+      if (firstDifference<0 || order[firstDifference]>previous[firstDifference]) invalid();
+    }
+    previous=order;
+    observations.add(row.observation_id);
   }
   return page;
 }
@@ -732,6 +794,13 @@ function renderAssets(page,error,historyLength) {
         [tr("Source run","来源批次"),asset.source_run_id]]) detail.append(element("p",label+" · "+value));
       detail.append(timeLine(tr("Observed · ","观测时间 · "),asset.observed_at),timeLine(tr("Received · ","接收时间 · "),asset.received_at));
       for (const [label,value] of [[tr("Source revision","来源版本"),asset.revision],[tr("Classification reason","分类依据"),asset.reason]]) detail.append(element("p",label+" · "+value));
+      const history=element("button",tr("Version history","版本历史"));
+      history.type="button";
+      history.dataset.assetHistory=asset.asset_id;
+      const historyOutput=element("div");
+      historyOutput.dataset.assetHistoryOutput="";
+      historyOutput.tabIndex=-1;
+      detail.append(history,historyOutput);
       identity.append(detail);
       const type=element("div");
       type.append(element("span",tr(...assetClassLabels[asset.classification]),"pill "+(["unknown","conflicting"].includes(asset.classification)?"warn":"")),element("p",asset.kind,"muted"));
@@ -748,6 +817,42 @@ function renderAssets(page,error,historyLength) {
   }
   $("asset-pagination").hidden=false;
   $("asset-page-label").textContent=tr("Page ","第 ")+historyLength+tr(" · Only visible rows are counted"," 页 · 仅计算可见条目");
+}
+
+function renderAssetHistory(output,page,error) {
+  output.replaceChildren();
+  const notice=element("p",error?explain(error):
+    !page?.index_ready?tr("Asset index is catching up. Retry this history query.","资产索引正在补齐，请重新查询历史。"):
+    page.query_budget_exceeded?tr("The history query reached its work budget.","历史查询达到工作量上限。"):
+    page.versions.length?tr("Reported versions in this page","本页来源报告版本")+" · "+page.versions.length:
+    tr("No observation is visible at these cutoffs. Check source coverage.","两个截止时点内无可见观测，请核对来源覆盖。"),"muted");
+  notice.setAttribute("role","status");
+  output.append(notice);
+  if (!page) return;
+  if (!page.versions.length) return;
+  const list=element("ol");
+  for (const version of page.versions) {
+    const row=element("li");
+    const lifecycle=version.lifecycle==="retired"?tr("Retired (reported)","已退役（来源报告）"):
+      version.lifecycle==="active"?tr("Active (reported)","活跃（来源报告）"):tr("Unknown","未知");
+    row.append(element("strong",(version.version||tr("Version unknown","版本未知"))+" · "+lifecycle),
+      element("p",version.owner_ref||tr("Owner unknown","责任人未知"),"muted"),
+      timeLine(tr("Observed ","观测 "),version.observed_at),timeLine(tr("Received ","接收 "),version.received_at));
+    const refs=element("details");
+    refs.append(element("summary",tr("Receipt and observation","回执与观测")),
+      element("p",tr("Sequence ","序号 ")+version.receipt_sequence+" · "+tr("Generation ","代次 ")+version.receipt_generation),
+      element("p",version.source_run_id),element("p",version.observation_id));
+    row.append(refs);
+    list.append(row);
+  }
+  output.append(list);
+  if (page.next_before) {
+    const more=element("button",tr("Older versions","更早版本"));
+    more.type="button";
+    more.dataset.assetHistory=page.asset_id;
+    more.dataset.before=page.next_before;
+    output.append(more);
+  }
 }
 
 const relationKindLabels={uses_model:["Uses model","使用模型"],uses_mcp:["Uses MCP","使用 MCP"],hosted_on:["Hosted on","承载于"]};
@@ -1266,6 +1371,32 @@ function bindReviews() {
     }
   }
 
+  async function navigateAssetHistory(button) {
+    const s=session, page=s?.assetPage;
+    if (!s?.report || !page || !canViewAssets(s.report) || s.assetDirty || s.busy) return;
+    const asset=page.assets.find(row=>row.asset_id===button.dataset.assetHistory);
+    const output=button.closest("details")?.querySelector("[data-asset-history-output]");
+    // The next-page control is in the same evidence disclosure.
+    if (!asset || !output) return;
+    const before=button.dataset.before;
+    button.disabled=true;
+    await run(s,"asset-query",async ()=>{
+      const request=assetHistoryQuery(page,asset,before);
+      try {
+        const response=await exchange(s,"assetHistory",JSON.stringify(request));
+        if (session!==s || s.assetDirty || s.assetPage!==page || !output.isConnected) return;
+        renderAssetHistory(output,checkAssetHistory(response,s.report,request,asset),"");
+      } catch (e) {
+        if (session!==s || s.assetDirty || s.assetPage!==page || !output.isConnected) return;
+        const code=errorCode(e);
+        if (["unauthorized","revoked","denied","changed"].includes(code)) throw e;
+        renderAssetHistory(output,null,code);
+      }
+    });
+    if (button.isConnected) button.disabled=false;
+    else if (s===session && output.isConnected && document.activeElement===document.body) output.focus();
+  }
+
   async function refresh(s) {
     if (s.busy) { s.queued=true; return; }
     await run(s,s.connected?"refresh":"connect",async ()=>{
@@ -1424,6 +1555,10 @@ function bindReviews() {
   $("asset-first").addEventListener("click",()=>void navigateAssetPage("first","asset-first"));
   $("asset-prev").addEventListener("click",()=>void navigateAssetPage("previous","asset-prev"));
   $("asset-next").addEventListener("click",()=>void navigateAssetPage("next","asset-next"));
+  $("asset-list").addEventListener("click",event=>{
+    const button=event.target.closest("button[data-asset-history]");
+    if (button) void navigateAssetHistory(button);
+  });
   $("main").addEventListener("animationend",event=>{
     if (event.animationName==="runtime-feedback") delete event.target.dataset.feedback;
     if (event.animationName==="runtime-enter") delete event.target.dataset.enter;

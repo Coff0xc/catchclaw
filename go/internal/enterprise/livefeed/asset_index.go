@@ -410,7 +410,10 @@ func (s *Store) AssetPage(ctx context.Context, scope ingest.Scope, query AssetQu
 }
 
 func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQuery, exact []assetgraph.RelationEndpoint) (AssetPage, error) {
-	return s.readAssetView(ctx, scope, query, exact, func(index assetIndex, policy ingest.Policy, page *AssetPage) error {
+	validate := func(policy ingest.Policy) bool {
+		return exact == nil || validExactAssetReferences(policy, scope, exact)
+	}
+	return s.readAssetView(ctx, scope, query, validate, func(index assetIndex, policy ingest.Policy, page *AssetPage) error {
 		if !page.IndexReady {
 			return nil
 		}
@@ -423,7 +426,7 @@ func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQu
 
 // All asset readers use the same authorized index transaction, cutoffs,
 // catch-up budget, and visibility recheck.
-func (s *Store) readAssetView(ctx context.Context, scope ingest.Scope, query AssetQuery, exact []assetgraph.RelationEndpoint,
+func (s *Store) readAssetView(ctx context.Context, scope ingest.Scope, query AssetQuery, validate func(ingest.Policy) bool,
 	project func(assetIndex, ingest.Policy, *AssetPage) error) (AssetPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -438,7 +441,7 @@ func (s *Store) readAssetView(ctx context.Context, scope ingest.Scope, query Ass
 	if err != nil {
 		return AssetPage{}, publicError(err)
 	}
-	if exact != nil && !validExactAssetReferences(policy, scope, exact) {
+	if !validate(policy) {
 		return AssetPage{}, ErrAssetQuery
 	}
 	page := AssetPage{Schema: AssetPageSchema, Scope: scope, CapturedAt: at, At: query.At.UTC(), KnownAt: query.KnownAt.UTC(), Assets: []assetgraph.Asset{},
