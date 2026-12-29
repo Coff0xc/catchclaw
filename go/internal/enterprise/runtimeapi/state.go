@@ -106,6 +106,16 @@ func loadControl(tx *bolt.Tx) (controlRecord, error) {
 	return record, nil
 }
 
+// Keep the opened control instance bound to its durable identity. The
+// receiver independently checks the same binding on its own transactions.
+func (s *controlStore) verifyInstance(tx *bolt.Tx) error {
+	bucket := tx.Bucket(controlBucket)
+	if bucket == nil || !evidence.IsHash(s.instance) || string(bucket.Get(instanceKey)) != s.instance {
+		return errors.New("runtime control instance mismatch")
+	}
+	return nil
+}
+
 // Check the accepted control revision, required metadata and audit write
 // capacity without exposing receipt counts or scanning historical entries.
 // Exhausted capacity leaves the durable store readable. Missing or
@@ -113,6 +123,9 @@ func loadControl(tx *bolt.Tx) (controlRecord, error) {
 func (s *controlStore) reviewWritesReady(revision uint64, digest string, limit uint64) (bool, error) {
 	var available bool
 	err := s.db.View(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		record, err := loadControl(tx)
 		if err != nil {
 			return err
@@ -142,6 +155,9 @@ type pendingConfig struct {
 func (s *controlStore) prepare(config Config) (pendingConfig, error) {
 	var result pendingConfig
 	err := s.db.View(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		previous, err := loadControl(tx)
 		if err != nil {
 			return err
@@ -165,6 +181,9 @@ func (s *controlStore) commit(pending pendingConfig) error {
 		return errors.New("runtime control history exceeds its limit")
 	}
 	return s.db.Update(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		previous, err := loadControl(tx)
 		if err != nil {
 			return err
@@ -193,6 +212,9 @@ type AuditEntry struct {
 
 func (s *controlStore) appendAudit(entry AuditEntry, bindingDigest string, limit uint64) (AuditEntry, error) {
 	err := s.db.Update(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		return appendAuditTx(tx, &entry, bindingDigest, limit)
 	})
 	if err != nil {
@@ -266,6 +288,9 @@ type AuditPage struct {
 func (s *controlStore) auditPage(grant ConsumerGrant) (AuditPage, error) {
 	out := AuditPage{Schema: "catchclaw.runtime-review-receipts/v1", Entries: []AuditEntry{}}
 	err := s.db.View(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		bucket := tx.Bucket(auditBucket)
 		if bucket == nil {
 			return errors.New("runtime audit store is missing")

@@ -115,6 +115,9 @@ func (s *controlStore) scanAuditContinuation(ctx context.Context, grant Consumer
 	entries := []AuditEntry{}
 	var next uint64
 	err := s.db.View(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		bucket := tx.Bucket(auditBucket)
 		if bucket == nil {
 			return errors.New("runtime audit store is missing")

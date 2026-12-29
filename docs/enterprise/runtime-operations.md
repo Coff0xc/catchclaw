@@ -106,9 +106,19 @@ configuration are platform-specific operator responsibilities.
 - `GET /healthz` checks the currently readable and accepted service configuration.
 - `GET /readyz` checks the accepted configuration, required control store
   metadata (including audit, request bindings and admissions), durable
-  receiver metadata and incremental checkpoint metadata when enabled. Both
-  endpoints return only a status on success or a fixed error code on failure.
-  A ready process can still hold an individual review pending evidence.
+  receiver metadata and incremental checkpoint metadata when enabled. The
+  durable metadata checks also require the exact instance identities accepted
+  when the paired control and receiver stores opened. Missing or changed
+  instance metadata yields a fixed `503 runtime_unavailable` even if the
+  previously accepted configuration remains readable. Scoped operations report
+  `503 operations_unavailable` for the same condition. The health endpoint
+  continues to describe the accepted configuration.
+  Once the readiness metadata checks finish, the probe reads the bounded
+  operator configuration again and requires the same accepted revision and
+  canonical digest before reporting ready. A changed file can be adopted and
+  checked by a subsequent probe. Both endpoints return only a status on
+  success or a fixed error code on failure. A ready process can still hold
+  an individual review pending evidence.
 - `GET /v1/runtime/operations` requires a valid consumer bearer credential,
   consumer identity, generation and an explicit `operations` capability.
   It returns only the scopes granted to that consumer. Grant this capability
@@ -165,6 +175,11 @@ accepted `config_revision` shared by its scoped results and the UTC
 to identify a configuration change or service restart when in-process worker
 counters reset. The durable checkpoint survives either event. The public
 health and readiness probes each return the single `status` field on success.
+The associated receiver and review transactions also require their opened
+instance identities. An operator who encounters an instance mismatch should
+stop the process and reconcile the matching control and receiver files using
+the approved backup procedure. The checks preserve original receipts and
+require neither a new identity nor a state migration.
 
 `review_writes_ready` is a service-wide boolean available only to an authorized
 operations consumer. It checks the accepted control revision, required control

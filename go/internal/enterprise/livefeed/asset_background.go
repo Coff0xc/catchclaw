@@ -81,7 +81,7 @@ func (s *Store) AssetIndexProgress(ctx context.Context, scopes []ingest.Scope) (
 	}
 	result := make([]AssetIndexProgress, 0, len(scopes))
 	err = s.db.View(func(tx *bolt.Tx) error {
-		m, err := load(tx, s.reg, at)
+		m, err := s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}
@@ -143,7 +143,7 @@ func (s *Store) AdvanceAssetIndex(ctx context.Context, scope ingest.Scope) (Asse
 	var state assetState
 	err = s.db.View(func(tx *bolt.Tx) error {
 		var err error
-		m, err = load(tx, s.reg, at)
+		m, err = s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}

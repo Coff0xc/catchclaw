@@ -102,7 +102,7 @@ func (s *Store) capture(ctx context.Context, limit int, q *selection) (runtimevi
 	readBatches := q == nil || !q.statesOnly
 	var out runtimeview.Snapshot
 	err = s.db.View(func(tx *bolt.Tx) error {
-		m, err := load(tx, s.reg, at)
+		m, err := s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}

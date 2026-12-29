@@ -66,6 +66,9 @@ func (s *controlStore) recordAdmission(request preflight.Request, review preflig
 	result := AdmissionDecision{Schema: "catchclaw.runtime-admission/v1", Decision: review.Decision,
 		PreflightDecisionID: review.DecisionID, RequestDigest: review.RequestDigest, Reason: "preflight_not_allowed"}
 	err := s.db.Update(func(tx *bolt.Tx) error {
+		if err := s.verifyInstance(tx); err != nil {
+			return err
+		}
 		bucket := tx.Bucket(admissionBucket)
 		if bucket == nil || !evidence.IsHash(binding) || !evidence.IsHash(review.DecisionID) {
 			return errors.New("invalid admission state")
