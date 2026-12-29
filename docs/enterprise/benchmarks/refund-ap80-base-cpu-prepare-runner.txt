@@ -1,0 +1,71 @@
+param(
+    [Parameter(Mandatory)][string]$BaselineReference,
+    [Parameter(Mandatory)][string]$BaselineSHA256,
+    [Parameter(Mandatory)][string]$MaintainerBinary,
+    [Parameter(Mandatory)][string]$SourceDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$source = Get-Item -LiteralPath $BaselineReference
+$candidate = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'base-reference-428.db'))
+$log = Join-Path $PSScriptRoot 'prepare-runlog.txt'
+$manifest = Join-Path $PSScriptRoot 'prepared-reference.json'
+if ((Test-Path -LiteralPath $candidate) -or (Test-Path -LiteralPath $log) -or (Test-Path -LiteralPath $manifest)) {
+    throw 'Existing evidence; use a new preparation directory.'
+}
+$root = [IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar
+if (-not $candidate.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or $source.FullName -eq $candidate) {
+    throw 'Preparation is restricted to a new explicit candidate file.'
+}
+
+function Log($message) {
+    $message | Tee-Object -FilePath $log -Append | Write-Output
+}
+function Record-Disk($stage) {
+    try {
+        $disk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_LogicalDisk -Filter "Name = 'D:'"
+        if ($null -eq $disk) { Log "$stage disk=unavailable" }
+        else { Log "$stage utc=$([DateTime]::UtcNow.ToString('o')) queue=$($disk.CurrentDiskQueueLength) read_bps=$($disk.DiskReadBytesPersec) write_bps=$($disk.DiskWriteBytesPersec)" }
+    } catch { Log "$stage disk_counter_error=$($_.Exception.Message)" }
+}
+function Hash($path, $label) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    Log "$label sha256=$digest seconds=$($timer.Elapsed.TotalSeconds)" | Out-Host
+    return $digest
+}
+
+$binary = (Get-Item -LiteralPath $MaintainerBinary).FullName
+Log "source=$($source.FullName) mtime=$($source.LastWriteTimeUtc.ToString('o')) bytes=$($source.Length) expected_sha256=$BaselineSHA256"
+Log "binary=$binary binary_sha256=$((Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash.ToLowerInvariant())"
+Record-Disk 'before_copy'
+$timer = [Diagnostics.Stopwatch]::StartNew()
+$inputStream = [IO.File]::Open($source.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+try {
+    $outputStream = [IO.File]::Open($candidate, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $inputStream.CopyTo($outputStream, 1048576); $outputStream.Flush($true) }
+    finally { $outputStream.Dispose() }
+} finally { $inputStream.Dispose() }
+Log "copy_seconds=$($timer.Elapsed.TotalSeconds) bytes=$((Get-Item -LiteralPath $candidate).Length)"
+Record-Disk 'after_copy'
+if ((Hash $candidate 'candidate_before') -ne $BaselineSHA256) { throw 'Candidate input SHA differs from archived baseline.' }
+
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_BASE_PACK_COPY = $candidate
+Push-Location -LiteralPath $SourceDirectory
+try {
+    Record-Disk 'before_maintenance'
+    & $binary '-test.count=1' '-test.v' '-test.timeout=12m' '-test.run=^TestRepackRefundBasePack$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Candidate maintenance failed.' }
+} finally { Pop-Location }
+Record-Disk 'after_maintenance'
+
+$prepared = Get-Item -LiteralPath $candidate
+$digest = Hash $candidate 'candidate_after'
+$sourceAfter = Get-Item -LiteralPath $source.FullName
+if ($sourceAfter.Length -ne $source.Length -or $sourceAfter.LastWriteTimeUtc -ne $source.LastWriteTimeUtc) {
+    throw 'Baseline reference metadata changed.'
+}
+[ordered]@{path=$prepared.FullName;bytes=$prepared.Length;mtime=$prepared.LastWriteTimeUtc.ToString('o');sha256=$digest} |
+    ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8
+Log 'prepared=true baseline_metadata_unchanged=true'

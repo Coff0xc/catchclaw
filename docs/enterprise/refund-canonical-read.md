@@ -242,3 +242,7 @@ is checked separately by the archive validator. This was a direct reference
 read to verify backward compatibility after the dependency upgrade, with no
 new-file copy. The sample is outside the three timed pairs and does not change
 the #80 result.
+
+### Ordinary base and CPU follow-up / 普通基块与 CPU 复验
+
+The [combined generation-428 comparison](refund-ap80-base-cpu-scale.md) preserves six new independent file measurements, all 3,000 checked page witnesses, the explicit physical reference preparation and the full event replay. The candidate P95 values were 888.7176, 34.9000 and 59.1651 ms, leaving #80 open for stable 100 ms P95. The earlier experiments keep their independent scope and original raw samples.
