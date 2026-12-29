@@ -339,15 +339,15 @@ func TestSourceHeaderLayoutRejectsDamagedOptionalLayouts(t *testing.T) {
 					data[0] ^= 1
 					return true, writePackedBase(ctx, tx, d, index, data)
 				case "seal":
-					return true, tx.Bucket(compactTaskBucket).Put(compactTaskState, []byte("damaged"))
+					return true, tx.Bucket(metaBucket).Put(compactDirectorySealKey, []byte("damaged"))
 				default:
 					b := tx.Bucket(compactTaskBucket)
-					seal, ok := readCompactSeal(b, tx.ID()-1, d.base, d.through)
+					seal, ok := readCompactDirectorySeal(tx, b, tx.ID()-1, d.base, d.through)
 					if !ok {
 						return false, errors.New("missing current compact seal")
 					}
 					seal.transaction = tx.ID() + 1
-					return true, b.Put(compactTaskState, seal.encode())
+					return true, writeCompactDirectorySeal(tx, seal)
 				}
 			}); err != nil {
 				t.Fatal(err)
