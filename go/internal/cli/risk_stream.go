@@ -52,6 +52,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 	checked := set.Bool("checked-digest", false, "Use checked field ordering for a dynamic first page without reusing incremental rows")
 	eventOnly := set.Bool("event-index", false, "Bypass the packed task index and use event relationships")
 	readSegments := set.Bool("read-segments", false, "Read the bounded task directory and verify whole segments on demand")
+	denseSources := set.Bool("read-dense-sources", false, "Visit original source headers in key order for dense source prefixes")
 	preload := set.Int64("preload-task-index-mib", 0, "Preload compressed task blocks up to this many MiB before a read")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -68,7 +69,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 			path: *db, policyPath: *policyPath, region: *region,
 			scope:   ingest.Scope{Environment: *environment, Connector: *connector},
 			workers: *workers, reuse: *reuse, checked: *checked, prepare: *prepare, preloadMiB: *preload,
-			options: stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments},
+			options: stream.QueryOptions{CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments, PreferDenseSourceReads: *denseSources},
 		}
 		if err := plan.bind(*tasks, *atFlag, *knownFlag); err != nil {
 			return err
@@ -76,6 +77,9 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 		return plan.run(ctx, output)
 	}
 	maintain := *buildCheckpoint || *repackCheckpoint
+	if *denseSources && (*task == "" || *input != "" || *build || maintain || *repackDirectory || *repackTail || *repackBase || *repackSources || *checkpoint) {
+		return fmt.Errorf("--read-dense-sources requires a read-only dynamic task query")
+	}
 	if *compactDirectory && !*build {
 		return fmt.Errorf("--compact-task-directory requires --build-task-index")
 	}
@@ -217,7 +221,7 @@ func runRefundStream(args []string, output, diagnostics io.Writer) error {
 			when = time.Now().UTC()
 		}
 		options := stream.QueryOptions{
-			CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments,
+			CompareFull: *compare, EventOnly: *eventOnly, ReadSegments: *readSegments, PreferDenseSourceReads: *denseSources,
 		}
 		if *reuse {
 			return store.PageWithReuse(context.Background(), *task, when, known, options)

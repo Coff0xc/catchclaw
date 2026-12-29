@@ -24,7 +24,7 @@ func TestTaskTailSharesOnlyTheOriginalReadSnapshot(t *testing.T) {
 	read := func(cutoff, known time.Time, want int) (string, error) {
 		var timing QueryTiming
 		err := s.db.View(func(tx *bolt.Tx) error {
-			v, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), known, &timing)
+			v, err := s.visibleRuns(ctx, tx, tx.Bucket(metaBucket).Sequence(), known, &QueryOptions{Timing: &timing})
 			if err != nil {
 				return err
 			}

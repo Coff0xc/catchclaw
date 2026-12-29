@@ -29,7 +29,7 @@ func (v *runSnapshot) coversClock(cutoff [12]byte) bool {
 // Neither keys nor encoded values enter the shared run snapshot.
 type clockHeader struct{ key, raw []byte }
 
-func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uint64, cutoff [12]byte, timing *QueryTiming) (*runSnapshot, error) {
+func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uint64, cutoff [12]byte, timing *QueryTiming, preferDense bool) (*runSnapshot, error) {
 	// Avoid a second pass for small stores. Bound temporary storage even
 	// when the generation includes many gaps or the clock is inconsistent.
 	if generation < 128 || generation > maxBufferedHeaders {
@@ -67,13 +67,17 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 	// A sorted permutation changes fetch order, never evidence or error order.
 	count, prepared := sourceHeaderLayoutCount(tx, generation)
 	preparedDense := prepared && len(entries) >= 128 && 2*len(entries) >= count
-	dense := preparedDense || len(entries) >= 1024 && uint64(2*len(entries)) >= generation
+	ordinaryDense := len(entries) >= 1024 && uint64(2*len(entries)) >= generation
+	requestedDense := preferDense && len(entries) >= 128 && uint64(2*len(entries)) >= generation
+	dense := preparedDense || ordinaryDense || requestedDense
 	if timing != nil {
 		timing.SourceHeaderOrder = "targeted"
 		if preparedDense {
 			timing.SourceHeaderOrder = "prepared_dense"
-		} else if dense {
+		} else if ordinaryDense {
 			timing.SourceHeaderOrder = "dense"
+		} else if requestedDense {
+			timing.SourceHeaderOrder = "requested_dense"
 		}
 	}
 	cursor := runs.Cursor()

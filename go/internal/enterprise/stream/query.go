@@ -38,6 +38,9 @@ type QueryOptions struct {
 	// ReadSegments scans the bounded task directory and verifies each
 	// requested segment on first use. Every individual block is still hashed.
 	ReadSegments bool
+	// PreferDenseSourceReads opts into original-key traversal for dense
+	// medium-sized source prefixes without physically rebuilding the store.
+	PreferDenseSourceReads bool
 	// Optional per-call statistics, owned by the caller.
 	Timing *QueryTiming
 }
@@ -171,7 +174,7 @@ func (s *Store) readQueryInputs(ctx context.Context, tx *bolt.Tx, task string, a
 	timing := options.Timing
 	start := timing.start()
 	generation := tx.Bucket(metaBucket).Sequence()
-	visible, err := s.visibleRuns(ctx, tx, generation, knownAt, timing)
+	visible, err := s.visibleRuns(ctx, tx, generation, knownAt, &options)
 	if err != nil {
 		return queryInputs{}, err
 	}
@@ -302,9 +305,14 @@ type runSnapshot struct {
 // Maintenance can commit a different transaction without adding evidence.
 // Only an exact cutoff may reuse a tail. The directory can cover a wider
 // interval within the same transaction and evidence generation.
-func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time, timing *QueryTiming) (*runSnapshot, error) {
+func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64, knownAt time.Time, options *QueryOptions) (*runSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	var timing *QueryTiming
+	var preferDense bool
+	if options != nil {
+		timing, preferDense = options.Timing, options.PreferDenseSourceReads
 	}
 	cutoff := sortableTime(knownAt)
 	current := func(cached *runSnapshot) bool {
@@ -336,7 +344,7 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 		return visible, nil
 	}
 	start := timing.start()
-	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff, timing)
+	visible, err := s.readDynamicRuns(ctx, tx, generation, cutoff, timing, preferDense)
 	if timing != nil {
 		timing.SourceRead = time.Since(start)
 	}
