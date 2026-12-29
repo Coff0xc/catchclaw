@@ -36,8 +36,51 @@ The asset desk shows source, native identity, type, classification reason, lifec
 
 Optional `at` and `known_at` must be UTC timestamps. Provide `at` whenever specifying `known_at`. The default is a current view. For the next page send the returned `next_after` as `after_id`, both returned cutoffs unchanged, and decimal strings for the returned `generation` and `config_revision`. The server reports a changed view with HTTP 409; restart pagination. It refuses missing authorization and mismatched scope. The response is bounded and includes index readiness, source coverage, asset and review-rule digests, and per-asset review items. No raw credential-bearing source document is returned.
 
+## 资产版本历史 / Asset version history
+
+资产页中展开指定资产的详情，选择“版本历史”，即可在本页查看该来源历次已接纳的观测。记录按观测时间、收据时间、收据代次和观测 ID 倒序排列，包含运行版本、已报生命周期和责任、观测与获知时间、原始证据引用、收据序号及代次。每次展示最多十项，使用“更早版本”翻页，再次选择“版本历史”可回到第一页。它沿用当前资产页的双时钟截止、接收代次及配置修订。当前来源授权、接收进度或查询视图变化后，请重新读取资产页。
+
+Open an asset's details in the desk and select **Version history**. The panel shows accepted observations from that source, most recent first, including reported version, lifecycle, ownership, observation and receipt times, receipt sequence and generation, and original references. Select **Older versions** to continue or select **Version history** again to restart. The panel reads ten versions at a time from the same pinned inventory view. An explicit retired observation is shown as reported. Missing observations alone cannot establish retirement.
+
+`POST /v1/runtime/assets/history` requires the same `assets` capability, tenant, region and exact authorized scope as the inventory page. Provide the selected row's `source_id` and `asset_id`, including for legacy directory assets whose original native identifiers contain spaces, slashes, Unicode or other characters outside the evidence-reference profile. The stable ID preserves the existing source-local identity. An initial request can omit all cutoffs and revision pins. For a view already shown in the desk, carry both cutoffs and revision pins from that page:
+
+```json
+{
+  "tenant_id": "my-tenant",
+  "region": "my-region",
+  "scope": {"environment":"development","connector":"owned-agent"},
+  "source_id": "owned-inventory-source",
+  "asset_id": "sha256:<asset identifier from the inventory>",
+  "at": "2026-01-15T10:00:00Z",
+  "known_at": "2026-01-15T12:00:00Z",
+  "generation": "42",
+  "config_revision": "7",
+  "limit": 10
+}
+```
+
+The response has schema `catchclaw.runtime-asset-history/v1`. It includes the selected asset and source metadata, both cutoffs, receiver generation, configuration revision, classification digest, index readiness, coverage, result digest and an array of `versions`. Each returned version carries the existing asset projection and the resolved original `receipt_sequence` and `receipt_generation` as decimal strings. Continue with `next_before` as `before`, retaining the original exact asset, scope, both cutoffs and decimal revision pins. The bounded cursor includes a version key and a checksum of the original tenant, region, scope, source, asset, normalized cutoffs, both revisions and anchor. The server checks the cursor's view consistency, source authorization and visible original receipt independently on every page. A view changed by the receiver or configuration returns HTTP 409. Invalid or mismatched continuation parameters return HTTP 400. Unavailable or inconsistent storage returns HTTP 503.
+
+默认每页 50 条，最大 200 条、约 2 MiB 投影数据，在限定的 8192 个历史索引键读取预算内处理。游标只在还存在可见的更早版本时返回。若超过读取预算，返回空版本列表并标明 `query_budget_exceeded` 和 `complete: false`。未登记来源会被拒绝；来源当前撤权、缺页、未覆盖或索引尚未就绪时不返回该来源的历史版本。历史时点不得绕过当前授权。版本读回检查原始收据的序号、运行、获知时间、代次与当前来源已核验进度。沿用现有数据库和有限派生索引追赶机制，原始收据保持不变。
+
+The server defaults to 50 versions and caps a page at 200 versions, about 2 MiB of projected data and 8192 history index keys. It returns a continuation only when another eligible version exists. A budget-exhausted result explicitly reports incomplete coverage and contains no versions. Current source withdrawal, gaps, missing known coverage or an index still catching up suppress unavailable history. Reading may advance the existing bounded derived-index catch-up; accepted original receipts remain unchanged. Each published version resolves to an original receipt within the current verified source head. The cursor checksum provides consistency, while authorization and source lineage remain independently enforced.
+
+### 本机验证 / Local verification
+
+With independent synthetic inputs, the historical projection matched direct replay of original accepted receipts across 270 versions and a store restart. Tests cover delayed knowledge, repeated observations, explicit retirement, identical native IDs from separate producers, legacy Unicode identifiers, changed cursor pins, withdrawn sources, inconsistent receipt identity and source-head rollback with the original record retained. The loopback HTTP test covers authorization, configuration revision and the actual continuation, and a real local Chrome run exercised both synthetic and field-fixture asset journeys, including the version-history panel. See [focused Go output](benchmarks/ap09-asset-history-focused.txt), [package test output](benchmarks/ap09-asset-history-packages.txt), [JavaScript checks](benchmarks/ap09-asset-history-js.txt) and [browser checkpoints](benchmarks/ap09-asset-history-browser.txt).
+
+Reproduce the checks from `go/`:
+
+```sh
+go test -mod=readonly -count=1 ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./internal/enterprise/runtimeweb ./internal/enterprise/assetgraph ./cmd/catchclaw-runtime
+go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./internal/enterprise/runtimeweb
+node --test internal/enterprise/runtimeweb/testdata/runtime-test.mjs
+```
+
+For the browser journey set `CATCHCLAW_RUNTIME_BROWSER=1`, set `CATCHCLAW_RUNTIME_CHROME` to the local Chrome executable, optionally create a screenshot directory and assign its absolute path to `CATCHCLAW_RUNTIME_SCREENSHOT_DIR`, and run `go test -mod=readonly -count=1 -v -run '^TestRuntimeBrowser$' ./internal/enterprise/runtimeweb`. The [initial browser attempt](benchmarks/ap09-asset-history-browser-setup.txt) stopped the synthetic journey before its first checkpoint because the optional screenshot directory had not been created. The field-fixture journey passed. With the directory created, the repeated complete run passed all 13 checkpoints.
+
 ## 验收范围 / Acceptance boundary
 
-本版本支持已登记资产目录在本机的持续投影、精确范围读取、来源失效后撤下不可用记录、固定窗口分页及补证工作项。原始目录报送的上游完整性、真实责任证明、跨来源实体归并与规模化关系登记、统一补丁/资产流程、持久案件与独立关单仍需各自验收。按 [#333](https://github.com/Coff0xc/catchclaw/issues/333) 跟踪，现场数据和真实容量分别由 #43 和 #80 记录。
+本版本支持已登记资产目录在本机的持续投影、精确范围读取、来源失效后撤下不可用记录、固定窗口分页、来源内版本历史及补证工作项。原始目录报送的上游完整性、真实责任与生命周期证明、跨来源实体归并与规模化关系登记、统一补丁/资产流程、持久案件与独立关单仍需各自验收。按 [#333](https://github.com/Coff0xc/catchclaw/issues/333) 跟踪，现场数据和真实容量分别由 #43 和 #80 记录。上述独立合成验证不计入真实现场验收。
 
-This delivery supports registered directory ingestion, recoverable local projection, scoped reads, withdrawal of inaccessible observations and evidence review. Source completeness, independently verified accountability, cross-source identity reconciliation at scale, unified asset-to-patch recommendations, persisted cases and independent remediation closure have separate gates in the master plan. Track field evidence and capacity in #43 and #80.
+This delivery supports registered directory ingestion, recoverable local projection, scoped reads, withdrawal of inaccessible observations, source-local version history and evidence review. Source completeness, independently verified accountability and lifecycle, cross-source identity reconciliation at scale, unified asset-to-patch recommendations, persisted cases and independent remediation closure have separate gates in the master plan. Track field evidence and capacity in #43 and #80. These independent synthetic checks are separate from field acceptance.

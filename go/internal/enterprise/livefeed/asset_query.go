@@ -22,6 +22,61 @@ func seekBefore(cursor *bolt.Cursor, bound []byte) ([]byte, []byte) {
 	return cursor.Prev()
 }
 
+const assetVersionKeyLen = 24 + 8 + assetRowDigestLen
+
+type validatedAssetVersion struct {
+	asset                assetgraph.Asset
+	rowBytes             int
+	sequence, generation uint64
+}
+
+// Validate each selected version against its original receipt metadata, not
+// merely the checksummed derived row. Historical and current reads share
+// this boundary.
+func validateAssetVersion(versions *bolt.Bucket, k, v []byte, id, source string, policy ingest.Policy, page *AssetPage) (validatedAssetVersion, error) {
+	const valuePrefixLen = assetRowDigestLen + assetRowSequenceLen
+	if len(k) != assetVersionKeyLen || len(v) <= valuePrefixLen || len(v) > valuePrefixLen+assetRowLimit ||
+		evidence.HashBytes(append(bytes.Clone(k), v[assetRowDigestLen:]...)) != string(v[:assetRowDigestLen]) {
+		return validatedAssetVersion{}, errCorrupt
+	}
+	var a assetgraph.Asset
+	generation := binary.BigEndian.Uint64(k[24:32])
+	if json.Unmarshal(v[valuePrefixLen:], &a) != nil || a.AssetID != id || a.SourceID != source ||
+		a.TenantID != policy.TenantID || a.Region != policy.Region || a.Scope != page.Scope || a.NativeID == "" ||
+		a.Trust != "reported" || !evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
+		generation == 0 || generation > page.Generation || !bytes.Equal(assetVersionKey(a, generation), k) ||
+		a.ObservedAt.IsZero() || a.ReceivedAt.IsZero() || a.ObservedAt.After(page.At) ||
+		a.ObservedAt.After(a.ReceivedAt) || a.ReceivedAt.After(page.CapturedAt) {
+		return validatedAssetVersion{}, errCorrupt
+	}
+	boundID, err := assetgraph.AssetIdentity(policy.TenantID, policy.Region, page.Scope, source, a.NativeID)
+	if err != nil || boundID != id {
+		return validatedAssetVersion{}, errCorrupt
+	}
+	sequence := binary.BigEndian.Uint64(v[assetRowDigestLen:valuePrefixLen])
+	// Both the current manifest and the verified index checkpoint bound
+	// receipt visibility. A valid old receipt cannot justify a remaining
+	// derived row beyond the current source's accepted/indexed head.
+	found := false
+	for _, coverage := range page.Sources {
+		if coverage.SourceID == source {
+			if sequence == 0 || sequence > coverage.LastSequence || sequence > coverage.IndexedThrough {
+				return validatedAssetVersion{}, errCorrupt
+			}
+			found = true
+			break
+		}
+	}
+	if !found {
+		return validatedAssetVersion{}, errCorrupt
+	}
+	receipt, err := readRecord(versions.Tx(), source, sequence)
+	if err != nil || receipt.Generation != generation || receipt.RunID != a.SourceRunID || !receipt.ReceivedAt.Equal(a.ReceivedAt) {
+		return validatedAssetVersion{}, errCorrupt
+	}
+	return validatedAssetVersion{asset: a, rowBytes: len(v) - assetRowSequenceLen, sequence: sequence, generation: generation}, nil
+}
+
 func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, policy ingest.Policy, page *AssetPage, budget *int) (assetgraph.Asset, int, bool, error) {
 	cursor := versions.Cursor()
 	k, v := seekBefore(cursor, append(timeKey(page.At), 0xff))
@@ -33,37 +88,13 @@ func versionAt(ctx context.Context, versions *bolt.Bucket, id, source string, po
 			return assetgraph.Asset{}, 0, false, nil
 		}
 		*budget--
-		const prefixLen = 24 + 8
-		const valuePrefixLen = assetRowDigestLen + assetRowSequenceLen
-		if len(k) != prefixLen+assetRowDigestLen || len(v) <= valuePrefixLen || len(v) > valuePrefixLen+assetRowLimit ||
-			evidence.HashBytes(append(bytes.Clone(k), v[assetRowDigestLen:]...)) != string(v[:assetRowDigestLen]) {
-			return assetgraph.Asset{}, 0, true, errCorrupt
+		row, err := validateAssetVersion(versions, k, v, id, source, policy, page)
+		if err != nil {
+			return assetgraph.Asset{}, 0, true, err
 		}
-		var a assetgraph.Asset
-		generation := binary.BigEndian.Uint64(k[24:32])
-		if json.Unmarshal(v[valuePrefixLen:], &a) != nil || a.AssetID != id || a.SourceID != source ||
-			a.TenantID != policy.TenantID || a.Region != policy.Region || a.Scope != page.Scope || a.NativeID == "" ||
-			a.Trust != "reported" || !evidence.IsHash(a.SourceRunID) || !evidence.IsHash(a.ObservationID) ||
-			generation == 0 || generation > page.Generation || !bytes.Equal(assetVersionKey(a, generation), k) ||
-			a.ObservedAt.IsZero() || a.ReceivedAt.IsZero() || a.ObservedAt.After(page.At) ||
-			a.ObservedAt.After(a.ReceivedAt) || a.ReceivedAt.After(page.CapturedAt) {
-			return assetgraph.Asset{}, 0, true, errCorrupt
-		}
-		boundID, err := assetgraph.AssetIdentity(policy.TenantID, policy.Region, page.Scope, source, a.NativeID)
-		if err != nil || boundID != id {
-			return assetgraph.Asset{}, 0, true, errCorrupt
-		}
-		// A checksum-valid derived version must still point to the actual original
-		// source receipt. The receipt is independently bound to its run digest.
-		// This lookup leaves original batch bytes untouched during historical reads.
-		sequence := binary.BigEndian.Uint64(v[assetRowDigestLen:valuePrefixLen])
-		receipt, err := readRecord(versions.Tx(), source, sequence)
-		if err != nil || receipt.Generation != generation || receipt.RunID != a.SourceRunID || !receipt.ReceivedAt.Equal(a.ReceivedAt) {
-			return assetgraph.Asset{}, 0, true, errCorrupt
-		}
-		if !a.ReceivedAt.After(page.KnownAt) {
+		if !row.asset.ReceivedAt.After(page.KnownAt) {
 			// The private sequence does not change the existing page payload budget.
-			return a, len(v) - assetRowSequenceLen, true, nil
+			return row.asset, row.rowBytes, true, nil
 		}
 		// Skip all later-known observations with this exact effective time.
 		bound := append(bytes.Clone(k[:12]), timeKey(page.KnownAt)...)

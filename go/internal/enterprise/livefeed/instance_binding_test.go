@@ -39,6 +39,10 @@ func TestRunningStoreRetainsOriginalInstanceBinding(t *testing.T) {
 			scopes := []ingest.Scope{scope}
 			first := invoke(t, s, request("alpha", 1, body("alpha", 1)), http.StatusCreated, "accepted")
 			before := view(t, s, 0)
+			ref := historyReference(t, cfg.Policy, scope, "alpha", "d-1")
+			if page, err := s.AssetHistory(ctx, ref, AssetHistoryQuery{}); err != nil || len(page.Versions) != 1 {
+				t.Fatal("legacy directory history unavailable before fixture fault", err)
+			}
 			var original, checksum []byte
 			if err := s.db.View(func(tx *bolt.Tx) error {
 				b := tx.Bucket(meta)
@@ -99,6 +103,8 @@ func TestRunningStoreRetainsOriginalInstanceBinding(t *testing.T) {
 					_, err = s.AssetIndexProgress(ctx, scopes)
 					check(err)
 					_, err = s.AdvanceAssetIndex(ctx, scope)
+					check(err)
+					_, err = s.AssetHistory(ctx, ref, AssetHistoryQuery{})
 					check(err)
 					check(s.Reload(cfg))
 					invoke(t, s, request("alpha", 2, body("alpha", 2)), http.StatusServiceUnavailable, fault.want.Error())

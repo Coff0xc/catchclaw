@@ -31,7 +31,7 @@ const allowed=new Map([
   ["/runtime/","GET"],["/runtime/runtime.css","GET"],["/runtime/runtime.js","GET"],
   ["/runtime/design.css","GET"],["/runtime/inter.woff2","GET"],["/runtime/mono.woff2","GET"],
   ["/v1/runtime/status","GET"],["/v1/runtime/audit","GET"],
-  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"]
+  ["/v1/runtime/authorize","POST"],["/v1/runtime/correlate","POST"],["/v1/runtime/assets","POST"],["/v1/runtime/relations","POST"],["/v1/runtime/assets/history","POST"]
 ]);
 async function connect() {
   const deadline=Date.now()+30000;
@@ -240,6 +240,11 @@ async function fieldJourney() {
   await evaluate("document.querySelector('#asset-list summary').focus()");
   await key("Enter",13);
   await wait("document.querySelector('#asset-list details').open && document.activeElement===document.querySelector('#asset-list summary')");
+  await click("#asset-list button[data-asset-history]");
+  await wait(text("[data-asset-history-output]","Reported versions in this page"));
+  await click("[data-asset-history-output] summary");
+  await wait(text("[data-asset-history-output]","Sequence"));
+  await size(320);
   await click("#language");
   await wait(text("#asset-list","普通资产")+" && "+text("#asset-list","核实生命周期"));
   await wait(text("#relation-list","已关联（来源报告）"));
@@ -381,6 +386,9 @@ async function journey() {
   await click("#asset-list summary");
   await wait("document.querySelector('#asset-list details').open");
   await wait("document.querySelector('#asset-list time').dateTime===document.querySelector('#asset-list time').textContent && "+text("#asset-list .local-time","America/New_York"));
+  await click("#asset-list button[data-asset-history]");
+  await wait(text("[data-asset-history-output]","Reported versions in this page"));
+  await capture("05-assets-history-dark");
   await view("authorize");
   await review("authorize","allow");
   await wait(text("#authorize-result","¥40.00")+" && "+text("#authorize-result","¥60.00")+" && "+text("#authorize-result","Incremental coverage"));

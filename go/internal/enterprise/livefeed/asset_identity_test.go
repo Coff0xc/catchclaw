@@ -47,6 +47,7 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 	}
 	query := AssetQuery{At: now, KnownAt: now}
 	ref := assetgraph.RelationEndpoint{SourceID: source.ID, Scope: source.Scope, NativeID: "native-a"}
+	historyRef := historyReference(t, c.Policy, source.Scope, source.ID, "native-a")
 	references := []assetgraph.RelationEndpoint{ref, {SourceID: "beta", Scope: source.Scope, NativeID: "native-b"}}
 	expected := replayAssets(t, s, source.Scope, now, now)
 	if len(expected) != 2 {
@@ -65,6 +66,11 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 		slices.SortFunc(exact.Assets, func(a, b assetgraph.Asset) int { return strings.Compare(a.AssetID, b.AssetID) })
 		if !reflect.DeepEqual(exact.Assets, expected) {
 			t.Fatal("exact asset page differed from original receipts")
+		}
+		history, err := s.AssetHistory(t.Context(), historyRef, AssetHistoryQuery{At: now, KnownAt: now})
+		if err != nil || len(history.Versions) != 2 || history.Versions[0].ReceiptSequence != "2" ||
+			history.Versions[1].ReceiptSequence != "1" {
+			t.Fatal("asset history lost original receipt lineage", err)
 		}
 	}
 	checkReplay(t)
@@ -127,6 +133,9 @@ func TestAssetPagesRejectInconsistentDerivedIdentity(t *testing.T) {
 			}
 			if page, err := s.ExactAssetPage(t.Context(), source.Scope, references, query); !errors.Is(err, errCorrupt) || len(page.Assets) != 0 {
 				t.Errorf("exact page published an inconsistent derived row: %v", err)
+			}
+			if history, err := s.AssetHistory(t.Context(), historyRef, AssetHistoryQuery{At: now, KnownAt: now}); !errors.Is(err, errCorrupt) || len(history.Versions) != 0 {
+				t.Errorf("history published an inconsistent derived row: %v", err)
 			}
 			// Invalidate the derived transaction marker. A fresh index rebuilds
 			// from original receipts and restores both kinds without migration.

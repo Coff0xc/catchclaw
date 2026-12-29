@@ -38,6 +38,7 @@ const (
 	ReadyPath                = "/readyz"
 	OperationsPath           = "/v1/runtime/operations"
 	AssetsPath               = "/v1/runtime/assets"
+	AssetHistoryPath         = "/v1/runtime/assets/history"
 	AssetRelationsPath       = "/v1/runtime/relations"
 	ConsumerHeader           = "X-CatchClaw-Consumer"
 	ConsumerGenerationHeader = "X-CatchClaw-Consumer-Generation"
@@ -308,7 +309,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		case OperationsPath:
 			s.operations(w, req)
 		}
-	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath, AssetRelationsPath, AuditPagePath:
+	case DecisionPath, CorrelationPath, AdmissionPath, AssetsPath, AssetHistoryPath, AssetRelationsPath, AuditPagePath:
 		if req.Method != http.MethodPost {
 			errorJSON(w, http.StatusMethodNotAllowed, "method_not_allowed")
 			return
@@ -322,6 +323,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			s.correlate(w, req)
 		case AssetsPath:
 			s.assets(w, req)
+		case AssetHistoryPath:
+			s.assetHistory(w, req)
 		case AssetRelationsPath:
 			s.assetRelations(w, req)
 		case AuditPagePath:
