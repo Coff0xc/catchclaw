@@ -11,10 +11,12 @@ and the earlier million-observation mixed and waves experiments.
   built reference in temporary directories. Each has 2,430 observations,
   including twenty 100-row refund roots. The candidate explicitly prepares
   its compact reference directory and packed base.
-- Every wave starts four ordinary checked readers and one durable append
+- Every wave starts four ordinary checked readers (or twenty in the
+  independently selectable high-concurrency arm) and one durable append
   together. The reader cases share a fixed order: an affected root with
   current knowledge, the same root with earlier knowledge, the same root
-  with earlier event time, and an unaffected root. Each append introduces
+  with earlier event time, and an unaffected root. With twenty readers,
+  each case occurs five times in reader-slot order. Each append introduces
   a native late revocation export with four distinct observations.
 - The opt-in run repeats 72 waves, ending at generation 500 with 288 new
   observations, and crosses the 64-run tail-summary limit. Waves are bounded
@@ -54,6 +56,13 @@ go -C go test -mod=readonly -count=1 -v -run '^TestMeasureRefundMixedNext$' ./in
 Remove-Item Env:CATCHCLAW_REFUND_MIXED_NEXT_SAMPLES
 ```
 
+Set `CATCHCLAW_REFUND_MIXED_NEXT_READERS=20` before either measurement command
+to exercise twenty simultaneous readers per wave (1,440 checked reads and
+72 writes). Its four query cases and 292 reference witnesses use the same
+identities and order as the four-reader arm. A separate output and scale
+copy are required for each repetition. Clear the variable to restore the
+four-reader default.
+
 For an independent scale measurement, provide a closed, verified, synthetic
 generation-428 reference with a current compact task directory and packed
 base. Use an empty, dedicated destination directory for each run. The test
@@ -89,7 +98,7 @@ scheduling because an individual reader may legitimately observe either
 generation of its wave.
 
 Read and write P95 use nearest rank for their separate samples. Throughput
-uses the sum of gated wave intervals, starting when all five workers are
+uses the sum of gated wave intervals, starting when all readers and the writer are
 ready and ending when all finish. Series wall time includes orchestration
 and, in the scale variant, the in-between reference queries. Reference
 building, baseline verification, rollback, restart and final validation

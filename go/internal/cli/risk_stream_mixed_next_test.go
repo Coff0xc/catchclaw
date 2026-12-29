@@ -140,6 +140,7 @@ type mixedNextResult struct {
 	Arch            string               `json:"arch"`
 	Go              string               `json:"go"`
 	Procs           int                  `json:"gomaxprocs"`
+	Workers         int                  `json:"readers_per_wave"`
 	Cases           []mixedNextCase      `json:"cases"`
 	BeforeBytes     int64                `json:"database_before_bytes"`
 	AfterBytes      int64                `json:"database_after_bytes"`
@@ -163,15 +164,15 @@ type mixedNextResult struct {
 	Waves           []mixedNextWave      `json:"waves"`
 }
 
-// Each wave starts four checked readers and one durable writer together.
-// The four queries have fixed task and cutoff pairs, and each gets exactly
+// Each wave starts a fixed set of checked readers and one durable writer.
+// The four cases have fixed task and cutoff pairs, and each gets exactly
 // the old or new generation's complete reference page. Wave barriers bound
 // the queue. Reference construction and comparisons are outside wave timing.
-func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, policy ingest.Policy, rounds int) mixedNextResult {
+func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, policy ingest.Policy, rounds, workers int) mixedNextResult {
 	t.Helper()
 	cases := mixedNextCases()
 	result := mixedNextResult{Mode: "small-independent-full-replay", OS: runtime.GOOS, Arch: runtime.GOARCH,
-		Go: runtime.Version(), Procs: runtime.GOMAXPROCS(0), Cases: cases}
+		Go: runtime.Version(), Procs: runtime.GOMAXPROCS(0), Workers: workers, Cases: cases}
 	if reference == nil {
 		result.Mode = "scale-copy-event-index"
 		// Scale oracle uses the same new copy, at each quiescent generation.
@@ -225,23 +226,23 @@ func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, pol
 	hash := sha256.New()
 	seriesStart := time.Now()
 	for i := range rounds {
-		wave := mixedNextWave{Reads: make([]mixedNextRead, len(cases))}
-		errs := make([]error, len(cases)+1)
+		wave := mixedNextWave{Reads: make([]mixedNextRead, workers)}
+		errs := make([]error, workers+1)
 		var ready, done sync.WaitGroup
-		ready.Add(len(cases) + 1)
+		ready.Add(workers + 1)
 		gate := make(chan struct{})
-		for slot, c := range cases {
+		for slot := range workers {
 			done.Go(func() {
 				ready.Done()
 				<-gate
-				wave.Reads[slot], errs[slot] = readMixedNext(t.Context(), store, c, false, false)
+				wave.Reads[slot], errs[slot] = readMixedNext(t.Context(), store, cases[slot%len(cases)], false, false)
 			})
 		}
 		done.Go(func() {
 			ready.Done()
 			<-gate
 			start := time.Now()
-			wave.Commit, errs[len(cases)] = appendOne(store, i)
+			wave.Commit, errs[workers] = appendOne(store, i)
 			wave.Write = time.Since(start)
 		})
 		ready.Wait()
@@ -271,7 +272,7 @@ func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, pol
 			if got.Generation < mixedNextBase+uint64(i) || got.Generation > wave.Commit.Generation {
 				t.Fatalf("wave %d observed generation %d outside its transaction pair", i, got.Generation)
 			}
-			checkMixedNext(t, got, expected[got.Generation-mixedNextBase][slot])
+			checkMixedNext(t, got, expected[got.Generation-mixedNextBase][slot%len(cases)])
 			_, _ = hash.Write(got.raw)
 			_, _ = hash.Write([]byte{'\n'})
 			readTimes = append(readTimes, got.Total)
@@ -353,7 +354,7 @@ func mixedNextRun(t *testing.T, path string, store, reference *stream.Store, pol
 	return result
 }
 
-func mixedNextLocal(t *testing.T, rounds int) mixedNextResult {
+func mixedNextLocal(t *testing.T, rounds, workers int) mixedNextResult {
 	t.Helper()
 	_, policy := readRefundPolicy(t)
 	path := filepath.Join(t.TempDir(), "candidate.db")
@@ -365,11 +366,11 @@ func mixedNextLocal(t *testing.T, rounds int) mixedNextResult {
 	if _, err := store.RepackTaskBase(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return mixedNextRun(t, path, store, reference, policy, rounds)
+	return mixedNextRun(t, path, store, reference, policy, rounds, workers)
 }
 
 func TestRefundMixedNextChecked(t *testing.T) {
-	mixedNextLocal(t, 4)
+	mixedNextLocal(t, 4, 4)
 }
 
 // Opt-in bounded endurance measurement. The local arm creates two new small
@@ -384,6 +385,14 @@ func TestMeasureRefundMixedNext(t *testing.T) {
 		t.Fatal("sample destination must be unused")
 	}
 	const rounds = 72
+	workers := 4
+	switch os.Getenv("CATCHCLAW_REFUND_MIXED_NEXT_READERS") {
+	case "", "4":
+	case "20":
+		workers = 20
+	default:
+		t.Fatal("choose 4 or 20 readers per wave")
+	}
 	var result mixedNextResult
 	if source := os.Getenv("CATCHCLAW_REFUND_MIXED_NEXT_SOURCE"); source != "" {
 		if filepath.Base(os.Getenv("CATCHCLAW_REFUND_TASK_MIXED_COPY")) != "mixed-next-428.db" {
@@ -401,9 +410,9 @@ func TestMeasureRefundMixedNext(t *testing.T) {
 			!slices.Contains(base.Report.ReasonCodes, "authorization_revoked_at_attempt") {
 			t.Fatalf("scale copy is not the prepared generation-428 fixture: %v", err)
 		}
-		result = mixedNextRun(t, path, store, nil, policy, rounds)
+		result = mixedNextRun(t, path, store, nil, policy, rounds, workers)
 	} else {
-		result = mixedNextLocal(t, rounds)
+		result = mixedNextLocal(t, rounds, workers)
 	}
 	raw, err := json.Marshal(result)
 	if err != nil {
