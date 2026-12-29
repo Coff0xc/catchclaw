@@ -1,0 +1,27 @@
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/future_field
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/duplicate_sequence
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/case_alias
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/future_field
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/duplicate_sequence
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+=== RUN   TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/case_alias
+    spool_state_recovery_test.go:66: unsupported cursor envelope accepted on restart
+--- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope (0.24s)
+    --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp (0.13s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/future_field (0.02s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/duplicate_sequence (0.02s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/otlp/case_alias (0.02s)
+    --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog (0.11s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/future_field (0.02s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/duplicate_sequence (0.02s)
+        --- FAIL: TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope/catalog/case_alias (0.02s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector	0.361s
+FAIL

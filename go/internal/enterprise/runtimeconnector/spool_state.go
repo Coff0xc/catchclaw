@@ -94,8 +94,15 @@ func readCursor(tx *bolt.Tx) (spoolCursor, error) {
 		return c, errSpoolState
 	}
 	data := bucket.Get(cursorKey)
-	if len(data) == 0 || len(data) > 4096 || evidence.HashBytes(data) != string(bucket.Get(cursorHash)) ||
-		json.Unmarshal(data, &c) != nil || !c.valid() {
+	if len(data) == 0 || len(data) > 4096 || evidence.HashBytes(data) != string(bucket.Get(cursorHash)) {
+		return spoolCursor{}, errSpoolState
+	}
+	// The checksum proves the exact stored bytes. Use the existing strict
+	// local document contract as well, so a restored cursor from an unknown
+	// writer cannot be silently interpreted and rewritten as v1 state.
+	// Also retain the raw integer decoding rules of the original reader:
+	// canonicalization must not round or coerce a fractional sequence.
+	if _, ok := localDocument(data, &c); !ok || json.Unmarshal(data, &c) != nil || !c.valid() {
 		return spoolCursor{}, errSpoolState
 	}
 	return c, nil
