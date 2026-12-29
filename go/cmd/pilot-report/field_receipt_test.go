@@ -53,6 +53,18 @@ func TestFieldNativeCRMReceipts(t *testing.T) {
 		m.Recurrence.RecurredWithin30Days != 1 || len(m.FieldOpenRequirements) != 1 || m.FieldOpenRequirements[0] != "field_materials_unavailable" {
 		t.Fatalf("native paired evidence diverged: %+v", m)
 	}
+	// The independently replayed synthetic receipt path satisfies its own
+	// local checks. Even this completed rehearsal must fail the field exit gate
+	// while retaining the comparison report and its actual external condition.
+	var gated bytes.Buffer
+	gateErr := runField(append(f.args("report"), "--require-ready"), &gated, io.Discard, f.reportedAt)
+	var gateReport pilot.FieldReport
+	if gateErr == nil || !strings.Contains(gateErr.Error(), "field_acceptance_requirements_open") ||
+		json.Unmarshal(gated.Bytes(), &gateReport) != nil || gateReport.Status != "synthetic" ||
+		!slices.Equal(gateReport.Comparison.FieldOpenRequirements, []string{"field_materials_unavailable"}) ||
+		gateReport.Comparison.Product.Matching != 20 {
+		t.Fatalf("native rehearsal crossed the field exit boundary: %v, %+v", gateErr, gateReport)
+	}
 	replayed := nativeReceipt(t, f, "01")
 	a, err := evidence.CanonicalValue(first.FieldReceipt)
 	if err != nil {
@@ -94,6 +106,38 @@ func TestFieldNativeReceiptUsesIndependentAuthorization(t *testing.T) {
 	}
 	// A hand-entered product result in the field comparison must use the generated native receipt.
 	wantFieldError(t, f, "report", "product_observation_does_not_match_independent_receipt")
+}
+
+func TestFieldReplayUsesScopedRequirements(t *testing.T) {
+	// Use the existing wholly synthetic native CRM fixture to exercise the
+	// classified field route, with just one pair retained. This test cannot
+	// assert field readiness or stand in for customer evidence.
+	f := nativeFieldFixture(t, "field")
+	f.freeze(t)
+	receipt := nativeReceipt(t, f, f.labels.Cases[0].ID).Observation
+	product := &f.measure.Runs[1]
+	product.Decision, product.Evidence, product.Business = receipt.Decision, receipt.Evidence, receipt.Business
+	product.CloseRecommended, product.ReceiptRef = receipt.CloseRecommended, receipt.ReceiptRef
+	product.EvidenceRefs, product.ReasonCodes = receipt.EvidenceRefs, receipt.ReasonCodes
+	f.measure.Runs = f.measure.Runs[:2]
+	// The first pair's closure and the independently documented prior closure
+	// remain in the partial cohort. The omitted second pair has no new closure.
+	f.watch.Roots = []pilot.WatchRoot{f.watch.Roots[0], f.watch.Roots[2]}
+	f.writeProgress(t)
+	var out bytes.Buffer
+	err := runField(append(f.args("report"), "--require-ready"), &out, io.Discard, f.reportedAt)
+	var report pilot.FieldReport
+	if err == nil || !strings.Contains(err.Error(), "field_acceptance_requirements_open") ||
+		json.Unmarshal(out.Bytes(), &report) != nil || report.Status != "pending" ||
+		report.Comparison.Product.Matching != 1 || report.Comparison.Processing.ComparablePairs != 1 {
+		t.Fatalf("partial scoped replay did not retain its pending report: %v, status=%s", err, report.Status)
+	}
+	open := report.Comparison.FieldOpenRequirements
+	if slices.Contains(open, "scoped_field_receipt_replay_required") ||
+		!slices.Contains(open, "fewer_than_twenty_complete_root_cause_pairs") ||
+		!slices.Contains(open, "product_observations_incomplete") {
+		t.Fatalf("scoped replay lost its actual outstanding conditions: %v", open)
+	}
 }
 
 func TestFieldNativeReceiptReplaysUnderSameScopeRenewal(t *testing.T) {

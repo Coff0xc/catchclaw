@@ -74,6 +74,12 @@ type OperatingCosts struct {
 
 // CompareField reuses the paired metrics and quality checks. Its extra checks
 // bind those observations to the authorized, frozen inputs and actual closures.
+// Its caller must first resolve the currently active authorization and any
+// renewal chain, bind authorizationRef to that grant, validate c at the
+// original freeze time, and verify the supplied material and Freeze against
+// the bounded original documents and their recomputed digests. A valid
+// renewal may extend authorization beyond the original contract's expiry.
+// The pilot-report field CLI performs these prerequisite checks before calling.
 func (e FieldEvidence) CompareField(c FieldContract, authorizationRef string, frozen Freeze,
 	measurements FieldMeasurements, watch FieldWatch, now time.Time) (FieldReport, error) {
 	matched, err := e.match(c, frozen)
@@ -135,6 +141,9 @@ func (e FieldEvidence) CompareField(c FieldContract, authorizationRef string, fr
 			comparison.Product.EvidenceFalseClearances++
 		}
 	}
+	// The scoped source, frozen pair, independent native receipt and closure
+	// checks above establish the field workflow's separate acceptance boundary.
+	// Recalculate its requirements after applying the validated watch results.
 	comparison.FieldOpenRequirements = fieldRequirements(comparison, input)
 	costs := trialCosts(comparison, measurements)
 	if costs.NetSaved != nil && *costs.NetSaved <= 0 {
