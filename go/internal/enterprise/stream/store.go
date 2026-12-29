@@ -146,7 +146,12 @@ type Commit struct {
 // Append validates an authorized native export before indexing the observations.
 // A committed generation contains both the replay data and its event indexes.
 func (s *Store) Append(source string, raw []byte, receivedAt time.Time) (Commit, error) {
-	commits, err := s.AppendBatch([]Export{{Source: source, Data: raw}}, receivedAt)
+	return s.AppendWithTiming(source, raw, receivedAt, nil)
+}
+
+// AppendWithTiming optionally records the same authorized durable append.
+func (s *Store) AppendWithTiming(source string, raw []byte, receivedAt time.Time, timing *AppendTiming) (Commit, error) {
+	commits, err := s.AppendBatchWithTiming([]Export{{Source: source, Data: raw}}, receivedAt, timing)
 	if err != nil {
 		return Commit{}, err
 	}
@@ -165,24 +170,54 @@ var errRedelivery = errors.New("all refund evidence already present")
 
 func (s *Store) updateFeed(apply func(*bolt.Tx, *taskDelta) (bool, error)) error {
 	err := s.db.Update(func(tx *bolt.Tx) error {
-		if err := checkStream(tx, s.identity); err != nil {
-			return err
-		}
-		delta := pendingDelta(tx)
-		added, err := apply(tx, delta)
-		if err != nil {
-			return err
-		}
-		if !added {
-			return errRedelivery
-		}
-		if err := delta.publish(tx); err != nil {
-			return err
-		}
-		return carryCompactReferences(tx, delta)
+		return s.applyFeed(tx, apply, nil)
 	})
+	return deliveryUpdateError(err)
+}
+
+func deliveryUpdateError(err error) error {
 	if errors.Is(err, errRedelivery) {
 		return nil
+	}
+	return err
+}
+
+func (s *Store) applyFeed(tx *bolt.Tx, apply func(*bolt.Tx, *taskDelta) (bool, error), timing *AppendTiming) error {
+	start := timing.start()
+	err := checkStream(tx, s.identity)
+	var delta *taskDelta
+	if err == nil {
+		delta = pendingDelta(tx)
+	}
+	if timing != nil {
+		timing.Metadata = time.Since(start)
+	}
+	if err != nil {
+		return err
+	}
+	start = timing.start()
+	added, err := apply(tx, delta)
+	if timing != nil {
+		timing.Persist = time.Since(start)
+	}
+	if err != nil {
+		return err
+	}
+	if !added {
+		return errRedelivery
+	}
+	start = timing.start()
+	err = delta.publish(tx)
+	if timing != nil {
+		timing.Publish = time.Since(start)
+	}
+	if err != nil {
+		return err
+	}
+	start = timing.start()
+	err = carryCompactReferences(tx, delta)
+	if timing != nil {
+		timing.Carry = time.Since(start)
 	}
 	return err
 }
@@ -190,6 +225,40 @@ func (s *Store) updateFeed(apply func(*bolt.Tx, *taskDelta) (bool, error)) error
 // AppendBatch amortizes the durable commit over several exports. It preserves
 // their individual source identities and publishes no progress on a failed batch.
 func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, error) {
+	return s.AppendBatchWithTiming(exports, receivedAt, nil)
+}
+
+// AppendBatchWithTiming records one managed transaction, including its durable
+// commit or rollback, while preserving the existing atomic delivery contract.
+func (s *Store) AppendBatchWithTiming(exports []Export, receivedAt time.Time, timing *AppendTiming) ([]Commit, error) {
+	start := timing.start()
+	batches, err := s.normalizeExports(exports, receivedAt)
+	if timing != nil {
+		*timing = AppendTiming{Outcome: "rejected", Normalize: time.Since(start)}
+	}
+	if err != nil {
+		return nil, err
+	}
+	results := make([]Commit, 0, len(batches))
+	err = s.updateFeedWithTiming(func(tx *bolt.Tx, delta *taskDelta) (bool, error) {
+		added := false
+		for _, batch := range batches {
+			result, err := persistRun(tx, batch, delta)
+			if err != nil {
+				return false, err
+			}
+			added = added || !result.Replayed
+			results = append(results, result)
+		}
+		return added, nil
+	}, timing)
+	if err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+func (s *Store) normalizeExports(exports []Export, receivedAt time.Time) ([]ingest.Batch, error) {
 	batches := make([]ingest.Batch, 0, len(exports))
 	for _, item := range exports {
 		route, err := s.policy.Authorize(item.Source, s.policy.Region)
@@ -205,23 +274,7 @@ func (s *Store) AppendBatch(exports []Export, receivedAt time.Time) ([]Commit, e
 		}
 		batches = append(batches, batch)
 	}
-	results := make([]Commit, 0, len(batches))
-	err := s.updateFeed(func(tx *bolt.Tx, delta *taskDelta) (bool, error) {
-		added := false
-		for _, batch := range batches {
-			result, err := persistRun(tx, batch, delta)
-			if err != nil {
-				return false, err
-			}
-			added = added || !result.Replayed
-			results = append(results, result)
-		}
-		return added, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return results, nil
+	return batches, nil
 }
 
 func persistRun(tx *bolt.Tx, batch ingest.Batch, delta *taskDelta) (Commit, error) {

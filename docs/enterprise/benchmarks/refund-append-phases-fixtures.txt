@@ -1,0 +1,25 @@
+> go -C go test -mod=readonly -count=1 -v -run ^TestAppendTimingPreservesDurableDelivery$ ./internal/enterprise/stream
+=== RUN   TestAppendTimingPreservesDurableDelivery
+    append_timing_test.go:48: synthetic runs=128 db_bytes=524288
+    append_timing_test.go:62: replayed elapsed=0s timing={"outcome":"replayed"}
+    append_timing_test.go:69: replayed elapsed=0s timing={"outcome":"replayed"}
+    append_timing_test.go:76: rejected elapsed=0s timing={"outcome":"rejected"}
+    append_timing_test.go:84: rolled_back elapsed=0s timing={"outcome":"rolled_back"}
+    append_timing_test.go:96: committed elapsed=1.4786ms timing={"outcome":"committed","finalize_ns":1478600,"commit_stats":{"write_ns":1478600,"allocated_pages":15,"allocated_bytes":61440,"write_calls":14}}
+    append_timing_test.go:128: begin_failed elapsed=0s timing={"outcome":"begin_failed"}
+--- PASS: TestAppendTimingPreservesDurableDelivery (0.06s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	0.732s
+
+exit=0
+> go -C go test -mod=readonly -count=1 ./internal/enterprise/stream
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	5.420s
+
+exit=0
+> go -C go test -mod=readonly -count=1 -run TestRiskStream|TestRefundMixedNext ./internal/cli
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	1.944s
+
+exit=0
+> go -C go vet ./internal/enterprise/stream ./internal/cli
+
+exit=0
