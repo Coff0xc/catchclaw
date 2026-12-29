@@ -79,6 +79,40 @@ func TestRefundVisibilityClockWindows(t *testing.T) {
 	}
 }
 
+func TestRefundVisibilityLateOldTransaction(t *testing.T) {
+	s, at := visibilityStore(t, 428)
+	old, err := s.db.Begin(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Rollback()
+	generation := old.Bucket(metaBucket).Sequence()
+	want, err := s.readVisibleRuns(t.Context(), old, generation, sortableTime(at))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Commit maintenance at the same generation while the earlier read
+	// transaction still holds its original pages. A newly started reader
+	// will first validate the directory against the newer transaction.
+	if err := s.db.Update(func(tx *bolt.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	latest := visibilityAt(t, s, at)
+	if latest.transaction <= old.ID() || latest.generation != generation {
+		t.Fatal("expected a later committed transaction at the same generation")
+	}
+	// An older reader must still complete its own checked read, even though
+	// the latest directory has been published in the meantime.
+	got, err := s.visibleRuns(t.Context(), old, generation, at, nil)
+	if err != nil || got == nil || got.transaction != old.ID() ||
+		!reflect.DeepEqual(got.batches, want.batches) || !maps.Equal(got.positions, want.positions) {
+		t.Fatalf("old transaction changed its evidence: %v", err)
+	}
+	if visibilityAt(t, s, at) != latest {
+		t.Fatal("old reader evicted the checked current directory")
+	}
+}
+
 func TestRefundVisibilityInvalidatedHeaders(t *testing.T) {
 	// Dense enough for key ordering. Each change commits a new transaction
 	// while keeping the same generation, including a future source change.

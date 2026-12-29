@@ -1,0 +1,7 @@
+=== RUN   TestRefundMixedNextFinalWitness
+    risk_stream_mixed_next_verify_test.go:50: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_mixed_next_verify_test.go:66: task=scale-task-00001 generation=432 ordinary_path=tail event_path=event full_replay_observations=2446 selected=104 revoked=true checked_page_sha256=b44059cb23e0caea50fa66874a0b5e90c6f65ba82237c3bff4e203190e78bef4 full_report_digest=sha256:300603c930188d73f14c2f33578eedd4999411e9dfa2f8d10d6ff9285045f378 ordinary_ms=7.1342 event_and_full_replay_ms=35.2214
+    risk_stream_mixed_next_verify_test.go:66: task=scale-task-00002 generation=432 ordinary_path=block event_path=event full_replay_observations=2446 selected=100 revoked=false checked_page_sha256=d417e052fe6a62d9111bf4e46a42c50f4e5628e8a9ce6876cb60675253e7a9f2 full_report_digest=sha256:0d6852f716f229a3d777734189315649d68462d3f01e0cd31f884fb550fb8bd4 ordinary_ms=2.5954 event_and_full_replay_ms=32.1842
+--- PASS: TestRefundMixedNextFinalWitness (0.64s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	0.808s

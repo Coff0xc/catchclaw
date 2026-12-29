@@ -305,7 +305,11 @@ func (s *Store) visibleRuns(ctx context.Context, tx *bolt.Tx, generation uint64,
 	if err != nil {
 		return nil, err
 	}
-	s.visible.Store(visible)
+	// A reader can begin before a write and reach this mutex after a newer
+	// reader. Return its checked snapshot without replacing a newer one.
+	if cached == nil || cached.transaction <= visible.transaction {
+		s.visible.Store(visible)
+	}
 	return visible, nil
 }
 
