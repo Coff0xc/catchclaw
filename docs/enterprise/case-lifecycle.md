@@ -53,6 +53,23 @@ go -C go test -mod=readonly -count=1 -v -run '^TestCaseProjection' -bench '^Benc
 
 The browser lifecycle and scoped-role journeys exercise the actual history control and check that the current case and original access permissions remain unchanged. Use a locally built workbench and the [browser acceptance guide](browser-acceptance.md).
 
+### 本地验收记录 / Local acceptance
+
+Implementation `9fc2b42` passed six focused projection tests, including the separate supplier-group negative control, rejection of a non-publication journal revision, independent reconstruction of the original digests, and the published JSON schema. The complete workbench package passed in 80.568 s, risk in 1.109 s, ledger in 1.499 s and the existing CLI compatibility selection in 6.177 s. Go vet, the standalone native executable build, JavaScript syntax and all five history navigation tests passed.
+
+The actual Chromium core journey passed 45 responsive layouts. The new history control replayed an earlier finding while the current case continued to recommend closure, pinned the accepted report revision, showed no original download link to a viewer and preserved the case list. Its [raw browser summary](benchmarks/ap-case-projection-browser-core.json) records SHA-256 `f98df447622559016889567744ee551f2bc896cb5f6c77899b51abee2818000b`; the retained local run also contains the 320 px history-panel screenshot.
+
+The [small-sample replay output](benchmarks/ap-case-projection-regression.txt) records the measured workbench sample on Windows amd64 (Intel i7-11800H). Each benchmark used the same ten original reports and fourteen recorded cases. The final run was concurrent with other local Go verification work.
+
+| Query fixture | Iterations | ns/op | B/op | allocs/op |
+| --- | ---: | ---: | ---: | ---: |
+| Ingress case | 4,752 | 156,539 | 22,687 | 224 |
+| Supply case with exact advisory group | 100 | 6,680,804 | 425,618 | 6,424 |
+
+The repository text copy has Git-normalized LF line endings and SHA-256 `6a544a19ac30a52aeeccfa14cc81f9a5f35c69c022461e5c7e2e7cc76c0c16bc`. The original CRLF output remains in the local `dist/ap-foundation-case-evidence` directory with SHA-256 `32b1508fd5cfcea05b556cf6c1eca6ea2ce54e52f009b236e71de38d5bf891b0`, alongside the full package, CLI, build, vet and browser logs.
+
+本次增量验收限定于现有工作台报告原件与持久发布日志的版本化历史读取。AP01/AP03 的通用事件、发现、修复和交付投影，跨域迁移及可恢复索引、长历史容量、独立环境恢复仍需继续验收。上述小样本耗时不参与 #80 百万事件历史查询的稳定 P95 验收。
+
 ## 判定与复核
 
 [`risk.Project`](../../go/internal/enterprise/risk/projection.go) 按生效时点 `at`、获知时点 `known_at` 从早到晚重放。相同双时点的报告先比较实际配置、版本和复核结论，再计算处置。上传顺序和文件名不决定案件结果。

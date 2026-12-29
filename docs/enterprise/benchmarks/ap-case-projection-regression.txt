@@ -1,0 +1,23 @@
+=== RUN   TestCaseProjectionPinnedReportReplay
+--- PASS: TestCaseProjectionPinnedReportReplay (0.32s)
+=== RUN   TestCaseProjectionAdvisoryContext
+--- PASS: TestCaseProjectionAdvisoryContext (0.05s)
+=== RUN   TestCaseProjectionPublicationPinRequiresReportBatch
+--- PASS: TestCaseProjectionPublicationPinRequiresReportBatch (0.10s)
+=== RUN   TestCaseProjectionCompoundAndStaticReplay
+--- PASS: TestCaseProjectionCompoundAndStaticReplay (0.12s)
+=== RUN   TestCaseProjectionScopeAndErrors
+--- PASS: TestCaseProjectionScopeAndErrors (0.28s)
+=== RUN   TestCaseProjectionPublishedContract
+--- PASS: TestCaseProjectionPublishedContract (0.32s)
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/enterprise/workbench
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkCaseProjection
+BenchmarkCaseProjection/ingress
+BenchmarkCaseProjection/ingress-16         	    4752	    156539 ns/op	   22687 B/op	     224 allocs/op
+BenchmarkCaseProjection/supply
+BenchmarkCaseProjection/supply-16          	     100	   6680804 ns/op	  425618 B/op	    6424 allocs/op
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/workbench	3.309s
