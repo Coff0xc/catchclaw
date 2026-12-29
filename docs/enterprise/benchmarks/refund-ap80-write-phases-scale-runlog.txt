@@ -1,0 +1,20 @@
+arm=candidate reference=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 mtime=2026-12-29T00:47:55.7654876Z sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 oracle=D:\Project\Github\catchclaw\dist\swarm-ap-round3-mixed-evidence\candidate\mixed-samples.json oracle_sha256=6b0beefe48cfd595856dcb9ad23dd5e3929426ce4ebc1f2bc68923f686ea7dba
+binary_sha256=b5891bf55d545cfe1e7a8f901ccaed21b4766deb1dce5472feb6d898dfa24660 verifier_sha256=b5891bf55d545cfe1e7a8f901ccaed21b4766deb1dce5472feb6d898dfa24660
+before_continuous utc=2026-12-29T06:09:41.5315735Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestMeasureRefundMixedContinuous
+    risk_stream_mixed_continuous_test.go:471: mode=scale-frozen-wave-oracle wall=45.0265593s reads=62227 writes=72 read_p95_ms=29.5254 read_p99_ms=40.4490 write_p95_ms=240.9211 write_p99_ms=3090.6329 reads/s=1382.01 writes/s=1.60 overlapped_read=22026 overlapped_write=72 old_pairs=19585 new_pairs=2596 other_pairs=2
+--- PASS: TestMeasureRefundMixedContinuous (103.25s)
+PASS
+continuous_process_seconds=103.366946
+after_continuous utc=2026-12-29T06:11:26.3462479Z queue=0 read_bps=0 write_bps=64261540
+wall_ms=45026.5593 reads=62227 writes=72 read_p95_ms=29.5254 read_p99_ms=40.449 write_p95_ms=240.9211 write_p99_ms=3090.6329 reads_per_second=1382.00655274142 writes_per_second=1.59905622635483 overlapping_reads=22026 overlapping_writes=72 old_pairs=19585 new_pairs=2596 other_pairs=2 clock_boundary_pairs=129 alloc=210634132952 gc=4989 max_sampled_heap=170872824 max_sampled_goroutines=24 raw_sha256=d525831c95633ac375e94dc1ee94b9fac749aadbe5a223897d0927c4b43684b3
+closed_continuous_copy=D:\Project\Github\catchclaw\dist\swarm-ap-round3-write-evidence\candidate\mixed-continuous-428.db bytes=3221225472 mtime=2026-12-29T06:11:24.4462788Z sha256=20201e24cec3b74768e6dd964d6b844b483ba84ee28af42d109b5b5b38fcdf89
+before_full_replay utc=2026-12-29T06:11:44.9597160Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestVerifyRefundMixedNextScale
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00001 generation=500 ordinary_path=delta event_path=event full_replay_observations=1000397 selected=172 revoked=true checked_page_sha256=eff73d822d46c438091add1df188f9e8f99da2627759cfbb693d03fab59000eb full_report_digest=sha256:8f22efae7e7fdd6aa5c1f2b01062ca4e5d15ea874cd16bc92eb13828f17b96ba ordinary_ms=27.1825 event_and_full_replay_ms=11083.6088
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00002 generation=500 ordinary_path=block event_path=event full_replay_observations=1000397 selected=100 revoked=false checked_page_sha256=0f2eb1bc556d67ea89b4e8cb62c7515b3029c1a5a3820a9d3f449fdde09f5243 full_report_digest=sha256:bd5aca045ca2b2aa2aceecb8e5424b81718e4a58179b67c3e373ccca662d4895 ordinary_ms=4.0022 event_and_full_replay_ms=14757.0155
+--- PASS: TestVerifyRefundMixedNextScale (26.38s)
+PASS
+after_full_replay utc=2026-12-29T06:12:12.4644158Z queue=0 read_bps=0 write_bps=15776
+independent_replay_bound_to_final_witnesses=true copy_sha256_unchanged=20201e24cec3b74768e6dd964d6b844b483ba84ee28af42d109b5b5b38fcdf89
+arm_complete=true cleanup_confirmed=True reference_metadata_unchanged=true

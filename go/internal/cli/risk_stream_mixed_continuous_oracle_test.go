@@ -36,8 +36,8 @@ func continuousExports(t *testing.T, policy ingest.Policy, rounds int) ([][]byte
 	return exports, fmt.Sprintf("%x", hash.Sum(nil))
 }
 
-func appendContinuousExport(store *stream.Store, raw []byte, round int) (stream.Commit, error) {
-	commit, err := store.Append("business-approvals", raw, historyTime("10:20:00"))
+func appendContinuousExport(store *stream.Store, raw []byte, round int, timing *stream.AppendTiming) (stream.Commit, error) {
+	commit, err := store.AppendWithTiming("business-approvals", raw, historyTime("10:20:00"), timing)
 	if err == nil && (commit.Generation != mixedNextBase+uint64(round)+1 || commit.Replayed || commit.Observations != 4) {
 		err = fmt.Errorf("unexpected commit: %+v", commit)
 	}
@@ -58,7 +58,7 @@ func buildContinuousOracle(t *testing.T, reference *stream.Store, policy ingest.
 			_, _ = hash.Write([]byte{'\n'})
 		}
 		if i < rounds {
-			if _, err := appendContinuousExport(reference, exports[i], i); err != nil {
+			if _, err := appendContinuousExport(reference, exports[i], i, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

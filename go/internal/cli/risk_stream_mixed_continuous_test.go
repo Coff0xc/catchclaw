@@ -23,6 +23,7 @@ type continuousMixedConfig struct {
 	Interval     time.Duration `json:"writer_interval_ns"`
 	HardLimit    time.Duration `json:"hard_limit_ns"`
 	MaxReaderOps int           `json:"max_requests_per_reader"`
+	WritePhases  bool          `json:"write_phases,omitempty"`
 }
 
 type continuousMixedRead struct {
@@ -34,11 +35,12 @@ type continuousMixedRead struct {
 }
 
 type continuousMixedWrite struct {
-	Planned time.Duration `json:"planned_ns"`
-	Start   time.Duration `json:"start_ns"`
-	End     time.Duration `json:"end_ns"`
-	Commit  stream.Commit `json:"commit"`
-	Error   string        `json:"error,omitempty"`
+	Planned time.Duration        `json:"planned_ns"`
+	Start   time.Duration        `json:"start_ns"`
+	End     time.Duration        `json:"end_ns"`
+	Commit  stream.Commit        `json:"commit"`
+	Timing  *stream.AppendTiming `json:"timing,omitempty"`
+	Error   string               `json:"error,omitempty"`
 }
 
 type continuousMixedResources struct {
@@ -159,6 +161,25 @@ func accountContinuousRead(row continuousMixedRead, writes []continuousMixedWrit
 	return nil
 }
 
+func validContinuousWritePhases(row continuousMixedWrite) bool {
+	timing := row.Timing
+	if timing == nil || timing.Outcome != "committed" || timing.CommitStats == nil {
+		return false
+	}
+	phases := []time.Duration{timing.Normalize, timing.Enter, timing.Metadata, timing.Persist, timing.Publish, timing.Carry, timing.Finalize}
+	var total time.Duration
+	for _, phase := range phases {
+		if phase < 0 {
+			return false
+		}
+		total += phase
+	}
+	stats := timing.CommitStats
+	return total <= row.End-row.Start && stats.Rebalance >= 0 && stats.Spill >= 0 && stats.Write >= 0 &&
+		stats.Rebalance+stats.Spill+stats.Write <= timing.Finalize &&
+		stats.AllocatedPages > 0 && stats.AllocatedBytes > 0 && stats.Writes >= 2
+}
+
 func summarizeContinuous(result *continuousMixedResult, rounds int) error {
 	stats := &result.Stats
 	stats.ReadsPerGeneration = make([]int, rounds+1)
@@ -171,6 +192,9 @@ func summarizeContinuous(result *continuousMixedResult, rounds int) error {
 			break
 		}
 		stats.Writes++
+		if result.Config.WritePhases && !validContinuousWritePhases(row) {
+			failure = errors.Join(failure, fmt.Errorf("write %d lacks valid per-transaction phase evidence", i))
+		}
 		writes = append(writes, row.End-row.Start)
 		writerDelay = append(writerDelay, row.Start-row.Planned)
 	}
@@ -316,7 +340,10 @@ func runMixedContinuous(t *testing.T, path string, store *stream.Store, policy i
 				return
 			}
 			row := continuousMixedWrite{Planned: planned, Start: time.Since(origin)}
-			commit, err := appendContinuousExport(store, oracle.Exports[i], i)
+			if config.WritePhases {
+				row.Timing = &stream.AppendTiming{}
+			}
+			commit, err := appendContinuousExport(store, oracle.Exports[i], i, row.Timing)
 			row.End, row.Commit = time.Since(origin), commit
 			if err != nil {
 				row.Error = err.Error()
@@ -379,8 +406,12 @@ func TestMeasureRefundMixedContinuous(t *testing.T) {
 	if _, err := os.Lstat(out); !os.IsNotExist(err) {
 		t.Fatal("sample destination must be unused")
 	}
+	writePhases := os.Getenv("CATCHCLAW_REFUND_MIXED_WRITE_PHASES")
+	if writePhases != "" && writePhases != "1" {
+		t.Fatal("set CATCHCLAW_REFUND_MIXED_WRITE_PHASES=1 to record per-write phase evidence")
+	}
 	config := continuousMixedConfig{Readers: 20, Window: 45 * time.Second,
-		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 4096}
+		Interval: 500 * time.Millisecond, HardLimit: time.Minute, MaxReaderOps: 4096, WritePhases: writePhases == "1"}
 	const rounds = 72
 	_, policy := readRefundPolicy(t)
 	var oracle mixedContinuousOracle
@@ -442,6 +473,40 @@ func TestMeasureRefundMixedContinuous(t *testing.T) {
 		stats.ReadsPerSec, stats.WritesPerSec, stats.OverlappingReads, stats.OverlappingWrites, stats.OldOverlapPairs, stats.NewOverlapPairs, stats.OtherOverlapPairs)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRefundMixedContinuousWritePhaseWitness(t *testing.T) {
+	_, policy := readRefundPolicy(t)
+	store := refundPhaseStore(t, mixedNextBase)
+	exports, _ := continuousExports(t, policy, 1)
+	row := continuousMixedWrite{Timing: &stream.AppendTiming{}}
+	start := time.Now()
+	commit, err := appendContinuousExport(store, exports[0], 0, row.Timing)
+	row.End, row.Commit = time.Since(start), commit
+	if err != nil || !validContinuousWritePhases(row) {
+		t.Fatal("local durable write lacks valid diagnostic evidence", row, err)
+	}
+	raw, err := json.Marshal(row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("write phase witness=%s", raw)
+	var decoded continuousMixedWrite
+	if err := json.Unmarshal(raw, &decoded); err != nil || !validContinuousWritePhases(decoded) || decoded.Commit != row.Commit {
+		t.Fatal("raw sample lost durable phase evidence", decoded, err)
+	}
+	decoded.Timing.Outcome = "replayed"
+	if validContinuousWritePhases(decoded) {
+		t.Fatal("timing from a replay was accepted as a durable write")
+	}
+	decoded.Timing.Outcome, decoded.Timing.Finalize = "committed", decoded.End+time.Second
+	if validContinuousWritePhases(decoded) {
+		t.Fatal("phase evidence beyond the actual write interval was accepted")
+	}
+	decoded.Timing = nil
+	if validContinuousWritePhases(decoded) {
+		t.Fatal("missing diagnostic evidence was accepted")
 	}
 }
 
