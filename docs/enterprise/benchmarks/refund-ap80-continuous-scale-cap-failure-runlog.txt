@@ -1,0 +1,8 @@
+arm=base reference=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 mtime=2026-12-29T00:47:55.7654876Z sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629 oracle=D:\Project\Github\catchclaw\dist\swarm-ap-round3-mixed-evidence\candidate\mixed-samples.json oracle_sha256=6b0beefe48cfd595856dcb9ad23dd5e3929426ce4ebc1f2bc68923f686ea7dba
+binary_sha256=93889faf7180938010db906ea996fada0b3b2c53a96e757f3bfc66b1462d77b9 verifier_sha256=38859e26d76024e8fd73a7be45c34e0e01c47c5caef2107b883412f40626b532
+before_continuous utc=2026-12-29T05:47:36.6225802Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestMeasureRefundMixedContinuous
+    risk_stream_mixed_continuous_test.go:440: mode=scale-frozen-wave-oracle wall=42.6729492s reads=40960 writes=72 read_p95_ms=27.8033 read_p99_ms=33.8404 write_p95_ms=238.0288 write_p99_ms=2221.7862 reads/s=959.86 writes/s=1.69 overlapped_read=15442 overlapped_write=72 old_pairs=13405 new_pairs=2133 other_pairs=1
+    risk_stream_mixed_continuous_test.go:444: continuous workload incomplete within its declared limits
+--- FAIL: TestMeasureRefundMixedContinuous (106.95s)
+FAIL
