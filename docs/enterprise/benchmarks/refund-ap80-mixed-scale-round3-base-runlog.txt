@@ -1,0 +1,20 @@
+arm=base source=D:\Project\Github\catchclaw\dist\swarm-ap-next-evidence\base-reference-428.db bytes=3221225472 mtime=2026-12-29T00:47:55.7654876Z sha256=d3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629
+binary=D:\Project\Github\catchclaw\dist\swarm-ap-round3-mixed-evidence\mixed-baseline-test.exe sha256=e5adb21fdb11c1fa808cfc6dad3ae80708ce9c0cc30d95f6c1975ef4541a9c02 verifier=D:\Project\Github\catchclaw\dist\swarm-ap-round3-mixed-evidence\mixed-candidate-test.exe verifier_sha256=bdf387bba4827dd46ad1070d7ed008c5e038d4a77c8ae0e0c793b1feb4728e3e
+before_mixed utc=2026-12-29T05:30:14.0720792Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestMeasureRefundMixedNext
+    risk_stream_mixed_next_test.go:413: mode=scale-copy-event-index waves=72 read=1440 p95_read_ms=29.0496 p95_write_ms=188.7768 reads/s=147.21 writes/s=7.36 bytes=3221225472->3221225472 alloc=7053966072 gc=275 boundary_heap=96236616 sha256=aa8d314f32a247132d67acff4644b0f0f0a76b2e66a7d879fd4fbe7d70d393b2
+--- PASS: TestMeasureRefundMixedNext (71.86s)
+PASS
+mixed_process_seconds=71.9554265
+after_mixed utc=2026-12-29T05:31:26.3261133Z queue=0 read_bps=0 write_bps=0
+waves=72 reads=1440 old_generation_reads=1440 new_generation_reads=0 writes=72 reference_witnesses=292 p95_read_ms=29.0496 p95_write_ms=188.7768 reads_per_second=147.206432855691 writes_per_second=7.36032164278454 allocation=7053966072 gc=275 max_boundary_heap=96236616 exports_sha256=4ad382d55602b48c1a24b340386e8ef7a801e35b64eb150cac521339640c0b02 reference_sha256=8e6146c67b43fd17d7a44cecad0ea0e9e2c2dba634c99cf841f346aa23961af0
+closed_mixed_copy=D:\Project\Github\catchclaw\dist\swarm-ap-round3-mixed-evidence\base\mixed-next-428.db bytes=3221225472 mtime=2026-12-29T05:31:25.9760042Z sha256=5633cd81cbf382fa763764b63797580379336521a7b90e1df04bfc29c5208aca
+before_full_replay utc=2026-12-29T05:31:31.0321887Z queue=0 read_bps=0 write_bps=0
+=== RUN   TestVerifyRefundMixedNextScale
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00001 generation=500 ordinary_path=delta event_path=event full_replay_observations=1000397 selected=172 revoked=true checked_page_sha256=eff73d822d46c438091add1df188f9e8f99da2627759cfbb693d03fab59000eb full_report_digest=sha256:8f22efae7e7fdd6aa5c1f2b01062ca4e5d15ea874cd16bc92eb13828f17b96ba ordinary_ms=38.0495 event_and_full_replay_ms=11166.6003
+    risk_stream_mixed_next_verify_test.go:88: task=scale-task-00002 generation=500 ordinary_path=block event_path=event full_replay_observations=1000397 selected=100 revoked=false checked_page_sha256=0f2eb1bc556d67ea89b4e8cb62c7515b3029c1a5a3820a9d3f449fdde09f5243 full_report_digest=sha256:bd5aca045ca2b2aa2aceecb8e5424b81718e4a58179b67c3e373ccca662d4895 ordinary_ms=2.0014 event_and_full_replay_ms=10192.5967
+--- PASS: TestVerifyRefundMixedNextScale (21.67s)
+PASS
+after_full_replay utc=2026-12-29T05:31:53.7101690Z queue=0 read_bps=0 write_bps=0
+independent_replay_bound_to_final_witnesses=true copy_sha256_unchanged=5633cd81cbf382fa763764b63797580379336521a7b90e1df04bfc29c5208aca
+arm_complete=true cleanup_confirmed=True reference_metadata_unchanged=true
