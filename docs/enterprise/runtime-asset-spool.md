@@ -106,12 +106,18 @@ Retain the original approved materials, sequence and manifest when retrying a se
 
 Existing `catchclaw.otlp-spool/v1` workspaces retain their prior configuration, cursor identity and status output. Asset workspaces use the explicit `catchclaw.asset-catalog-spool/v1` profile and source/target scope. The cursor does not store originals, native identities, credentials or projected bodies. Operators archive and remove acknowledged inputs under their retention policy.
 
+资产目录接入与 OTLP 接入共用持久游标的严格 v1 格式校验。备份恢复后，即使原始状态校验和匹配，无法识别、重复或不符合 v1 约定的字段也会使 `--watch` 在提交前以 `spool_cursor_unavailable` 停止。恢复兼容且经接收端序号对账的留存副本后，可继续原序号和最后确认时点。保留不兼容副本，以便后续版本或单独获准的数据迁移检查。
+
+Asset catalog intake and OTLP intake share the strict durable v1 cursor reader. After restoring a copy, an unrecognized or ambiguous cursor field stops `--watch` with `spool_cursor_unavailable` before delivery, even if the stored checksum matches. A retained compatible copy, reconciled against the receiver's sequence, resumes the original progress and last-confirmed time. Preserve the incompatible file for its owning version or authorized migration.
+
 ## 合成验收 / Synthetic verification
 
 ```sh
 go -C go test -mod=readonly -count=1 -shuffle=on ./internal/enterprise/runtimeconnector ./cmd/catchclaw-runtime-connector
 go -C go vet ./internal/enterprise/runtimeconnector ./cmd/catchclaw-runtime-connector
 ```
+
+The focused local recovery test closes a real acknowledged OTLP or Docker catalog cursor, exercises unsupported envelopes with matching checksums, and restores the retained compatible copy. The initial reader accepted all six unknown, duplicate and case-aliased cases across the two profiles. The corrected reader rejects those cases and continues to reject fractional generations. Restoring the compatible original delivers the next sequence exactly once. The actual connector CLI also refuses an unsupported closed cursor and resumes the compatible original. Reproduce with `go -C go test -mod=readonly -count=1 -v -run '^TestSpoolRecoveryRejectsUnrecognizedCursorEnvelope$|^TestLegacyOTLPSpoolCursorCompatibility$' ./internal/enterprise/runtimeconnector` and `go -C go test -mod=readonly -count=1 -v -run '^TestAssetCatalogWatch$' ./cmd/catchclaw-runtime-connector`. See [the initial failing checks](benchmarks/ap-spool-recovery-before.txt), [focused recovery and legacy checks](benchmarks/ap-spool-recovery-focused.txt), [actual command tests](benchmarks/ap-spool-recovery-command.txt), and [complete related package results](benchmarks/ap-spool-recovery-packages.txt).
 
 实测使用实际普通文件、Bolt 游标及本机回环 HTTP 接收端，覆盖 Kubernetes 和 Docker 各三批乱序到达、缺配对、重启恢复、接收端不可用、接收后丢失连接、拒收、待确认内容改变、提交前撤权、凭据轮换、代次回退、目标隔离及旧 OTLP 待确认游标兼容。CLI 测试验证 `--once` 的实际接收、连续轮询取消及重启后的持久确认统计。真实平台的原始目录发布及其资产覆盖、客户授权和数据驻留要求需在获准现场继续验证。
 

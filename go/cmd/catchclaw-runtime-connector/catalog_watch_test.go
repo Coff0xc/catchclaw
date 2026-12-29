@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -16,6 +17,8 @@ import (
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/livefeed"
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector"
+	"github.com/Coff0xc/catchclaw/go/pkg/catchclaw/evidence"
+	bolt "go.etcd.io/bbolt"
 )
 
 func TestAssetCatalogWatch(t *testing.T) {
@@ -96,5 +99,51 @@ func TestAssetCatalogWatch(t *testing.T) {
 		progress.Code != "waiting_registration" || progress.NextSequence != 2 || progress.CatalogHealth.ConfirmedBatches != 1 ||
 		!progress.CatalogHealth.LastConfirmedAt.Equal(confirmed) || strings.Count(out.String(), "waiting_registration") != 1 {
 		t.Fatalf("catalog watch did not recover/stop cleanly: %s (%v)", out.String(), err)
+	}
+	const cursorPath = "state/cursor.db"
+	retained, err := root.ReadFile(cursorPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A test-owned closed recovery copy carries a future field while retaining
+	// a valid checksum. The CLI must stop without a progress claim or rewrite.
+	db, err := bolt.Open(filepath.Join(root.Name(), filepath.FromSlash(cursorPath)), 0o600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte("otlp-spool/v1"))
+		value := b.Get([]byte("cursor"))
+		if len(value) < 2 || value[len(value)-1] != '}' {
+			return errors.New("unexpected cursor fixture")
+		}
+		future := append(bytes.Clone(value[:len(value)-1]), []byte(`,"receipt_contract":{"revision":2}}`)...)
+		if err := b.Put([]byte("cursor"), future); err != nil {
+			return err
+		}
+		return b.Put([]byte("checksum"), []byte(evidence.HashBytes(future)))
+	})
+	if closeErr := db.Close(); err != nil || closeErr != nil {
+		t.Fatal("could not prepare incompatible closed cursor")
+	}
+	before, err := root.ReadFile(cursorPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := dispatch(t.Context(), root, args, &out, syntheticTime); err == nil || err.Error() != "spool_cursor_unavailable" || out.Len() != 0 {
+		t.Fatal("catalog watch did not refuse unsupported recovered cursor")
+	}
+	after, err := root.ReadFile(cursorPath)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("CLI rewrote the incompatible cursor")
+	}
+	if err := root.WriteFile(cursorPath, retained, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := dispatch(t.Context(), root, args, &out, syntheticTime); err != nil || json.Unmarshal(out.Bytes(), &progress) != nil ||
+		progress.Code != "waiting_registration" || progress.NextSequence != 2 || !progress.CatalogHealth.LastConfirmedAt.Equal(confirmed) {
+		t.Fatal("CLI lost the compatible recovered cursor")
 	}
 }

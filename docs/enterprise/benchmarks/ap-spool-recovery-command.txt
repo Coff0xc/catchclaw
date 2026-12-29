@@ -1,0 +1,6 @@
+=== RUN   TestAssetCatalogWatch
+--- PASS: TestAssetCatalogWatch (0.32s)
+=== RUN   TestWatchCommand
+--- PASS: TestWatchCommand (0.28s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/cmd/catchclaw-runtime-connector	1.419s

@@ -1,0 +1,2 @@
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector	2.634s
+ok  	github.com/Coff0xc/catchclaw/go/cmd/catchclaw-runtime-connector	1.824s
