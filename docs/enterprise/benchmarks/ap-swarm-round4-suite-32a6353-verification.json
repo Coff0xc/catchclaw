@@ -1,0 +1,671 @@
+{
+  "source_commit": "32a6353db53a31c8b4c76bf1b7054cedd345a85e",
+  "version": "7.4.0",
+  "toolchain": "go1.27.3",
+  "external_checksum_file": "SHA256SUMS",
+  "external_checksum_sha256": "9a169caa0930977b6099d8918f55766c793e9e13623dffe6af4c6a942c89aec4",
+  "total_verified_archives": 6,
+  "verification": [
+    {
+      "target": "darwin-amd64",
+      "archive": "catchclaw-suite-7.4.0-darwin-amd64.zip",
+      "bytes": 20956033,
+      "sha256": "fbee6806b1bccf8f80851cf356bfdf2440154a4da2ebbc185de1ab0ad5138aff",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": false,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\darwin-amd64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench",
+          "bytes": 17988976,
+          "sha256": "69ed72e897be28ef5380680886ec6feb8941040436c82eaf90e593f9f4ef54e1"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime",
+          "bytes": 9973392,
+          "sha256": "f7cfee7f803e03de285a93f809bcf7eb25e1c2c3aa52a87bde9c6001363d5c88"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector",
+          "bytes": 8007088,
+          "sha256": "87cb573fd656ce14c487bd9e6fa191e18fe29247dd7db101bf5571a7b05d6c77"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality",
+          "bytes": 3869552,
+          "sha256": "db20b1fc2072bab09be8d996ade0c2c015883abccef4788b465ac6428f51049d"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review",
+          "bytes": 5735968,
+          "sha256": "224f1e140353803ffd80689ab9c54e924ddd9407ee4c95a0f907b022f646165d"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review",
+          "bytes": 5685264,
+          "sha256": "3ae7c63cfbfc1818ba45e4d0a6db46d3b6973d9dcb52db1be325e0cd77ff6dfe"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review": "Mach-O64 0x1000007",
+        "catchclaw-quality": "Mach-O64 0x1000007",
+        "catchclaw-runtime": "Mach-O64 0x1000007",
+        "catchclaw-runtime-connector": "Mach-O64 0x1000007",
+        "catchclaw-supply-review": "Mach-O64 0x1000007",
+        "catchclaw-workbench": "Mach-O64 0x1000007"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    },
+    {
+      "target": "darwin-arm64",
+      "archive": "catchclaw-suite-7.4.0-darwin-arm64.zip",
+      "bytes": 19408253,
+      "sha256": "c7eb6f24ee96a23a552d000741a5ac98a38fb4cc370d48cbc262a698b32af8f0",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": false,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\darwin-arm64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench",
+          "bytes": 16015554,
+          "sha256": "fa45d7de3f6966d7c1e1ca0fac056561ae2976fa245e81502bf97dced139986e"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime",
+          "bytes": 9093186,
+          "sha256": "d2a4185287427eb0a6fe706b2d9670db93e7ff686f19ed8a546f0622a8f32e68"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector",
+          "bytes": 7404626,
+          "sha256": "52022f71a73b2296a7657776756e562ef5205dd1a7e8cf0b4be6f0948140b2e6"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality",
+          "bytes": 3581986,
+          "sha256": "bb5270485d34c19f9126db7b58b1136eddbf4b6d1f3de1c9478df5d267dcd9ee"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review",
+          "bytes": 5330898,
+          "sha256": "cf7e80de4352d20fd3e6525b1f05b414220bdc95ab14975ea017181c3ada2fbd"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review",
+          "bytes": 5312802,
+          "sha256": "27b17bb713461c1e137075a2837aa41c51941718bcd58438296f727b32390ec5"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review": "Mach-O64 0x100000c",
+        "catchclaw-quality": "Mach-O64 0x100000c",
+        "catchclaw-runtime": "Mach-O64 0x100000c",
+        "catchclaw-runtime-connector": "Mach-O64 0x100000c",
+        "catchclaw-supply-review": "Mach-O64 0x100000c",
+        "catchclaw-workbench": "Mach-O64 0x100000c"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    },
+    {
+      "target": "linux-amd64",
+      "archive": "catchclaw-suite-7.4.0-linux-amd64.zip",
+      "bytes": 20702547,
+      "sha256": "5ef0daf3375a84a0881a402bc6b8258b4282ee2a88abffe35263b5d57eb9d271",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": false,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\linux-amd64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench",
+          "bytes": 17637500,
+          "sha256": "4df76aed0bf02ab9cfd98758bdf6753ac1bb7d5e00874bff46378004c72eec99"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime",
+          "bytes": 9756796,
+          "sha256": "8946e327bbc84ec7f2d7df3455087654ec089912e1253433f51ffdbf85ca3292"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector",
+          "bytes": 7819388,
+          "sha256": "cfa72066c130836c6bd0789c965e9236fb391295b41902bdbe34c779e2168525"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality",
+          "bytes": 3801212,
+          "sha256": "78e2c61c9872c35895bdc66de05fb4e31adc18477b902338336f2b3330649322"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review",
+          "bytes": 5660796,
+          "sha256": "9a9c6619fc455241b6439086f22f3a1c7fa649cf0fc065ce295c2b9090fc8636"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review",
+          "bytes": 5611644,
+          "sha256": "9eec93b1a72c9a4833eab64276ab061202a15cdc9bcf1e60d08676494dfe2ac7"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review": "ELF64 62",
+        "catchclaw-quality": "ELF64 62",
+        "catchclaw-runtime": "ELF64 62",
+        "catchclaw-runtime-connector": "ELF64 62",
+        "catchclaw-supply-review": "ELF64 62",
+        "catchclaw-workbench": "ELF64 62"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    },
+    {
+      "target": "linux-arm64",
+      "archive": "catchclaw-suite-7.4.0-linux-arm64.zip",
+      "bytes": 18726706,
+      "sha256": "bb64dcce39f1a866ee00b3cab59f08da7057a211305e5c0d7d1633e5a92d0013",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": false,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\linux-arm64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench",
+          "bytes": 15663228,
+          "sha256": "9f3619f8b34297aff046e93af0a8624e4b028d306fc0b442487d8e029cf522e6"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime",
+          "bytes": 8913020,
+          "sha256": "e783fd6b8a530e577f207820b7de67dd5058f695c4aaa7af2e918f62ca718458"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector",
+          "bytes": 7209084,
+          "sha256": "e6f6f9c00e4cc7b40795762506e65c2fe8b0d0375aaeeb6c4e34d83587e53ecd"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality",
+          "bytes": 3539068,
+          "sha256": "3329bf46a41248ba1ef41571353b7f5084c6a98fc7801ba0b50d1d9245fd8f1d"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review",
+          "bytes": 5243004,
+          "sha256": "b507e262d698c485d29925f09e49055fc7e8a1799296cd72683e1f626c37577f"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review",
+          "bytes": 5308540,
+          "sha256": "595fe91bbef2041dbd14b4f437130e5429b452dca18d4ee7cd762a2ae47c8f9d"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review": "ELF64 183",
+        "catchclaw-quality": "ELF64 183",
+        "catchclaw-runtime": "ELF64 183",
+        "catchclaw-runtime-connector": "ELF64 183",
+        "catchclaw-supply-review": "ELF64 183",
+        "catchclaw-workbench": "ELF64 183"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    },
+    {
+      "target": "windows-amd64",
+      "archive": "catchclaw-suite-7.4.0-windows-amd64.zip",
+      "bytes": 21282703,
+      "sha256": "a09a22e58c231a2c41feef4400b5e06d74ac1228b42fd980b18d9e3cff048cd0",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": true,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\windows-amd64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench.exe",
+          "bytes": 18054144,
+          "sha256": "0fc6647ba6d39e8c2b8a6b188c6891d90c1d77b32fcbc8741aaf5703650cf9e3"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime.exe",
+          "bytes": 10063360,
+          "sha256": "55bef45720372d7625adf6843ce7ed8dd06c559522f79fbf934691e5500e578a"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector.exe",
+          "bytes": 8102912,
+          "sha256": "a89cecf39e2b14a8a24dc3230b0c77be445e8026902823581680b18818b77b1e"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality.exe",
+          "bytes": 3955712,
+          "sha256": "90aab1dfba24d3825dcfb0195d46c291d1bcf2504920f7b074d72ac015f1c99e"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review.exe",
+          "bytes": 5851648,
+          "sha256": "22758e8b7040b1ceb8efbe3ebab31642502502794963ba90d12ddc85dffa35c3"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review.exe",
+          "bytes": 5798912,
+          "sha256": "1bc905b6c5bef904855bbba56a1746bc919ce98b230a5711206621e47e38afad"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review.exe": "PE 0x8664",
+        "catchclaw-quality.exe": "PE 0x8664",
+        "catchclaw-runtime-connector.exe": "PE 0x8664",
+        "catchclaw-runtime.exe": "PE 0x8664",
+        "catchclaw-supply-review.exe": "PE 0x8664",
+        "catchclaw-workbench.exe": "PE 0x8664"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    },
+    {
+      "target": "windows-arm64",
+      "archive": "catchclaw-suite-7.4.0-windows-arm64.zip",
+      "bytes": 19099589,
+      "sha256": "baea701a6c11c90ff1b04c9d343525193c07254047d8378d53ffcc5fb7ea1c8f",
+      "internal_checks": 55,
+      "archive_members": 56,
+      "manifest_programs": 6,
+      "manifest_schema": "catchclaw.suite-release/v1",
+      "manifest_version": "7.4.0",
+      "go_toolchain": "go1.27.3",
+      "verified_native_smoke": false,
+      "repeat_verified": true,
+      "build_evidence": "evidence\\windows-arm64-attempt1",
+      "binary_manifest": [
+        {
+          "command": "catchclaw-workbench",
+          "path": "catchclaw-workbench.exe",
+          "bytes": 15790592,
+          "sha256": "584bfbdf28da9664b608b9fda7d2594c4f1b637a3f5a445c7dd3175ec92ae5ae"
+        },
+        {
+          "command": "catchclaw-runtime",
+          "path": "catchclaw-runtime.exe",
+          "bytes": 9018880,
+          "sha256": "3e6b927201fa8efdc177867f28270a05aa9c9117f1723d3aa582f48e9d44f083"
+        },
+        {
+          "command": "catchclaw-runtime-connector",
+          "path": "catchclaw-runtime-connector.exe",
+          "bytes": 7337472,
+          "sha256": "f222ed0d858650afb6048454a26d97d0a5070d2505d129b7284f6496f9c8c6ee"
+        },
+        {
+          "command": "catchclaw-quality",
+          "path": "catchclaw-quality.exe",
+          "bytes": 3598848,
+          "sha256": "592ae0502dce583d29f3895293fe26c910922c8bc0e8636aa0ac1431e4edd848"
+        },
+        {
+          "command": "catchclaw-supply-review",
+          "path": "catchclaw-supply-review.exe",
+          "bytes": 5337088,
+          "sha256": "c63c5847bcc328d589ab0a8c21afccd0516621aaa1d6944eabc2347dae675916"
+        },
+        {
+          "command": "catchclaw-perimeter-review",
+          "path": "catchclaw-perimeter-review.exe",
+          "bytes": 5295616,
+          "sha256": "6bfe19f8459bd59e206c3e02be5d284922e05ff7cdd579406e7b03786a659665"
+        }
+      ],
+      "binary_machine_headers": {
+        "catchclaw-perimeter-review.exe": "PE 0xaa64",
+        "catchclaw-quality.exe": "PE 0xaa64",
+        "catchclaw-runtime-connector.exe": "PE 0xaa64",
+        "catchclaw-runtime.exe": "PE 0xaa64",
+        "catchclaw-supply-review.exe": "PE 0xaa64",
+        "catchclaw-workbench.exe": "PE 0xaa64"
+      },
+      "license_members": [
+        "licenses/github.com/coreos/go-oidc/v3/LICENSE",
+        "licenses/github.com/coreos/go-oidc/v3/NOTICE",
+        "licenses/github.com/go-jose/go-jose/v4/LICENSE",
+        "licenses/go.etcd.io/bbolt/LICENSE",
+        "licenses/go/LICENSE",
+        "licenses/golang.org/x/oauth2/LICENSE",
+        "licenses/golang.org/x/sys/LICENSE",
+        "licenses/gopkg.in/yaml.v3/LICENSE",
+        "licenses/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "example_members": [
+        "examples/asset-catalog/copilot-mcp-registration.json",
+        "examples/asset-catalog/copilot-mcp.json",
+        "examples/asset-catalog/docker-registration.json",
+        "examples/asset-catalog/docker.json",
+        "examples/asset-catalog/kubernetes-registration.json",
+        "examples/asset-catalog/kubernetes.json",
+        "examples/asset-catalog/mcp-policy.json",
+        "examples/asset-catalog/ollama-policy.json",
+        "examples/asset-catalog/ollama-registration.json",
+        "examples/asset-catalog/ollama.json",
+        "examples/asset-catalog/policy.json",
+        "examples/asset-catalog/vscode-mcp-registration.json",
+        "examples/asset-catalog/vscode-mcp.json",
+        "examples/cases/ingress-api-repair.json",
+        "examples/cases/ingress-discovery.json",
+        "examples/cases/ingress-mcp-repair.json",
+        "examples/cases/ingress-recurrence.json",
+        "examples/cases/refund-behavior.json",
+        "examples/cases/supply-discovery.json",
+        "examples/cases/supply-mcp-repair.json",
+        "examples/cases/supply-model-repair.json",
+        "examples/cases/supply-plugin-repair.json",
+        "examples/cases/supply-recurrence.json",
+        "examples/cases/workspace.json",
+        "examples/otlp/policy.json",
+        "examples/otlp/registration.json",
+        "examples/otlp/traces.otlp.json",
+        "examples/perimeter-review/evidence.json",
+        "examples/perimeter-review/registration.json",
+        "examples/quality/corpus.json",
+        "examples/quality/labels.json",
+        "examples/quality/review-corpus.json",
+        "examples/quality/review-labels.json",
+        "examples/supply-review/evidence.json",
+        "examples/supply-review/registration.json"
+      ],
+      "all_member_modes_and_timestamps_verified": true
+    }
+  ],
+  "scope": "Local repeated source builds on Windows amd64, Windows amd64 native smoke only; no public tag, release, provenance or other native executions."
+}
