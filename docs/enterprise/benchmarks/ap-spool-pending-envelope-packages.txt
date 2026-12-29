@@ -1,0 +1,3 @@
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/runtimeconnector	3.278s
+ok  	github.com/Coff0xc/catchclaw/go/cmd/catchclaw-runtime-connector	2.012s
+go vet passed

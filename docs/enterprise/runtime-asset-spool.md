@@ -110,6 +110,10 @@ Existing `catchclaw.otlp-spool/v1` workspaces retain their prior configuration, 
 
 Asset catalog intake and OTLP intake share the strict durable v1 cursor reader. After restoring a copy, an unrecognized or ambiguous cursor field stops `--watch` with `spool_cursor_unavailable` before delivery, even if the stored checksum matches. A retained compatible copy, reconciled against the receiver's sequence, resumes the original progress and last-confirmed time. Preserve the incompatible file for its owning version or authorized migration.
 
+同一 v1 恢复格式要求显式字符串 `pending_projection`，缺失或 null 的状态不能代替明确记录的空字符串或封存摘要。真实本机接收端确认丢失后的恢复用例和命令入口均验证拒绝这种不完整状态，原文件保持不变。参见[持续文件接入的本机恢复复验](runtime-spool.md)。
+
+The shared v1 recovery format requires an explicit string `pending_projection`. An absent or null state cannot stand for an explicit empty string or sealed digest. The local lost-acknowledgement restoration and command checks verify refusal while preserving the original file. See the [local spool recovery checks](runtime-spool.md).
+
 ## 合成验收 / Synthetic verification
 
 ```sh
