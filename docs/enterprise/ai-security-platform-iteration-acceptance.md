@@ -616,12 +616,112 @@ Local artifacts and original per-target logs, build script and independent verif
 
 #28, #333, #80, #43 and #334–#338 retain their individual OPEN parent conditions. This increment counts synthetic checks exclusively as local engineering evidence. No parent AP01–AP30 exit is asserted complete solely from these slices. The next #80 work can focus on first-query visibility/source-header locality, workload stability and mixed writes without changing the archived three-pair result.
 
+## 2026-12-29 next Swarm iteration / 首次请求与持续混合读写复验
+
+The previous milestone remains its own verified checkpoint. This iteration starts at exact remote and local master `3d9c58ebc63d7b8a38bc2109f13f96ec0c839d83`, whose three applicable master workflows all completed successfully. Separate local worktrees preserved implementation, independent negative controls, source identity, raw timing, full-file hashes and reference witnesses. The following report augments the earlier exit register.
+
+### Product and evidence increments / 功能及局部验收
+
+| AP | PR / exact final head and merge | Verified work |
+| --- | --- | --- |
+| AP02/AP03/AP26 | [#459](https://github.com/Coff0xc/catchclaw/pull/459), `6bc7228407f76ca70f26ee82d16db24a5b2b2997` → `d5d3399b456205e2dec54216c106a10e95534537`, 17/17 | Actual Runtime Assets coverage updates when freshness crosses its boundary at the same receiver generation, retaining valid pinned history, selection and keyboard focus. Current source/permission removal invalidates the old view. The prior actual Chrome negative control failed; corrected synthetic browser suite passed 18/18 checkpoints, Node 12/12, full three Go packages and vet. [Assets/runtime entry](runtime-assets.md), [browser final](benchmarks/ap-asset-freshness-browser-final.txt). |
+| AP22 #80 | [#460](https://github.com/Coff0xc/catchclaw/pull/460), `e96e0979637360a73f8a904ba1886ce75ed486fc` → `e2d955d6966055bc89678e4eb9e47c6e3742d265`, 17/17 | Explicit bounded maintenance of authoritative original refund source headers and clock trees; transaction-bound density hint retains original scope, identity, checks and order, stale/default fallback and independently verified compact/base/tail state. [Product entry and fixtures](refund-ap80-source-header-layout.md). |
+| AP22 #80 | [#461](https://github.com/Coff0xc/catchclaw/pull/461), `9784510bed8ba8093b23cfb80706db4984b04b10` → `8abb88abaee87705c1295fbe5da46684ddce3627`, 17/17 | Prevent an earlier read transaction from evicting a newer checked directory, while preserving its own checked snapshot. Deterministic old-path failure and final regression; independent 4/20-reader fixed mixed small-fixture suites with 3,456 exact checked pages, rollback, authorization, restart and idempotence. [Mixed entry and small-fixture evidence](refund-ap80-mixed-next.md). |
+| AP22 #80 | [#462](https://github.com/Coff0xc/catchclaw/pull/462), `fa4e335090852d094f42362a4ddd45d4061e9886` → `57bce79e32f9190fceb4dd7891d595e24b6a911b`, 17/17 | Independent master diagnostic and three same-binary source-layout new-file pairs with 3,500 exact checked frozen pages, original source proof, complete independent replay and exact archive validator. [Initial-burst scale evidence](refund-ap80-source-cold-scale.md). |
+| AP22 #80 | [#463](https://github.com/Coff0xc/catchclaw/pull/463), `0e4ab7314a20669a22d0f008414a63a002b5be49` → `12c65fbf8753a91d39c3ac9a079bda345328f625`, 17/17 | Optional non-overlapping clock-prefix, original header lookup, decode/verification phase timings, original query validation and existing raw archive compatibility. Full local stream, CLI, historical archive regressions and vet. |
+| AP22 #80 | [#464](https://github.com/Coff0xc/catchclaw/pull/464), `d92b6856ab0099b7ca4dbb1bef0417177f52b5b5` → `9971a6067f69874f0a06e50614d7729c4c63914c`, 17/17 | Two independent actual million-observation bounded mixed arms, 2,880 timed checked reads, 144 durable commits, 292 shared exact reference cases and four independent complete final replay witnesses, with actual failure/rollback/restart/receipt checks. [Raw mixed-scale evidence](refund-ap80-mixed-scale-round3.md). |
+| AP22 #80 | [#465](https://github.com/Coff0xc/catchclaw/pull/465), `e103804c9ece57042d9c5b9dbeb75780c57869c3` → `34d77046a3c4167a8a367f47e36b898a706fb91a`, 17/17 | Separate 1,000-page fresh-file phase diagnostic with exact frozen tasks and source selection, raw phase values and archive validator. [Source phase scale diagnostic](refund-ap80-source-phases-scale.md). |
+| AP25/AP30 | [#466](https://github.com/Coff0xc/catchclaw/pull/466), `128a8ac4e056bc88a65f3e6f3d93333bde818456` → `c03eb344402215256b04dee362740bcc63ae18d5`, 17/17 | Existing local sender restores reject unsupported persisted cursor fields, duplicate keys and case aliases even with matching checksum, preserving raw integer semantics, original database, no new send and old-version recovery. Actual OTLP/catalog negative control 6 erroneous accepts; final 8 negative regressions, actual CLI, full two packages and vet passed. Compatible original restore continues with the exact next receipt. [Local spool recovery](runtime-spool.md), [focused regression](benchmarks/ap-spool-recovery-focused.txt). |
+| AP22 #80 | [#467](https://github.com/Coff0xc/catchclaw/pull/467), `1d4e16fcf5dc4501af62a57be3aa2e5d2eb76e3c` → `be2ebb34d1d80578005527a43bed221243cf2e3b`, 17/17 | Actual continuous 45-second local mixed workload, frozen generation/case oracle and exact actual intervals. 121,529 checked reads and 144 durable writes in two complete independent million-observation arms; all 73 generations and all writers overlap. A preceding actual cap-failed run remains losslessly archived with independently verified final original witnesses. [Continuous scale raw evidence](refund-ap80-continuous-scale.md). |
+| AP22 #80 | [#468](https://github.com/Coff0xc/catchclaw/pull/468), `bffa7b906a41bb721ab479d6278314b7d5e8b6a4` → `5c8b4861bd940d31aa7d4d6eaa8d3d158c1c4579`, 17/17 | Optional durable append transaction timing preserves the same managed update and authorization/rollback contract, with seven disjoint elapsed intervals and single committed-transaction bbolt statistics. Focused native transaction, full stream, CLI and vet passed. [Write timing entry and fixtures](refund-ap80-append-phases.md). |
+| AP22 #80 | [#469](https://github.com/Coff0xc/catchclaw/pull/469), `b9694be540cdbfe892b0044f3c42c9a0bd4fe5f7` → `a3df62b32c4a04583f9b2016e74e43ef46332ddb`, 17/17 | Actual instrumented 45-second million-observation workload with 62,227 exact page witnesses, 72 durable writes, full original replay, original raw archive and exact independently recomputed write phase evidence. [Write phase scale diagnostic](refund-ap80-write-phases-scale.md). |
+| AP22 #80 | [#470](https://github.com/Coff0xc/catchclaw/pull/470), `d3b7b19ff97dc47c29e29a55001a4ab08d403b49` → `7db0774788b53c6324232b6060e6593c3185ac9b`, 17/17 | Transaction-bound compact metadata seal reduces rewriting of large referenced values, preserving prior-version read/write fallback, invalid-state rejection, exact original base and tail, rollback and explicit layout maintenance. Native 20,000-task independent small-fixture A/B for each of two commits and full original replay shows about 90.5% fewer allocated bytes. [Product and compatibility fixtures](refund-ap80-compact-seal.md). |
+| AP22 #80 | [#471](https://github.com/Coff0xc/catchclaw/pull/471), `4165e9b0d81c8b56f24306218a8e4528fead641e` → `38c76906f87f8a9d28f65db66fcfb13904cf2038`, 17/17 | Independent 117,863 checked reads, 144 durable commits and four exact full event replay checks across the two million-observation compact seal arms. Both lossless original JSON files, runner, full logs and exact generation/witness/timing archive validator are checked. All historical and current performance evidence reproduction tests passed on the merged product source with the new archive. [Paired scale evidence](refund-ap80-compact-seal-scale.md). |
+
+### #80 measured portions and remaining performance gates
+
+In the three repeatable cold new-file pairs the candidate initial 20-reader P95 improved in every pair, while the overall 500-request P95 remained below 100 ms and increased versus the corresponding control. The optional prepared file grows from 3 GiB to 4 GiB. All 428 authoritative headers and clock entries were independently verified and the existing three physical evidence layouts retained.
+
+| Cold pair | Initial P95 A / B (ms) | Source read A / B (ms) | Overall P95 A / B (ms) |
+| --- | ---: | ---: | ---: |
+| 1 | 1205.4557 / 1128.1553 | 1102.0765 / 815.9795 | 17.7947 / 75.0157 |
+| 2 | 2700.6290 / 581.2292 | 2051.1962 / 561.1492 | 33.8573 / 48.8709 |
+| 3 | 1203.5706 / 125.4231 | 1180.5432 / 107.3479 | 16.6279 / 92.5596 |
+
+The prepared path used exactly one logical seek and 427 sequential next operations in each candidate, versus 428 targeted seeks. The initial 100 ms gate is still open. One additional new-file pair reported first P95 83.8416/79.1230 ms and source phase 3.6788/59.2332 ms; the B original lookup component was 57.2416 ms. That independent host observation does not replace the earlier failed burst samples. The original and newly prepared physical references retained their full SHA-256 and independent million-observation full replay.
+
+The bounded 72-wave actual million-observation mixed comparison produced read P95 29.0496/29.1217 ms, write P95 188.7768/205.5776 ms, with 1,440 checked reads and 72 durable writes per arm. All observed prior per-wave generation, and the respective exact final oracle, rollback, reopen and full replay were verified.
+
+The separate continuous 45-second actual comparison has a retained request-cap failure and two complete reruns using identical bounded reader caps and writer schedule. The reruns independently used the same verified physical reference and the same 292 frozen generation/case witnesses. [Continuous scale evidence](refund-ap80-continuous-scale.md).
+
+| Continuously gated run | Result | Actual checked reads | Durable writes | Read P95 (ms) | Write P95 (ms) | Actual overlapping writers |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Original capped A | Window incomplete, preserved | 40,960 | 72 | 27.8033 | 238.0288 | 72 |
+| A, complete | 45.0288 s | 62,159 | 72 | 29.2432 | 223.0825 | 72 |
+| B, complete | 45.0217 s | 59,370 | 72 | 30.6021 | 220.6417 | 72 |
+
+Both complete arms cover all 73 actual generations, with independently verified 1,000,397-observation final full replay and exact final page/report witnesses. The measured 45-second continuously looping checked-read P95 subcondition passes on this recorded host. The write tail, initial cold burst, long continuous service, more diverse/open-loop load and independently operated capacity remain open. The two successful measurements and the failed request-cap attempt are retained losslessly. The candidate's read timing and throughput do not establish a universal performance improvement. No external field observation is credited.
+
+An additional independent 45-second instrumented continuous diagnostic executed 62,227 checked reads and 72 durable writes. Read P95 29.5254 ms, write P95 240.9211 ms. The non-overlapping transaction finalize phase P95 was 239.6583 ms, with the successful transaction-local bbolt write phase (including writes and synchronization) P95 236.7111 ms. First new generation 429 took 3090.6329 ms, including finalize 3085.4794 ms and bbolt write 3079.5844 ms. The 72 commits together allocated 38,579 bbolt pages (158,019,584 bytes), 4,214 write calls, for 288 additional synthetic observations. All original final-event replay witnesses matched. This identifies write amplification and actual managed transaction completion as the next measured optimization area; elapsed bbolt write time is not a pure physical device measure. [Write-phase scale diagnostic](refund-ap80-write-phases-scale.md).
+
+A further independent paired million-observation measurement compares the compact reference seal in the small metadata bucket against the original representation. A and B each completed 72 actual durable writes, all 73 generations, and all writers overlapping actual checked readers. The independent 1,000,397-observation replay verifies the affected and unaffected original final witnesses in both arms.
+
+| Compact-seal paired metric | A | B |
+| --- | ---: | ---: |
+| Actual checked reads | 58,523 | 59,340 |
+| Read P95 (ms) | 30.8156 | 30.1210 |
+| Write P95 (ms) | 217.4727 | 173.2230 |
+| First write / P99 (ms) | 1914.4084 | 1906.0540 |
+| Writes above 100 ms | 57 | 17 |
+| Managed finalize P95 (ms) | 216.9585 | 154.2369 |
+| bbolt allocation pages | 38,521 | 12,388 |
+| bbolt allocation bytes | 157,782,016 | 50,741,248 |
+
+The candidate reduces transaction-local page allocations by 67.8% and measured write P95 by approximately 20.3%. The initial write and durable P95 remain above 100 ms. The candidate's aggregate process allocation and native-observation persist P95 increase in this independent pair, and broader sustained capacity remains open. All 117,863 original checked reads and both durable full-replay witnesses are retained with exact byte hashes and raw run logs. The original 1,000,109-observation reference SHA-256, the 3 GiB derived reference and the 4 GiB source-header reference were independently rehashed after both measurements and matched their archived values. [Compact reference seal paired evidence](refund-ap80-compact-seal-scale.md).
+
+### Six-platform source suite / 六平台安装制品
+
+All six repeat-verified 7.4.0 suites were built from clean merged product source `7db0774788b53c6324232b6060e6593c3185ac9b` in a distinct worktree with Go 1.27.3. The package verifier independently checked 56 members, 55 internal SHA-256 entries and six manifest programs per archive, plus PE/ELF/Mach-O machine architecture, exact entry paths, timestamps and modes, licenses and examples. The Windows amd64 package completed native installation smoke. All other targets completed cross-build and archive validation.
+
+All five applicable master push workflows succeeded on this exact product source ([CI](https://github.com/Coff0xc/catchclaw/actions/runs/52466134473), [CodeQL](https://github.com/Coff0xc/catchclaw/actions/runs/52466134589), [independent offline review](https://github.com/Coff0xc/catchclaw/actions/runs/52466134453), [workbench packages](https://github.com/Coff0xc/catchclaw/actions/runs/52466134412), [defensive suite container](https://github.com/Coff0xc/catchclaw/actions/runs/52466134391)).
+
+| Target | Bytes | SHA-256 |
+| --- | ---: | --- |
+| darwin-amd64 | 20,949,998 | `763a5ac1637e129e134c4902df9f2f54057ac3142f4b1ea668fbce3571014dfc` |
+| darwin-arm64 | 19,408,591 | `0f4558897778bc0f70cba2cf413398ac285688ae53a9e2b1c2794eec14c26afc` |
+| linux-amd64 | 20,690,626 | `7f46a6e57158dfc2c458f71fc389ecb1d018a9e3b102522b0c36571ebdd1c250` |
+| linux-arm64 | 18,725,748 | `5302f92bc43c3c9eb7488ef1f7001e1f8d8a3f736d41e438e6aee778faa47cf0` |
+| windows-amd64 | 21,277,483 | `fcd49f9ab3e76687607f25afdd0b857346e0b78b8ef8fbd08a8548a4c0d53a85` |
+| windows-arm64 | 19,100,475 | `d96005638c5530e94541adb3fa736b22f7cc801b1b6380fde594fab7ae96010f` |
+
+Local delivery directory `dist/ap-swarm-round3-suite-7db0774` contains all six ZIPs, original per-target logs, repeat checks and native smoke evidence. [SHA256SUMS](benchmarks/ap-swarm-round3-suite-7db0774-sha256sums.txt) SHA-256 `1c0dfa6f75b48be098e6c5150590964cae8028bb0cdbbfe4e49253eeff1819dc`; [independent archive verification](benchmarks/ap-swarm-round3-suite-7db0774-verification.json) SHA-256 `6d7a71a54b848f0ec7eddaac469f2f84c045b1072d4987bb893f022917079560`. The [deployment guide](../../deploy/README.md) and [suite release guide](suite-release.md) provide installation and deployment entry points. Public attestation and independent native installation and upgrade/rollback acceptance remain open.
+
+### AP01–AP30 remaining integration and external gates
+
+| AP | Independently delivered local delta | Remaining exit conditions |
+| --- | --- | --- |
+| AP01/AP03 | Current source freshness/identity and receipt-bound asset/case projection remain verified through real local UI. | General cross-domain event/finding/case/remediation/materialized workflow, compatibility migration, separate recovery and capacity. |
+| AP02 | Current source state follows freshness and authorization without stale displayed coverage. | Independently approved real source trust, identity lifecycle and governed ingestion. |
+| AP04 | Existing runtime and local readiness contracts. | Wider fleet/native runtime coverage, service capacity, continuity and independently operated measurement. |
+| AP05 | Existing immutable observation identity and quality controls. | Independent labelled holdout, frozen denominators and qualified per-class/platform quality. |
+| AP06–AP12 | Versioned local asset and supply evidence contracts, existing source-specific history. | Native real platform lifecycle/ownership, cross-source consolidation, complete standardized BOM/VEX and coverage denominators. |
+| AP13–AP16 | Existing bounded risk, case and review workflows. | Unified workflow, complete independent catalogue and authorized repair/closure evidence. |
+| AP17–AP21 | Existing authorized local data/behavior/incident contracts. | Independent customer-controlled integrations and observable business effects/closure. |
+| AP22/#80 | Frozen new-file overall P95 subcondition and 45-second continuous read P95 subcondition verified, complete mixed oracle evidence and a measured reduction in compact-reference write amplification. | Initial burst, durable write tail, independently operated longer and more diverse workloads, cross-platform capacity. |
+| AP23/AP26 | Real local browser verification and freshness/history correction preserve available keyboard selection and focus. | Independent users/onboarding, native assistive technology and language/regional qualification. |
+| AP24 | Existing scoped local source/authorization controls. | Enterprise SSO/directory, tenant isolation, revocation and retention governance. |
+| AP25/AP27/AP30 | Reject unsupported durable sender cursor restoration, preserve old original, resume exact receipts; existing instance/readiness/delivery continuity checks. | Separate receiver systems/host backup-restore/HA and failover RPO/RTO, continuous observation, support and incident recovery. |
+| AP28 | Six renewed packages from exact merged product source, repeat builds, 330 independent internal hashes, six programs per archive and Windows amd64 native installation. | Public attested release, independent native installation on all six targets, upgrade/rollback and support. |
+| AP29/#43 | Previous local scoped original evidence readiness gate remains verified. | Named written customer S2 scope, two independent authoritative original sources, 20 real labelled/adjudicated pairs with original timing and 30-day continuous post-closure observation. |
+
+The updates above retain every parent engineering and independent external acceptance gate. #80 and #43 remain OPEN.
+
 ## Reproduction and independent gates
 
 ```sh
 go -C go test -mod=readonly ./internal/enterprise/... ./cmd/catchclaw-runtime ./cmd/catchclaw-runtime-connector ./cmd/catchclaw-workbench ./cmd/catchclaw-quality ./cmd/catchclaw-supply-review ./cmd/catchclaw-perimeter-review ./cmd/pilot-report ./cmd/package-workbench
 go -C go vet ./internal/enterprise/livefeed ./internal/enterprise/runtimeapi ./internal/enterprise/runtimeconnector ./internal/enterprise/crossplatform
-go -C go test -mod=readonly -count=1 -v -run '^TestRefund(AP80PhaseBreakdownEvidence|AP80DirectoryEvidence|CanonicalScaleEvidence|AP80CompactEvidence|AP80TailPackEvidence|AP80BaseCPUEvidence|AP80RowScaleEvidence)$' ./internal/cli
+go -C go test -mod=readonly -count=1 -v -run '^TestRefund(AP80PhaseBreakdownEvidence|AP80DirectoryEvidence|CanonicalScaleEvidence|AP80CompactEvidence|AP80TailPackEvidence|AP80BaseCPUEvidence|AP80RowScaleEvidence|AP80SourceColdEvidence|AP80MixedScaleRound3Evidence|AP80SourcePhasesScaleEvidence|AP80ContinuousScaleEvidence|AP80WritePhasesScaleEvidence|AP80CompactSealScaleEvidence)$' ./internal/cli
 node --test go/internal/enterprise/runtimeweb/testdata/runtime-test.mjs scripts/workbench-history.test.mjs
 ```
 
