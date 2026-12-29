@@ -131,6 +131,8 @@ type Recurrence struct {
 }
 
 // Compare requires observations to name the canonical frozen label document.
+// This metadata comparison computes metrics, but cannot establish the scoped
+// field receipt and authorization boundary enforced by the field workflow.
 func Compare(labels Labels, labelDigest string, input Observations) (Report, error) {
 	if labels.Schema != LabelsSchema || labels.SetID == "" || len(labels.Cases) == 0 ||
 		input.Schema != ObservationsSchema || input.LabelDigest != labelDigest || !evidence.IsHash(labelDigest) || input.Runs == nil || input.IndependentSourceRefs == nil ||
@@ -224,6 +226,9 @@ func Compare(labels Labels, labelDigest string, input Observations) (Report, err
 		return Report{}, err
 	}
 	report.FieldOpenRequirements = fieldRequirements(report, input)
+	if report.DataClass == "field" {
+		report.FieldOpenRequirements = append(report.FieldOpenRequirements, "scoped_field_receipt_replay_required")
+	}
 	return report, nil
 }
 

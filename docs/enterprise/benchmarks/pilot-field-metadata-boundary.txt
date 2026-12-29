@@ -1,0 +1,39 @@
+Baseline 258b0f3be015c86e6917cf1d8a99774e190d91c8. Windows amd64, Go 1.27.3, GOMAXPROCS=2. All fixtures are synthetic. The field classification used by the negative and pending-route tests is a local test assertion only. No field acceptance result or customer evidence was produced.
+
+===== baseline-boundary.txt =====
+
+=== RUN   TestMetadataOnlyFieldComparisonRemainsOpen
+    metadata_boundary_test.go:27: unverified field metadata can clear the field requirements: []
+--- FAIL: TestMetadataOnlyFieldComparisonRemainsOpen (0.04s)
+FAIL
+FAIL	github.com/Coff0xc/catchclaw/go/cmd/pilot-report	0.784s
+FAIL
+
+===== final-boundary.txt =====
+
+=== RUN   TestFieldNativeCRMReceipts
+    field_receipt_test.go:83: 20/20 paired native CRM receipts matched; case 01 has 3 readbacks, 12 probes, receipt sha256:139fa28f6971468e4a1428e7a321a6f1b5895edd19f0d6ac42eb7084fe2b61e7
+--- PASS: TestFieldNativeCRMReceipts (1.44s)
+=== RUN   TestFieldReplayUsesScopedRequirements
+--- PASS: TestFieldReplayUsesScopedRequirements (0.20s)
+=== RUN   TestMetadataOnlyFieldComparisonRemainsOpen
+--- PASS: TestMetadataOnlyFieldComparisonRemainsOpen (0.03s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/cmd/pilot-report	2.524s
+
+===== pilot-tests.txt =====
+
+ok  	github.com/Coff0xc/catchclaw/go/cmd/pilot-report	5.227s
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/pilot	0.998s
+
+===== legacy-crm-cli.txt =====
+
+=== RUN   TestSyntheticPilotCRM
+    risk_pilot_crm_test.go:158: synthetic CRM 11/11 matched, 0 critical misses, 0 evidence false clearances, 0 false closures, 0 unplanned severe regressions
+--- PASS: TestSyntheticPilotCRM (0.80s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/cli	0.955s
+
+===== go vet ./cmd/pilot-report ./internal/enterprise/pilot =====
+
+[Exit 0, no diagnostic output.]

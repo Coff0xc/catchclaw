@@ -35,6 +35,8 @@ CLI 测试实际导入合成目录、权限、审批、工具和业务账本，�
 
 观测文档使用规范化标签摘要 `label_digest`，与报告中的同名字段对应。受权材料仅填不透明引用、原因码和汇总数值。数据文件内的声明需要对照源系统审计记录及独立审阅人确认。可通过合成测试产出的观察文件查看字段实例。[标注格式](../../../schemas/pilot-labels-v1.schema.json) · [观测格式](../../../schemas/pilot-observations-v1.schema.json) · [报告格式](../../../schemas/pilot-comparison-v1.schema.json)
 
+传统 `pilot-report --labels ... --observations ...` 继续计算配对元数据指标。若输入声明 `field` 类别，报告始终保留 `scoped_field_receipt_replay_required` 验收条件。现场评审须使用[独立受限试点入口](field/README.zh-Hans.md)的授权契约、两路冻结原件、原生产品回执和连续观察记录，通过 `field report --require-ready` 做退出检查。合成观测统计及真实外部门槛保持原有定义。
+
 ## 外部验收条件
 
 | 未具备的条件 | 需要的材料 |
