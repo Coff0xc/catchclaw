@@ -1,0 +1,7 @@
+candidate_source=4eebaaccc70ef2c9ca1f5d4a109f4d556c12711a
+candidate_tree=4d286d85f51d51779726ca150c53d426d41d0acc
+remote_master=cff05bcf4a01d6e962f5226bd0a88ba365cbbc2b
+remote_master_tree=4d286d85f51d51779726ca150c53d426d41d0acc
+complete_git_diff_exit=0
+go version go1.27.3 windows/amd64
+package_source_clean=True

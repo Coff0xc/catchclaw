@@ -246,3 +246,5 @@ the #80 result.
 ### Ordinary base and CPU follow-up / 普通基块与 CPU 复验
 
 The [combined generation-428 comparison](refund-ap80-base-cpu-scale.md) preserves six new independent file measurements, all 3,000 checked page witnesses, the explicit physical reference preparation and the full event replay. The candidate P95 values were 888.7176, 34.9000 and 59.1651 ms, leaving #80 open for stable 100 ms P95. The earlier experiments keep their independent scope and original raw samples.
+
+The [subsequent same-reference row-relation comparison](refund-ap80-row-scale.md) independently retained another 3,000 exact checked page witnesses and achieved candidate P95 values of **38.1351, 41.1176 and 25.2888 ms**. All three candidate groups meet the measured historical 100 ms P95 subcondition. The original source and both independently derived physical references retain their full archival hashes after independent full replay. First-burst latency, controlled stable and mixed-write measurements, broader sustained capacity and #80's further conditions remain open.
