@@ -57,9 +57,15 @@ type QueryTiming struct {
 	SourceRead time.Duration `json:"source_read_ns,omitempty"`
 	// Lookup order and logical accesses for a bounded source-directory
 	// miss. Cache hits and the original fallback reader leave them empty.
-	SourceHeaderOrder  string        `json:"source_header_order,omitempty"`
-	SourceHeaderSeeks  int           `json:"source_header_seeks,omitempty"`
-	SourceHeaderNext   int           `json:"source_header_next,omitempty"`
+	SourceHeaderOrder string `json:"source_header_order,omitempty"`
+	SourceHeaderSeeks int    `json:"source_header_seeks,omitempty"`
+	SourceHeaderNext  int    `json:"source_header_next,omitempty"`
+	// Disjoint subsets of SourceRead for a bounded original-directory miss.
+	// HeaderDecode includes validation and may include mapped-value page faults.
+	// Marker lookup, sorting and allocation remain in the enclosing interval.
+	SourceClockPrefix  time.Duration `json:"source_clock_prefix_ns,omitempty"`
+	SourceHeaderLookup time.Duration `json:"source_header_lookup_ns,omitempty"`
+	SourceHeaderDecode time.Duration `json:"source_header_decode_ns,omitempty"`
 	Coverage           time.Duration `json:"coverage_ns,omitempty"`
 	Configuration      time.Duration `json:"configuration_ns,omitempty"`
 	ReplayObservations int           `json:"replay_observations,omitempty"`

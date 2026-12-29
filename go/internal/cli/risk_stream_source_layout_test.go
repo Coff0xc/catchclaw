@@ -88,7 +88,8 @@ func TestRiskStreamSourceHeaderLayoutCLI(t *testing.T) {
 	if _, err := reader.QueryWithOptions(t.Context(), "T-17", historyTime("10:10:00"), historyTime("10:13:00"),
 		stream.QueryOptions{CompareFull: true, Timing: &timing}); err != nil || timing.Path != "tail" ||
 		timing.TaskBasePackState != "read" || timing.TailPackState != "read" || timing.TailState != "" ||
-		timing.TaskCompactState == "" || timing.SourceHeaderOrder != "" {
+		timing.TaskCompactState == "" || timing.SourceHeaderOrder != "" || timing.SourceClockPrefix != 0 ||
+		timing.SourceHeaderLookup != 0 || timing.SourceHeaderDecode != 0 {
 		t.Fatal("small reopened reader did not retain old source strategy and all verified task layouts", timing, err)
 	}
 }
@@ -148,8 +149,9 @@ func TestVerifyRefundSourceHeaders(t *testing.T) {
 		timing.SourceHeaderSeeks != 1 || timing.SourceHeaderNext != 427 {
 		t.Fatal("touched witness did not select independently verified physical layouts", got.Generation, timing, err)
 	}
-	t.Logf("task=%s source_order=%s logical_seeks=%d logical_next=%d source_read_ms=%.4f compact=%s base=%s tail=%s",
+	t.Logf("task=%s source_order=%s logical_seeks=%d logical_next=%d source_read_ms=%.4f source_clock_prefix_ms=%.4f source_header_lookup_ms=%.4f source_header_decode_ms=%.4f compact=%s base=%s tail=%s",
 		task, timing.SourceHeaderOrder, timing.SourceHeaderSeeks, timing.SourceHeaderNext, ms(timing.SourceRead),
+		ms(timing.SourceClockPrefix), ms(timing.SourceHeaderLookup), ms(timing.SourceHeaderDecode),
 		timing.TaskCompactState, timing.TaskBasePackState, timing.TailPackState)
 	checkRefundPhaseReplay(t, store, 3800, mixedBase+mixedWrites, 1_000_109)
 }

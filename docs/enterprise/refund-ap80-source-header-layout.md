@@ -50,4 +50,18 @@ The local 133-header synthetic fixture (84,488 original header bytes) verifies 1
 
 These local fixtures verify identity and lookup work. The separate fresh-file comparison is required to establish any startup latency improvement or sustained P95 claim for the source layout.
 
+## 首次请求诊断 / First-request diagnostics
+
+For a timed bounded source-directory miss, three non-overlapping elapsed intervals are recorded as subsets of `source_read_ns`:
+
+| JSON field | Actual interval |
+| --- | --- |
+| `source_clock_prefix_ns` | Original clock cursor traversal, cutoff checks and buffering visible clock keys |
+| `source_header_lookup_ns` | Original header cursor operations and exact key matching, timed in one dense loop or summed across targeted lookups |
+| `source_header_decode_ns` | Original header JSON decoding, authorized contract/format/identity/clock validation and insertion into the in-memory snapshot |
+
+Marker lookup, density decision, sorted permutation, other allocation and timer bookkeeping remain in the enclosing `source_read_ns` interval. Cache hits and the original chronological fallback publish none of these fields. They do not alter which original bytes are read, which validations run or their error order. Old archived timing samples remain valid with absent fields. Timer resolution can report zero for a completed interval, which the optional JSON field omits. With mapped storage, decode interval wall time can include page faults when consuming the raw mapped value. Warm synthetic measurements or a separately controlled diagnostic are necessary before attributing that interval to JSON CPU cost. Fresh-file measurements must report these diagnostic intervals separately from the overall and first-group P95.
+
 The [raw local fixture output](benchmarks/refund-source-header-layout-fixtures.txt) retains the targeted tests, the full stream package regression, the stream CLI regressions and Go vet. The two million-copy harnesses skip unless their dedicated local environment variables are supplied.
+
+The [source phase fixture output](benchmarks/refund-source-read-phases-fixtures.txt) records the warm 428-head example, original fallback/cache regressions, the full stream package, old archived timing validation and Go vet. It is diagnostic evidence for the timers, independent of fresh-file cold measurements.

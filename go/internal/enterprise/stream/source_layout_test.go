@@ -39,7 +39,9 @@ func sourceOrderWitness(t *testing.T, s *Store, known time.Time) (int, QueryTimi
 		if err != nil {
 			return err
 		}
+		start := time.Now()
 		got, err := s.readDynamicRuns(t.Context(), tx, generation, cutoff, &timing)
+		timing.SourceRead = time.Since(start)
 		if err != nil {
 			return err
 		}
@@ -49,11 +51,22 @@ func sourceOrderWitness(t *testing.T, s *Store, known time.Time) (int, QueryTimi
 			t.Fatal("ordered traversal changed original clock order or visible headers")
 		}
 		count = len(want.batches)
+		checkSourcePhaseBounds(t, timing)
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	return count, timing
+}
+
+func checkSourcePhaseBounds(t *testing.T, timing QueryTiming) {
+	t.Helper()
+	clock, lookup, decode := timing.SourceClockPrefix, timing.SourceHeaderLookup, timing.SourceHeaderDecode
+	total := clock + lookup + decode
+	if clock < 0 || lookup < 0 || decode < 0 || total > timing.SourceRead ||
+		timing.SourceHeaderOrder == "" && total != 0 {
+		t.Fatal("source phases overlap or escape the enclosing read", timing)
+	}
 }
 
 func prepareSourceLayoutPacks(t *testing.T, s *Store) {
@@ -111,10 +124,12 @@ func TestSourceHeaderLayoutPreservesPackedReaders(t *testing.T) {
 		pageTiming.TaskBasePackState != "read" || pageTiming.TailPackState != "read" || pageTiming.TailState != "" {
 		t.Fatalf("ordinary query lost a prepared layout: %+v %v", pageTiming, err)
 	}
+	checkSourcePhaseBounds(t, pageTiming)
 	if _, err := s.QueryWithOptions(ctx, "refund", at, known, QueryOptions{Timing: &pageTiming}); err != nil ||
 		pageTiming.SourceHeaderOrder != "" || pageTiming.SourceHeaderSeeks != 0 || pageTiming.SourceHeaderNext != 0 {
 		t.Fatal("cached source read reported a new traversal", pageTiming, err)
 	}
+	checkSourcePhaseBounds(t, pageTiming)
 	for _, cutoff := range []int64{100, 200, 210, 230, 239, 240} {
 		visibilityAt(t, s, time.Unix(cutoff, 0).UTC())
 	}
@@ -201,6 +216,10 @@ func TestSourceHeaderLayoutDenseAndSparseClockWitness(t *testing.T) {
 	if count != 428 || timing.SourceHeaderOrder != "targeted" || timing.SourceHeaderSeeks != 428 {
 		t.Fatal("unprepared source order changed", count, timing)
 	}
+	t.Logf("targeted source miss: clock=%s lookup=%s decode=%s total=%s", timing.SourceClockPrefix, timing.SourceHeaderLookup, timing.SourceHeaderDecode, timing.SourceRead)
+	if timing.SourceClockPrefix+timing.SourceHeaderLookup+timing.SourceHeaderDecode == 0 {
+		t.Fatal("targeted 428-header traversal recorded no source phase interval")
+	}
 	report, err := s.RepackSourceHeaders(ctx)
 	if err != nil || report.Runs != 428 || report.Clocks != 428 || report.PreservedCompact || report.PreservedTail || report.PreservedBase {
 		t.Fatal("old index source maintenance failed", report, err)
@@ -211,6 +230,10 @@ func TestSourceHeaderLayoutDenseAndSparseClockWitness(t *testing.T) {
 	count, timing = sourceOrderWitness(t, s, last)
 	if count != 428 || timing.SourceHeaderOrder != "prepared_dense" || timing.SourceHeaderSeeks != 1 || timing.SourceHeaderNext != 427 {
 		t.Fatal("prepared full prefix changed", count, timing)
+	}
+	t.Logf("prepared dense source miss: clock=%s lookup=%s decode=%s total=%s", timing.SourceClockPrefix, timing.SourceHeaderLookup, timing.SourceHeaderDecode, timing.SourceRead)
+	if timing.SourceClockPrefix+timing.SourceHeaderLookup+timing.SourceHeaderDecode == 0 {
+		t.Fatal("dense 428-header traversal recorded no source phase interval")
 	}
 	early := time.Unix(100, 0).UTC()
 	count, timing = sourceOrderWitness(t, s, early)
@@ -270,6 +293,10 @@ func TestSourceHeaderLayoutRejectsInvalidOriginalAndKeepsErrorOrder(t *testing.T
 			}
 			if !malformedClock && timing.SourceHeaderOrder != "prepared_dense" {
 				t.Fatal("fixture did not exercise the hinted dense path")
+			}
+			if malformedClock && (timing.SourceHeaderOrder != "" || timing.SourceClockPrefix != 0 ||
+				timing.SourceHeaderLookup != 0 || timing.SourceHeaderDecode != 0) {
+				t.Fatal("original chronological fallback emitted bounded source telemetry", timing)
 			}
 			return nil
 		}); err != nil {

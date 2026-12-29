@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/Coff0xc/catchclaw/go/internal/enterprise/ingest"
 	bolt "go.etcd.io/bbolt"
@@ -40,6 +41,7 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 	}
 	visible := &runSnapshot{transaction: tx.ID(), generation: generation, cutoff: cutoff}
 	var entries []clockHeader
+	clockStart := timing.start()
 	clock := times.Cursor()
 	for key, _ := clock.First(); key != nil; key, _ = clock.Next() {
 		if err := ctx.Err(); err != nil {
@@ -55,6 +57,9 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 			break
 		}
 		entries = append(entries, clockHeader{key: key})
+	}
+	if timing != nil {
+		timing.SourceClockPrefix = time.Since(clockStart)
 	}
 	// Generation is only a density hint. Sparse cutoffs use exact seeks.
 	// The prepared layout has a verified original header count. It changes
@@ -80,6 +85,7 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 		slices.SortFunc(order, func(a, b int) int {
 			return bytes.Compare(entries[a].key[len(cutoff):], entries[b].key[len(cutoff):])
 		})
+		lookupStart := timing.start()
 		for i, j := range order {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -102,6 +108,9 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 				entries[j].raw = raw
 			}
 		}
+		if timing != nil {
+			timing.SourceHeaderLookup = time.Since(lookupStart)
+		}
 	}
 	formats := s.runFormats()
 	visible.positions = make(map[runKey]int, len(entries))
@@ -113,6 +122,7 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 			return nil, err
 		}
 		if !dense {
+			lookupStart := timing.start()
 			want := entry.key[len(cutoff):]
 			key, raw := cursor.Seek(want)
 			if timing != nil {
@@ -121,8 +131,16 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 			if bytes.Equal(key, want) {
 				entry.raw = raw
 			}
+			if timing != nil {
+				timing.SourceHeaderLookup += time.Since(lookupStart)
+			}
 		}
-		if err := s.appendHeader(visible, formats, entry.key, entry.raw); err != nil {
+		decodeStart := timing.start()
+		err := s.appendHeader(visible, formats, entry.key, entry.raw)
+		if timing != nil {
+			timing.SourceHeaderDecode += time.Since(decodeStart)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
