@@ -99,7 +99,7 @@ func BenchmarkRefundVisibility(b *testing.B) {
 								case "clock":
 									got, err = s.readVisibleRuns(ctx, tx, generation, cutoff)
 								case "dynamic":
-									got, err = s.readDynamicRuns(ctx, tx, generation, cutoff)
+									got, err = s.readDynamicRuns(ctx, tx, generation, cutoff, nil)
 								case "moving64":
 									got, err = s.visibleRuns(ctx, tx, generation, known, nil)
 								}

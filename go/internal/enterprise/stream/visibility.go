@@ -28,10 +28,9 @@ func (v *runSnapshot) coversClock(cutoff [12]byte) bool {
 // Neither keys nor encoded values enter the shared run snapshot.
 type clockHeader struct{ key, raw []byte }
 
-func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uint64, cutoff [12]byte) (*runSnapshot, error) {
+func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uint64, cutoff [12]byte, timing *QueryTiming) (*runSnapshot, error) {
 	// Avoid a second pass for small stores. Bound temporary storage even
 	// when the generation includes many gaps or the clock is inconsistent.
-	const maxBufferedHeaders = 8192
 	if generation < 128 || generation > maxBufferedHeaders {
 		return s.readVisibleRuns(ctx, tx, generation, cutoff)
 	}
@@ -58,8 +57,20 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 		entries = append(entries, clockHeader{key: key})
 	}
 	// Generation is only a density hint. Sparse cutoffs use exact seeks.
+	// The prepared layout has a verified original header count. It changes
+	// only the density threshold for the physically rebuilt original trees.
 	// A sorted permutation changes fetch order, never evidence or error order.
-	dense := len(entries) >= 1024 && uint64(2*len(entries)) >= generation
+	count, prepared := sourceHeaderLayoutCount(tx, generation)
+	preparedDense := prepared && len(entries) >= 128 && 2*len(entries) >= count
+	dense := preparedDense || len(entries) >= 1024 && uint64(2*len(entries)) >= generation
+	if timing != nil {
+		timing.SourceHeaderOrder = "targeted"
+		if preparedDense {
+			timing.SourceHeaderOrder = "prepared_dense"
+		} else if dense {
+			timing.SourceHeaderOrder = "dense"
+		}
+	}
 	cursor := runs.Cursor()
 	if dense {
 		order := make([]int, len(entries))
@@ -77,9 +88,15 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 			var key, raw []byte
 			if i != 0 {
 				key, raw = cursor.Next()
+				if timing != nil {
+					timing.SourceHeaderNext++
+				}
 			}
 			if !bytes.Equal(key, want) {
 				key, raw = cursor.Seek(want)
+				if timing != nil {
+					timing.SourceHeaderSeeks++
+				}
 			}
 			if bytes.Equal(key, want) {
 				entries[j].raw = raw
@@ -98,6 +115,9 @@ func (s *Store) readDynamicRuns(ctx context.Context, tx *bolt.Tx, generation uin
 		if !dense {
 			want := entry.key[len(cutoff):]
 			key, raw := cursor.Seek(want)
+			if timing != nil {
+				timing.SourceHeaderSeeks++
+			}
 			if bytes.Equal(key, want) {
 				entry.raw = raw
 			}
