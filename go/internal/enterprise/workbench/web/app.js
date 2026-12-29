@@ -685,6 +685,110 @@ function reportStatus(wrap, c, event) {
     "当前查看的是相同时点的另一份报告。标题处显示案件当前状态。") : t.historical, "notice"));
 }
 
+function caseProjectionPanel(c, event) {
+  const t = strings[lang];
+  const box = make("details", undefined, "panel panel-inner");
+  box.dataset.caseProjection = c.id;
+  box.append(make("summary", copy("Replay case at two cutoffs", "按双时点重放案件")),
+    make("p", copy("Replay accepted original reports at both report cutoffs. A publication revision pins the local set of reports; leave it blank to use the latest.",
+      "按报告的有效与获知时点重放已接纳原件。填写发布修订号可以固定本机原件集合，留空使用最新集合。"), "muted"));
+  const controls = make("div", undefined, "filters");
+  function field(label, value, limit) {
+    const row = make("label", label, "filter search");
+    const input = make("input");
+    input.type = "text";
+    input.value = value;
+    input.maxLength = limit;
+    input.autocomplete = "off";
+    row.append(input);
+    controls.append(row);
+    return input;
+  }
+  const at = field(t.at, event.at, 40);
+  at.dataset.caseProjectionAt = "";
+  const known = field(t.known, event.known_at, 40);
+  known.dataset.caseProjectionKnown = "";
+  const publication = workspace.interactive ? field(copy("Publication revision (optional)", "发布修订号（可选）"), "", 20) : null;
+  if (publication) publication.dataset.caseProjectionRevision = "";
+  const message = make("p");
+  message.setAttribute("role", "status");
+  const output = make("div", undefined, "stack");
+  const replay = button(copy("Replay projection", "重放历史投影"), async () => {
+    const generation = accessGeneration, seq = request;
+    const query = new URLSearchParams({at: at.value, known_at: known.value});
+    if (publication?.value) query.set("publication_revision", publication.value);
+    replay.disabled = true;
+    const inputs = [at, known, publication].filter(Boolean);
+    for (const input of inputs) input.disabled = true;
+    output.replaceChildren();
+    delete output.dataset.caseProjectionStatus;
+    delete output.dataset.caseProjectionDecision;
+    message.textContent = copy("Replaying accepted reports…", "正在重放已接纳报告…");
+    try {
+      const view = await fetchJSON("/api/cases/" + c.id + "/projection?" + query.toString());
+      if (generation !== accessGeneration || seq !== request || !box.isConnected) return;
+      if (publication && view.publication_revision) publication.value = view.publication_revision;
+      message.textContent = view.case ? copy("Historical projection ready", "历史投影已生成") :
+        copy("No report matches these cutoffs. The historical state is unknown.", "两个截止时点内无符合条件的报告，历史状态未知。");
+      const fields = [[t.at, time(view.at)], [t.known, time(view.known_at)],
+        [copy("Basis reports", "参与重放的报告"), String(view.basis_reports)],
+        [copy("Basis digest", "重放依据摘要"), make("code", view.basis_digest)]];
+      if (view.publication_revision) fields.push([copy("Publication revision", "发布修订号"), view.publication_revision]);
+      if (view.case) {
+        const record = view.case;
+        output.dataset.caseProjectionDecision = record.decision;
+        fields.push([t.result, status(record.decision)], [t.stateLabel, t.states[record.lifecycle.state] || record.lifecycle.state],
+          [t.lastReview, record.lifecycle.verification ? status(record.lifecycle.verification) : t.notRecorded],
+          [copy("Reason", "处置原因"), t.guidance[record.lifecycle.reason] || reason(record.lifecycle.reason)],
+          [t.owner, record.owner || t.notRecorded], [t.cycle, String(record.lifecycle.round)]);
+        if (record.advisory_hold) fields.push([copy("Advisory evidence", "公告依据"), bilingual(record.advisory_hold.label)]);
+      }
+      output.append(attributes(fields));
+      output.dataset.caseProjectionStatus = view.status;
+      if (view.events.length) {
+        const history = make("details");
+        history.append(make("summary", copy("Included case events", "参与重放的案件事件") + " · " + view.events.length));
+        const grid = table([t.at, t.known, t.result, copy("Event identity", "事件标识")]);
+        for (const e of view.events) {
+          const row = grid.body.insertRow();
+          row.insertCell().textContent = time(e.at);
+          row.insertCell().textContent = time(e.known_at);
+          row.insertCell().append(status(e.decision));
+          row.insertCell().append(make("code", e.event_id));
+        }
+        history.append(grid.wrap);
+        output.append(history);
+      }
+      if (permitted("original") && view.originals?.length) {
+        const originals = make("details");
+        originals.append(make("summary", copy("Original report references", "原件引用") + " · " + view.originals.length));
+        const list = make("ul", undefined, "reason-list");
+        for (const a of view.originals) {
+          const item = make("li");
+          item.append(link(a.filename, "/api/reports/" + a.artifact), make("small", a.original_digest));
+          list.append(item);
+        }
+        originals.append(list);
+        output.append(originals);
+      }
+    } catch {
+      if (generation === accessGeneration && seq === request && box.isConnected) {
+        message.textContent = copy("Could not replay. Check the RFC 3339 cutoffs and publication revision, or refresh the case.",
+          "无法重放。请核对 RFC 3339 截止时点和发布修订号，或刷新案件。");
+      }
+    } finally {
+      if (generation === accessGeneration && seq === request && box.isConnected) {
+        replay.disabled = false;
+        for (const input of inputs) input.disabled = false;
+      }
+    }
+  });
+  replay.dataset.action = "case-projection";
+  controls.append(replay);
+  box.append(controls, message, output);
+  return box;
+}
+
 function detailPage(c, reviewing, selectedId) {
   const t = strings[lang];
   const { wrap, head } = page(c.subject);
@@ -712,6 +816,7 @@ function detailPage(c, reviewing, selectedId) {
   head.append(actions);
 
   reportStatus(wrap, c, event);
+  wrap.append(caseProjectionPanel(c, event));
   if (workspace.interactive && c.business_impact) wrap.append(caseImpactPanel(c,event));
   if (workspace.interactive && c.kind === "behavior") {
     if (c.refund_facts && event.artifact === c.events[0].artifact && permitted("original")) {

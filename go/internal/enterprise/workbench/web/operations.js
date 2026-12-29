@@ -69,7 +69,9 @@ async function localRequest(path, init = {}) {
     /^\/api\/checks\/example\?gateway_task=sha256%3A[0-9a-f]{64}&sample=(aligned|disputed)$/.test(path);
   const inspectionRead = (!init.method || init.method === "GET") &&
     /^\/api\/checks\?inspection=sha256%3A[0-9a-f]{64}&version=sha256%3A[0-9a-f]{64}$/.test(path);
-  if (!archiveRoute && !gatewaySample && !inspectionRead && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
+  const projectionRead = (!init.method || init.method === "GET") &&
+    /^\/api\/cases\/[0-9a-f]{64}\/projection\?at=[0-9TZ.%A-F+:-]{1,64}&known_at=[0-9TZ.%A-F+:-]{1,64}(?:&publication_revision=[1-9][0-9]{0,19})?$/.test(path);
+  if (!archiveRoute && !gatewaySample && !inspectionRead && !projectionRead && !/^\/api\/[a-z0-9/-]+$/.test(path)) throw new Error("Invalid local route");
   const headers = new Headers(init.headers);
   const generation = accessGeneration;
   if (accessToken) headers.set("Authorization", "Bearer " + accessToken);

@@ -260,7 +260,7 @@ func (w *Workspace) add(index map[caseKey]int, row entry) error {
 	return nil
 }
 
-func (w *Workspace) finish() {
+func (w *Workspace) finish() []advisoryView {
 	for i := range w.Cases {
 		c := &w.Cases[i]
 		slices.SortFunc(c.Events, func(a, b Event) int {
@@ -282,8 +282,9 @@ func (w *Workspace) finish() {
 		c.Lifecycle, c.Decision = &projection, decision
 		c.AdvisoryHold = nil
 	}
-	w.applyAdvisoryHolds()
+	groups := w.applyAdvisoryHolds()
 	slices.SortFunc(w.Cases, func(a, b Case) int {
 		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Subject, b.Subject), cmp.Compare(a.ID, b.ID))
 	})
+	return groups
 }

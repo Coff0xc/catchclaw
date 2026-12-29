@@ -1,0 +1,453 @@
+{
+  "node": "v24.19.0",
+  "browser": "Chrome/159.0.8154.113",
+  "cases": {
+    "lifecycle": {
+      "findings": 5,
+      "healthyReadbackAlone": false,
+      "independentReview": true,
+      "stableCase": true,
+      "historicalProjection": true
+    },
+    "access": {
+      "roles": 4,
+      "scopedCases": 13,
+      "viewerAuditStatus": 403,
+      "auditEntries": 4,
+      "restored": true
+    },
+    "catalog": {
+      "cases": 14,
+      "assets": 21,
+      "linkedCases": 6,
+      "controls": 47,
+      "sources": 9,
+      "relations": 27,
+      "businessEffects": 1
+    },
+    "dispatch": {
+      "initial": {
+        "total": 5,
+        "verified": 4,
+        "confirmed": 2,
+        "expected": 2,
+        "pending": 1,
+        "overdue": 0,
+        "unclaimed": 1
+      },
+      "afterReceipt": 5,
+      "afterClaim": 6,
+      "reopened": 1,
+      "browserClosedFrom": 4,
+      "browserClosedTo": 5,
+      "pausedAt": 8,
+      "restored": true,
+      "renewedGrant": 2,
+      "enabledAfterRenewal": false
+    }
+  },
+  "layouts": [
+    {
+      "name": "case-projection",
+      "lang": "zh",
+      "viewport": 320,
+      "clientWidth": 305,
+      "documentWidth": 305,
+      "bodyWidth": 305
+    },
+    {
+      "name": "lifecycle",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "lifecycle",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "lifecycle",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "lifecycle",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "audit",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "audit",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "audit",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "audit",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "cases",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "cases",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "cases",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "cases",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "assets",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "assets",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "assets",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "assets",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "asset",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "asset",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "asset",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "case",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "case",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "case",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "case",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "controls",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "controls",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "controls",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "controls",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sources",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "sources",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "sources",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "sources",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "relations",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "relations",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "relations",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "relations",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "reviews",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "reviews",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "reviews",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "reviews",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "checks",
+      "lang": "zh",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "checks",
+      "lang": "zh",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    },
+    {
+      "name": "checks",
+      "lang": "en",
+      "viewport": 1366,
+      "clientWidth": 1351,
+      "documentWidth": 1351,
+      "bodyWidth": 1351
+    },
+    {
+      "name": "checks",
+      "lang": "en",
+      "viewport": 390,
+      "clientWidth": 390,
+      "documentWidth": 390,
+      "bodyWidth": 390
+    }
+  ],
+  "renderChecks": 179,
+  "workload": {
+    "uiConcurrency": 1,
+    "foregroundTabs": 1,
+    "source": "synthetic",
+    "host": "loopback",
+    "assets": 21,
+    "assetKinds": {
+      "agent": 2,
+      "platform": 1,
+      "credential": 1,
+      "dataset": 1,
+      "saas": 2,
+      "model_service": 1,
+      "mcp": 3,
+      "model": 1,
+      "tool": 2,
+      "prompt": 1,
+      "artifact": 1,
+      "rag": 1,
+      "endpoint": 1,
+      "memory": 1,
+      "identity": 1,
+      "infrastructure": 1
+    },
+    "registeredBindings": 33
+  },
+  "errors": [],
+  "milliseconds": {
+    "browserLaunch": {
+      "n": 2,
+      "p50": 813.04,
+      "p95": 1844.06,
+      "p99": 1844.06,
+      "max": 1844.06,
+      "samples": [
+        1844.06,
+        813.04
+      ]
+    }
+  },
+  "status": "passed"
+}

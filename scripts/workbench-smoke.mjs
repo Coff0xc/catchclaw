@@ -563,12 +563,23 @@ async function lifecycle() {
   await chooseCase("agent-admin");
   await wait("matched review","document.querySelector('.lifecycle')?.innerText.includes('本轮复核支持关单')");
   assert.equal(await textOf(".page-title .badge"),"建议关单");
+  const beforeProjection=await api("/api/cases");
+  const earliest=(await api("/api/cases/"+original.id)).events.at(-1);
+  await click("[data-case-projection] > summary");
+  await js("document.querySelector('[data-case-projection-at]').value="+q(earliest.at)+
+    ";document.querySelector('[data-case-projection-known]').value="+q(earliest.known_at));
+  await click("[data-action=case-projection]");
+  await wait("replayed original finding","document.querySelector('[data-case-projection-status=projected]')?.dataset.caseProjectionDecision==="+q(original.decision));
+  assert.equal(await textOf(".page-title .badge"),"建议关单","Historical read changed the current case header");
+  assert.match(await js("document.querySelector('[data-case-projection-revision]').value"),/^[1-9][0-9]*$/);
+  assert.deepEqual(await api("/api/cases"),beforeProjection,"Historical replay changed the case list");
+  await measure("case-projection","zh",320,"[data-case-projection]");
   await matrix("lifecycle");
   assert.match(await textOf(".lifecycle"),/Verification supports closure/);
   const after=await lookup("agent-admin");
   assert.equal(after.id,original.id);
   assert.equal(after.lifecycle.close_recommended,true);
-  report.cases.lifecycle={findings:5, healthyReadbackAlone:false, independentReview:true, stableCase:true};
+  report.cases.lifecycle={findings:5, healthyReadbackAlone:false, independentReview:true, stableCase:true, historicalProjection:true};
   await leave();
 }
 
@@ -610,6 +621,10 @@ async function accessControl() {
   await login("viewer");
   await wait("read-only result",exists(".runs"));
   assert(!await js(exists('main a[href^="/api/"],.handoff-controls,[data-source=repair]')));
+  await click("[data-case-projection] > summary");
+  await click("[data-action=case-projection]");
+  await wait("viewer historical projection",exists("[data-case-projection-status=projected]"));
+  assert(!await js(exists('[data-case-projection] a[href^="/api/"]')),"Projection exposed original references to a viewer");
   const denied=await js("fetch('/api/audit',{headers:{Authorization:"+q("Bearer "+tokens.viewer)+"},redirect:'error'}).then(r=>r.status)");
   assert.equal(denied,403,"The viewer must not have audit access");
   await click("#logout");
