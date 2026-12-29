@@ -184,7 +184,7 @@ func (s *Store) accept(ctx context.Context, a proof, seq uint64, data []byte) (R
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		m, err := load(tx, s.reg, now)
+		m, err := s.loadManifest(tx, s.reg, now)
 		if err != nil {
 			return err
 		}

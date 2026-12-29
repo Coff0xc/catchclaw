@@ -121,7 +121,7 @@ func (s *Store) correlationWork(ctx context.Context, set crossplatform.MappingSe
 	}
 	capture := correlationCapture{policy: policy}
 	read := func(tx *bolt.Tx) error {
-		m, err := load(tx, s.reg, at)
+		m, err := s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}

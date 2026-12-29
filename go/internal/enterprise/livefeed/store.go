@@ -138,6 +138,20 @@ func load(tx *bolt.Tx, r registration, now time.Time) (*manifest, error) {
 	return &m, nil
 }
 
+// A running store retains its instance identity across reloads and every
+// durable read and publication. A standalone store uses the original empty
+// instance; the runtime's bound store must retain its exact original value.
+func (s *Store) loadManifest(tx *bolt.Tx, r registration, now time.Time) (*manifest, error) {
+	m, err := load(tx, r, now)
+	if err != nil {
+		return nil, err
+	}
+	if m.Instance != s.instance {
+		return nil, errBinding
+	}
+	return m, nil
+}
+
 func Open(path string, cfg Config) (*Store, error) {
 	return open(path, cfg, time.Now)
 }
@@ -235,12 +249,9 @@ func (s *Store) install(r registration, create bool) error {
 			}
 			m = &manifest{Binding: r.binding, Instance: s.instance, Sources: make(map[string]*progress)}
 		} else {
-			existing, err := load(tx, r, now)
+			existing, err := s.loadManifest(tx, r, now)
 			if err != nil {
 				return err
-			}
-			if existing.Instance != s.instance {
-				return errBinding
 			}
 			m = existing
 		}
@@ -321,7 +332,7 @@ func (s *Store) Generation(ctx context.Context) (uint64, error) {
 	}
 	var n uint64
 	err = s.db.View(func(tx *bolt.Tx) error {
-		m, err := load(tx, s.reg, now)
+		m, err := s.loadManifest(tx, s.reg, now)
 		if err != nil {
 			return err
 		}

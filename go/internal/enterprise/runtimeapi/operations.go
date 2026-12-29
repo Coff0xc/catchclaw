@@ -462,6 +462,21 @@ func (s *Service) operations(w http.ResponseWriter, req *http.Request) {
 	writeJSON(w, http.StatusOK, report)
 }
 
+// Re-read the bounded operator configuration before publishing readiness.
+// This second check never installs a different configuration: the next
+// probe may adopt it and check its own stores and projections.
+func (s *Service) readyConfigCurrent(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	config, err := ReadConfig(s.configPath)
+	if err != nil || config.Revision != s.config.Revision {
+		return false
+	}
+	digest, err := configDigest(config)
+	return err == nil && digest == s.digest && ctx.Err() == nil
+}
+
 // Readiness covers availability of the current accepted config and both
 // durable stores. Missing coverage is a review hold, not server downtime.
 func (s *Service) ready(w http.ResponseWriter, req *http.Request) {
@@ -492,6 +507,10 @@ func (s *Service) ready(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 	if _, err := s.feed.AssetIndexProgress(req.Context(), registeredScopes(s.config)); err != nil {
+		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
+		return
+	}
+	if !s.readyConfigCurrent(req.Context()) {
 		errorJSON(w, http.StatusServiceUnavailable, "runtime_unavailable")
 		return
 	}

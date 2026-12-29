@@ -100,7 +100,7 @@ func (s *Store) PreflightProgress(ctx context.Context, scopes []ingest.Scope) ([
 	}
 	result := make([]ScopeProgress, 0, len(scopes))
 	err = s.db.View(func(tx *bolt.Tx) error {
-		m, err := load(tx, s.reg, at)
+		m, err := s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}
@@ -169,7 +169,7 @@ func (s *Store) AdvancePreflight(ctx context.Context, scope ingest.Scope, batchL
 	var progress ScopeProgress
 	err = s.db.View(func(tx *bolt.Tx) error {
 		var err error
-		m, err = load(tx, s.reg, at)
+		m, err = s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}
@@ -244,7 +244,7 @@ func (s *Store) reviewStep(ctx context.Context, q *review) (bool, error) {
 	var apply bool
 	err = s.db.View(func(tx *bolt.Tx) error {
 		var readErr error
-		m, readErr = load(tx, s.reg, at)
+		m, readErr = s.loadManifest(tx, s.reg, at)
 		if readErr != nil {
 			return readErr
 		}

@@ -441,7 +441,7 @@ func (s *Store) assetView(ctx context.Context, scope ingest.Scope, query AssetQu
 	var state assetState
 	read := func(tx *bolt.Tx) error {
 		var err error
-		m, err = load(tx, s.reg, at)
+		m, err = s.loadManifest(tx, s.reg, at)
 		if err != nil {
 			return err
 		}
