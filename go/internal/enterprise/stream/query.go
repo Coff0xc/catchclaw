@@ -47,6 +47,10 @@ type QueryTiming struct {
 	Sources       time.Duration `json:"sources_ns"`
 	Relationships time.Duration `json:"relationships_ns"`
 	Evaluation    time.Duration `json:"evaluation_ns"`
+	// ReadTransaction measures View entry through release of the original
+	// snapshot, including lock wait. Report evaluation uses owned values
+	// after that snapshot has been released.
+	ReadTransaction time.Duration `json:"read_transaction_ns,omitempty"`
 	// Both are subsets of Relationships for ReadSegments queries. They
 	// include waiting behind concurrent readers of this same store.
 	SegmentDirectory time.Duration `json:"segment_directory_ns,omitempty"`
@@ -130,130 +134,158 @@ func (s *Store) PageWithReuse(ctx context.Context, task string, at, knownAt time
 }
 
 func (s *Store) queryWithOptions(ctx context.Context, task string, at, knownAt time.Time, options QueryOptions, reuse bool) (Snapshot, error) {
-	compare := options.CompareFull
 	if knownAt.IsZero() {
 		knownAt = at
 	}
-	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
-	var result Snapshot
 	timing := options.Timing
 	if timing != nil {
 		*timing = QueryTiming{}
 	}
+	var input queryInputs
+	start := timing.start()
 	err := s.db.View(func(tx *bolt.Tx) error {
-		start := timing.start()
-		generation := tx.Bucket(metaBucket).Sequence()
-		visible, err := s.visibleRuns(ctx, tx, generation, knownAt, timing)
-		if err != nil {
-			return err
-		}
-		selected, positions := slices.Clone(visible.batches), visible.positions
-		coverageStart := timing.start()
-		gaps, err := s.activeGaps(ctx, tx, at, knownAt)
-		if err != nil {
-			return err
-		}
-		if timing != nil {
-			timing.Coverage = time.Since(coverageStart)
-		}
-		var full []ingest.Batch
-		if compare {
-			full = slices.Clone(selected)
-			if err := loadReplay(ctx, tx, full, positions, true); err != nil {
-				return err
-			}
-			if timing != nil {
-				for i := range full {
-					timing.ReplayObservations += len(full[i].Observations)
-				}
-			}
-		}
-		configStart := timing.start()
-		if err := loadReplay(ctx, tx, selected, positions, false); err != nil {
-			return err
-		}
-		selectStart := timing.start()
-		if timing != nil {
-			timing.Configuration = selectStart.Sub(configStart)
-		}
-		var count int
-		var matched bool
-		var candidate taskCandidate
-		var key relationKey
-		path := "event"
-		if !options.EventOnly {
-			key = relation('t', task)
-			candidate = s.timedTaskBlock(ctx, tx, key, options.ReadSegments, timing)
-			candidate.reuse = reuse
-		}
-		selectionStart := timing.start()
-		if len(candidate.raw) > 0 {
-			count, matched = candidate.selectBlock(ctx, tx, key, at, visible, selected, timing)
-			if matched {
-				path = candidate.method
-			}
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if !matched {
-			count, err = loadTask(ctx, tx, selected, positions, task, at)
-			if err != nil {
-				return err
-			}
-		}
-		ruleStart := timing.start()
-		report, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, selected)
-		if err != nil {
-			return err
-		}
-		if timing != nil {
-			timing.Path, timing.Sources = path, selectStart.Sub(start)
-			timing.Relationships, timing.Evaluation = ruleStart.Sub(selectStart), time.Since(ruleStart)
-			timing.Selection = ruleStart.Sub(selectionStart)
-			timing.SegmentDirectory, timing.SegmentPayload = candidate.directory, candidate.payload
-		}
-		if compare {
-			want, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, full)
-			if err != nil {
-				return err
-			}
-			a, err := json.Marshal(report)
-			if err != nil {
-				return err
-			}
-			b, err := json.Marshal(want)
-			if err != nil {
-				return err
-			}
-			if !bytes.Equal(a, b) {
-				return fmt.Errorf("incremental refund report differs from full replay")
-			}
-		}
-		decision := report.Decision
-		if len(gaps) != 0 && decision == "satisfied" {
-			decision = "unknown"
-		}
-		// The evaluator points coverage times at source headers. A caller may
-		// edit its own report, so never expose pointers into a shared directory.
-		for i := range report.Coverage {
-			c := &report.Coverage[i]
-			if c.WindowStart != nil {
-				start := *c.WindowStart
-				c.WindowStart = &start
-			}
-			if c.LastComplete != nil {
-				end := *c.LastComplete
-				c.LastComplete = &end
-			}
-		}
-		result = Snapshot{generation, decision, gaps, report, count, compare}
-		return nil
+		var err error
+		input, err = s.readQueryInputs(ctx, tx, task, at, knownAt, options, reuse)
+		return err
 	})
+	if timing != nil {
+		timing.ReadTransaction = time.Since(start)
+	}
 	if err != nil {
 		return Snapshot{}, err
 	}
-	return result, nil
+	return s.evaluateQueryInputs(ctx, task, at, knownAt, input, options)
+}
+
+// All fields own their data or refer to an immutable, decoded source window.
+// No bucket, cursor or mapped value can survive the read transaction.
+type queryInputs struct {
+	generation uint64
+	gaps       []SourceSignal
+	selected   []ingest.Batch
+	full       []ingest.Batch
+	count      int
+}
+
+func (s *Store) readQueryInputs(ctx context.Context, tx *bolt.Tx, task string, at, knownAt time.Time, options QueryOptions, reuse bool) (queryInputs, error) {
+	timing := options.Timing
+	start := timing.start()
+	generation := tx.Bucket(metaBucket).Sequence()
+	visible, err := s.visibleRuns(ctx, tx, generation, knownAt, timing)
+	if err != nil {
+		return queryInputs{}, err
+	}
+	selected, positions := slices.Clone(visible.batches), visible.positions
+	coverageStart := timing.start()
+	gaps, err := s.activeGaps(ctx, tx, at, knownAt)
+	if err != nil {
+		return queryInputs{}, err
+	}
+	if timing != nil {
+		timing.Coverage = time.Since(coverageStart)
+	}
+	var full []ingest.Batch
+	if options.CompareFull {
+		full = slices.Clone(selected)
+		if err := loadReplay(ctx, tx, full, positions, true); err != nil {
+			return queryInputs{}, err
+		}
+		if timing != nil {
+			for i := range full {
+				timing.ReplayObservations += len(full[i].Observations)
+			}
+		}
+	}
+	configStart := timing.start()
+	if err := loadReplay(ctx, tx, selected, positions, false); err != nil {
+		return queryInputs{}, err
+	}
+	selectStart := timing.start()
+	if timing != nil {
+		timing.Configuration = selectStart.Sub(configStart)
+	}
+	var count int
+	var matched bool
+	var candidate taskCandidate
+	var key relationKey
+	path := "event"
+	if !options.EventOnly {
+		key = relation('t', task)
+		candidate = s.timedTaskBlock(ctx, tx, key, options.ReadSegments, timing)
+		candidate.reuse = reuse
+	}
+	selectionStart := timing.start()
+	if len(candidate.raw) > 0 {
+		count, matched = candidate.selectBlock(ctx, tx, key, at, visible, selected, timing)
+		if matched {
+			path = candidate.method
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return queryInputs{}, err
+	}
+	if !matched {
+		count, err = loadTask(ctx, tx, selected, positions, task, at)
+		if err != nil {
+			return queryInputs{}, err
+		}
+	}
+	if timing != nil {
+		end := time.Now()
+		timing.Path, timing.Sources = path, selectStart.Sub(start)
+		timing.Relationships = end.Sub(selectStart)
+		timing.Selection = end.Sub(selectionStart)
+		timing.SegmentDirectory, timing.SegmentPayload = candidate.directory, candidate.payload
+	}
+	return queryInputs{generation, gaps, selected, full, count}, nil
+}
+
+func (s *Store) evaluateQueryInputs(ctx context.Context, task string, at, knownAt time.Time, input queryInputs, options QueryOptions) (Snapshot, error) {
+	q := inventory.Query{TenantID: s.policy.TenantID, Region: s.policy.Region, Scope: s.scope, At: at}
+	timing := options.Timing
+	start := timing.start()
+	report, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, input.selected)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if timing != nil {
+		timing.Evaluation = time.Since(start)
+	}
+	if options.CompareFull {
+		want, err := verification.AnalyzeBehavior(ctx, q, knownAt, task, s.policy, input.full)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		a, err := json.Marshal(report)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		b, err := json.Marshal(want)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		if !bytes.Equal(a, b) {
+			return Snapshot{}, fmt.Errorf("incremental refund report differs from full replay")
+		}
+	}
+	decision := report.Decision
+	if len(input.gaps) != 0 && decision == "satisfied" {
+		decision = "unknown"
+	}
+	// The evaluator points coverage times at source headers. A caller may
+	// edit its own report, so never expose pointers into a shared directory.
+	for i := range report.Coverage {
+		c := &report.Coverage[i]
+		if c.WindowStart != nil {
+			start := *c.WindowStart
+			c.WindowStart = &start
+		}
+		if c.LastComplete != nil {
+			end := *c.LastComplete
+			c.LastComplete = &end
+		}
+	}
+	return Snapshot{input.generation, decision, input.gaps, report, input.count, options.CompareFull}, nil
 }
 
 type runSnapshot struct {
