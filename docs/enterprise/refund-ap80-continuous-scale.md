@@ -67,3 +67,9 @@ go -C go test -mod=readonly -count=1 -v -run '^TestRefundAP80ContinuousScaleEvid
 ```
 
 The recorded 45-second read subcondition is achieved. Independent sustained service operation, continuously arriving/diverse request loads, initial cold burst, durable write tail and broader capacity remain under #80. Synthetic observations provide local engineering evidence only.
+
+## Bounded extended workload
+
+The opt-in local measurement additionally accepts `CATCHCLAW_REFUND_MIXED_PROFILE=extended`. Its 120-second reader window keeps 20 closed-loop readers and the 500 ms durable write interval, schedules 216 distinct commits, bounds requests at 16,384 per reader, and enforces a 150-second hard limit. It requires a separate 217-generation × four-case oracle produced by `TestMeasureRefundMixedNext` with the same profile and prepared synthetic reference. The oracle validation and final read-only independent replay use that profile too, with the final expected generation 644 and 1,000,973 observations. Unknown profile strings are rejected. Use a fresh output path and disposable database copy for each scale run, and bind the oracle with its full raw SHA-256 as before.
+
+The unset profile retains the original 45-second workload, 72 commits, 60-second hard limit and 4,096-request bound. Historical archives remain independently reproducible. Longer measured capacity is a distinct condition and actual results must be reported with exact profile, overlapping operations, raw samples and full replay witnesses.

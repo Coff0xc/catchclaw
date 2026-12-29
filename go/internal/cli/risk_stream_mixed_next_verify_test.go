@@ -71,7 +71,7 @@ func TestRefundMixedNextFinalWitness(t *testing.T) {
 func TestVerifyRefundMixedNextScale(t *testing.T) {
 	path := os.Getenv("CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY")
 	if path == "" {
-		t.Skip("select the closed mixed-next-428.db copy after the 72-wave experiment")
+		t.Skip("select the closed mixed scale copy after the chosen experiment")
 	}
 	if name := filepath.Base(path); name != "mixed-next-428.db" && name != "mixed-continuous-428.db" {
 		t.Fatal("verification requires the separate mixed-next-428.db or mixed-continuous-428.db copy")
@@ -85,5 +85,9 @@ func TestVerifyRefundMixedNextScale(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	verifyMixedNextFinal(t, reader, 500, 1_000_397)
+	_, rounds, err := mixedMeasurementProfile(os.Getenv("CATCHCLAW_REFUND_MIXED_PROFILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyMixedNextFinal(t, reader, mixedNextBase+uint64(rounds), 1_000_109+rounds*4)
 }
