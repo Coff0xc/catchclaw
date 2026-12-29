@@ -39,7 +39,7 @@ func holdLabel(reason string) catalog.Text {
 // Apply once, before indexing cases and computing notification changes.
 // Only an independently matched vendor statement can suspend other rows.
 // Nothing here can create a deployment fact, a new round, or a closure.
-func (w *Workspace) applyAdvisoryHolds() {
+func (w *Workspace) applyAdvisoryHolds() []advisoryView {
 	cases := map[string]*Case{}
 	for i := range w.Cases {
 		c := &w.Cases[i]
@@ -47,7 +47,8 @@ func (w *Workspace) applyAdvisoryHolds() {
 			cases[c.ID] = c
 		}
 	}
-	for _, g := range (snapshot{Workspace: *w}).advisories() {
+	groups := (snapshot{Workspace: *w}).advisories()
+	for _, g := range groups {
 		for _, d := range g.Deployments {
 			c := cases[d.CaseID]
 			c.advisoryReissuedAt = g.reissuedAt
@@ -63,6 +64,7 @@ func (w *Workspace) applyAdvisoryHolds() {
 			c.Lifecycle.Reason, c.Lifecycle.CloseRecommended = d.Reason, false
 		}
 	}
+	return groups
 }
 
 type vendorStatement struct {

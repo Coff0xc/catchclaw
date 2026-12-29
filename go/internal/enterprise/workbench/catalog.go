@@ -89,13 +89,22 @@ func caseVisibleAt(c *Case, at, known time.Time) bool {
 		return false
 	}
 	for _, e := range c.Events {
-		if e.At.After(at) || e.KnownAt.After(known) || e.signal.At.After(at) || e.signal.KnownAt.After(known) {
+		if !eventVisibleAt(e, at, known) {
 			return false
 		}
-		for _, prior := range e.prior {
-			if prior.At.After(at) || prior.KnownAt.After(known) {
-				return false
-			}
+	}
+	return true
+}
+
+// Keep a compound verification whole. Neither its headline nor any of its
+// embedded signals may fall outside either report cutoff.
+func eventVisibleAt(e Event, at, known time.Time) bool {
+	if e.At.After(at) || e.KnownAt.After(known) || e.signal.At.After(at) || e.signal.KnownAt.After(known) {
+		return false
+	}
+	for _, prior := range e.prior {
+		if prior.At.After(at) || prior.KnownAt.After(known) {
+			return false
 		}
 	}
 	return true

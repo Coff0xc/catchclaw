@@ -136,6 +136,7 @@ func (s *session) handler(host string) http.Handler {
 	api("GET /api/home", readCases, s.listCases)
 	api("GET /api/cases", readCases, s.listCases)
 	api("GET /api/cases/{id}", readCases, s.caseView)
+	api("GET /api/cases/{id}/projection", readCases, s.caseProjection)
 	api("GET /api/reports/{id}", evidenceAccess, s.original)
 	return http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
 		res.Header().Set("Cache-Control", "no-store")

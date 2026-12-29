@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://catchclaw.dev/schemas/case-projection-v1.schema.json",
+  "title": "CatchClaw workbench report-based case projection v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "case_id", "at", "known_at", "status", "events", "basis_reports", "basis_digest"],
+  "properties": {
+    "schema": {"const": "catchclaw.case-projection/v1"},
+    "case_id": {"$ref": "#/$defs/caseId"},
+    "at": {"$ref": "#/$defs/clock"},
+    "known_at": {"$ref": "#/$defs/clock"},
+    "publication_revision": {"$ref": "#/$defs/revision"},
+    "status": {"enum": ["projected", "no_report_at_cutoff"]},
+    "case": {"$ref": "#/$defs/case"},
+    "events": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/event"}},
+    "basis_reports": {"type": "integer", "minimum": 0, "maximum": 32},
+    "basis_digest": {"$ref": "#/$defs/digest"},
+    "originals": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/original"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "projected"}}},
+      "then": {
+        "required": ["case"],
+        "properties": {"basis_reports": {"minimum": 1}, "events": {"minItems": 1}}
+      },
+      "else": {
+        "not": {"anyOf": [{"required": ["case"]}, {"required": ["originals"]}]},
+        "properties": {"basis_reports": {"const": 0}, "events": {"maxItems": 0}}
+      }
+    }
+  ],
+  "$defs": {
+    "caseId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "clock": {"type": "string", "format": "date-time"},
+    "revision": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+    "artifact": {"type": "string", "pattern": "^r([1-9]|[12][0-9]|3[0-2])$"},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenant_id", "region", "environment", "connector"],
+      "properties": {
+        "tenant_id": {"type": "string", "minLength": 1},
+        "region": {"type": "string", "minLength": 1},
+        "environment": {"type": "string", "minLength": 1},
+        "connector": {"type": "string", "minLength": 1}
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observation", "risk", "state", "reason", "round", "close_recommended", "conflict"],
+      "properties": {
+        "observation": {"type": "string"},
+        "risk": {"enum": ["confirmed", "clear", "unknown"]},
+        "state": {"enum": ["open", "pending_verification", "monitoring"]},
+        "verification": {"type": "string", "minLength": 1},
+        "reason": {"type": "string", "minLength": 1},
+        "round": {"type": "integer", "minimum": 1},
+        "close_recommended": {"type": "boolean"},
+        "conflict": {"type": "boolean"}
+      }
+    },
+    "advisoryHold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group_id", "status", "reason", "local_decision", "label"],
+      "properties": {
+        "group_id": {"type": "string", "minLength": 1},
+        "status": {"type": "string", "minLength": 1},
+        "reason": {"type": "string", "minLength": 1},
+        "local_decision": {"type": "string", "minLength": 1},
+        "vendor_at": {"$ref": "#/$defs/clock"},
+        "vendor_known_at": {"$ref": "#/$defs/clock"},
+        "label": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["en", "zh"],
+          "properties": {"en": {"type": "string"}, "zh": {"type": "string"}}
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "subject", "scope", "decision", "at", "reviewed", "lifecycle"],
+      "properties": {
+        "id": {"$ref": "#/$defs/caseId"},
+        "kind": {"enum": ["ingress", "supply", "behavior"]},
+        "subject": {"type": "string", "minLength": 1},
+        "context": {"type": "string"},
+        "owner": {"type": "string"},
+        "scope": {"$ref": "#/$defs/scope"},
+        "decision": {"type": "string", "minLength": 1},
+        "at": {"$ref": "#/$defs/clock"},
+        "reviewed": {"type": "boolean"},
+        "lifecycle": {"$ref": "#/$defs/lifecycle"},
+        "advisory_hold": {"$ref": "#/$defs/advisoryHold"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "at", "known_at", "decision"],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/digest"},
+        "at": {"$ref": "#/$defs/clock"},
+        "known_at": {"$ref": "#/$defs/clock"},
+        "decision": {"type": "string", "minLength": 1},
+        "artifact": {"$ref": "#/$defs/artifact"}
+      }
+    },
+    "original": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact", "filename", "canonical_digest", "original_digest"],
+      "properties": {
+        "artifact": {"$ref": "#/$defs/artifact"},
+        "filename": {"type": "string", "minLength": 1},
+        "canonical_digest": {"$ref": "#/$defs/digest"},
+        "original_digest": {"$ref": "#/$defs/digest"},
+        "publication": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["revision", "at", "source"],
+          "properties": {
+            "revision": {"$ref": "#/$defs/revision"},
+            "at": {"$ref": "#/$defs/clock"},
+            "source": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}
