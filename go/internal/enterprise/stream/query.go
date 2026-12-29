@@ -63,11 +63,12 @@ type QueryTiming struct {
 	// graph extension and fallback to the original event index.
 	TaskDirectory time.Duration `json:"task_directory_ns,omitempty"`
 	// TaskDelta and TaskLookup partition the ordinary TaskDirectory interval.
-	TaskDelta        time.Duration `json:"task_delta_ns,omitempty"`
-	TaskLookup       time.Duration `json:"task_lookup_ns,omitempty"`
-	TaskCompactState string        `json:"task_compact_state,omitempty"`
-	TaskPayload      time.Duration `json:"task_payload_ns,omitempty"`
-	Selection        time.Duration `json:"selection_ns,omitempty"`
+	TaskDelta         time.Duration `json:"task_delta_ns,omitempty"`
+	TaskLookup        time.Duration `json:"task_lookup_ns,omitempty"`
+	TaskCompactState  string        `json:"task_compact_state,omitempty"`
+	TaskBasePackState string        `json:"task_base_pack_state,omitempty"`
+	TaskPayload       time.Duration `json:"task_payload_ns,omitempty"`
+	Selection         time.Duration `json:"selection_ns,omitempty"`
 	// TaskInflate, TaskRows and TaskExtend cover completed steps of Selection.
 	// A failed block may fall back to the event reader; residual time stays in Selection.
 	TaskInflate time.Duration `json:"task_inflate_ns,omitempty"`
