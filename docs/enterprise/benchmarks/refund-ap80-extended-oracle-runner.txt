@@ -1,0 +1,57 @@
+param(
+    [Parameter(Mandatory)][string]$Reference,
+    [Parameter(Mandatory)][string]$Binary,
+    [Parameter(Mandatory)][string]$SourceDirectory
+)
+$ErrorActionPreference = 'Stop'
+$referenceInfo = Get-Item -LiteralPath $Reference
+$referenceSHA = 'd3712c712241272b4284321bb4ce712fc91be987569f1ac72daff844112fb629'
+$folder = Join-Path $PSScriptRoot 'oracle'
+if (Test-Path -LiteralPath $folder) { throw 'Oracle destination already exists' }
+New-Item -ItemType Directory -Path $folder | Out-Null
+$copy = Join-Path $folder 'mixed-next-428.db'
+$sample = Join-Path $folder 'mixed-samples.json'
+$log = Join-Path $folder 'runlog.txt'
+function Log($message) { $message | Tee-Object -FilePath $log -Append | Write-Output }
+Log "reference=$($referenceInfo.FullName) expected_sha256=$referenceSHA size=$($referenceInfo.Length) mtime=$($referenceInfo.LastWriteTimeUtc.ToString('o'))"
+Log "binary_sha256=$((Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()) profile=extended rounds=216 readers_per_wave=4"
+$env:GOMAXPROCS = '16'
+$env:CATCHCLAW_REFUND_MIXED_PROFILE = 'extended'
+$env:CATCHCLAW_REFUND_MIXED_NEXT_READERS = '4'
+$env:CATCHCLAW_REFUND_MIXED_NEXT_SOURCE = $referenceInfo.FullName
+$env:CATCHCLAW_REFUND_TASK_MIXED_COPY = $copy
+$env:CATCHCLAW_REFUND_MIXED_NEXT_SAMPLES = $sample
+Push-Location -LiteralPath $SourceDirectory
+try {
+    & $Binary '-test.count=1' '-test.v' '-test.timeout=20m' '-test.run=^TestMeasureRefundMixedNext$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Oracle generation failed' }
+    $digest = (Get-FileHash -LiteralPath $sample -Algorithm SHA256).Hash.ToLowerInvariant()
+    $data = Get-Content -Raw -LiteralPath $sample | ConvertFrom-Json
+    if ($data.mode -ne 'scale-copy-event-index' -or $data.waves.Count -ne 216 -or $data.reference_by_generation_and_case.Count -ne 217 -or $data.final_after_reopen.Count -ne 4) { throw 'Oracle shape differs' }
+    Log "oracle_sha256=$digest ordered_exports_sha256=$($data.ordered_exports_sha256) ordered_reference_pages_sha256=$($data.ordered_reference_pages_sha256)"
+    $env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE = $sample
+    $env:CATCHCLAW_REFUND_MIXED_CONTINUOUS_ORACLE_SHA256 = $digest
+    & $Binary '-test.count=1' '-test.v' '-test.run=^TestValidateRefundMixedContinuousScaleOracle$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Oracle validator failed' }
+    $beforeReplay = (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant()
+    $env:CATCHCLAW_REFUND_MIXED_NEXT_VERIFY_COPY = $copy
+    & $Binary '-test.count=1' '-test.v' '-test.timeout=20m' '-test.run=^TestVerifyRefundMixedNextScale$' 2>&1 | Tee-Object -FilePath $log -Append | Write-Output
+    if ($LASTEXITCODE -ne 0) { throw 'Independent replay failed' }
+    foreach ($slot in @(0,3)) {
+        $page = $data.final_after_reopen[$slot]
+        $witness = $data.reference_by_generation_and_case[216][$slot]
+        if ($page.page_sha256 -ne $witness.page_sha256 -or $page.full_report_digest -ne $witness.full_report_digest) { throw 'Final oracle differs' }
+        $matching = @(Get-Content -LiteralPath $log | Where-Object {$_ -like '*generation=644*' -and $_ -like "*checked_page_sha256=$($page.page_sha256)*" -and $_ -like "*full_report_digest=$($page.full_report_digest)*"})
+        if ($matching.Count -ne 1) { throw 'Final replay did not bind the oracle' }
+    }
+    if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash.ToLowerInvariant() -ne $beforeReplay) { throw 'Read-only replay changed copy' }
+    Log "independent_replay_bound=true copy_sha256_unchanged=$beforeReplay"
+} finally {
+    Pop-Location
+    $after = Get-Item -LiteralPath $referenceInfo.FullName
+    if ($after.Length -ne $referenceInfo.Length -or $after.LastWriteTimeUtc -ne $referenceInfo.LastWriteTimeUtc) { throw 'Frozen reference metadata changed' }
+}
+$root = [IO.Path]::GetFullPath($PSScriptRoot) + [IO.Path]::DirectorySeparatorChar
+if (-not ([IO.Path]::GetFullPath($copy)).StartsWith($root,[StringComparison]::OrdinalIgnoreCase) -or (Get-Item -LiteralPath $copy).FullName -ne $copy) { throw 'Unexpected copy path' }
+Remove-Item -LiteralPath $copy
+Log "oracle_complete=true cleanup_confirmed=$(-not(Test-Path -LiteralPath $copy))"
