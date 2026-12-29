@@ -1,0 +1,88 @@
+Windows amd64, Intel i7-11800H, Go 1.27.3, GOMAXPROCS=2. Reference source add64c0b2927222b1b67969f005a1872ca11978f. All inputs are temporary synthetic small fixtures. Original command output follows.
+
+===== baseline-complete-witness.txt =====
+
+=== RUN   TestRefundCanonicalReadWitness
+=== RUN   TestRefundCanonicalReadWitness/428
+    risk_stream_phase_benchmark_test.go:30: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_phase_benchmark_test.go:51: runs=428 complete-replay-page-sha256=8c80c3bdf21d18764b309d36dc25a7df298e2032de857fbd5366829ec17aa678
+=== RUN   TestRefundCanonicalReadWitness/3007
+    risk_stream_phase_benchmark_test.go:30: runs=3007 database_bytes=16777216 observations=5009
+    risk_stream_phase_benchmark_test.go:51: runs=3007 complete-replay-page-sha256=8597a09a50fee7a0b6bed40d47b298f832a11ee8c0369ba4e3d241e6699e6621
+--- PASS: TestRefundCanonicalReadWitness (1.78s)
+    --- PASS: TestRefundCanonicalReadWitness/428 (0.50s)
+    --- PASS: TestRefundCanonicalReadWitness/3007 (1.28s)
+PASS
+
+===== candidate-complete-witness.txt =====
+
+=== RUN   TestRefundCanonicalReadWitness
+=== RUN   TestRefundCanonicalReadWitness/428
+    risk_stream_phase_benchmark_test.go:30: runs=428 database_bytes=8388608 observations=2430
+    risk_stream_phase_benchmark_test.go:51: runs=428 complete-replay-page-sha256=8c80c3bdf21d18764b309d36dc25a7df298e2032de857fbd5366829ec17aa678
+=== RUN   TestRefundCanonicalReadWitness/3007
+    risk_stream_phase_benchmark_test.go:30: runs=3007 database_bytes=16777216 observations=5009
+    risk_stream_phase_benchmark_test.go:51: runs=3007 complete-replay-page-sha256=8597a09a50fee7a0b6bed40d47b298f832a11ee8c0369ba4e3d241e6699e6621
+--- PASS: TestRefundCanonicalReadWitness (1.61s)
+    --- PASS: TestRefundCanonicalReadWitness/428 (0.45s)
+    --- PASS: TestRefundCanonicalReadWitness/3007 (1.17s)
+PASS
+
+===== pair-1-baseline.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3261136 ns/op	    762542 digest-ns/op	   1111251 evaluation-ns/op	    782524 page-ns/op	   1074035 relationship-ns/op	 2242028 B/op	    5730 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   4978560 ns/op	   1231023 digest-ns/op	   2033985 evaluation-ns/op	   1246219 page-ns/op	    990443 relationship-ns/op	 4296100 B/op	    5722 allocs/op
+PASS
+
+===== pair-2-candidate.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   2992061 ns/op	    705731 digest-ns/op	   1053425 evaluation-ns/op	    730989 page-ns/op	    966665 relationship-ns/op	 2087870 B/op	    4896 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   4436897 ns/op	   1354831 digest-ns/op	   1507420 evaluation-ns/op	   1375610 page-ns/op	    800969 relationship-ns/op	 4142332 B/op	    4888 allocs/op
+PASS
+
+===== pair-3-candidate.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3239022 ns/op	    861559 digest-ns/op	   1117994 evaluation-ns/op	    881664 page-ns/op	   1074599 relationship-ns/op	 2088068 B/op	    4899 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   4357291 ns/op	   1294909 digest-ns/op	   1419720 evaluation-ns/op	   1315271 page-ns/op	    890317 relationship-ns/op	 4141811 B/op	    4886 allocs/op
+PASS
+
+===== pair-4-baseline.txt =====
+
+goos: windows
+goarch: amd64
+pkg: github.com/Coff0xc/catchclaw/go/internal/cli
+cpu: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+BenchmarkRefundPhasePage/428/AB/checked-2         	     100	   3237869 ns/op	    772589 digest-ns/op	   1077310 evaluation-ns/op	    783203 page-ns/op	   1163613 relationship-ns/op	 2241742 B/op	    5729 allocs/op
+BenchmarkRefundPhasePage/3007/AB/checked-2        	     100	   4916239 ns/op	   1301029 digest-ns/op	   1911365 evaluation-ns/op	   1301029 page-ns/op	   1016048 relationship-ns/op	 4295708 B/op	    5720 allocs/op
+PASS
+
+===== targeted-go-tests.txt =====
+
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/verification	3.211s
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/stream	6.293s
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/refundreview	1.297s
+
+===== reuse-regression.txt =====
+
+=== RUN   TestBehaviorReuseKeepsAttemptTimeAndIdentity
+=== RUN   TestBehaviorReuseKeepsAttemptTimeAndIdentity/later_task_revision
+=== RUN   TestBehaviorReuseKeepsAttemptTimeAndIdentity/different_actor_at_same_time
+--- PASS: TestBehaviorReuseKeepsAttemptTimeAndIdentity (0.00s)
+    --- PASS: TestBehaviorReuseKeepsAttemptTimeAndIdentity/later_task_revision (0.00s)
+    --- PASS: TestBehaviorReuseKeepsAttemptTimeAndIdentity/different_actor_at_same_time (0.00s)
+=== RUN   TestBehaviorReuseRetainsDistinctConflictingCitations
+--- PASS: TestBehaviorReuseRetainsDistinctConflictingCitations (0.00s)
+PASS
+ok  	github.com/Coff0xc/catchclaw/go/internal/enterprise/verification	1.144s

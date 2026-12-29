@@ -34,7 +34,7 @@ func (s *behaviorSession) countAmounts(effects []assessedEffect) {
 		}
 		if perGrant[grant.AuthorizationID] == nil {
 			perGrant[grant.AuthorizationID] = &amountState{
-				result:      BehaviorAuthorizationResult{BehaviorGrant: grant, ApprovedAt: at, Citations: refs},
+				result:      BehaviorAuthorizationResult{BehaviorGrant: grant, ApprovedAt: at, Citations: slices.Clone(refs)},
 				settlements: map[string]*settlement{},
 			}
 		}

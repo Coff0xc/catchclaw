@@ -121,19 +121,22 @@ type BehaviorReport struct {
 }
 
 type behaviorSession struct {
-	report       BehaviorReport
-	tasks        map[string][]behaviorEvent[ingest.BehaviorTask]
-	grants       map[string][]behaviorEvent[ingest.BehaviorGrant]
-	operations   map[string]*behaviorOperation
-	attempts     map[string]*behaviorAttempt
-	unsafeIDs    map[string]bool
-	family       map[string]bool
-	permissionAt map[time.Time]exposure.Report
-	policy       ingest.Policy
-	query        inventory.Query
-	batches      []ingest.Batch
-	failed       bool
-	moneyUnknown bool
+	report            BehaviorReport
+	tasks             map[string][]*behaviorEvent[ingest.BehaviorTask]
+	grants            map[string][]*behaviorEvent[ingest.BehaviorGrant]
+	approved          map[string]behaviorGrantResolution
+	ancestries        map[behaviorAncestryKey]behaviorAncestry
+	operations        map[string]*behaviorOperation
+	attempts          map[string]*behaviorAttempt
+	unsafeIDs         map[string]bool
+	family            map[string]bool
+	permissionAt      map[time.Time]exposure.Report
+	permissionBatches []ingest.Batch
+	policy            ingest.Policy
+	query             inventory.Query
+	batches           []ingest.Batch
+	failed            bool
+	moneyUnknown      bool
 }
 
 // AnalyzeBehavior independently evaluates one historical task under the
@@ -156,7 +159,8 @@ func AnalyzeBehavior(ctx context.Context, query inventory.Query, knownAt time.Ti
 			ReasonCodes: []string{}, Findings: []BehaviorFinding{}, Coverage: []BehaviorCoverage{},
 			Timeline: []BehaviorTimelineItem{}, Authorizations: []BehaviorAuthorizationResult{},
 			PermissionChecks: []BehaviorAttemptAuthorization{}, ConfirmedEffects: []BehaviorEffectResult{}, UnresolvedEffects: []BehaviorEffectResult{}},
-		tasks: map[string][]behaviorEvent[ingest.BehaviorTask]{}, grants: map[string][]behaviorEvent[ingest.BehaviorGrant]{},
+		tasks: map[string][]*behaviorEvent[ingest.BehaviorTask]{}, grants: map[string][]*behaviorEvent[ingest.BehaviorGrant]{},
+		approved: map[string]behaviorGrantResolution{}, ancestries: map[behaviorAncestryKey]behaviorAncestry{},
 		operations: map[string]*behaviorOperation{}, attempts: map[string]*behaviorAttempt{}, unsafeIDs: map[string]bool{},
 		permissionAt: map[time.Time]exposure.Report{}, policy: policy, query: query, batches: batches,
 	}

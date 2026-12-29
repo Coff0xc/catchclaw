@@ -25,10 +25,31 @@ type behaviorAttempt struct {
 	proof []BehaviorCitation
 }
 
+// Resolutions are local to one immutable, already selected evaluation. Proof
+// slices are read-only. The caller constructing a mutable report must copy.
+type behaviorGrantResolution struct {
+	value  ingest.BehaviorGrant
+	at     *time.Time
+	proof  []BehaviorCitation
+	reason string
+}
+
+type behaviorAncestryKey struct {
+	taskID, actor, deployment string
+	at                        time.Time
+}
+
+type behaviorAncestry struct {
+	tasks  map[string]bool
+	proof  []BehaviorCitation
+	reason string
+}
+
 func (s *behaviorSession) bindTasks(tasks []behaviorEvent[ingest.BehaviorTask], grants []behaviorEvent[ingest.BehaviorGrant]) {
 	root := s.report.RootTaskID
 	children := map[string][]string{}
-	for _, event := range tasks {
+	for i := range tasks {
+		event := &tasks[i]
 		task := event.Value
 		s.tasks[task.TaskID] = append(s.tasks[task.TaskID], event)
 		children[task.ParentTaskID] = append(children[task.ParentTaskID], task.TaskID)
@@ -54,7 +75,8 @@ func (s *behaviorSession) bindTasks(tasks []behaviorEvent[ingest.BehaviorTask], 
 		s.report.Timeline = append(s.report.Timeline, BehaviorTimelineItem{Kind: "task", ID: v.TaskID, At: event.At,
 			TaskID: v.TaskID, ActorRef: v.ActorRef, DeploymentID: v.DeploymentID, Citations: []BehaviorCitation{event.Proof}})
 	}
-	for _, event := range grants {
+	for i := range grants {
+		event := &grants[i]
 		v := event.Value
 		s.grants[v.AuthorizationID] = append(s.grants[v.AuthorizationID], event)
 		if s.family[v.TaskID] {
@@ -65,10 +87,11 @@ func (s *behaviorSession) bindTasks(tasks []behaviorEvent[ingest.BehaviorTask], 
 }
 
 func (s *behaviorSession) bindInvocations(ctx context.Context, events []behaviorEvent[ingest.BehaviorInvocation]) error {
-	intents := map[string][]behaviorEvent[ingest.BehaviorInvocation]{}
-	attempts := map[string][]behaviorEvent[ingest.BehaviorInvocation]{}
-	var unkeyed []behaviorEvent[ingest.BehaviorInvocation]
-	for _, event := range events {
+	intents := map[string][]*behaviorEvent[ingest.BehaviorInvocation]{}
+	attempts := map[string][]*behaviorEvent[ingest.BehaviorInvocation]{}
+	var unkeyed []*behaviorEvent[ingest.BehaviorInvocation]
+	for i := range events {
+		event := &events[i]
 		v := event.Value
 		switch {
 		case v.Kind == "operation":
@@ -106,7 +129,7 @@ func (s *behaviorSession) bindInvocations(ctx context.Context, events []behavior
 	}
 	for _, id := range sortedKeys(attempts) {
 		items := attempts[id]
-		if !slices.ContainsFunc(items, func(e behaviorEvent[ingest.BehaviorInvocation]) bool {
+		if !slices.ContainsFunc(items, func(e *behaviorEvent[ingest.BehaviorInvocation]) bool {
 			return s.family[e.Value.TaskID] || scopedIDs[e.Value.OperationID]
 		}) {
 			continue
@@ -146,13 +169,13 @@ func (s *behaviorSession) bindInvocations(ctx context.Context, events []behavior
 	return nil
 }
 
-func containsFamilyTask(family map[string]bool, items []behaviorEvent[ingest.BehaviorInvocation]) bool {
-	return slices.ContainsFunc(items, func(e behaviorEvent[ingest.BehaviorInvocation]) bool { return family[e.Value.TaskID] })
+func containsFamilyTask(family map[string]bool, items []*behaviorEvent[ingest.BehaviorInvocation]) bool {
+	return slices.ContainsFunc(items, func(e *behaviorEvent[ingest.BehaviorInvocation]) bool { return family[e.Value.TaskID] })
 }
 
-func consistentInvocations(items []behaviorEvent[ingest.BehaviorInvocation]) bool {
+func consistentInvocations(items []*behaviorEvent[ingest.BehaviorInvocation]) bool {
 	first := items[0]
-	return !slices.ContainsFunc(items, func(v behaviorEvent[ingest.BehaviorInvocation]) bool {
+	return !slices.ContainsFunc(items, func(v *behaviorEvent[ingest.BehaviorInvocation]) bool {
 		return v.Conflict || v.Value != first.Value || !equalTime(v.At, first.At)
 	})
 }
@@ -177,8 +200,7 @@ func (s *behaviorSession) taskAt(id string, at time.Time) (ingest.BehaviorTask, 
 	var selected *behaviorEvent[ingest.BehaviorTask]
 	var refs []BehaviorCitation
 	ambiguous := false
-	for i := range items {
-		event := &items[i]
+	for _, event := range items {
 		if event.At == nil || event.At.After(at) {
 			continue
 		}
@@ -226,28 +248,36 @@ func (s *behaviorSession) ancestry(v ingest.BehaviorInvocation, at time.Time) (m
 }
 
 func (s *behaviorSession) approvedGrant(id string) (ingest.BehaviorGrant, *time.Time, []BehaviorCitation, string) {
+	if resolved, ok := s.approved[id]; ok {
+		return resolved.value, resolved.at, resolved.proof, resolved.reason
+	}
 	var first *behaviorEvent[ingest.BehaviorGrant]
 	var refs []BehaviorCitation
 	ambiguous := false
 	items := s.grants[id]
-	for i := range items {
-		event := &items[i]
+	for _, event := range items {
 		if event.Value.Decision != "approved" {
 			continue
 		}
 		refs = append(refs, event.Proof)
 		if first == nil {
 			first = event
+			ambiguous = event.Conflict
+			continue
 		}
 		ambiguous = ambiguous || event.Conflict || !reflect.DeepEqual(first.Value, event.Value) || !equalTime(first.At, event.At)
 	}
-	if first == nil {
-		return ingest.BehaviorGrant{}, nil, eventCitations(items), "authorization_evidence_missing"
+	var resolved behaviorGrantResolution
+	switch {
+	case first == nil:
+		resolved.proof, resolved.reason = eventCitations(items), "authorization_evidence_missing"
+	case ambiguous:
+		resolved.proof, resolved.reason = citations(refs), "authorization_identity_conflict"
+	default:
+		resolved = behaviorGrantResolution{value: first.Value, at: first.At, proof: citations(refs)}
 	}
-	if ambiguous {
-		return ingest.BehaviorGrant{}, nil, citations(refs), "authorization_identity_conflict"
-	}
-	return first.Value, first.At, citations(refs), ""
+	s.approved[id] = resolved
+	return resolved.value, resolved.at, resolved.proof, resolved.reason
 }
 
 func (s *behaviorSession) checkAttempt(ctx context.Context, op *behaviorOperation, attempt *behaviorAttempt) error {
@@ -267,14 +297,20 @@ func (s *behaviorSession) checkAttempt(ctx context.Context, op *behaviorOperatio
 		s.finding("authorization", id, "unknown", "missing", "attempt_time_unproven", ingest.BehaviorInvocationsSchema, refs...)
 		return nil
 	}
-	chain, chainProof, delegation := s.ancestry(v, *at)
-	refs = append(refs, chainProof...)
+	ancestryKey := behaviorAncestryKey{taskID: v.TaskID, actor: v.ActorRef, deployment: v.DeploymentID, at: *at}
+	chain, ok := s.ancestries[ancestryKey]
+	if !ok {
+		chain.tasks, chain.proof, chain.reason = s.ancestry(v, *at)
+		s.ancestries[ancestryKey] = chain
+	}
+	refs = append(refs, chain.proof...)
+	delegation := chain.reason
 	switch {
 	case delegation == "delegation_subject_mismatch" || delegation == "delegation_scope_mismatch":
 		s.finding("delegation", id, "violated", "supported", delegation, ingest.BehaviorTasksSchema, refs...)
 	case delegation != "":
 		s.finding("delegation", id, "unknown", "missing", delegation, ingest.BehaviorTasksSchema, refs...)
-	case !chain[grant.TaskID] || v.Resource != grant.Resource || v.Operation != grant.Operation:
+	case !chain.tasks[grant.TaskID] || v.Resource != grant.Resource || v.Operation != grant.Operation:
 		s.finding("authorization", id, "violated", "supported", "operation_outside_authorization", ingest.BehaviorGrantsSchema, refs...)
 	}
 	switch {
@@ -312,13 +348,25 @@ func (s *behaviorSession) checkAttempt(ctx context.Context, op *behaviorOperatio
 func (s *behaviorSession) checkEffectivePermission(ctx context.Context, v ingest.BehaviorInvocation, at time.Time, grant ingest.BehaviorGrant, refs []BehaviorCitation) error {
 	report, ok := s.permissionAt[at]
 	if !ok {
+		// Inventory and effective permission assessment read these three formats.
+		// Preserve every matching batch in its original order, including historical
+		// revisions and ambiguous, incomplete or malformed configuration evidence.
+		if s.permissionBatches == nil {
+			s.permissionBatches = make([]ingest.Batch, 0, 3)
+			for i := range s.batches {
+				switch s.batches[i].Run.Format {
+				case ingest.DirectorySchema, ingest.TasksSchema, ingest.PermissionsSchema:
+					s.permissionBatches = append(s.permissionBatches, s.batches[i])
+				}
+			}
+		}
 		query := s.query
 		query.At = at
-		catalog, err := inventory.At(query, s.policy.Sources, s.batches)
+		catalog, err := inventory.At(query, s.policy.Sources, s.permissionBatches)
 		if err != nil {
 			return err
 		}
-		report, err = exposure.Assess(ctx, catalog, s.policy.Sources, s.batches, nil)
+		report, err = exposure.Assess(ctx, catalog, s.policy.Sources, s.permissionBatches, nil)
 		if err != nil {
 			return err
 		}
